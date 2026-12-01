@@ -19,7 +19,7 @@ class Tests(unittest.TestCase):
     def test_third(self):
         self.assertEqual(self.fn(3, 100, 1000), 400)
 
-    def test_cap(self)
+    def test_cap(self):
         self.assertEqual(self.fn(8, 100, 1000), 1000)
 
     def test_exact_cap(self):
