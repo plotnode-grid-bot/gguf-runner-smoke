@@ -1,0 +1,219 @@
+name: gguf-arena
+
+on:
+  workflow_dispatch:
+    inputs:
+      wave:
+        description: Which models to rank
+        required: true
+        type: choice
+        options:
+          - light
+          - rest
+          - all
+        default: all
+      vote:
+        description: Also ask every model to vote on the blinded answers
+        required: true
+        type: boolean
+        default: false
+      publish:
+        description: Commit the leaderboard to results/latest on main
+        required: true
+        type: boolean
+        default: true
+
+# Generate jobs stay read-only. Only the publish job can push.
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      models: ${{ steps.set.outputs.models }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: set
+        env:
+          WAVE: ${{ inputs.wave }}
+        run: |
+          python3 - << 'PY'
+          import json, os
+          wave = os.environ["WAVE"]
+          models = json.load(open("models.json"))
+          if wave == "all":
+              ids = [m["id"] for m in models]
+          else:
+              ids = [m["id"] for m in models if m["wave"] == wave]
+          if not ids:
+              raise SystemExit(f"no models for wave {wave}")
+          line = "models=" + json.dumps(ids)
+          print(line)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(line + "\n")
+          PY
+
+  generate:
+    name: ${{ matrix.id }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        id: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run arena
+        run: bash scripts/arena.sh ${{ matrix.id }}
+      - name: Upload answers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: arena-${{ matrix.id }}
+          path: results/${{ matrix.id }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  rank:
+    needs: generate
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download answers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: arena-*
+          path: collected
+        continue-on-error: true
+      - name: Rank by tests
+        env:
+          ARENA_WAVE: ${{ inputs.wave }}
+        run: python3 scripts/rank.py collected results/latest --wave "$ARENA_WAVE"
+      - name: Upload leaderboard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: leaderboard
+          path: results/latest
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Write summary
+        if: always()
+        run: |
+          if [[ -f results/latest/leaderboard.md ]]; then
+            cat results/latest/leaderboard.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  ballots:
+    needs: generate
+    if: ${{ !cancelled() && inputs.vote }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: arena-*
+          path: collected
+      - name: Blind the answers
+        run: python3 scripts/build_ballots.py collected ballots "${GITHUB_RUN_ID}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ballots
+          path: ballots/*.txt
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ballot-key
+          path: ballots/key.json
+          retention-days: 14
+
+  vote:
+    name: vote-${{ matrix.id }}
+    needs: [plan, ballots]
+    if: ${{ !cancelled() && inputs.vote && needs.plan.result == 'success' && needs.ballots.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        id: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ballots
+          path: ballots
+      - name: Vote
+        run: bash scripts/vote.sh ${{ matrix.id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vote-${{ matrix.id }}
+          path: results/${{ matrix.id }}/vote.json
+          if-no-files-found: warn
+          retention-days: 14
+
+  tally:
+    needs: vote
+    if: ${{ !cancelled() && inputs.vote && (needs.vote.result == 'success' || needs.vote.result == 'failure') }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: ballot-key
+          path: ballot-key
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: vote-*
+          path: votes
+        continue-on-error: true
+      - name: Tally
+        run: python3 scripts/tally.py ballot-key/key.json votes results/latest
+      - uses: actions/upload-artifact@v4
+        with:
+          name: vote-report
+          path: |
+            results/latest/votes.md
+            results/latest/votes.json
+          retention-days: 14
+      - name: Write summary
+        run: cat results/latest/votes.md >> "$GITHUB_STEP_SUMMARY"
+
+  publish:
+    needs: [rank, tally]
+    if: ${{ !cancelled() && inputs.publish && needs.rank.result == 'success' && needs.tally.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: leaderboard
+          path: results/latest
+      - name: Download votes
+        if: ${{ inputs.vote && needs.tally.result == 'success' }}
+        uses: actions/download-artifact@v4
+        with:
+          name: vote-report
+          path: results/latest
+      - name: Commit leaderboard
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A results/latest
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "Arena leaderboard for run ${GITHUB_RUN_ID}"
+          git push origin HEAD:main
