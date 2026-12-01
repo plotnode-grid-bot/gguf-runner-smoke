@@ -9,27 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_solution import extract  # noqa: E402
-
-
-def parse_elapsed(text: str):
-    match = re.search(r"Elapsed \(wall clock\) time.*:\s*([0-9:.]+)", text)
-    if not match:
-        return None
-    parts = match.group(1).split(":")
-    try:
-        nums = [float(p) for p in parts]
-    except ValueError:
-        return None
-    if len(nums) == 2:
-        return nums[0] * 60 + nums[1]
-    if len(nums) == 3:
-        return nums[0] * 3600 + nums[1] * 60 + nums[2]
-    return None
-
-
-def parse_rss(text: str):
-    match = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", text)
-    return int(match.group(1)) if match else None
+from metrics import measure  # noqa: E402
 
 
 def count_tests(blob: str, rc: int):
@@ -51,6 +31,7 @@ def main():
     out.mkdir(parents=True, exist_ok=True)
     completion = (out / "completion.txt").read_text(errors="replace") if (out / "completion.txt").exists() else ""
     timed = (out / "time.txt").read_text(errors="replace") if (out / "time.txt").exists() else ""
+    stderr = (out / "stderr.txt").read_text(errors="replace") if (out / "stderr.txt").exists() else ""
     code = extract(completion, task["entry"])
     solution = out / "solution.py"
     solution.write_text(code if code.strip() else "# no function extracted\n")
@@ -59,16 +40,19 @@ def main():
         "id": model_id,
         "task": task_id,
         "entry": task["entry"],
+        "language": "python",
         "extracted": bool(code.strip()),
-        "elapsed_sec": parse_elapsed(timed),
-        "rss_kib": parse_rss(timed),
+        "solution_chars": len(code),
+        "solution_lines": len(code.splitlines()) if code.strip() else 0,
         "tests_run": 0,
         "tests_passed": 0,
         "tests_failed": 0,
         "tests_errors": 0,
         "passed": False,
         "error": None,
+        "protocol": "arena-v2",
     }
+    grade.update(measure(timed, completion, stderr))
     if not code.strip():
         grade["error"] = "no-code"
     else:

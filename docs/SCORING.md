@@ -44,3 +44,9 @@ Doing both is reasonable. Letting the panel override the tests is not. A combo t
 `scripts/grade_task.py` extracts the function from the llama.cpp transcript, writes `solution.py`, and runs `tasks/tests/<id>.py` in a subprocess. The subprocess does not receive `GITHUB_TOKEN` or the rest of the job environment. A timeout, a missing function, or a traceback is a failed task, and the job still succeeds so the other tasks and the other models still land in the board.
 
 The model is asked for one fenced Python block. Extraction still accepts a bare `def` of the entry point, and it keeps the last block that defines that function, because models often echo the prompt first. The tests never see the prompt.
+
+## Speed and tokens
+
+Wall clock and tokens per second are on the board and in `metrics.jsonl`. They do not change the order and they do not turn a tie into a winner. Wall seconds include a cold load on every task. Decode tokens per second does not. Token counts are recorded only with `--perf` (protocol arena-v2). See [METRICS.md](METRICS.md).
+
+Which eight models stay in `models.json` is a separate decision, in [LOOP.md](LOOP.md). A faster model can replace a slower one only when the tests already tie, and only by more than 5%. That swap is not a re-ranking of the board.

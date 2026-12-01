@@ -6,11 +6,17 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
 python3 - "$MODEL_ID" << 'PY'
-import json, sys
+import json, os, sys
 mid = sys.argv[1]
 models = json.load(open("models.json"))
-m = next(x for x in models if x["id"] == mid)
-open("/tmp/model.env", "w").write("REPO={repo}\nFILE={file}\n".format(**m))
+pool = json.load(open("pool.json")) if os.path.exists("pool.json") else []
+found = [x for x in list(models) + list(pool) if x["id"] == mid]
+if len(found) != 1:
+    raise SystemExit(f"model {mid} not in models.json or pool.json")
+m = found[0]
+open("/tmp/model.env", "w").write(
+    "REPO={repo}\nFILE={file}\n".format(repo=m["repo"], file=m["file"])
+)
 PY
 
 # shellcheck disable=SC1091
@@ -40,7 +46,7 @@ if [[ ! -x llama-bin/llama-cli ]]; then
   mv /tmp/llama-extract/llama-b12904 llama-bin
   rm -f /tmp/llama.tgz
 fi
-chmod +x llama-bin/llama-cli
+chmod +x llama-bin/llama-cli llama-bin/llama-bench
 
 mkdir -p models
 if [[ ! -s "models/${FILE}" ]]; then

@@ -5,21 +5,16 @@ import re
 import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from metrics import measure  # noqa: E402
+
 mid = sys.argv[1]
 root = Path(__file__).resolve().parents[1]
 out = root / "results" / mid
 text = (out / "completion.txt").read_text(errors="replace") if (out / "completion.txt").exists() else ""
 err = (out / "stderr.txt").read_text(errors="replace") if (out / "stderr.txt").exists() else ""
 timed = (out / "time.txt").read_text(errors="replace") if (out / "time.txt").exists() else ""
-
-rss = None
-m = re.search(r"Maximum resident set size \(kbytes\):\s*(\d+)", timed)
-if m:
-    rss = int(m.group(1))
-elapsed = None
-m = re.search(r"Elapsed \(wall clock\) time.*:\s*([\d:.]+)", timed)
-if m:
-    elapsed = m.group(1)
+row = measure(timed, text, err)
 
 fixed = bool(re.search(r"1\s*\.\.=\s*n|1\s*\.\.\s*n\s*\+\s*1", text))
 crash_needles = (
@@ -38,9 +33,14 @@ summary = {
     "ok": ok,
     "fixed": fixed,
     "chars": len(text.strip()),
-    "rss_kib": rss,
-    "rss_gib": round(rss / 1024 / 1024, 2) if rss else None,
-    "elapsed": elapsed,
+    "rss_kib": row["rss_kib"],
+    "rss_gib": round(row["rss_kib"] / 1024 / 1024, 2) if row["rss_kib"] else None,
+    "elapsed_sec": row["elapsed_sec"],
+    "elapsed": None if row["elapsed_sec"] is None else round(row["elapsed_sec"], 2),
+    "prompt_tps": row["prompt_tps"],
+    "gen_tps": row["gen_tps"],
+    "prompt_tokens": row["prompt_tokens"],
+    "eval_tokens": row["eval_tokens"],
     "crash": crash,
 }
 out.mkdir(parents=True, exist_ok=True)
@@ -54,7 +54,8 @@ step.write_text(
     f"- loaded and answered: **{ok}**\n"
     f"- fixed the off-by-one: **{fixed}**\n"
     f"- peak RSS: **{rss_s}**\n"
-    f"- wall time: **{elapsed or 'n/a'}**\n"
+    f"- wall time: **{summary['elapsed'] if summary['elapsed'] is not None else 'n/a'} s**\n"
+    f"- generation: **{summary['gen_tps'] if summary['gen_tps'] is not None else 'n/a'} t/s**\n"
     f"- completion chars: **{summary['chars']}**\n"
 )
 sys.exit(0 if ok else 1)

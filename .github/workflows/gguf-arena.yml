@@ -12,13 +12,21 @@ on:
           - rest
           - all
         default: all
+      suite:
+        description: python keeps the current board. rust is the harder GRID-shaped suite and publishes to results/rust/latest.
+        required: true
+        type: choice
+        options:
+          - python
+          - rust
+        default: python
       vote:
         description: Also ask every model to vote on the blinded answers
         required: true
         type: boolean
         default: false
       publish:
-        description: Commit the leaderboard to results/latest on main
+        description: Commit the leaderboard
         required: true
         type: boolean
         default: true
@@ -42,10 +50,10 @@ jobs:
           import json, os
           wave = os.environ["WAVE"]
           models = json.load(open("models.json"))
-          if wave == "all":
-              ids = [m["id"] for m in models]
-          else:
-              ids = [m["id"] for m in models if m["wave"] == wave]
+          picked = [m for m in models if not m.get("pool")]
+          if wave != "all":
+              picked = [m for m in picked if m["wave"] == wave]
+          ids = [m["id"] for m in picked]
           if not ids:
               raise SystemExit(f"no models for wave {wave}")
           line = "models=" + json.dumps(ids)
@@ -61,12 +69,14 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 8
       matrix:
         id: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
       - uses: actions/checkout@v4
       - name: Run arena
+        env:
+          ARENA_SUITE: ${{ inputs.suite }}
         run: bash scripts/arena.sh ${{ matrix.id }}
       - name: Upload answers
         if: always()
@@ -92,25 +102,26 @@ jobs:
       - name: Rank by tests
         env:
           ARENA_WAVE: ${{ inputs.wave }}
-        run: python3 scripts/rank.py collected results/latest --wave "$ARENA_WAVE"
+          ARENA_SUITE: ${{ inputs.suite }}
+        run: python3 scripts/rank.py collected /tmp/board --wave "$ARENA_WAVE" --suite "$ARENA_SUITE"
       - name: Upload leaderboard
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: leaderboard
-          path: results/latest
+          path: /tmp/board
           if-no-files-found: warn
           retention-days: 14
       - name: Write summary
         if: always()
         run: |
-          if [[ -f results/latest/leaderboard.md ]]; then
-            cat results/latest/leaderboard.md >> "$GITHUB_STEP_SUMMARY"
+          if [[ -f /tmp/board/leaderboard.md ]]; then
+            cat /tmp/board/leaderboard.md >> "$GITHUB_STEP_SUMMARY"
           fi
 
   ballots:
     needs: generate
-    if: ${{ !cancelled() && inputs.vote }}
+    if: ${{ !cancelled() && inputs.vote && inputs.suite == 'python' }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -139,7 +150,7 @@ jobs:
     timeout-minutes: 50
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 8
       matrix:
         id: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
@@ -174,16 +185,16 @@ jobs:
           path: votes
         continue-on-error: true
       - name: Tally
-        run: python3 scripts/tally.py ballot-key/key.json votes results/latest
+        run: python3 scripts/tally.py ballot-key/key.json votes /tmp/votes
       - uses: actions/upload-artifact@v4
         with:
           name: vote-report
           path: |
-            results/latest/votes.md
-            results/latest/votes.json
+            /tmp/votes/votes.md
+            /tmp/votes/votes.json
           retention-days: 14
       - name: Write summary
-        run: cat results/latest/votes.md >> "$GITHUB_STEP_SUMMARY"
+        run: cat /tmp/votes/votes.md >> "$GITHUB_STEP_SUMMARY"
 
   publish:
     needs: [rank, tally]
@@ -199,18 +210,30 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: leaderboard
-          path: results/latest
+          path: /tmp/board
       - name: Download votes
         if: ${{ inputs.vote && needs.tally.result == 'success' }}
         uses: actions/download-artifact@v4
         with:
           name: vote-report
-          path: results/latest
+          path: /tmp/board
       - name: Commit leaderboard
+        env:
+          SUITE: ${{ inputs.suite }}
         run: |
+          set -euo pipefail
+          if [[ "$SUITE" == "rust" ]]; then
+            DEST=results/rust/latest
+          else
+            DEST=results/latest
+          fi
+          mkdir -p "$DEST" "results/runs/${GITHUB_RUN_ID}"
+          rm -rf "${DEST:?}/"*
+          cp -a /tmp/board/. "$DEST/"
+          cp -a /tmp/board/. "results/runs/${GITHUB_RUN_ID}/"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A results/latest
+          git add -A "$DEST" "results/runs/${GITHUB_RUN_ID}"
           if git diff --cached --quiet; then
             echo "nothing new to publish"
             exit 0

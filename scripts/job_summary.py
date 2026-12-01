@@ -17,7 +17,13 @@ for row in rows:
         mark = "pass"
     else:
         mark = row.get("error") or f"{row.get('tests_passed')}/{row.get('tests_run')}"
-    lines.append(f"- `{row['task']}`: {mark}")
+    extra = []
+    if isinstance(row.get("elapsed_sec"), (int, float)):
+        extra.append(f"{row['elapsed_sec']:.1f}s")
+    if isinstance(row.get("gen_tps"), (int, float)):
+        extra.append(f"{row['gen_tps']} t/s")
+    suffix = f" ({', '.join(extra)})" if extra else ""
+    lines.append(f"- `{row['task']}`: {mark}{suffix}")
 lines.append("")
 text = "\n".join(lines)
 print(text)

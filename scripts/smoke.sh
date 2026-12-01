@@ -28,7 +28,7 @@ set +a
   uname -a
 } | tee "results/${MODEL_ID}/machine.txt"
 
-# The image already fills a lot of the 14 GB SSD.
+# The image already fills a lot of the disk.
 sudo rm -rf \
   /usr/share/dotnet \
   /usr/local/lib/android \
@@ -71,6 +71,8 @@ timeout 25m /usr/bin/time -v -o "results/${MODEL_ID}/time.txt" \
     -c 2048 \
     -n 192 \
     --temp 0.2 \
+    --seed 1 \
+    --perf \
     --reasoning off \
     --single-turn \
     --simple-io \

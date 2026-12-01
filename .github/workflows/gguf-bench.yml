@@ -1,0 +1,116 @@
+name: gguf-bench
+
+on:
+  workflow_dispatch:
+    inputs:
+      wave:
+        description: Which models to time
+        required: true
+        type: choice
+        options:
+          - light
+          - rest
+          - all
+        default: light
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      models: ${{ steps.set.outputs.models }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: set
+        env:
+          WAVE: ${{ inputs.wave }}
+        run: |
+          python3 - << 'PY'
+          import json, os
+          wave = os.environ["WAVE"]
+          models = json.load(open("models.json"))
+          if wave == "all":
+              ids = [m["id"] for m in models if not m.get("pool")]
+          else:
+              ids = [m["id"] for m in models if not m.get("pool") and m["wave"] == wave]
+          if not ids:
+              raise SystemExit(f"no models for wave {wave}")
+          line = "models=" + json.dumps(ids)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(line + "\n")
+          PY
+
+  bench:
+    name: bench-${{ matrix.id }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        id: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: llama-bench
+        run: bash scripts/bench.sh ${{ matrix.id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bench-${{ matrix.id }}
+          path: results/${{ matrix.id }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    needs: bench
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: bench-*
+          path: collected
+        continue-on-error: true
+      - name: Commit bench rows
+        run: |
+          python3 - << 'PY'
+          import json, os, shutil
+          from pathlib import Path
+          run = os.environ["GITHUB_RUN_ID"]
+          dest = Path("results/bench") / run
+          if dest.exists():
+              shutil.rmtree(dest)
+          dest.mkdir(parents=True)
+          rows = []
+          for path in Path("collected").rglob("bench.json"):
+              model = path.parent.name
+              raw = path.read_text(errors="replace")
+              (dest / f"{model}.json").write_text(raw)
+              rows.append(model)
+          (dest / "index.json").write_text(json.dumps({
+              "run_id": run,
+              "sha": os.environ.get("GITHUB_SHA", ""),
+              "models": sorted(rows),
+              "pp": 512,
+              "tg": 128,
+              "reps": 3,
+          }, indent=2) + "\n")
+          print("saved", rows)
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "results/bench/${GITHUB_RUN_ID}"
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "Bench rows for run ${GITHUB_RUN_ID}"
+          git push origin HEAD:main

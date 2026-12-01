@@ -12,10 +12,16 @@ def find_grades(collected: Path):
     return list(collected.rglob("grade.json"))
 
 
-def suite_sha(root: Path) -> str:
+def suite_sha(root: Path, suite: str) -> str:
     h = hashlib.sha256()
-    paths = [root / "tasks" / "catalog.json"]
-    paths += sorted((root / "tasks" / "tests").glob("*.py"))
+    if suite == "rust":
+        base = root / "tasks" / "rust"
+        paths = [base / "catalog.json"]
+        paths += sorted((base / "tests").glob("*.rs"))
+        paths += sorted((base / "prompts").glob("*.txt"))
+    else:
+        paths = [root / "tasks" / "catalog.json"]
+        paths += sorted((root / "tasks" / "tests").glob("*.py"))
     for path in paths:
         h.update(path.name.encode())
         h.update(b"\0")
@@ -24,20 +30,57 @@ def suite_sha(root: Path) -> str:
     return h.hexdigest()[:12]
 
 
+def _nums(grades, key):
+    return [g[key] for g in grades if isinstance(g.get(key), (int, float))]
+
+
+def _mean(values):
+    if not values:
+        return None
+    return round(sum(values) / len(values), 2)
+
+
+def _weighted(grades, token_key, ms_key):
+    pairs = []
+    for grade in grades:
+        tokens = grade.get(token_key)
+        ms = grade.get(ms_key)
+        if not isinstance(tokens, (int, float)) or not isinstance(ms, (int, float)):
+            return None
+        pairs.append((tokens, ms))
+    if not pairs:
+        return None
+    ms = sum(pair[1] for pair in pairs)
+    if ms <= 0:
+        return None
+    tokens = sum(pair[0] for pair in pairs)
+    return round(tokens / (ms / 1000.0), 2)
+
+
+def _fmt(value, digits=1, suffix=""):
+    if not isinstance(value, (int, float)):
+        return "n/a"
+    return f"{value:.{digits}f}{suffix}"
+
+
 def load_rows(collected: Path):
     by_model = {}
     for path in find_grades(collected):
         grade = json.loads(path.read_text())
-        row = by_model.setdefault(grade["id"], {
-            "id": grade["id"],
-            "tasks": {},
-        })
+        row = by_model.setdefault(grade["id"], {"id": grade["id"], "tasks": {}})
         row["tasks"][grade["task"]] = grade
     rows = []
     for row in by_model.values():
         grades = list(row["tasks"].values())
-        elapsed = [g["elapsed_sec"] for g in grades if g.get("elapsed_sec") is not None]
-        rss = [g["rss_kib"] for g in grades if g.get("rss_kib")]
+        elapsed = _nums(grades, "elapsed_sec")
+        user = _nums(grades, "user_sec")
+        rss = _nums(grades, "rss_kib")
+        gen_mean = _mean(_nums(grades, "gen_tps"))
+        prompt_mean = _mean(_nums(grades, "prompt_tps"))
+        gen_weighted = _weighted(grades, "eval_tokens", "eval_ms")
+        prompt_weighted = _weighted(grades, "prompt_tokens", "prompt_ms")
+        prompt_tokens = _nums(grades, "prompt_tokens")
+        eval_tokens = _nums(grades, "eval_tokens")
         rows.append({
             "id": row["id"],
             "tasks_passed": sum(1 for g in grades if g.get("passed")),
@@ -45,6 +88,12 @@ def load_rows(collected: Path):
             "tests_passed": sum(g.get("tests_passed", 0) for g in grades),
             "tests_run": sum(g.get("tests_run", 0) for g in grades),
             "gen_sec": round(sum(elapsed), 2) if elapsed else None,
+            "user_sec": round(sum(user), 2) if user else None,
+            "gen_tps": gen_weighted if gen_weighted is not None else gen_mean,
+            "gen_tps_mean": gen_mean,
+            "prompt_tps": prompt_weighted if prompt_weighted is not None else prompt_mean,
+            "prompt_tokens": None if len(prompt_tokens) != len(grades) else int(sum(prompt_tokens)),
+            "eval_tokens": None if len(eval_tokens) != len(grades) else int(sum(eval_tokens)),
             "rss_gib": round(max(rss) / 1024 / 1024, 2) if rss else None,
             "tasks": {
                 name: {
@@ -52,6 +101,12 @@ def load_rows(collected: Path):
                     "tests_passed": g.get("tests_passed"),
                     "tests_run": g.get("tests_run"),
                     "error": g.get("error"),
+                    "elapsed_sec": g.get("elapsed_sec"),
+                    "gen_tps": g.get("gen_tps"),
+                    "prompt_tps": g.get("prompt_tps"),
+                    "prompt_tokens": g.get("prompt_tokens"),
+                    "eval_tokens": g.get("eval_tokens"),
+                    "rss_kib": g.get("rss_kib"),
                 }
                 for name, g in sorted(row["tasks"].items())
             },
@@ -70,11 +125,16 @@ def markdown(rows, meta):
     top = rows[0]
     tied = [r["id"] for r in rows if quality_tie(r, top)]
     if len(tied) == 1:
-        headline = f"**{top['id']}** is the winner on this suite ({top['tasks_passed']}/{top['tasks_total']} tasks, {top['tests_passed']}/{top['tests_run']} tests)."
+        headline = (
+            f"**{top['id']}** is the winner on this suite "
+            f"({top['tasks_passed']}/{top['tasks_total']} tasks, "
+            f"{top['tests_passed']}/{top['tests_run']} tests)."
+        )
     else:
         headline = (
             f"Tie on this suite between **{', '.join(tied)}** "
-            f"({top['tasks_passed']}/{top['tasks_total']} tasks, {top['tests_passed']}/{top['tests_run']} tests). "
+            f"({top['tasks_passed']}/{top['tasks_total']} tasks, "
+            f"{top['tests_passed']}/{top['tests_run']} tests). "
             "Generation time does not break a quality tie."
         )
     lines = [
@@ -86,11 +146,12 @@ def markdown(rows, meta):
         "",
         f"- run: `{meta.get('run_id') or 'local'}`",
         f"- wave: `{meta.get('wave') or 'n/a'}`",
+        f"- suite name: `{meta.get('suite_name')}`",
         f"- sha: `{meta.get('sha') or 'n/a'}`",
         f"- suite: `{meta.get('suite')}`",
         "",
-        "| rank | model | tasks | tests | gen sec | peak RSS |",
-        "| --- | --- | ---: | ---: | ---: | ---: |",
+        "| rank | model | tasks | tests | wall sec | gen t/s | prompt t/s | peak RSS |",
+        "| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     rank = 0
     last = None
@@ -98,11 +159,22 @@ def markdown(rows, meta):
         if last is None or not quality_tie(row, last):
             rank = i + 1
             last = row
-        gen = "n/a" if row["gen_sec"] is None else f"{row['gen_sec']:.1f}"
-        rss = "n/a" if row["rss_gib"] is None else f"{row['rss_gib']:.2f} GiB"
         lines.append(
             f"| {rank} | {row['id']} | {row['tasks_passed']}/{row['tasks_total']} | "
-            f"{row['tests_passed']}/{row['tests_run']} | {gen} | {rss} |"
+            f"{row['tests_passed']}/{row['tests_run']} | {_fmt(row['gen_sec'])} | "
+            f"{_fmt(row['gen_tps'])} | {_fmt(row['prompt_tps'])} | "
+            f"{_fmt(row['rss_gib'], 2, ' GiB')} |"
+        )
+    lines += [
+        "",
+        "Wall seconds add a cold model load on every task. gen t/s is decode speed and does not include that load. When `--perf` recorded token counts, gen t/s is tokens divided by eval time. Otherwise it is the mean of the per-task footer rates. Neither number changes the rank.",
+        "",
+        "| model | prompt tok | gen tok | user sec |",
+        "| --- | ---: | ---: | ---: |",
+    ]
+    for row in rows:
+        lines.append(
+            f"| {row['id']} | {_fmt(row['prompt_tokens'], 0)} | {_fmt(row['eval_tokens'], 0)} | {_fmt(row['user_sec'])} |"
         )
     lines += ["", "## Per task", ""]
     task_names = []
@@ -130,19 +202,52 @@ def markdown(rows, meta):
     return "\n".join(lines)
 
 
+def write_jsonl(rows, dest: Path):
+    lines = []
+    for row in rows:
+        for name, task in row["tasks"].items():
+            flat = {"id": row["id"], "task": name}
+            flat.update(task)
+            lines.append(json.dumps(flat, sort_keys=True))
+    (dest / "metrics.jsonl").write_text(("\n".join(lines) + "\n") if lines else "")
+
+
 def copy_completions(collected: Path, dest: Path):
+    seen = set()
     for grade_path in find_grades(collected):
         grade = json.loads(grade_path.read_text())
         src = grade_path.parent
         model_dir = dest / grade["id"]
         model_dir.mkdir(parents=True, exist_ok=True)
         (model_dir / f"{grade['task']}.grade.json").write_text(json.dumps(grade, indent=2) + "\n")
-        completion = src / "completion.txt"
-        if completion.exists():
-            (model_dir / f"{grade['task']}.txt").write_text(completion.read_text(errors="replace"))
-        solution = src / "solution.py"
-        if solution.exists():
-            (model_dir / f"{grade['task']}.py").write_text(solution.read_text(errors="replace"))
+        for name in ("completion.txt", "solution.py", "solution.rs", "time.txt", "stderr.txt", "test-out.txt"):
+            file = src / name
+            if file.exists():
+                (model_dir / f"{grade['task']}.{name}").write_text(file.read_text(errors="replace"))
+        if grade["id"] in seen:
+            continue
+        seen.add(grade["id"])
+        model_root = src.parent
+        for name in ("machine.json", "protocol.json"):
+            file = model_root / name
+            if file.exists():
+                (model_dir / name).write_text(file.read_text(errors="replace"))
+
+
+def clear_dest(dest: Path):
+    if not dest.exists():
+        return
+    for child in dest.iterdir():
+        if child.is_dir():
+            for nested in child.rglob("*"):
+                if nested.is_file():
+                    nested.unlink()
+            for nested in sorted(child.rglob("*"), reverse=True):
+                if nested.is_dir():
+                    nested.rmdir()
+            child.rmdir()
+        elif child.is_file() and child.name != ".gitkeep":
+            child.unlink()
 
 
 def main():
@@ -150,35 +255,27 @@ def main():
     parser.add_argument("collected")
     parser.add_argument("dest")
     parser.add_argument("--wave", default=os.environ.get("ARENA_WAVE", ""))
+    parser.add_argument("--suite", default=os.environ.get("ARENA_SUITE", "python"))
     args = parser.parse_args()
     root = Path(__file__).resolve().parents[1]
     collected = Path(args.collected)
     dest = Path(args.dest)
-    if dest.exists():
-        for child in dest.iterdir():
-            if child.is_dir():
-                for nested in child.rglob("*"):
-                    if nested.is_file():
-                        nested.unlink()
-                for nested in sorted(child.rglob("*"), reverse=True):
-                    if nested.is_dir():
-                        nested.rmdir()
-                child.rmdir()
-            elif child.is_file() and child.name != ".gitkeep":
-                child.unlink()
+    clear_dest(dest)
     dest.mkdir(parents=True, exist_ok=True)
     rows = load_rows(collected)
     meta = {
         "run_id": os.environ.get("GITHUB_RUN_ID", ""),
         "sha": os.environ.get("GITHUB_SHA", ""),
         "wave": args.wave,
-        "suite": suite_sha(root),
+        "suite_name": args.suite,
+        "suite": suite_sha(root, args.suite),
         "repository": os.environ.get("GITHUB_REPOSITORY", ""),
     }
     board = {"meta": meta, "rows": rows}
     (dest / "leaderboard.json").write_text(json.dumps(board, indent=2) + "\n")
     text = markdown(rows, meta)
     (dest / "leaderboard.md").write_text(text)
+    write_jsonl(rows, dest)
     copy_completions(collected, dest)
     print(text)
     if not rows:

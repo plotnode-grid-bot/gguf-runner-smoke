@@ -7,15 +7,17 @@ The repository is **public on purpose**. On 2026-12-01 a public `ubuntu-latest` 
 | Workflow | Question it answers | When to run it |
 | --- | --- | --- |
 | [gguf-smoke](.github/workflows/gguf-smoke.yml) | Does this GGUF load and answer one short prompt? | After changing the llama.cpp pin, a filename, or the runner image. |
-| [gguf-arena](.github/workflows/gguf-arena.yml) | Which model is best on the checked-in tasks? | When you want a ranking. This is the one that writes `results/latest`. |
+| [gguf-arena](.github/workflows/gguf-arena.yml) | Which model is best on the checked-in tasks? | When you want a ranking. Python writes `results/latest`. Rust writes `results/rust/latest`. |
+| [gguf-bench](.github/workflows/gguf-bench.yml) | How fast is prefill and decode, with no task? | When you want pp512 / tg128 numbers. |
+| [gguf-search](.github/workflows/gguf-search.yml) | Does one pool model beat one roster model? | After a baseline board exists. See [docs/LOOP.md](docs/LOOP.md). |
 
 ## Which model is best
 
-Hidden unit tests decide. Each model is given the same five Python tasks and never sees the tests. A task counts only if every test for it passes. If two models pass the same tasks and the same number of tests, they **tie**. Generation speed and memory are printed and do not break that tie.
+Hidden unit tests decide. Each model is given the same tasks and never sees the tests. A task counts only if every test for it passes. If two models pass the same tasks and the same number of tests, they **tie**. Wall clock and tokens per second are printed and do not break that tie.
 
-A model vote is optional and is not the score. See [docs/SCORING.md](docs/SCORING.md) for why, and for what HumanEval, SWE-bench, and an ensemble voter actually are.
+A model vote is optional and is not the score. See [docs/SCORING.md](docs/SCORING.md). The Python suite, the harder Rust suite, and what is deliberately not HumanEval or SWE-bench are in [docs/SUITES.md](docs/SUITES.md). Every number the runs record is in [docs/METRICS.md](docs/METRICS.md).
 
-Actions → GGUF arena → Run workflow. Leave **vote** off unless you want the extra pass. **publish** commits the board to [`results/latest`](results/latest) on `main`.
+Actions → GGUF arena → Run workflow. Leave **vote** off unless you want the extra pass. **publish** commits the board. Every published board is also copied to `results/runs/<run-id>/` and left there.
 
 ## How the pieces connect
 
@@ -24,7 +26,7 @@ flowchart LR
   plan[plan reads models.json]
   gen[one job per model]
   rank[rank by hidden tests]
-  pub[commit results/latest]
+  pub[commit the board and results/runs]
   ballots[blind the answers]
   vote[one vote job per model]
   tally[majority per task]
@@ -32,14 +34,14 @@ flowchart LR
   gen --> ballots --> vote --> tally --> pub
 ```
 
-The vote path runs only when the vote input is on. The key that maps letters back to model names is not given to the voters.
+The vote path runs only when the vote input is on and the suite is Python. The key that maps letters back to model names is not given to the voters.
 
 Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the files and [docs/RUNBOOK.md](docs/RUNBOOK.md) for how to run, add a task, and add a model.
 
 ## Models
 
-`models.json` is the list. `wave` is `light` (about 2.4–2.9 GB) or `rest` (about 4.4–5.7 GB). Arena and smoke both read that file. The fit smoke already showed every file loads on the 16 GB runner at context 2048, with peak RSS from about 3.9 GiB to 8.9 GiB.
+`models.json` is the roster. `pool.json` is empty until you add a challenger. `wave` is `light` or `rest`. Arena, smoke, bench and search all resolve a model id from the roster or the pool. The fit smoke already showed every current file loads on the 16 GB runner at context 2048.
 
 ## What is deliberately not here
 
-This is not HumanEval and not SWE-bench. Five original tasks are enough to rank these eight models without spending a day of runner time, and they are not a famous benchmark the models may have memorized. Add tasks when you want a stronger claim. The claim a leaderboard makes is only as wide as the tasks in `tasks/catalog.json`.
+This is not HumanEval and not SWE-bench. The claim a leaderboard makes is only as wide as the tasks in that suite. Add tasks when you want a stronger claim. Do not delete old `results/runs/` directories. That history is the dataset.

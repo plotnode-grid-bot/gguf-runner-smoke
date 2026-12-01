@@ -1,0 +1,158 @@
+name: gguf-search
+
+on:
+  workflow_dispatch:
+    inputs:
+      challenger:
+        description: Id from pool.json
+        required: true
+        type: string
+      replace:
+        description: Roster id to challenge. Empty picks the weakest row on the suite baseline.
+        required: false
+        type: string
+        default: ""
+      suite:
+        description: Task suite. Rust compares to results/rust/latest, not the Python board.
+        required: true
+        type: choice
+        options:
+          - python
+          - rust
+        default: python
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      challenger: ${{ steps.set.outputs.challenger }}
+      replace: ${{ steps.set.outputs.replace }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: set
+        env:
+          CHALLENGER: ${{ inputs.challenger }}
+          REPLACE: ${{ inputs.replace }}
+          SUITE: ${{ inputs.suite }}
+        run: |
+          python3 - << 'PY'
+          import json, os, sys
+          sys.path.insert(0, "scripts")
+          from roster import pick_slot
+          challenger = os.environ["CHALLENGER"].strip()
+          replace = os.environ["REPLACE"].strip()
+          suite = os.environ["SUITE"]
+          pool = json.load(open("pool.json"))
+          if challenger not in {m["id"] for m in pool}:
+              raise SystemExit(f"{challenger} is not in pool.json")
+          baseline = "results/latest/leaderboard.json" if suite == "python" else "results/rust/latest/leaderboard.json"
+          if not replace:
+              board = json.load(open(baseline))
+              replace = pick_slot(board["rows"])
+          models = json.load(open("models.json"))
+          if replace not in {m["id"] for m in models}:
+              raise SystemExit(f"{replace} is not in models.json")
+          if replace == challenger:
+              raise SystemExit("challenger and replace are the same id")
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"challenger={challenger}\nreplace={replace}\n")
+          print("challenger", challenger, "replace", replace, "baseline", baseline)
+          PY
+
+  generate:
+    name: ${{ needs.plan.outputs.challenger }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run arena
+        env:
+          ARENA_SUITE: ${{ inputs.suite }}
+        run: bash scripts/arena.sh ${{ needs.plan.outputs.challenger }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: arena-${{ needs.plan.outputs.challenger }}
+          path: results/${{ needs.plan.outputs.challenger }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  decide:
+    needs: [plan, generate]
+    if: ${{ !cancelled() && needs.generate.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: arena-${{ needs.plan.outputs.challenger }}
+          path: collected
+      - name: Compare and maybe swap
+        env:
+          REPLACE: ${{ needs.plan.outputs.replace }}
+          CHALLENGER: ${{ needs.plan.outputs.challenger }}
+          ARENA_SUITE: ${{ inputs.suite }}
+          ARENA_WAVE: search
+        run: |
+          set -euo pipefail
+          python3 scripts/regrade_metrics.py collected arena-v2
+          python3 scripts/rank.py collected /tmp/challenger --wave search --suite "$ARENA_SUITE"
+          python3 - << 'PY'
+          import json, os
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, "scripts")
+          from roster import better
+          suite = os.environ["ARENA_SUITE"]
+          baseline_path = Path("results/latest/leaderboard.json" if suite == "python" else "results/rust/latest/leaderboard.json")
+          challenger_board = json.loads(Path("/tmp/challenger/leaderboard.json").read_text())
+          replace = os.environ["REPLACE"]
+          cid = os.environ["CHALLENGER"]
+          if not baseline_path.is_file():
+              decision = {"accept": False, "reason": f"no baseline at {baseline_path}"}
+          else:
+              baseline = json.loads(baseline_path.read_text())
+              if baseline["meta"]["suite"] != challenger_board["meta"]["suite"]:
+                  decision = {"accept": False, "reason": "suite hash differs from the baseline; not comparable"}
+              else:
+                  inc = next(r for r in baseline["rows"] if r["id"] == replace)
+                  ch = next(r for r in challenger_board["rows"] if r["id"] == cid)
+                  accept, reason = better(ch, inc)
+                  decision = {
+                      "accept": accept,
+                      "reason": reason,
+                      "replace": replace,
+                      "challenger": cid,
+                      "baseline_run": baseline["meta"].get("run_id"),
+                      "suite": baseline["meta"]["suite"],
+                  }
+          run = os.environ["GITHUB_RUN_ID"]
+          dest = Path("results/search") / run
+          dest.mkdir(parents=True, exist_ok=True)
+          (dest / "decision.json").write_text(json.dumps(decision, indent=2) + "\n")
+          (dest / "leaderboard.md").write_text(Path("/tmp/challenger/leaderboard.md").read_text())
+          (dest / "leaderboard.json").write_text(Path("/tmp/challenger/leaderboard.json").read_text())
+          Path("/tmp/accept").write_text("true" if decision["accept"] else "false")
+          print(json.dumps(decision))
+          PY
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [[ "$(cat /tmp/accept)" == "true" ]]; then
+            python3 scripts/roster.py apply . "$REPLACE" "$CHALLENGER"
+            git add models.json pool.json
+          fi
+          git add "results/search/${GITHUB_RUN_ID}"
+          if git diff --cached --quiet; then
+            echo "nothing to publish"
+            exit 0
+          fi
+          git commit -m "Search ${CHALLENGER} vs ${REPLACE} (${GITHUB_RUN_ID})"
+          git push origin HEAD:main
