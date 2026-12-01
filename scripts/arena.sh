@@ -65,6 +65,7 @@ root.mkdir(parents=True, exist_ok=True)
     "threads": os.cpu_count(),
     "ngl": 0,
     "perf": True,
+    "log_verbosity": 3,
     "cold_start_per_task": True,
     "llama_release": "b12904",
 }, indent=2) + "\n")
@@ -87,6 +88,8 @@ for task in "${TASKS[@]}"; do
       --temp 0 \
       --seed 1 \
       --perf \
+      -lv 3 \
+      --log-file "${td}/llama.log" \
       --reasoning off \
       --single-turn \
       --simple-io \

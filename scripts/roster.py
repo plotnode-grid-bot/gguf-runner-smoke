@@ -44,6 +44,31 @@ def pick_slot(rows):
     return sorted(rows, key=key)[0]["id"]
 
 
+FIELDS = ("id", "wave", "family", "license", "repo", "file")
+
+
+def slim(model):
+    model = dict(model)
+    if not model.get("wave"):
+        model["wave"] = "rest"
+    missing = [key for key in FIELDS if not model.get(key)]
+    if missing:
+        raise ValueError(f"{model.get('id')} missing {', '.join(missing)}")
+    return {key: model[key] for key in FIELDS}
+
+
+def with_challenger(pool, candidates, challenger_id):
+    """Pool wins. Otherwise take the one catalog row with this id."""
+    pool = [dict(m) for m in pool]
+    if any(m["id"] == challenger_id for m in pool):
+        return pool
+    hits = [m for m in candidates if m["id"] == challenger_id]
+    if len(hits) != 1:
+        raise ValueError(f"challenger {challenger_id} not in pool or candidates")
+    pool.append(slim(hits[0]))
+    return pool
+
+
 def apply_swap(models, pool, replace_id, challenger_id):
     models = [dict(m) for m in models]
     pool = [dict(m) for m in pool]
@@ -59,10 +84,9 @@ def apply_swap(models, pool, replace_id, challenger_id):
         incumbent["wave"] = "rest"
     if not challenger.get("wave"):
         challenger["wave"] = incumbent["wave"]
-    models[hits[0]] = {k: challenger[k] for k in ("id", "wave", "family", "license", "repo", "file")}
+    models[hits[0]] = slim(challenger)
     pool = [m for m in pool if m["id"] != challenger_id]
-    pool.append({k: incumbent[k] for k in ("id", "wave", "family", "license", "repo", "file")})
-    pool.sort(key=lambda m: m["id"])
+    pool.append(slim(incumbent))
     return models, pool
 
 
@@ -83,6 +107,11 @@ def main():
         replace_id, challenger_id = sys.argv[3], sys.argv[4]
         models = json.loads((root / "models.json").read_text())
         pool = json.loads((root / "pool.json").read_text())
+        candidates = []
+        catalog = root / "candidates.json"
+        if catalog.is_file():
+            candidates = json.loads(catalog.read_text())
+        pool = with_challenger(pool, candidates, challenger_id)
         models, pool = apply_swap(models, pool, replace_id, challenger_id)
         (root / "models.json").write_text(json.dumps(models, indent=2) + "\n")
         (root / "pool.json").write_text(json.dumps(pool, indent=2) + "\n")

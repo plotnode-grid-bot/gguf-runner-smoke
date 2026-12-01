@@ -2,6 +2,8 @@
 
 Models do not interact. A roster is eight independent scores. Trying every combination of a large pool is wasted runner time. One challenger against one incumbent, on the same suite hash, is the whole search.
 
+`pool.json` is the allow-list: the only GGUFs a search is allowed to download. Order is the try order. `models.json` is the eight currently on the board. A model has to be in the pool before a workflow will fetch it.
+
 ## Rules
 
 `scripts/roster.py` is the policy. Tests still decide the leaderboard, and a tie on the board stays a tie.
@@ -17,14 +19,27 @@ The slot that gets challenged, when you leave `replace` empty, is the weakest ro
 
 Nothing is swapped until a baseline board for that suite exists (`results/latest` for Python, `results/rust/latest` for Rust). The suite hashes must match. A Python row is never compared to a Rust row.
 
-## How to run it
+On a win, the incumbent moves to the end of `pool.json` and is not tried again on this suite hash. The challenger's grades replace that one row in the suite board. The other seven rows are not re-run. `results/search/<run-id>/decision.json` records the reason either way.
 
-1. Put the candidate in `pool.json` with the same fields as `models.json` (`id`, `wave`, `family`, `license`, `repo`, `file`). The pool starts empty.
-2. Actions → **gguf-search** → Run workflow. `challenger` is the pool id. Leave `replace` empty to pick the weakest, or name a roster id.
-3. The run grades only that one model. It writes `results/search/<run-id>/decision.json`. On a strict win it edits `models.json` and moves the incumbent into `pool.json`.
-4. It does not start a new full board by itself. Dispatch **gguf-arena** (`all`) when you want `results/latest` to match the new roster.
+## How far the automation goes
 
-There is no schedule. A schedule plus an automatic re-dispatch would run until the pool was exhausted, including on a noisy tie. The 5% margin is there so threaded CPU noise does not churn the roster. Read `decision.json` before you trust a swap.
+Actions → **gguf-search**. Leave `challenger` empty. The default suite is Rust, `chain` is on, and `budget` is 3. That run grades the next pool id, publishes the decision, and dispatches the next id with the budget decremented. It stops when the budget hits 0, the pool has no untried id, or the suite hash no longer matches the board. The cap is 8 even if you type a larger budget.
+
+One click does not try every subset of eight, and it does not start a second suite. Arena, bench, and search pushes share a lock so two commits cannot race on `main`. A failed download or an empty grade is a rejection, not a crash of the chain, so one bad file does not freeze the rest of the pool.
+
+There is no clock. A schedule plus a chain would keep spending runners after you stopped looking. The budget is the brake.
+
+If the dispatch call is rejected, the decision is already committed. Run the workflow again. The next untried id is still the next one.
+
+## Not yet: a model that does not fit in one runner
+
+The current tasks do not justify it. On Rust, `qwen35-9b` already passes every test, so a larger model cannot raise the rank. It can only be slower. Do this after a suite exists where the single-runner eight are short of a sweep.
+
+The shape, when that suite exists:
+
+- One GGUF, split with llama.cpp RPC across two `ubuntu-latest` jobs, not eight copies of one model.
+- Same suite hash, temperature 0, seed 1, so the row is comparable to the single-runner board.
+- First files to try are the ones kept out of `pool.json` on purpose: `Qwen2.5-Coder-14B` Q4_K_M is 8.4 GiB, and `Qwen3-Coder-30B-A3B` Q4_K_M is 17 GiB. The single-runner cap refuses a file over 8 GiB.
 
 ## Moving off this account
 

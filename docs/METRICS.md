@@ -37,7 +37,7 @@ Run `46747707885` was already executing the old parser. Its raw `time.txt` files
 
 `machine.json` on each model records `nproc`, `mem_kib` and the CPU name. `protocol.json` records context 2048, 512 predict tokens, temperature 0, seed 1, threads, and `cold_start_per_task: true`.
 
-Do not invent token counts from a tokens-per-second footer. Those counts stay null until `--perf` is on. Arena runs after this change are protocol `arena-v2`.
+Do not invent token counts from a tokens-per-second footer. Those counts stay null until the perf block is actually in the log. `--perf` turns the block on, but llama.cpp b12904 prints it at info level and the default log threshold is error, so run `46754489835` still has null token counts. Arena runs after the threshold change pass `-lv 3` and `--log-file`, and those lines are what fill `prompt_tokens` and `eval_tokens`. The protocol name stays `arena-v2`.
 
 ## Two different clocks
 

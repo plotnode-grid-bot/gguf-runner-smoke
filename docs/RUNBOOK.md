@@ -44,7 +44,9 @@ Actions → **gguf-bench**. This is llama-bench at pp512 and tg128, three reps, 
 
 ## Search
 
-Add a candidate to `pool.json`, then Actions → **gguf-search**. The policy is in [LOOP.md](LOOP.md). A swap edits `models.json` only when the challenger strictly beats the incumbent. It does not by itself refresh `results/latest`. Dispatch arena `all` after a swap if you want a new full board.
+`pool.json` is the allow-list. The workflow will not download a GGUF that is not listed there or on the roster. Actions → **gguf-search** with the challenger left empty walks that list one model at a time. The policy and the budget cap are in [LOOP.md](LOOP.md). A win replaces the weakest row and splices that one model into the suite board. It does not re-run the other seven.
+
+A model that needs more than one 16 GB runner is not in the pool. That experiment waits on a harder suite. See LOOP.md.
 
 ## Add a task
 
@@ -57,6 +59,7 @@ Add a candidate to `pool.json`, then Actions → **gguf-search**. The policy is 
 ```bash
 python3 scripts/test_metrics.py
 python3 scripts/test_roster.py
+python3 scripts/test_campaign.py
 python3 scripts/test_rust_refs.py
 ```
 
@@ -64,7 +67,7 @@ New tasks change what "best" means. The leaderboard records a hash of the suite 
 
 ## Add a model
 
-Add one object to `models.json` to put it in the roster, or to `pool.json` to try it without disturbing the eight:
+Add one object to `models.json` to put it on the roster, or to `pool.json` to put it on the allow-list. Pool order is the order search tries them. A file over 8 GiB is refused on a single runner.
 
 ```json
 {

@@ -220,7 +220,7 @@ def copy_completions(collected: Path, dest: Path):
         model_dir = dest / grade["id"]
         model_dir.mkdir(parents=True, exist_ok=True)
         (model_dir / f"{grade['task']}.grade.json").write_text(json.dumps(grade, indent=2) + "\n")
-        for name in ("completion.txt", "solution.py", "solution.rs", "time.txt", "stderr.txt", "test-out.txt"):
+        for name in ("completion.txt", "solution.py", "solution.rs", "time.txt", "stderr.txt", "test-out.txt", "llama.log"):
             file = src / name
             if file.exists():
                 (model_dir / f"{grade['task']}.{name}").write_text(file.read_text(errors="replace"))

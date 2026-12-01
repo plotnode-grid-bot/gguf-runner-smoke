@@ -116,6 +116,16 @@ def parse_llama(text):
     return out
 
 
+def companion_text(directory):
+    """stderr plus the llama log. Either file may be missing."""
+    parts = []
+    for name in ("stderr.txt", "llama.log"):
+        path = directory / name
+        if path.is_file():
+            parts.append(path.read_text(errors="replace"))
+    return "\n".join(parts)
+
+
 def measure(time_text, completion, stderr=""):
     host = parse_gnu_time(time_text or "")
     host.update(parse_llama((completion or "") + "\n" + (stderr or "")))

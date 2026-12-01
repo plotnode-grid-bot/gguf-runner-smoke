@@ -9,7 +9,7 @@ The repository is **public on purpose**. On 2026-12-01 a public `ubuntu-latest` 
 | [gguf-smoke](.github/workflows/gguf-smoke.yml) | Does this GGUF load and answer one short prompt? | After changing the llama.cpp pin, a filename, or the runner image. |
 | [gguf-arena](.github/workflows/gguf-arena.yml) | Which model is best on the checked-in tasks? | When you want a ranking. Python writes `results/latest`. Rust writes `results/rust/latest`. |
 | [gguf-bench](.github/workflows/gguf-bench.yml) | How fast is prefill and decode, with no task? | When you want pp512 / tg128 numbers. |
-| [gguf-search](.github/workflows/gguf-search.yml) | Does one pool model beat one roster model? | After a baseline board exists. See [docs/LOOP.md](docs/LOOP.md). |
+| [gguf-search](.github/workflows/gguf-search.yml) | Does the next allow-listed model beat the weakest roster slot? | After a baseline board exists. See [docs/LOOP.md](docs/LOOP.md). |
 
 ## Which model is best
 
@@ -40,7 +40,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the files and [docs/RUNBOO
 
 ## Models
 
-`models.json` is the roster. `pool.json` is empty until you add a challenger. `wave` is `light` or `rest`. Arena, smoke, bench and search all resolve a model id from the roster or the pool. The fit smoke already showed every current file loads on the 16 GB runner at context 2048.
+`models.json` is the eight on the board. `pool.json` is the allow-list search is allowed to download, in try order. A file over 8 GiB is refused. That is the later two-runner split, not this pool. `wave` is `light` or `rest`. Arena, smoke, bench and search resolve a model id from the roster or the pool. The fit smoke already showed every current roster file loads on the 16 GB runner at context 2048.
 
 ## What is deliberately not here
 

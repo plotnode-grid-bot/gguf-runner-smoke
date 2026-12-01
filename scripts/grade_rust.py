@@ -68,7 +68,8 @@ def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: 
         "error": None,
         "protocol": "arena-v2",
     }
-    grade.update(measure(timed, completion, stderr))
+    log = (out / "llama.log").read_text(errors="replace") if (out / "llama.log").is_file() else ""
+    grade.update(measure(timed, completion, (stderr or "") + "\n" + log))
     if not code.strip():
         grade["error"] = "no-code"
         return grade

@@ -8,11 +8,15 @@ cd "$ROOT"
 python3 - "$MODEL_ID" << 'PY'
 import json, os, sys
 mid = sys.argv[1]
-models = json.load(open("models.json"))
-pool = json.load(open("pool.json")) if os.path.exists("pool.json") else []
-found = [x for x in list(models) + list(pool) if x["id"] == mid]
+found = []
+for name in ("models.json", "pool.json", "candidates.json"):
+    if not os.path.exists(name):
+        continue
+    for item in json.load(open(name)):
+        if item["id"] == mid:
+            found.append(item)
 if len(found) != 1:
-    raise SystemExit(f"model {mid} not in models.json or pool.json")
+    raise SystemExit(f"model {mid} matched {len(found)} rows in models.json, pool.json, candidates.json")
 m = found[0]
 open("/tmp/model.env", "w").write(
     "REPO={repo}\nFILE={file}\n".format(repo=m["repo"], file=m["file"])
@@ -51,8 +55,15 @@ chmod +x llama-bin/llama-cli llama-bin/llama-bench
 mkdir -p models
 if [[ ! -s "models/${FILE}" ]]; then
   echo "downloading ${REPO}/${FILE}"
+  url="https://huggingface.co/${REPO}/resolve/main/${FILE}?download=true"
+  bytes="$(curl -fsIL "$url" | awk 'tolower($1)=="content-length:" {n=$2} END {gsub("\r","",n); print n}')"
+  # 8 GiB. Larger than that is a later two-runner split, not this pool.
+  if [[ -n "${bytes}" && "${bytes}" != "0" && "${bytes}" -gt 8589934592 ]]; then
+    echo "refusing ${FILE}: ${bytes} bytes is over the 8 GiB single-runner cap" >&2
+    exit 1
+  fi
   curl -fL --retry 5 --retry-delay 5 \
     -o "models/${FILE}" \
-    "https://huggingface.co/${REPO}/resolve/main/${FILE}?download=true"
+    "$url"
 fi
 ls -lh "models/${FILE}"

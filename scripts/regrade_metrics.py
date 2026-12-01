@@ -9,7 +9,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from metrics import measure  # noqa: E402
+from metrics import companion_text, measure  # noqa: E402
 
 
 def enrich(task_dir: Path, protocol: str):
@@ -19,7 +19,7 @@ def enrich(task_dir: Path, protocol: str):
     grade = json.loads(path.read_text())
     timed = (task_dir / "time.txt").read_text(errors="replace") if (task_dir / "time.txt").is_file() else ""
     completion = (task_dir / "completion.txt").read_text(errors="replace") if (task_dir / "completion.txt").is_file() else ""
-    stderr = (task_dir / "stderr.txt").read_text(errors="replace") if (task_dir / "stderr.txt").is_file() else ""
+    stderr = companion_text(task_dir)
     grade.update(measure(timed, completion, stderr))
     grade["protocol"] = grade.get("protocol") or protocol
     path.write_text(json.dumps(grade, indent=2) + "\n")

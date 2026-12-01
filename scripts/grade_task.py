@@ -52,7 +52,8 @@ def main():
         "error": None,
         "protocol": "arena-v2",
     }
-    grade.update(measure(timed, completion, stderr))
+    log = (out / "llama.log").read_text(errors="replace") if (out / "llama.log").exists() else ""
+    grade.update(measure(timed, completion, stderr + "\n" + log))
     if not code.strip():
         grade["error"] = "no-code"
     else:
