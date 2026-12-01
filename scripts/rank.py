@@ -7,6 +7,8 @@ import os
 import sys
 from pathlib import Path
 
+from ladder import annotate, level_order
+
 
 def find_grades(collected: Path):
     return list(collected.rglob("grade.json"))
@@ -200,6 +202,30 @@ def markdown(rows, meta):
             else:
                 cells.append(f"{g['tests_passed']}/{g['tests_run']}")
         lines.append("| " + row["id"] + " | " + " | ".join(cells) + " |")
+    if any(row.get("campaign") for row in rows):
+        lines += [
+            "",
+            "## Campaign",
+            "",
+            "Depth is the streak from level 1. Peak is the hardest level cleared, even with a hole below it. Every level still runs. Depth does not change the rank.",
+            "",
+            "| model | depth | peak | first break |",
+            "| --- | ---: | ---: | --- |",
+        ]
+        for row in rows:
+            campaign = row["campaign"]
+            broken = campaign["first_break"]
+            if broken is None:
+                where = "cleared"
+            else:
+                where = (
+                    f"L{broken['level']} {broken['task']} {broken['status']} "
+                    f"{broken['tests_passed']}/{broken['tests_run']}"
+                )
+            lines.append(
+                f"| {row['id']} | {campaign['depth']}/{campaign['levels_total']} | "
+                f"{campaign['peak']} | {where} |"
+            )
     lines.append("")
     return "\n".join(lines)
 
@@ -265,6 +291,7 @@ def main():
     clear_dest(dest)
     dest.mkdir(parents=True, exist_ok=True)
     rows = load_rows(collected)
+    annotate(rows, level_order(root, args.suite))
     meta = {
         "run_id": os.environ.get("GITHUB_RUN_ID", ""),
         "sha": os.environ.get("GITHUB_SHA", ""),

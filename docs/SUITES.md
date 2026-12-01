@@ -41,6 +41,21 @@ A probe run is wave `probe`: `qwen35-9b` (current best), `ornith-1-5-9b` (one mi
 - The best model drops a task: stay here and run all eight before climbing.
 - All three fail every task: this rung is past the cap, or past the 512-token answer budget. Step back one.
 
+## Campaign score
+
+A video-game unlock is the wrong way to run the models and a useful way to read them.
+
+What breaks if a miss skips the rest: the run saves minutes and loses the only comparison that matters. A model that dies on a format error at level 1 never shows whether it could do level 6. A model that fails fast also looks "quicker" if the clock stops there. Speed would then crown the small model that gives up.
+
+What we keep: levels are a frozen, ordered catalog. `level` is an integer on each task. The whole list is hashed with the suite. One model, one job, every level, same as the other suites. The report adds two numbers:
+
+- **Depth.** How far it got from level 1 without a miss.
+- **Peak.** The hardest level it cleared, holes allowed.
+
+The first break records the error class already in the grade: `no-code`, `compile`, `timeout`, or a partial test count. There is no second turn and no repair loop in this score. A repair loop is a different protocol and would need its own suite hash.
+
+Depth does not change the winner. The rank stays tasks passed, then tests passed. A campaign section is omitted unless every task in the catalog has a `level`. Python, Rust, and rung2 do not, so their boards stay as they are.
+
 ## What not to add yet
 
 SWE-bench does not fit a 2048 context and a 512-token answer on CPU. HumanEval's 164 public problems are a different experiment (memorization, a day of runners) and are not required to rank these eight. A vote is still optional and still does not pick the winner. On the Rust suite the vote input is ignored, because the ballots are built from the Python catalog.
