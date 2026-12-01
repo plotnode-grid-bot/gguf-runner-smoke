@@ -16,32 +16,39 @@ permissions:
   contents: read
 
 jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      models: ${{ steps.set.outputs.models }}
+    steps:
+      - id: set
+        env:
+          WAVE: ${{ github.event.inputs.wave }}
+        run: |
+          case "$WAVE" in
+            rest)
+              MODELS='["qwen25-coder-7b","gemma4-e4b","granite-4-2-8b","ornith-1-5-9b","qwen35-9b"]'
+              ;;
+            all)
+              MODELS='["phi4-mini","qwen35-4b","gemma4-e2b","qwen25-coder-7b","gemma4-e4b","granite-4-2-8b","ornith-1-5-9b","qwen35-9b"]'
+              ;;
+            *)
+              MODELS='["phi4-mini","qwen35-4b","gemma4-e2b"]'
+              ;;
+          esac
+          echo "models=${MODELS}" >> "$GITHUB_OUTPUT"
+          echo "wave=${WAVE} models=${MODELS}"
+
   smoke:
     name: ${{ matrix.id }}
+    needs: plan
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    if: github.event.inputs.wave == 'all' || github.event.inputs.wave == matrix.wave
     strategy:
       fail-fast: false
       max-parallel: 3
       matrix:
-        include:
-          - id: phi4-mini
-            wave: light
-          - id: qwen35-4b
-            wave: light
-          - id: gemma4-e2b
-            wave: light
-          - id: qwen25-coder-7b
-            wave: rest
-          - id: gemma4-e4b
-            wave: rest
-          - id: granite-4-2-8b
-            wave: rest
-          - id: ornith-1-5-9b
-            wave: rest
-          - id: qwen35-9b
-            wave: rest
+        id: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
       - uses: actions/checkout@v4
       - name: Run smoke
