@@ -21,23 +21,26 @@ jobs:
     outputs:
       models: ${{ steps.set.outputs.models }}
     steps:
+      - uses: actions/checkout@v4
       - id: set
         env:
-          WAVE: ${{ github.event.inputs.wave }}
+          WAVE: ${{ inputs.wave }}
         run: |
-          case "$WAVE" in
-            rest)
-              MODELS='["qwen25-coder-7b","gemma4-e4b","granite-4-2-8b","ornith-1-5-9b","qwen35-9b"]'
-              ;;
-            all)
-              MODELS='["phi4-mini","qwen35-4b","gemma4-e2b","qwen25-coder-7b","gemma4-e4b","granite-4-2-8b","ornith-1-5-9b","qwen35-9b"]'
-              ;;
-            *)
-              MODELS='["phi4-mini","qwen35-4b","gemma4-e2b"]'
-              ;;
-          esac
-          echo "models=${MODELS}" >> "$GITHUB_OUTPUT"
-          echo "wave=${WAVE} models=${MODELS}"
+          python3 - << 'PY'
+          import json, os
+          wave = os.environ["WAVE"]
+          models = json.load(open("models.json"))
+          if wave == "all":
+              ids = [m["id"] for m in models]
+          else:
+              ids = [m["id"] for m in models if m["wave"] == wave]
+          if not ids:
+              raise SystemExit(f"no models for wave {wave}")
+          line = "models=" + json.dumps(ids)
+          print(line)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(line + "\n")
+          PY
 
   smoke:
     name: ${{ matrix.id }}
