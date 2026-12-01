@@ -1,0 +1,27 @@
+#!/usr/bin/env python3
+"""Append one model's task results to the Actions step summary."""
+import json
+import os
+import sys
+from pathlib import Path
+
+mid = sys.argv[1]
+root = Path("results") / mid
+rows = []
+for grade in sorted(root.glob("*/grade.json")):
+    rows.append(json.loads(grade.read_text()))
+passed = sum(1 for row in rows if row.get("passed"))
+lines = [f"### {mid}", "", f"- tasks passed: **{passed}/{len(rows)}**"]
+for row in rows:
+    if row.get("passed"):
+        mark = "pass"
+    else:
+        mark = row.get("error") or f"{row.get('tests_passed')}/{row.get('tests_run')}"
+    lines.append(f"- `{row['task']}`: {mark}")
+lines.append("")
+text = "\n".join(lines)
+print(text)
+summary = os.environ.get("GITHUB_STEP_SUMMARY")
+if summary:
+    with open(summary, "a", encoding="utf-8") as fh:
+        fh.write(text)
