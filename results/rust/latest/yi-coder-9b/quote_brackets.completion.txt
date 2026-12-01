@@ -11,7 +11,7 @@ Loading model...
                                     ▀▀    ▀▀
 
 build      : b12904-b7a59f3f5
-model      : models/qwen2.5-coder-7b-instruct-q4_k_m.gguf
+model      : models/Yi-Coder-9B-Chat-Q4_K_M.gguf
 ftype      : Q4_K - Medium
 modalities : text
 using custom system prompt
@@ -31,8 +31,8 @@ It takes a string and returns bool. The brackets (), [] and {} must be balanced 
 
 A double quote starts a quoted span, and the next unescaped double quote ends it. Inside a quote, brackets are ignored. A backslash escapes the next character, both inside and outside quotes, so that character is ignored. If the string ends inside a quote, return false. A closer with no matching opener ... (truncated)
 ```rust
-fn quote_brackets(s: &str) -> bool {
-    let mut stack = Vec::new();
+pub fn quote_brackets(s: &str) -> bool {
+    let mut stack = vec![];
     let mut in_quote = false;
     let mut escape = false;
 
@@ -42,34 +42,34 @@ fn quote_brackets(s: &str) -> bool {
             continue;
         }
 
-        if c == '\\' {
-            escape = true;
-            continue;
-        }
-
-        if c == '"' {
-            in_quote = !in_quote;
-            continue;
-        }
-
-        if in_quote {
-            continue;
-        }
-
         match c {
-            '(' | '[' | '{' => stack.push(c),
-            ')' => if stack.pop() != Some('(') { return false; },
-            ']' => if stack.pop() != Some('[') { return false; },
-            '}' => if stack.pop() != Some('{') { return false; },
-            _ => {}
+            '\\' => escape = true,
+            '"' => in_quote = !in_quote,
+            '(' | '[' | '{' => {
+                if !in_quote {
+                    stack.push(c);
+                }
+            }
+            ')' | ']' | '}' => {
+                if !in_quote {
+                    if stack.is_empty() || 
+                       ((c == ')' && stack.last().unwrap() != '(') ||
+                        (c == ']' && stack.last().unwrap() != '[') ||
+                        (c == '}' && stack.last().unwrap() != '{')) {
+                        return false;
+                    }
+                    stack.pop();
+                }
+            }
+            _ => (),
         }
     }
 
-    stack.is_empty()
+    in_quote || !stack.is_empty()
 }
 ```
 
-[ Prompt: 21.2 t/s | Generation: 4.9 t/s ]
+[ Prompt: 39.3 t/s | Generation: 4.0 t/s ]
 
 
 Exiting...
