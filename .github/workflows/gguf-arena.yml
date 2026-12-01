@@ -4,21 +4,23 @@ on:
   workflow_dispatch:
     inputs:
       wave:
-        description: Which models to rank
+        description: Which models to rank. probe is the three-model rung check.
         required: true
         type: choice
         options:
           - light
           - rest
           - all
+          - probe
         default: all
       suite:
-        description: python keeps the current board. rust is the harder GRID-shaped suite and publishes to results/rust/latest.
+        description: python and rust keep their boards. rung2 is the next harder set and publishes to results/rung2/latest.
         required: true
         type: choice
         options:
           - python
           - rust
+          - rung2
         default: python
       vote:
         description: Also ask every model to vote on the blinded answers
@@ -47,15 +49,23 @@ jobs:
           WAVE: ${{ inputs.wave }}
         run: |
           python3 - << 'PY'
-          import json, os
+          import json, os, re
           wave = os.environ["WAVE"]
-          models = json.load(open("models.json"))
-          picked = [m for m in models if not m.get("pool")]
-          if wave != "all":
-              picked = [m for m in picked if m["wave"] == wave]
-          ids = [m["id"] for m in picked]
+          roster = json.load(open("models.json"))
+          pool = json.load(open("pool.json"))
+          known = {m["id"] for m in roster + pool}
+          if wave == "probe":
+              ids = ["qwen35-9b", "ornith-1-5-9b", "yi-coder-9b"]
+          else:
+              picked = [m for m in roster if not m.get("pool")]
+              if wave != "all":
+                  picked = [m for m in picked if m["wave"] == wave]
+              ids = [m["id"] for m in picked]
           if not ids:
               raise SystemExit(f"no models for wave {wave}")
+          bad = [mid for mid in ids if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,63}", mid) or mid not in known]
+          if bad:
+              raise SystemExit(f"unknown model ids: {bad}")
           line = "models=" + json.dumps(ids)
           print(line)
           with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
@@ -227,6 +237,8 @@ jobs:
           set -euo pipefail
           if [[ "$SUITE" == "rust" ]]; then
             DEST=results/rust/latest
+          elif [[ "$SUITE" == "rung2" ]]; then
+            DEST=results/rung2/latest
           else
             DEST=results/latest
           fi

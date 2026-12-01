@@ -14,14 +14,16 @@ def find_grades(collected: Path):
 
 def suite_sha(root: Path, suite: str) -> str:
     h = hashlib.sha256()
-    if suite == "rust":
-        base = root / "tasks" / "rust"
+    if suite == "python":
+        paths = [root / "tasks" / "catalog.json"]
+        paths += sorted((root / "tasks" / "tests").glob("*.py"))
+    elif suite in {"rust", "rung2"}:
+        base = root / "tasks" / suite
         paths = [base / "catalog.json"]
         paths += sorted((base / "tests").glob("*.rs"))
         paths += sorted((base / "prompts").glob("*.txt"))
     else:
-        paths = [root / "tasks" / "catalog.json"]
-        paths += sorted((root / "tasks" / "tests").glob("*.py"))
+        raise ValueError(f"unknown suite {suite}")
     for path in paths:
         h.update(path.name.encode())
         h.update(b"\0")

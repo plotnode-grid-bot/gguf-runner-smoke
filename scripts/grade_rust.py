@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Grade one Rust completion with cargo test. Compile failures are data."""
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -46,8 +47,16 @@ def count_cargo(blob: str, rc: int):
     return passed + failed, passed, failed
 
 
+def task_root(root: Path) -> Path:
+    suite = os.environ.get("ARENA_SUITE", "rust")
+    if suite == "python":
+        suite = "rust"
+    return root / "tasks" / suite
+
+
 def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: str, stderr: str, out: Path):
-    catalog = json.loads((root / "tasks" / "rust" / "catalog.json").read_text())
+    base = task_root(root)
+    catalog = json.loads((base / "catalog.json").read_text())
     task = next(t for t in catalog if t["id"] == task_id)
     code = extract_rust(completion, task["entry"])
     out.mkdir(parents=True, exist_ok=True)
@@ -81,7 +90,7 @@ def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: 
             "[package]\nname = \"sol\"\nversion = \"0.1.0\"\nedition = \"2021\"\n"
         )
         (crate / "src" / "lib.rs").write_text(code)
-        test_src = (root / "tasks" / "rust" / "tests" / f"{task_id}.rs").read_text()
+        test_src = (base / "tests" / f"{task_id}.rs").read_text()
         (crate / "tests" / "check.rs").write_text(test_src)
         try:
             proc = subprocess.run(

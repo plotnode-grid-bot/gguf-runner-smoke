@@ -40,7 +40,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the files and [docs/RUNBOO
 
 ## Models
 
-`models.json` is the eight on the board. `pool.json` is the menu of single-runner GGUFs search is allowed to try, about 40 of them, in try order. A file over 8 GiB is refused. Models that need several runners wait until this menu has been proved on a harder suite. `wave` is `light` or `rest`. Arena, smoke, bench and search resolve a model id from the roster or the pool. The fit smoke already showed every current roster file loads on the 16 GB runner at context 2048.
+`models.json` is the eight on the board. `pool.json` is the menu of single-runner GGUFs search is allowed to try, about 40 of them, in try order. A file over 8 GiB is refused. Models that need several runners wait until a suite exists where the single-runner models are short of a sweep. `wave` is `light`, `rest`, or `probe` (the three-model rung check). Arena, smoke, bench and search resolve a model id from the roster or the pool. The fit smoke already showed every current roster file loads on the 16 GB runner at context 2048.
 
 ## What is deliberately not here
 

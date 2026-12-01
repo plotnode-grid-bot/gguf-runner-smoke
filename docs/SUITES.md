@@ -23,6 +23,24 @@ Dispatch **gguf-arena** with suite `rust` after the Python eight-model board is 
 
 These tasks are not the kernel and they are not a proof. They are a filter for "can this GGUF write a small pure function we would actually want in a Rust core." A model that passes Python and fails Rust is a different result from one that fails both, and the paper should show that split.
 
+## rung2 (separate hash, `results/rung2/latest`)
+
+The next step up. The Rust suite stays as it is. `qwen35-9b` already passes every Rust test, so that board cannot show a higher cap.
+
+Three functions, still one public function each, still inside the 512-token answer budget:
+
+| Task | What is harder than the Rust suite |
+| --- | --- |
+| `grid_walk` | A bounded walk. One bad step, one blocked cell, or one illegal character fails the whole walk. |
+| `apply_ledger` | The version check from `accept_if_current`, plus a strict parser, applied to a sequence. One bad line fails the ledger. |
+| `clip_spans` | Inclusive ranges with three rules that are easy to mix up: drop inverted ends, clip to a limit, and merge overlaps but not ranges that merely touch. |
+
+A probe run is wave `probe`: `qwen35-9b` (current best), `ornith-1-5-9b` (one miss on Rust), and `yi-coder-9b` (weakest seat on Rust). Three is enough to decide whether this rung is too low. It is not enough to report a failure percentage. That takes the full eight.
+
+- All three pass every task: this rung is below the cap. Add a harder suite. Do not replace this one.
+- The best model drops a task: stay here and run all eight before climbing.
+- All three fail every task: this rung is past the cap, or past the 512-token answer budget. Step back one.
+
 ## What not to add yet
 
 SWE-bench does not fit a 2048 context and a 512-token answer on CPU. HumanEval's 164 public problems are a different experiment (memorization, a day of runners) and are not required to rank these eight. A vote is still optional and still does not pick the winner. On the Rust suite the vote input is ignored, because the ballots are built from the Python catalog.

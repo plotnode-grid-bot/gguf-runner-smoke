@@ -50,7 +50,7 @@ A model that needs more than one 16 GB runner is not in the pool. That experimen
 
 ## Add a task
 
-1. Add `tasks/prompts/<id>.txt` (or `tasks/rust/prompts/<id>.txt`). Describe the function. Do not include the tests, and do not include a `def` or `fn` line or the echoed prompt can be mistaken for the answer.
+1. Add `tasks/prompts/<id>.txt` (or `tasks/rust/prompts/<id>.txt`, or `tasks/rung2/prompts/<id>.txt`). Describe the function. Do not include the tests, and do not include a `def` or `fn` line or the echoed prompt can be mistaken for the answer.
 2. Add the hidden test. Python tests read `SOLUTION_PATH`. Rust tests are `cargo` tests against crate `sol`.
 3. Add a reference solution that passes.
 4. Add an object to the catalog with `id`, `entry`, and a one-line `blurb`.

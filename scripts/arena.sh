@@ -13,9 +13,10 @@ set +a
 export LD_LIBRARY_PATH="${PWD}/llama-bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 
 SUITE="${ARENA_SUITE:-python}"
-if [[ "$SUITE" == "rust" ]]; then
-  CATALOG="tasks/rust/catalog.json"
-  PROMPT_DIR="tasks/rust/prompts"
+export ARENA_SUITE="$SUITE"
+if [[ "$SUITE" == "rust" || "$SUITE" == "rung2" ]]; then
+  CATALOG="tasks/${SUITE}/catalog.json"
+  PROMPT_DIR="tasks/${SUITE}/prompts"
   SYS="prompts/system-rust.txt"
   GRADE=(python3 scripts/grade_rust.py)
 elif [[ "$SUITE" == "python" ]]; then
