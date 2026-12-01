@@ -1,19 +1,45 @@
-# GGUF runner smoke
+# GGUF runner smoke and arena
 
-One model per GitHub-hosted job. Each job downloads a prebuilt llama.cpp CPU binary (b12904), one Q4_K_M GGUF, and asks the model to fix a one-line Rust off-by-one.
+Eight small Q4_K_M coding models, one per GitHub-hosted runner, scored on a public repo so the machine is the 16 GB one.
 
-The repository is **public on purpose**. Standard `ubuntu-latest` is 4 vCPU / 16 GB on a public repo and only 2 vCPU / 8 GB on a private one. Disk is 14 GB either way, so models are never loaded together.
+The repository is **public on purpose**. On 2026-12-01 a public `ubuntu-latest` runner measured 4 vCPU, 16 GB RAM, and about 145 GB of disk. A private repo's standard runner is 8 GB. Two of the larger models do not fit in memory together, so every job loads one model.
 
-This is a fit-and-smoke test, not a benchmark. A job passes when the model loads and writes a completion. `fixed: true` means the completion contains `1..=n` (or `1..n + 1`).
-
-## Waves
-
-| Wave | Models | Why |
+| Workflow | Question it answers | When to run it |
 | --- | --- | --- |
-| light | Phi-4-mini, Qwen3.5-4B, Gemma 4 E2B | ~2.5–3.1 GB files. First proof the runner, binary, and download path work. |
-| rest | Qwen2.5-Coder-7B, Gemma 4 E4B, Granite 4.2 8B, Ornith-1.5-9B, Qwen3.5-9B | ~4.7–6.2 GB. Same check, tighter disk. |
-| all | both | Eight separate runners. |
+| [gguf-smoke](.github/workflows/gguf-smoke.yml) | Does this GGUF load and answer one short prompt? | After changing the llama.cpp pin, a filename, or the runner image. |
+| [gguf-arena](.github/workflows/gguf-arena.yml) | Which model is best on the checked-in tasks? | When you want a ranking. This is the one that writes `results/latest`. |
 
-Actions → GGUF smoke → Run workflow.
+## Which model is best
 
-Each job writes `results/<id>/summary.json` with peak RSS, wall time, and whether the fix showed up. Artifacts are uploaded even when the job fails.
+Hidden unit tests decide. Each model is given the same five Python tasks and never sees the tests. A task counts only if every test for it passes. If two models pass the same tasks and the same number of tests, they **tie**. Generation speed and memory are printed and do not break that tie.
+
+A model vote is optional and is not the score. See [docs/SCORING.md](docs/SCORING.md) for why, and for what HumanEval, SWE-bench, and an ensemble voter actually are.
+
+Actions → GGUF arena → Run workflow. Leave **vote** off unless you want the extra pass. **publish** commits the board to [`results/latest`](results/latest) on `main`.
+
+## How the pieces connect
+
+```mermaid
+flowchart LR
+  plan[plan reads models.json]
+  gen[one job per model]
+  rank[rank by hidden tests]
+  pub[commit results/latest]
+  ballots[blind the answers]
+  vote[one vote job per model]
+  tally[majority per task]
+  plan --> gen --> rank --> pub
+  gen --> ballots --> vote --> tally --> pub
+```
+
+The vote path runs only when the vote input is on. The key that maps letters back to model names is not given to the voters.
+
+Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the files and [docs/RUNBOOK.md](docs/RUNBOOK.md) for how to run, add a task, and add a model.
+
+## Models
+
+`models.json` is the list. `wave` is `light` (about 2.4–2.9 GB) or `rest` (about 4.4–5.7 GB). Arena and smoke both read that file. The fit smoke already showed every file loads on the 16 GB runner at context 2048, with peak RSS from about 3.9 GiB to 8.9 GiB.
+
+## What is deliberately not here
+
+This is not HumanEval and not SWE-bench. Five original tasks are enough to rank these eight models without spending a day of runner time, and they are not a famous benchmark the models may have memorized. Add tasks when you want a stronger claim. The claim a leaderboard makes is only as wide as the tasks in `tasks/catalog.json`.
