@@ -1,0 +1,151 @@
+name: gguf-split
+
+on:
+  workflow_dispatch:
+    inputs:
+      model:
+        description: Id from split.json. This is the only place a file over 8 GiB may be downloaded.
+        required: true
+        type: string
+        default: qwen25-coder-14b
+      shards:
+        description: How many runners hold the weights. 2, 3, or 4.
+        required: true
+        type: choice
+        options:
+          - "2"
+          - "3"
+          - "4"
+        default: "2"
+      suite:
+        description: Same tasks as a single-runner board. rung2 is the one the small models missed.
+        required: true
+        type: choice
+        options:
+          - rung2
+          - rust
+          - python
+        default: rung2
+      publish:
+        description: Commit the split board to results/split/latest. Does not replace rung2.
+        required: true
+        type: boolean
+        default: true
+
+# Workers and the primary start together. Endpoints travel on branch split-live, not on main.
+concurrency:
+  group: gguf-split
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    outputs:
+      token: ${{ steps.token.outputs.token }}
+      slots: ${{ steps.slots.outputs.slots }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: token
+        run: |
+          token="$(openssl rand -hex 24)"
+          echo "::add-mask::$token"
+          echo "token=$token" >> "$GITHUB_OUTPUT"
+      - id: slots
+        env:
+          SHARDS: ${{ inputs.shards }}
+          MODEL: ${{ inputs.model }}
+        run: |
+          python3 - << 'PY'
+          import json, os
+          shards = int(os.environ["SHARDS"])
+          if shards not in (2, 3, 4):
+              raise SystemExit("shards must be 2, 3, or 4")
+          rows = json.load(open("split.json"))
+          ids = [row["id"] for row in rows if row.get("split")]
+          if os.environ["MODEL"] not in ids:
+              raise SystemExit(f"model must be in split.json, not the single-runner pool: {ids}")
+          slots = list(range(shards))
+          line = "slots=" + json.dumps(slots)
+          print(line)
+          open(os.environ["GITHUB_OUTPUT"], "a").write(line + "\n")
+          PY
+      - name: Open the rendezvous branch
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -B split-live
+          mkdir -p .split
+          rm -f .split/slot-*.json .split/done
+          printf '{"shards":%s,"model":"%s","suite":"%s"}\n' "$SHARDS" "$MODEL" "$SUITE" > .split/meta.json
+          git add .split
+          git commit -m "split rendezvous ${GITHUB_RUN_ID}"
+          git push --force origin HEAD:split-live
+        env:
+          SHARDS: ${{ inputs.shards }}
+          MODEL: ${{ inputs.model }}
+          SUITE: ${{ inputs.suite }}
+
+  worker:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 110
+    strategy:
+      fail-fast: false
+      matrix:
+        slot: ${{ fromJSON(needs.prep.outputs.slots) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Serve one slice
+        env:
+          SPLIT_TOKEN: ${{ needs.prep.outputs.token }}
+        run: bash scripts/split_worker.sh ${{ matrix.slot }}
+
+  primary:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - name: Grade through the workers
+        env:
+          SPLIT_TOKEN: ${{ needs.prep.outputs.token }}
+          ARENA_SUITE: ${{ inputs.suite }}
+          TASK_TIMEOUT: 20m
+        run: bash scripts/split_primary.sh ${{ inputs.model }} ${{ inputs.shards }}
+      - name: Rank
+        if: success()
+        env:
+          ARENA_SUITE: ${{ inputs.suite }}
+        run: python3 scripts/rank.py results /tmp/board --suite "$ARENA_SUITE" --wave split
+      - name: Publish
+        if: ${{ success() && inputs.publish }}
+        env:
+          SUITE: ${{ inputs.suite }}
+        run: |
+          set -euo pipefail
+          git checkout main
+          git pull --ff-only origin main
+          mkdir -p results/split/latest "results/runs/${GITHUB_RUN_ID}"
+          rm -rf results/split/latest
+          mkdir -p results/split/latest
+          cp -a /tmp/board/. results/split/latest/
+          cp -a /tmp/board/. "results/runs/${GITHUB_RUN_ID}/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A results/split "results/runs/${GITHUB_RUN_ID}"
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "Split leaderboard for run ${GITHUB_RUN_ID}"
+          git push origin HEAD:main
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: split-board
+          path: /tmp/board
+          if-no-files-found: warn
+          retention-days: 14

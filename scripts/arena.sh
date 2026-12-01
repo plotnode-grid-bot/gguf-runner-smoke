@@ -64,13 +64,21 @@ root.mkdir(parents=True, exist_ok=True)
     "temp": 0,
     "seed": 1,
     "threads": os.cpu_count(),
-    "ngl": 0,
+    "ngl": 99 if os.environ.get("LLAMA_RPC") else 0,
     "perf": True,
     "log_verbosity": 3,
     "cold_start_per_task": True,
     "llama_release": "b12904",
 }, indent=2) + "\n")
 PY
+
+NGL=0
+RPC_ARGS=()
+if [[ -n "${LLAMA_RPC:-}" ]]; then
+  NGL=99
+  RPC_ARGS=(--rpc "$LLAMA_RPC")
+fi
+TASK_TIMEOUT="${TASK_TIMEOUT:-8m}"
 
 mapfile -t TASKS < <(python3 -c 'import json,sys; print("\n".join(t["id"] for t in json.load(open(sys.argv[1]))))' "$CATALOG")
 
@@ -79,10 +87,11 @@ for task in "${TASKS[@]}"; do
   mkdir -p "$td"
   echo "=== ${MODEL_ID} ${task} ==="
   set +e
-  timeout 8m /usr/bin/time -v -o "${td}/time.txt" \
+  timeout "$TASK_TIMEOUT" /usr/bin/time -v -o "${td}/time.txt" \
     llama-bin/llama-cli \
       -m "models/${FILE}" \
-      -ngl 0 \
+      -ngl "$NGL" \
+      "${RPC_ARGS[@]}" \
       -t "$(nproc)" \
       -c 2048 \
       -n 512 \

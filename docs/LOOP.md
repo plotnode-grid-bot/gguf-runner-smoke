@@ -31,17 +31,17 @@ There is no clock. A schedule plus a chain would keep spending runners after you
 
 If the dispatch call is rejected, the decision is already committed. Run the workflow again. The next untried id is still the next one.
 
-## Not yet: a model that does not fit in one runner
+## A model that does not fit in one runner
 
-The current tasks do not justify it. On Rust, `qwen35-9b` already passes every test, so a larger model cannot raise the rank. It can only cost more. Do this after the single-runner menu has been tried on a suite where those eight are short of a sweep.
+`gguf-split` is that run. It is not search, and it does not replace the rung2 board.
 
-The shape, when that suite exists:
+`split.json` is the allow-list. The single-runner pool still refuses a file over 8 GiB. The first entry is `qwen25-coder-14b`, the official Q4_K_M at 8.37 GiB. A 16 GB runner can store that file and should not be asked to execute it alone. `Qwen3-Coder-30B-A3B` (17 GiB), `Qwen3.5-27B` (16 GiB), and `Qwen2.5-Coder-32B` (18 GiB) are still out: the primary has to hold the file on disk, and a free runner does not have that much room to spare.
 
-- One GGUF, split with llama.cpp RPC across two or more `ubuntu-latest` jobs, not eight copies of one model.
-- Same suite hash, temperature 0, seed 1, so the row is comparable to the single-runner board.
-- Kept out of `pool.json` because the file itself does not fit the one-runner cap, or it is the class that should wait: `Qwen2.5-Coder-14B` Q4_K_M is 8.4 GiB, `Qwen3-14B` Q4_K_M is 8.4 GiB, `Qwen3-Coder-30B-A3B` Q4_K_M is 17 GiB, and `Qwen3-Coder-Next` Q4_K_M is 45 GiB. Search refuses a file over 8 GiB.
+You pick 2, 3, or 4 workers. Each worker runs `ggml-rpc-server` on localhost. A token gate sits in front of it. The public tunnel reaches the gate, not the RPC port. llama.cpp's own README says the RPC protocol is not safe on an open network, so the token is required and it is masked in the log. The addresses live on the `split-live` branch only until the run writes `done` and that branch can be deleted. They are not copied onto the scoreboard.
 
-`gemma3-12b` is in the pool. The file is 6.8 GiB, under the cap, and it is the largest single-runner entry. It may sit close to the 16 GB ceiling. If the runner kills it, that is a rejection and the walk continues. It is not the multi-runner split.
+The primary downloads the GGUF, sends the weights out with `--rpc` and `-ngl 99`, and grades the suite at temperature 0 and seed 1. The same hidden tests as a one-runner board. Wall time includes the tunnel. A slow result is data, not a rank change by itself.
+
+Search still will not pull a split model into the eight.
 
 ## Moving off this account
 
