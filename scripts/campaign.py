@@ -16,7 +16,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from rank import copy_completions, load_rows, markdown, suite_sha, write_jsonl  # noqa: E402
 from roster import apply_swap, better, pick_slot, with_challenger  # noqa: E402
 
-MAX_BUDGET = 8
+MAX_BUDGET = 40
 SIDECARS = (
     "completion.txt",
     "solution.py",

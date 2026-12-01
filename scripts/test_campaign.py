@@ -122,7 +122,7 @@ def main():
         assert plan["challenger"] == "challenger"
         assert plan["budget"] == "2"
         assert chain_plan(root, "rust", "false", "3")["dispatch"] is False
-        assert chain_plan(root, "rust", "true", "9")["budget"] == "7"
+        assert chain_plan(root, "rust", "true", "50")["budget"] == "39"
     print("campaign ok")
 
 
