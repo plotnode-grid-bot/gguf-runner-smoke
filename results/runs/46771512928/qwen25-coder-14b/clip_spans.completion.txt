@@ -1,0 +1,66 @@
+
+
+Loading model... 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b12904-b7a59f3f5
+model      : models/qwen2.5-coder-14b-instruct-q4_k_m.gguf
+ftype      : Q4_K - Medium
+modalities : text
+using custom system prompt
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Write clip_spans.
+
+It takes a list of inclusive ranges and a limit, and returns a new list of inclusive ranges. Each input range and the limit use u32 values. A range is a pair (lo, hi). Both ends are inside the range.
+
+Drop a range when lo is greater than hi. Do not swap the ends. Drop a range when lo is greater than the limit. Otherwise, if hi is greater than the limit, lower hi to the limit.
+
+Sort the ranges that remain by lo, then by hi. Merge two ranges only when they overlap, including whe ... (truncated)
+```rust
+pub fn clip_spans(ranges: Vec<(u32, u32)>, limit: u32) -> Vec<(u32, u32)> {
+    let mut valid_ranges: Vec<(u32, u32)> = ranges
+        .into_iter()
+        .filter(|&(lo, hi)| lo <= hi && lo <= limit)
+        .map(|(lo, hi)| (lo, hi.min(limit)))
+        .collect();
+
+    valid_ranges.sort_by(|&(lo1, _), &(lo2, _)| lo1.cmp(&lo2).then_with(|| hi1.cmp(&hi2)));
+
+    let mut merged_ranges = Vec::new();
+    for (lo, hi) in valid_ranges {
+        if let Some(&(last_lo, last_hi)) = merged_ranges.last() {
+            if lo <= last_hi {
+                merged_ranges.pop();
+                merged_ranges.push((last_lo, last_hi.max(hi)));
+            } else {
+                merged_ranges.push((lo, hi));
+            }
+        } else {
+            merged_ranges.push((lo, hi));
+        }
+    }
+
+    merged_ranges
+}
+```
+
+[ Prompt: 11.6 t/s | Generation: 3.3 t/s ]
+
+
+Exiting...
