@@ -13,6 +13,11 @@ if [[ ! "$SHARDS" =~ ^[234]$ ]]; then
 fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+if [[ "${#SPLIT_TOKEN}" -lt 16 || "$SPLIT_TOKEN" == *$'\n'* ]]; then
+  echo "SPLIT_TOKEN missing" >&2
+  exit 1
+fi
+echo "::add-mask::${SPLIT_TOKEN}"
 
 cleanup() {
   git fetch origin split-live >/dev/null 2>&1 || return 0
@@ -43,24 +48,70 @@ if [[ ! -s /tmp/split-endpoints.txt ]]; then
 fi
 
 python3 - << 'PY'
+import os
+import pathlib
+import socket
 import subprocess
+import time
+
 text = open("/tmp/split-endpoints.txt", encoding="utf-8").read().strip()
 ends = [item for item in text.split(",") if item]
+procs = []
 locals_ = []
 for index, remote in enumerate(ends):
     port = 17000 + index
-    subprocess.Popen(
+    log = open(f"/tmp/rpc-client-{index}.log", "w")
+    env = os.environ.copy()
+    env["PYTHONUNBUFFERED"] = "1"
+    proc = subprocess.Popen(
         ["python3", "scripts/rpc_gate.py", "client", f"127.0.0.1:{port}", remote],
-        stdout=open(f"/tmp/rpc-client-{index}.log", "w"),
+        stdout=log,
         stderr=subprocess.STDOUT,
+        env=env,
     )
+    procs.append((index, port, proc))
     locals_.append(f"127.0.0.1:{port}")
-open("/tmp/llama.rpc", "w").write(",".join(locals_))
-print("local rpc", ",".join(locals_))
+
+
+def wait_ready(index, port, proc):
+    log_path = pathlib.Path(f"/tmp/rpc-client-{index}.log")
+    held = None
+    deadline = time.time() + 60
+    while time.time() < deadline:
+        if proc.poll() is not None:
+            break
+        if log_path.exists() and "gate ready" in log_path.read_text():
+            if held is not None:
+                held.close()
+            return True
+        if held is None:
+            try:
+                held = socket.create_connection(("127.0.0.1", port), timeout=5)
+            except OSError:
+                time.sleep(0.5)
+                continue
+        time.sleep(0.2)
+    if held is not None:
+        held.close()
+    return False
+
+
+for index, port, proc in procs:
+    if not wait_ready(index, port, proc):
+        print(f"rpc client {index} on 127.0.0.1:{port} never reached the worker", flush=True)
+        log_path = pathlib.Path(f"/tmp/rpc-client-{index}.log")
+        if log_path.exists():
+            print(log_path.read_text()[-2000:], flush=True)
+        raise SystemExit(1)
+pathlib.Path("/tmp/llama.rpc").write_text(",".join(locals_))
+print("local rpc", ",".join(locals_), flush=True)
 PY
-sleep 1
 
 export LLAMA_RPC="$(cat /tmp/llama.rpc)"
 export TASK_TIMEOUT="${TASK_TIMEOUT:-20m}"
 export ARENA_SUITE="${ARENA_SUITE:-rung2}"
 bash scripts/arena.sh "$MODEL_ID"
+if grep -n "Failed to connect" results/${MODEL_ID}/*/*.stderr.txt; then
+  echo "llama.cpp did not reach the workers. It would grade on one machine. Not a split score." >&2
+  exit 1
+fi

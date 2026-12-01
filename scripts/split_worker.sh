@@ -8,6 +8,11 @@ if [[ ! "$SLOT" =~ ^[0-3]$ ]]; then
 fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
+if [[ "${#SPLIT_TOKEN}" -lt 16 || "$SPLIT_TOKEN" == *$'\n'* ]]; then
+  echo "SPLIT_TOKEN missing" >&2
+  exit 1
+fi
+echo "::add-mask::${SPLIT_TOKEN}"
 bash scripts/prepare_runner.sh --llama-only
 chmod +x llama-bin/ggml-rpc-server llama-bin/llama-cli
 
@@ -24,6 +29,12 @@ llama-bin/ggml-rpc-server -H 127.0.0.1 -p 50052 -t "$(nproc)" > /tmp/rpc-server.
 echo $! > /tmp/rpc-server.pid
 python3 scripts/rpc_gate.py server 127.0.0.1:15052 127.0.0.1:50052 > /tmp/rpc-gate.log 2>&1 &
 echo $! > /tmp/rpc-gate.pid
+sleep 0.5
+if ! kill -0 "$(cat /tmp/rpc-gate.pid)"; then
+  echo "rpc gate exited before the tunnel opened" >&2
+  cat /tmp/rpc-gate.log >&2
+  exit 1
+fi
 /tmp/bore local 15052 --to bore.pub > /tmp/bore.log 2>&1 &
 echo $! > /tmp/bore.pid
 

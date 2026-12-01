@@ -107,6 +107,15 @@ def _client_one(local, host, port, token):
     try:
         remote = socket.create_connection((host, port), timeout=20)
         remote.sendall(token.encode() + b"\n")
+        remote.settimeout(0.3)
+        try:
+            peek = remote.recv(1, socket.MSG_PEEK)
+        except socket.timeout:
+            peek = None
+        remote.settimeout(None)
+        if peek == b"":
+            return
+        print("gate ready", flush=True)
         _pair(local, remote)
     except OSError:
         return

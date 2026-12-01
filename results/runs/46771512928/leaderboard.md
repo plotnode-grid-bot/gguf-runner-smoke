@@ -1,5 +1,7 @@
 # Arena leaderboard
 
+> Not a split. Prep masked the token, GitHub dropped that job output, and both RPC ports refused the connection (`Failed to connect to 127.0.0.1:17000` and `:17001`). llama.cpp loaded Qwen2.5-Coder-14B Q4 on the primary alone. Peak RSS 14.67 GiB on a 16 GB runner. Kept so the miss stays in the paper. Do not compare it to the rung2 board as a multi-runner result.
+
 **qwen25-coder-14b** is the winner on this suite (0/3 tasks, 0/0 tests).
 
 Quality is hidden unit tests only. A model vote is not used here.
