@@ -1,0 +1,56 @@
+name: gguf-smoke
+
+on:
+  workflow_dispatch:
+    inputs:
+      wave:
+        description: Which models to run
+        type: choice
+        options:
+          - light
+          - rest
+          - all
+        default: light
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    name: ${{ matrix.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    if: github.event.inputs.wave == 'all' || github.event.inputs.wave == matrix.wave
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - id: phi4-mini
+            wave: light
+          - id: qwen35-4b
+            wave: light
+          - id: gemma4-e2b
+            wave: light
+          - id: qwen25-coder-7b
+            wave: rest
+          - id: gemma4-e4b
+            wave: rest
+          - id: granite-4-2-8b
+            wave: rest
+          - id: ornith-1-5-9b
+            wave: rest
+          - id: qwen35-9b
+            wave: rest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run smoke
+        run: bash scripts/smoke.sh ${{ matrix.id }}
+      - name: Upload result
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: result-${{ matrix.id }}
+          path: results/${{ matrix.id }}
+          if-no-files-found: warn
+          retention-days: 7
