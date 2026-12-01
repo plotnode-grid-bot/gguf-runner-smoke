@@ -32,6 +32,11 @@ on:
         required: true
         type: boolean
         default: true
+      models:
+        description: Comma-separated ids. Empty uses the wave. Ids must already be on the roster or in the pool.
+        required: false
+        type: string
+        default: ""
 
 # Generate jobs stay read-only. Only the publish job can push.
 permissions:
@@ -47,14 +52,18 @@ jobs:
       - id: set
         env:
           WAVE: ${{ inputs.wave }}
+          MODELS: ${{ inputs.models }}
         run: |
           python3 - << 'PY'
           import json, os, re
           wave = os.environ["WAVE"]
+          raw = os.environ.get("MODELS", "").strip()
           roster = json.load(open("models.json"))
           pool = json.load(open("pool.json"))
           known = {m["id"] for m in roster + pool}
-          if wave == "probe":
+          if raw:
+              ids = [part.strip() for part in raw.split(",") if part.strip()]
+          elif wave == "probe":
               ids = ["qwen35-9b", "ornith-1-5-9b", "yi-coder-9b"]
           else:
               picked = [m for m in roster if not m.get("pool")]
