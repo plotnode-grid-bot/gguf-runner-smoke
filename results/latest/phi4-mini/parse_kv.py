@@ -1,10 +1,8 @@
 def parse_kv(text):
     result = {}
-    pairs = [s.strip() for s in text.split(',') if s.strip()]
+    pairs = [pair.strip() for pair in text.split(",") if "=" in pair and pair.strip()]
     for pair in pairs:
-        if '=' in pair:
-            key, value = pair.split('=', 1)
-            key, value = key.strip(), value.strip()
-            if key:
-                result[key] = value
+        key, value = [segment.strip() for segment in pair.split("=", 1)]
+        if key and value:
+            result[key] = value
     return result
