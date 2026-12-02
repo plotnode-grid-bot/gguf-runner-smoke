@@ -13,8 +13,9 @@
 //     mismatch (the reference must never panic);
 //   - a line saying TIMEOUT is a mismatch, sets timed_out, and every later
 //     case counts as not run;
-//   - when the file ends early, the first case without a line and every
-//     later case count as not run, and as "missing";
+//   - when the file ends early, "missing" counts the first case without a
+//     line and every later case; the first one is reported as a mismatch
+//     with got MISSING (and counts as run), the later ones are not run;
 //   - lines that do not parse, or carry an index that is not the next one
 //     expected, are ignored.
 //
@@ -122,8 +123,11 @@ fn main() {
         let got = match outputs.get(index) {
             Some(g) => g.as_str(),
             None => {
+                // The runner stopped (crash or kill) before this case. The
+                // first missing case is the likely culprit: report it as a
+                // mismatch with got MISSING. Later cases are not run.
                 missing = planned - pos as u64;
-                break;
+                "MISSING"
             }
         };
         let want = match catch_unwind(AssertUnwindSafe(|| task::call_reference(input))) {
@@ -151,7 +155,7 @@ fn main() {
             failures.sort_by(|a, b| (a.input.len(), a.index).cmp(&(b.input.len(), b.index)));
             failures.truncate(MAX_FAILURES);
         }
-        if timed_out {
+        if timed_out || missing > 0 {
             break;
         }
     }

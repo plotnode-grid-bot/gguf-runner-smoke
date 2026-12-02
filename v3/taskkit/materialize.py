@@ -93,6 +93,7 @@ path = "src/main.rs"
 [features]
 default = ["judge"]
 judge = []
+runner = []
 
 [dependencies]
 reference = { path = "../reference" }
@@ -110,6 +111,7 @@ path = "src/main.rs"
 [features]
 default = ["runner"]
 runner = []
+judge = []
 
 [dependencies]
 candidate = { path = "../candidate" }
