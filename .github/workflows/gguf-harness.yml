@@ -1,0 +1,177 @@
+name: gguf-harness
+
+on:
+  workflow_dispatch:
+    inputs:
+      protocol:
+        description: v1 is the interface card plus one repair. v2 also scaffolds the signature.
+        required: true
+        type: choice
+        options:
+          - harness-v1
+          - harness-v2
+        default: harness-v1
+      models:
+        description: Comma-separated ids. Empty is the three-model probe.
+        required: false
+        type: string
+        default: ""
+      publish:
+        description: Commit this protocol's board. It does not touch rust, rung2, or split.
+        required: true
+        type: boolean
+        default: true
+      chain:
+        description: After harness-v1 publishes, dispatch harness-v2 once.
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      models: ${{ steps.set.outputs.models }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: set
+        env:
+          MODELS: ${{ inputs.models }}
+        run: |
+          python3 - << 'PY'
+          import json, os, re
+          raw = os.environ.get("MODELS", "").strip()
+          roster = json.load(open("models.json"))
+          pool = json.load(open("pool.json"))
+          known = {m["id"] for m in roster + pool}
+          if raw:
+              ids = [part.strip() for part in raw.split(",") if part.strip()]
+          else:
+              ids = ["qwen35-9b", "ornith-1-5-9b", "yi-coder-9b"]
+          bad = [mid for mid in ids if not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,63}", mid) or mid not in known]
+          if bad:
+              raise SystemExit(f"unknown model ids: {bad}")
+          line = "models=" + json.dumps(ids)
+          print(line)
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(line + "\n")
+          PY
+
+  generate:
+    name: ${{ matrix.id }}
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        id: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run harness
+        env:
+          ARENA_PROTOCOL: ${{ inputs.protocol }}
+        run: bash scripts/harness.sh ${{ matrix.id }}
+      - name: Upload answers
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: harness-${{ matrix.id }}
+          path: results/${{ matrix.id }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  rank:
+    needs: generate
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download answers
+        uses: actions/download-artifact@v4
+        with:
+          pattern: harness-*
+          path: collected
+        continue-on-error: true
+      - name: Rank by tests
+        env:
+          ARENA_SUITE: ${{ inputs.protocol }}
+        run: python3 scripts/rank.py collected /tmp/board --wave probe --suite "$ARENA_SUITE"
+      - name: Upload leaderboard
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: leaderboard
+          path: /tmp/board
+          if-no-files-found: warn
+          retention-days: 14
+      - name: Write summary
+        if: always()
+        run: |
+          if [[ -f /tmp/board/leaderboard.md ]]; then
+            cat /tmp/board/leaderboard.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+  publish:
+    needs: rank
+    concurrency:
+      group: gguf-main-push
+      cancel-in-progress: false
+    if: ${{ !cancelled() && inputs.publish && needs.rank.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/download-artifact@v4
+        with:
+          name: leaderboard
+          path: /tmp/board
+      - name: Commit harness board
+        env:
+          PROTOCOL: ${{ inputs.protocol }}
+        run: |
+          set -euo pipefail
+          case "$PROTOCOL" in
+            harness-v1) DEST=results/harness/v1/latest ;;
+            harness-v2) DEST=results/harness/v2/latest ;;
+            *) echo "refusing to publish $PROTOCOL" >&2; exit 1 ;;
+          esac
+          mkdir -p "$DEST" "results/harness/runs/${GITHUB_RUN_ID}"
+          rm -rf "${DEST:?}/"*
+          cp -a /tmp/board/. "$DEST/"
+          cp -a /tmp/board/. "results/harness/runs/${GITHUB_RUN_ID}/"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "$DEST" "results/harness/runs/${GITHUB_RUN_ID}"
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "Harness ${PROTOCOL} leaderboard for run ${GITHUB_RUN_ID}"
+          git push origin HEAD:main
+      - name: Dispatch harness-v2
+        if: success()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROTOCOL: ${{ inputs.protocol }}
+          CHAIN: ${{ inputs.chain }}
+          MODELS: ${{ inputs.models }}
+        run: |
+          set -euo pipefail
+          if [[ "$CHAIN" != "true" || "$PROTOCOL" != "harness-v1" ]]; then
+            echo "not chaining"
+            exit 0
+          fi
+          args=(-f protocol=harness-v2 -f chain=false -f publish=true)
+          if [[ -n "$MODELS" ]]; then
+            args+=(-f "models=$MODELS")
+          fi
+          gh workflow run gguf-harness.yml --repo "$GITHUB_REPOSITORY" --ref main "${args[@]}"

@@ -17,6 +17,12 @@ for row in rows:
         mark = "pass"
     else:
         mark = row.get("error") or f"{row.get('tests_passed')}/{row.get('tests_run')}"
+    if row.get("repaired"):
+        if row.get("attempt0_passed"):
+            before = "pass"
+        else:
+            before = row.get("attempt0_error") or f"{row.get('attempt0_tests_passed')}/{row.get('attempt0_tests_run')}"
+        mark = f"{before} → {mark}"
     extra = []
     if isinstance(row.get("elapsed_sec"), (int, float)):
         extra.append(f"{row['elapsed_sec']:.1f}s")

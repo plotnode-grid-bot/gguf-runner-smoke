@@ -17,6 +17,8 @@ def enrich(task_dir: Path, protocol: str):
     if not path.is_file():
         return False
     grade = json.loads(path.read_text())
+    if str(grade.get("protocol", "")).startswith("harness"):
+        return False
     timed = (task_dir / "time.txt").read_text(errors="replace") if (task_dir / "time.txt").is_file() else ""
     completion = (task_dir / "completion.txt").read_text(errors="replace") if (task_dir / "completion.txt").is_file() else ""
     stderr = companion_text(task_dir)

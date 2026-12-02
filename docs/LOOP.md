@@ -45,6 +45,10 @@ The primary downloads the GGUF, sends the weights out with `--rpc` and `-ngl 99`
 
 Search still will not pull a split model into the eight.
 
+## Harness
+
+`gguf-harness` is not search and it does not replace a board. `harness-v1` is an interface card plus one cargo repair. `harness-v2` is that repair plus a signature scaffold. Both grade the rung2 tasks and publish under `results/harness/`. A chain from v1 dispatches v2 once. Hidden tests stay out of the repair prompt. Scores do not mix with rust, rung2, or split.
+
 ## Moving off this account
 
 The workflows use `GITHUB_TOKEN`, plus `TS_AUTHKEY` for `gguf-split` only (a reusable, ephemeral, pre-approved `tag:ci` Tailscale key, 7 day expiry; ephemeral nodes are metered). The repo has to stay **public** or the runner drops to 8 GB and the larger GGUFs will not load. `max-parallel` is 8, one runner per model, so a future account with 20 concurrent jobs can run an `all` wave in one batch instead of three. Queued jobs just wait. Do not raise it above the number of models.

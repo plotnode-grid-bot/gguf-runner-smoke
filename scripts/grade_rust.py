@@ -49,16 +49,19 @@ def count_cargo(blob: str, rc: int):
 
 def task_root(root: Path) -> Path:
     suite = os.environ.get("ARENA_SUITE", "rust")
+    if suite in {"harness-v1", "harness-v2"}:
+        return root / "tasks" / "rung2"
     if suite == "python":
         suite = "rust"
     return root / "tasks" / suite
 
 
-def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: str, stderr: str, out: Path):
+def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: str, stderr: str, out: Path, code=None, protocol=None):
     base = task_root(root)
     catalog = json.loads((base / "catalog.json").read_text())
     task = next(t for t in catalog if t["id"] == task_id)
-    code = extract_rust(completion, task["entry"])
+    if code is None:
+        code = extract_rust(completion, task["entry"])
     out.mkdir(parents=True, exist_ok=True)
     (out / "solution.rs").write_text(code if code.strip() else "// no function extracted\n")
     grade = {
@@ -75,7 +78,7 @@ def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: 
         "tests_errors": 0,
         "passed": False,
         "error": None,
-        "protocol": "arena-v2",
+        "protocol": protocol or os.environ.get("ARENA_PROTOCOL", "arena-v2"),
     }
     log = (out / "llama.log").read_text(errors="replace") if (out / "llama.log").is_file() else ""
     grade.update(measure(timed, completion, (stderr or "") + "\n" + log))

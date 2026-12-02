@@ -24,6 +24,20 @@ def suite_sha(root: Path, suite: str) -> str:
         paths = [base / "catalog.json"]
         paths += sorted((base / "tests").glob("*.rs"))
         paths += sorted((base / "prompts").glob("*.txt"))
+    elif suite in {"harness-v1", "harness-v2"}:
+        base = root / "tasks" / "rung2"
+        harness = root / "tasks" / "harness"
+        paths = [base / "catalog.json"]
+        paths += sorted((base / "tests").glob("*.rs"))
+        paths += sorted((base / "prompts").glob("*.txt"))
+        paths += sorted((harness / "stubs").glob("*.rs"))
+        paths.append(harness / f"{suite}.txt")
+        paths.append(root / "prompts" / f"system-{suite}.txt")
+        paths.append(root / "prompts" / "harness-repair.txt")
+        paths.append(root / "prompts" / f"harness-mode-{suite.removeprefix('harness-')}.txt")
+        if suite == "harness-v2":
+            paths.append(harness / "signatures.json")
+            paths.append(root / "prompts" / "harness-v2-tail.txt")
     else:
         raise ValueError(f"unknown suite {suite}")
     for path in paths:
@@ -111,6 +125,12 @@ def load_rows(collected: Path):
                     "prompt_tokens": g.get("prompt_tokens"),
                     "eval_tokens": g.get("eval_tokens"),
                     "rss_kib": g.get("rss_kib"),
+                    "repaired": g.get("repaired"),
+                    "attempt0_passed": g.get("attempt0_passed"),
+                    "attempt0_error": g.get("attempt0_error"),
+                    "attempt0_tests_passed": g.get("attempt0_tests_passed"),
+                    "attempt0_tests_run": g.get("attempt0_tests_run"),
+                    "attempt0_rustc": g.get("attempt0_rustc"),
                 }
                 for name, g in sorted(row["tasks"].items())
             },
@@ -121,6 +141,34 @@ def load_rows(collected: Path):
 
 def quality_tie(a, b):
     return a["tasks_passed"] == b["tasks_passed"] and a["tests_passed"] == b["tests_passed"]
+
+
+def task_cell(grade):
+    if not grade:
+        return "missing"
+
+    def status(passed, error, tests_passed, tests_run):
+        if passed:
+            return "pass"
+        if error:
+            return str(error)
+        return f"{tests_passed}/{tests_run}"
+
+    after = status(
+        grade.get("passed"),
+        grade.get("error"),
+        grade.get("tests_passed"),
+        grade.get("tests_run"),
+    )
+    if grade.get("repaired") and grade.get("attempt0_passed") is not None:
+        before = status(
+            grade.get("attempt0_passed"),
+            grade.get("attempt0_error"),
+            grade.get("attempt0_tests_passed"),
+            grade.get("attempt0_tests_run"),
+        )
+        return f"{before} → {after}"
+    return after
 
 
 def markdown(rows, meta):
@@ -148,6 +196,14 @@ def markdown(rows, meta):
         "",
         "Quality is hidden unit tests only. A model vote is not used here.",
         "",
+    ]
+    if str(meta.get("suite_name", "")).startswith("harness"):
+        lines += [
+            "This is a harness protocol. It is not the rust, rung2, or split board. Do not merge those ranks.",
+            "A cell written as `before → after` was compiled once, then repaired once. The rank uses the second reply.",
+            "",
+        ]
+    lines += [
         f"- run: `{meta.get('run_id') or 'local'}`",
         f"- wave: `{meta.get('wave') or 'n/a'}`",
         f"- suite name: `{meta.get('suite_name')}`",
@@ -193,14 +249,7 @@ def markdown(rows, meta):
         cells = []
         for name in task_names:
             g = row["tasks"].get(name)
-            if not g:
-                cells.append("missing")
-            elif g["passed"]:
-                cells.append("pass")
-            elif g.get("error"):
-                cells.append(g["error"])
-            else:
-                cells.append(f"{g['tests_passed']}/{g['tests_run']}")
+            cells.append(task_cell(g))
         lines.append("| " + row["id"] + " | " + " | ".join(cells) + " |")
     if any(row.get("campaign") for row in rows):
         lines += [
@@ -248,7 +297,7 @@ def copy_completions(collected: Path, dest: Path):
         model_dir = dest / grade["id"]
         model_dir.mkdir(parents=True, exist_ok=True)
         (model_dir / f"{grade['task']}.grade.json").write_text(json.dumps(grade, indent=2) + "\n")
-        for name in ("completion.txt", "solution.py", "solution.rs", "time.txt", "stderr.txt", "test-out.txt", "llama.log"):
+        for name in ("completion.txt", "solution.py", "solution.rs", "time.txt", "stderr.txt", "test-out.txt", "llama.log", "attempt0.completion.txt", "attempt0.solution.rs", "attempt0.test-out.txt", "check.txt", "repair-prompt.txt"):
             file = src / name
             if file.exists():
                 (model_dir / f"{grade['task']}.{name}").write_text(file.read_text(errors="replace"))

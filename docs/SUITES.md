@@ -52,10 +52,20 @@ What we keep: levels are a frozen, ordered catalog. `level` is an integer on eac
 - **Depth.** How far it got from level 1 without a miss.
 - **Peak.** The hardest level it cleared, holes allowed.
 
-The first break records the error class already in the grade: `no-code`, `compile`, `timeout`, or a partial test count. There is no second turn and no repair loop in this score. A repair loop is a different protocol and would need its own suite hash.
+The first break records the error class already in the grade: `no-code`, `compile`, `timeout`, or a partial test count. There is no second turn in this score. A repair turn is a different protocol (`harness-v1`, `harness-v2`) with its own suite hash.
 
-Depth does not change the winner. The rank stays tasks passed, then tests passed. A campaign section is omitted unless every task in the catalog has a `level`. Python, Rust, and rung2 do not, so their boards stay as they are.
+Depth does not change the winner. The rank stays tasks passed, then tests passed. A campaign section is omitted unless every task in the catalog has a `level`. Python, Rust, and rung2 do not, so their boards stay as they are. A repair loop is not a campaign. It is `harness-v1` or `harness-v2`.
 
 ## What not to add yet
 
 SWE-bench does not fit a 2048 context and a 512-token answer on CPU. HumanEval's 164 public problems are a different experiment (memorization, a day of runners) and are not required to rank these eight. A vote is still optional and still does not pick the winner. On the Rust suite the vote input is ignored, because the ballots are built from the Python catalog.
+
+## harness-v1 and harness-v2 (separate hashes, `results/harness/`)
+
+Same three rung2 tasks, same hidden tests, temperature 0, seed 1, 512 new tokens. The rung2 board is not edited. Dispatch **gguf-harness**.
+
+`harness-v1` changes the system prompt. The entry must be public. Borrowed strings stay `&str`, borrowed pairs stay a slice, and success-or-none stays `Option`. If that reply fails a signature check, there is one repair turn. The compiler builds the model file plus `tasks/harness/stubs/`, which only names the public types. It does not compile `tasks/rung2/tests/`. A diagnostic that mentions those tests is withheld, not shown to the model. The rank is the second reply when a repair ran, and the cell shows `before → after`.
+
+`harness-v2` is the same repair, plus a scaffold. The harness writes the `pub fn` header from `tasks/harness/signatures.json`. The model writes the body. That header is the interface the tests import. It is not a hidden assertion.
+
+Do not compare either hash to rust, rung2, or split.
