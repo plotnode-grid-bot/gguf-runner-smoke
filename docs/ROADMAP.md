@@ -61,16 +61,21 @@ Status as of 2026-12-02: in the registry, loaded in the lab, and not yet on a pu
 
 ### Further job types
 
-**Order of work.** Phase 4 comes first: the first full board on the 42-task suite, the first set-run and the first sets. Everything in this section waits for that. Scoping studies are paper only. A job that is already built is listed as parked, with no further runs planned.
+**Order of work.** Set by the owner on 2026-12-02.
 
-**Parked**
+1. **Our own tests first.** Phase 4: the first full board on the 42-task suite, the first set-run and the first sets. Until these numbers are trusted, nothing we report to another project is trusted either.
+2. **Then the target project (FlynnOS).** Mutant killers on its public code, and the QUORRA contrarian formaliser (`v3/jobs/quorra/`, built, one run on corpus E6, experimental and advisory).
+3. **Then other projects.** Work scoped for other public repos (the studies under `v3/jobs/scoping/`) comes only after 1 and 2. Its purpose is to make the models better at more kinds of task. Those projects are not waiting on it.
 
-| Job | State | Note |
+**Waiting, in this order**
+
+| Item | State | Waits for |
 | --- | --- | --- |
-| QUORRA contrarian formaliser (`v3/jobs/quorra/`) | Built. One bounded run on corpus E6 | Experimental and advisory. No adoption decision is being asked for. The question came from the target project as a discussion item |
-| Tuning a small model on things the gate has caught | Not started | A question for later. Nothing is built and no run is planned |
-| Task suite growth from 42 to about 80 tasks, and six log-format tasks | Written and second-read on branches | Merged only after the 42-task baseline board is published, so that the first boards share one suite |
-| Coverage seed and property-test jobs | Scoped on a branch | Held until phase 4 is done |
+| Task suite growth from 42 to about 80 tasks, and six log-format tasks | Written and second-read on branches | The 42-task baseline board, so that the first boards share one suite |
+| QUORRA formaliser, further runs and a recommendation | Built. One bounded run on corpus E6 | Step 1 |
+| Coverage seed and property-test jobs on the target project | Scoped on a branch | Step 1, and a fix on the target side for one finding |
+| Jobs for other projects | Paper studies only | Steps 1 and 2 |
+| Tuning a small model on things the gate has caught | Not started. A question for later | Not planned |
 
 Grouping as of 2026-12-02. "Mechanical filter" is the check that decides. A model's claim never counts without it.
 

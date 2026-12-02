@@ -49,7 +49,9 @@ Status as of 2026-12-02. This is what landed on `main` on that day, from the com
 - Fix: the behaviour hash was empty on hosted runners because `docker exec` into the outbox holder fails there (exit 128). The evaluator now falls back to a one-shot read-only container and prints the reason. `v3 selftest` is green again.
 - Runner losses: four generate jobs ended with "The runner has received a shutdown signal" (three large models and one 6.7B). Cause not established. They are re-run once their runs finish.
 - Scoping study for a second public project merged under `v3/jobs/scoping/`.
-- Roadmap: order of work stated. Further job types wait for the phase 4 baseline.
+- Roadmap: order of work set by the owner. Our own tests, then the target project (including QUORRA), then other projects.
+- Runner deaths under investigation. The generator now prints a memory line every 30 s and passes `--cache-ram 0` (the pinned server build keeps a RAM prompt cache of up to 8,192 MiB by default). An A/B with the cache on and off is running.
+- First mutant-killer run on the target project finished: each of three models killed 8 or 9 of 16 at four samples; 10 of 16 were killed by at least one.
 
 ### Outage
 
