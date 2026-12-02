@@ -1,12 +1,9 @@
-// Breaks: a window larger than v is shortened to the whole slice. This version returns an empty vector.
+// Breaks: a window larger than v is shortened to start at index 0. This version returns an empty vector.
 pub fn sliding_max(v: &[i32], w: usize) -> Vec<i32> {
-    if w == 0 || v.is_empty() {
+    if w == 0 || w > v.len() {
         return Vec::new();
     }
-    if w > v.len() {
-        return Vec::new();
-    }
-    v.windows(w)
-        .map(|win| win.iter().copied().max().unwrap())
+    (0..v.len())
+        .map(|i| v[(i + 1).saturating_sub(w)..=i].iter().copied().max().unwrap())
         .collect()
 }

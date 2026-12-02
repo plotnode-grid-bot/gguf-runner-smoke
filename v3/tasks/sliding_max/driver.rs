@@ -15,7 +15,7 @@ pub fn show(i: &Input) -> String {
 }
 
 pub fn public_examples() -> Vec<Input> {
-    vec![(vec![1, 3, -1, -3, 5, 3, 6, 7], 3), (vec![4, 2], 5), (vec![4, 2], 0)]
+    vec![(vec![1, 3, -1, -3, 5, 3, 6, 7], 3), (vec![4, 2, 5], 5), (vec![4, 2, 5], 0)]
 }
 
 pub fn edge_cases() -> Vec<Input> {
