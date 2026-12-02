@@ -142,7 +142,7 @@ def parse_items(text, m=None, start=0, end=None):
         pub = bool(re.match(r"\s*pub\b(?!\s*\()", mh))
         items.append({"kind": kind, "name": name, "header": header.strip(),
                       "start": item_start, "end": stop, "body": body,
-                      "attrs": attrs, "pub": pub, "vis_restricted": bool(re.match(r"\s*pub\s*\(", mh))})
+                      "header_at": i, "attrs": attrs, "pub": pub, "vis_restricted": bool(re.match(r"\s*pub\s*\(", mh))})
         i = stop
     return items
 
@@ -162,6 +162,31 @@ def _classify(mh):
         return "impl", rest.strip()
     nm = re.match(r"(?:r#)?([A-Za-z_]\w*)", rest)
     return kw, (nm.group(1) if nm else None)
+
+
+_FN_QUALS = re.compile(
+    r"\s*(?:pub(?:\s*\([^)]*\))?\s+)?"
+    r"((?:(?:default|async|const|unsafe|extern(?:\s+\"[^\"]*\")?)\s+)*)fn\b")
+
+
+def const_fn_span(header):
+    """Header text of an item (attributes already cut off). Return the
+    (start, end) offsets of the `const` keyword when the item is a `const fn`
+    (any of `pub const fn`, `const unsafe fn`, `pub(crate) const fn` ...),
+    else None. Comments and strings are blanked first. A `const NAME: T = ..`
+    item has no `fn` after its qualifiers, so it is not a const fn."""
+    mh = mask(header)
+    m = _FN_QUALS.match(mh)
+    if not m:
+        return None
+    c = re.search(r"\bconst\b", m.group(1))
+    if not c:
+        return None
+    return m.start(1) + c.start(), m.start(1) + c.end()
+
+
+def is_const_fn_header(header):
+    return const_fn_span(header) is not None
 
 
 def line_of(text, off):

@@ -48,5 +48,45 @@ mod tests {
         self.assertEqual(rs.line_of("a\nb\nc", 4), 3)
 
 
+class ConstFnTests(unittest.TestCase):
+    def test_headers_that_are_const_fn(self):
+        for h in ["const fn f()", "pub const fn f() -> u32", "const unsafe fn f()", "pub const unsafe fn f()",
+                  "pub(crate) const fn f()", "pub(in crate::a) const fn f()", "pub(super)   const\n  fn f()",
+                  "pub const unsafe extern \"C\" fn f()", "/* note */ pub const fn f()", "pub const async fn f()"]:
+            span = rs.const_fn_span(h)
+            self.assertIsNotNone(span, h)
+            self.assertEqual(h[span[0]:span[1]], "const", h)
+
+    def test_headers_that_are_not(self):
+        for h in ["fn f()", "pub fn f()", "unsafe fn f()", "pub(crate) unsafe fn f()", "const NAME: u32 = 1",
+                  "pub const NAME: &str = \"const fn x\"", "const _: ()", "const fn_x: u32 = 1",
+                  "// const fn\nfn f()", "static S: u32 = 1", "pub struct const_fn"]:
+            self.assertIsNone(rs.const_fn_span(h), h)
+
+    SRC = '''pub const LIMIT: u32 = 3;
+const _: () = {
+    fn inner() -> u32 { 1 }
+};
+pub struct S;
+impl S {
+    pub(crate) const fn a(&self) -> u32 { 1 }
+    pub fn b(&self) -> u32 { 2 }
+    const unsafe fn c() -> u32 { 3 }
+}
+pub fn plain() {}
+'''
+
+    def test_through_walk_functions(self):
+        got = {it["name"]: rs.const_fn_span(it["header"]) is not None for _o, it, _t in rs.walk_functions(self.SRC)}
+        self.assertEqual(got, {"a": True, "b": False, "c": True, "plain": False})
+        # the fn inside `const _: () = { .. }` and the const item are not functions here
+        self.assertNotIn("inner", got)
+        self.assertNotIn("LIMIT", got)
+
+    def test_header_at_points_at_the_header(self):
+        for _o, it, _t in rs.walk_functions(self.SRC):
+            self.assertTrue(self.SRC[it["header_at"]:].startswith(it["header"].split("\n")[0][:10]))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -2,11 +2,11 @@
 """Mechanical acceptance check for one proposed test against one task record.
 
 usage: accept.py --task task.json --test test.rs --workdir COPY_OF_PROJECT
-                 [--reps 5] [--timeout 300] [--run-prefix "bwrap ..."] [--json]
+                 [--reps 5] [--timeout 300] [--run-prefix "bwrap ..."] [--preflight]
 
 The workdir must be a private copy of the project (it is edited in place
 and restored afterwards). Output: one JSON verdict on stdout. Exit code 0
-if accepted, 1 if rejected, 2 on internal error.
+if accepted, 1 if rejected, 3 if not checkable, 2 on internal error.
 
 Checks (a to g, as in the design):
   a  source scan hook (stub; another worker owns the real scanner)
@@ -18,6 +18,21 @@ Checks (a to g, as in the design):
   e  the whole existing suite of the crate still passes with the test added
   g  the test goes through the mutated function: a probe line printed at the
      entry of the function shows up in the output of the failing run
+     (reach method "probe")
+
+Mutants inside a `const fn`: printing is not allowed there (E0015), so the
+probe cannot go into the exact mutant. Then d runs on the exact mutant (no
+probe) and g runs on a second build where the `const` keyword of that one fn
+is removed and the probe is added (reach method "const_fn_demoted_probe").
+If that second build does not compile, the fn is needed in a const context
+(another const fn, a const or static item) and no runtime proof exists: the
+verdict is status "not_checkable", never accepted, and not a verdict on the
+test. See v3/realwork/README.md.
+
+Verdict fields: accepted (bool), status ("accepted", "rejected" or
+"not_checkable"), stage, reach ("probe", "const_fn_demoted_probe" or null),
+reasons, checks, seconds. Exit code: 0 accepted, 1 rejected, 3 not_checkable,
+2 internal error.
 Standard library only.
 """
 import argparse
@@ -132,16 +147,38 @@ def apply_diff(text, diff):
     return "\n".join(lines)
 
 
-def insert_probe(text, line_in_file, name):
-    """Insert a probe print as the first statement of the fn that contains
-    `line_in_file` (1-based). Returns new text."""
+def locate_fn(text, line_in_file):
+    """The innermost fn item that contains `line_in_file` (1-based), or None.
+    This is the function that holds the mutant."""
     best = None
     for owner, it, in_test in rs.walk_functions(text):
         a, b = rs.line_of(text, it["start"]), rs.line_of(text, it["end"] - 1)
         if a <= line_in_file <= b and it["body"] and (best is None or it["start"] > best["start"]):
             best = it
+    return best
+
+
+def fn_is_const(item):
+    return rs.const_fn_span(item["header"]) is not None
+
+
+def insert_probe(text, line_in_file, name, demote_const=False):
+    """Insert a probe print as the first statement of the fn that contains
+    `line_in_file` (1-based). Returns new text.
+
+    demote_const: first blank out the `const` keyword of that fn (same length,
+    so no offset or line moves). Needed because printing is illegal in a
+    const fn. The result only compiles if nothing uses the fn in a const
+    context."""
+    best = locate_fn(text, line_in_file)
     if best is None:
         raise ValueError("cannot find the function to probe")
+    if demote_const:
+        span = rs.const_fn_span(best["header"])
+        if span:
+            a = best["header_at"] + span[0]
+            b = best["header_at"] + span[1]
+            text = text[:a] + " " * (b - a) + text[b:]
     at = best["body"][0]
     return text[:at] + f'\n::std::eprintln!("{PROBE}");' + text[at:]
 
@@ -236,7 +273,8 @@ def classify_run(res, name):
 
 def accept(task, test_src, workdir, reps=5, timeout=300, run_prefix=None, scan_hook=None, target_dir=None):
     scan_hook = scan_hook or source_scan_hook
-    v = {"accepted": False, "stage": None, "reasons": [], "checks": {}, "seconds": {}}
+    v = {"accepted": False, "status": "rejected", "stage": None, "reach": None,
+         "reasons": [], "checks": {}, "seconds": {}}
     t_start = time.time()
 
     def fail(stage, why):
@@ -307,37 +345,76 @@ def accept(task, test_src, workdir, reps=5, timeout=300, run_prefix=None, scan_h
         v["checks"]["e_suite_passes"] = ok
         if not ok:
             return fail("e_suite_passes", "existing suite fails with the new test added\n" + _tail(r["out"]))
-        # d + g: mutant with a probe at the function entry
+        # d + g: the mutant, and a probe at the entry of the mutated function
         if pl["kind"] == "inline":
-            mtext = apply_diff(host_orig, task["mutant_diff"])
-            mtext = insert_probe(mtext, task["line"], name)
-            mtext = insert_test(mtext, pl, test_src)
-            _write(host, mtext)
-            mfile, morig = host, None
+            msrc = host_orig
         else:
             mfile = os.path.join(workdir, task["file"])
-            morig = _read(mfile)
-            mtext = apply_diff(morig, task["mutant_diff"])
-            mtext = insert_probe(mtext, task["line"], name)
-            _write(mfile, mtext)
-        try:
+            msrc = _read(mfile)
+        mbase = apply_diff(msrc, task["mutant_diff"])
+        holder = locate_fn(mbase, task["line"])
+        if holder is None:
+            raise ValueError("cannot find the function to probe")
+        const_holder = fn_is_const(holder)
+
+        def run_mutant(probe, demote):
+            """Build and run the test on the mutant; the workdir is restored."""
+            mtext = insert_probe(mbase, task["line"], name, demote_const=demote) if probe else mbase
             t0 = time.time()
-            r = run(test_cmd(task, name), workdir, env, timeout, run_prefix)
-            v["seconds"]["mutant_build_and_run"] = round(time.time() - t0, 2)
-            c = classify_run(r, name)
-        finally:
-            if morig is not None:
-                _write(mfile, morig)
+            if pl["kind"] == "inline":
+                _write(host, insert_test(mtext, pl, test_src))
+                restore = (host, None)
+            else:
+                _write(mfile, mtext)
+                restore = (mfile, msrc)
+            try:
+                res = run(test_cmd(task, name), workdir, env, timeout, run_prefix)
+            finally:
+                if restore[1] is not None:
+                    _write(restore[0], restore[1])
+                else:
+                    _write(host, host_orig)
+            return res, classify_run(res, name), round(time.time() - t0, 2)
+
+        # Probe in the exact mutant, except in a const fn (E0015): there the
+        # exact mutant runs without a probe and g is proven by a second build.
+        r, c, secs = run_mutant(probe=not const_holder, demote=False)
+        v["seconds"]["mutant_build_and_run"] = secs
         v["checks"]["d_fails_on_mutant"] = c == "fail"
         if c != "fail":
             return fail("d_fails_on_mutant", {"pass": "the test also passes on the mutant (does not kill it)",
                                               "build_error": "the mutant did not compile with the test (not a kill)",
                                               "timeout": "timeout on the mutant (not counted as a kill)"}.get(c, c))
-        hit = PROBE in r["out"]
-        v["checks"]["g_goes_through_function"] = hit
-        if not hit:
-            return fail("g_goes_through_function", "the test failed on the mutant without ever entering the mutated function")
+        if not const_holder:
+            hit = PROBE in r["out"]
+            v["checks"]["g_goes_through_function"] = hit
+            if not hit:
+                return fail("g_goes_through_function", "the test failed on the mutant without ever entering the mutated function")
+            v["reach"] = "probe"
+        else:
+            # Same mutant, but `const` removed from this one fn and the probe
+            # added. If it compiles, no const context uses the fn, so `const`
+            # changes nothing at run time and the probe shows the real reach.
+            r, c, secs = run_mutant(probe=True, demote=True)
+            v["seconds"]["probe_build_and_run"] = secs
+            if c == "build_error":
+                v["status"] = "not_checkable"
+                v["stage"] = "g_reach_unprovable"
+                v["checks"]["g_goes_through_function"] = None
+                v["reasons"].append(
+                    "the mutant is in a const fn that other const code needs, so the probe build does not compile "
+                    "and reach cannot be proven. This is not a verdict on the test.\n" + _tail(r["out"], "error"))
+                v["seconds"]["total"] = round(time.time() - t_start, 2)
+                return v
+            hit = c == "fail" and PROBE in r["out"]
+            v["checks"]["g_goes_through_function"] = hit
+            if not hit:
+                why = ("the test failed on the mutant (const fn) without ever entering the mutated function"
+                       if c == "fail" else f"the test did not fail in the probe build of the const fn mutant ({c})")
+                return fail("g_goes_through_function", why)
+            v["reach"] = "const_fn_demoted_probe"
         v["accepted"] = True
+        v["status"] = "accepted"
         v["stage"] = "accepted"
         v["seconds"]["total"] = round(time.time() - t_start, 2)
         return v
@@ -347,6 +424,34 @@ def accept(task, test_src, workdir, reps=5, timeout=300, run_prefix=None, scan_h
         for p in created:
             if os.path.exists(p):
                 os.remove(p)
+
+
+def reach_preflight(task, workdir, timeout=300, run_prefix=None, target_dir=None):
+    """Can reach (check g) be proven for this mutant at all? Needs no test.
+
+    Returns {"const_fn": bool, "reach": "probe" | "const_fn_demoted_probe" |
+    "unprovable"}. "unprovable" means: a mutant in a const fn that other const
+    code needs. Every verdict on it would be status "not_checkable", so leave
+    the mutant out of a run. The workdir is restored."""
+    src = os.path.join(workdir, task["file"])
+    orig = _read(src)
+    mbase = apply_diff(orig, task["mutant_diff"])
+    holder = locate_fn(mbase, task["line"])
+    if holder is None:
+        raise ValueError("cannot find the function to probe")
+    if not fn_is_const(holder):
+        return {"const_fn": False, "reach": "probe"}
+    env = dict(os.environ, CARGO_NET_OFFLINE="true", CARGO_BUILD_JOBS="4", RUST_BACKTRACE="0", CARGO_TERM_COLOR="never")
+    if target_dir:
+        env["CARGO_TARGET_DIR"] = target_dir
+    try:
+        _write(src, insert_probe(mbase, task["line"], "preflight", demote_const=True))
+        r = run(["cargo", "check", "--offline", "-j", "4", "-p", task["package"], "--all-targets"],
+                workdir, env, timeout, run_prefix)
+    finally:
+        _write(src, orig)
+    ok = r["status"] == "exit" and r["code"] == 0
+    return {"const_fn": True, "reach": "const_fn_demoted_probe" if ok else "unprovable"}
 
 
 def _tail(out, key=None, n=12):
@@ -362,21 +467,28 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--task", required=True, help="task record JSON file (one record, or JSONL with --index)")
     ap.add_argument("--index", type=int, default=0)
-    ap.add_argument("--test", required=True)
+    ap.add_argument("--test", default=None)
     ap.add_argument("--workdir", required=True)
     ap.add_argument("--reps", type=int, default=5)
     ap.add_argument("--timeout", type=int, default=300)
     ap.add_argument("--run-prefix", default=None)
     ap.add_argument("--target-dir", default=None)
+    ap.add_argument("--preflight", action="store_true",
+                    help="no test needed (--test is ignored): print how reach can be proven for this mutant")
     a = ap.parse_args(argv)
     txt = _read(a.task)
     try:
         task = json.loads(txt)
     except json.JSONDecodeError:
         task = [json.loads(l) for l in txt.split("\n") if l.strip()][a.index]
+    if a.preflight:
+        print(json.dumps(reach_preflight(task, a.workdir, a.timeout, a.run_prefix, a.target_dir), indent=1))
+        return 0
+    if not a.test:
+        ap.error("--test is required unless --preflight is given")
     v = accept(task, _read(a.test), a.workdir, a.reps, a.timeout, a.run_prefix, target_dir=a.target_dir)
     print(json.dumps(v, indent=1))
-    return 0 if v["accepted"] else 1
+    return 0 if v["accepted"] else (3 if v["status"] == "not_checkable" else 1)
 
 
 if __name__ == "__main__":
