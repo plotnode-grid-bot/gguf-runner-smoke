@@ -14,6 +14,10 @@ class CandidateSchema(unittest.TestCase):
         self.assertNotIn("status", rec)
         self.assertEqual(rec["tokens"], {"prompt": 1, "generated": 2})
 
+    def test_wrapped_completion_kept(self):
+        self.assertEqual(validate_candidate(dict(GOOD, wrapped_completion="w"))["wrapped_completion"], "w")
+        self.assertIsNone(validate_candidate(GOOD)["wrapped_completion"])
+
     def test_rejections(self):
         bad = [
             dict(GOOD, model="../x"), dict(GOOD, task="a/b"), dict(GOOD, sample_id=""),
@@ -21,6 +25,7 @@ class CandidateSchema(unittest.TestCase):
             dict(GOOD, stop_reason="eos"), dict(GOOD, seed=True), dict(GOOD, seed="1"),
             dict(GOOD, temperature="0"), dict(GOOD, tokens={"prompt": "1"}), dict(GOOD, gguf_sha256="xyz"),
             dict(GOOD, timings={"a": "slow"}), [GOOD],
+            dict(GOOD, wrapped_completion=5), dict(GOOD, wrapped_completion="x" * 200_001),
         ]
         for rec in bad:
             with self.subTest(rec=str(rec)[:60]):

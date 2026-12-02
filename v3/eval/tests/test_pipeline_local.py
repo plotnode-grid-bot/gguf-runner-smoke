@@ -7,7 +7,8 @@ import os
 import unittest
 
 from v3.eval.sandbox import LocalSandbox
-from v3.eval.tests.fixture import TASKS, evaluator, have_cargo, record
+from v3.eval.hashing import text_sha256
+from v3.eval.tests.fixture import HOSTILE, TASKS, evaluator, have_cargo, record
 from v3.schema.grade import validate_grade
 
 NEED = os.environ.get("V3_REQUIRE_CARGO") == "1"
@@ -117,6 +118,28 @@ class LocalPipeline(unittest.TestCase):
         self.assertEqual(g["status"], "infra")
         g, _ = self.ev.evaluate(record("good", temperature="hot"))
         self.assertEqual(g["status"], "infra")
+
+    def test_generation_error_is_infra(self):
+        for raw in ("", "```rust\npub fn clamp_add(a: i32"):
+            rec = record("good", stop_reason="error")
+            rec["raw_completion"] = raw
+            g, _ = self.grade(rec)
+            self.assertEqual(g["status"], "infra", g)
+            self.assertIn("generation failed", g["detail"])
+
+    def test_body_only_protocol_uses_wrapped_completion(self):
+        good = (HOSTILE / "good.rs").read_text()
+        body = good[good.index("{") + 1:good.rindex("}")]
+        rec = record(body, fenced=True, protocol="v3-body-only-1")
+        rec["wrapped_completion"] = f"```rust\n{good}```\n"
+        g, _ = self.grade(rec)
+        self.assertEqual(g["status"], "pass", g)
+        self.assertEqual(g["extracted_from"], "wrapped_completion")
+        self.assertEqual(g["candidate"]["raw_sha256"], text_sha256(rec["raw_completion"]))
+        rec["protocol"] = "other"
+        g, _ = self.grade(rec)
+        self.assertEqual(g["extracted_from"], "raw_completion")
+        self.assertEqual(g["status"], "extraction_failed")
 
     def test_unknown_task_is_infra(self):
         g, _ = self.ev.evaluate(record("good", task="nope"))

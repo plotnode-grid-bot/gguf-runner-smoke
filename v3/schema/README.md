@@ -11,7 +11,8 @@ Written by a generation job. **Untrusted.** The evaluator treats every field as 
 | `model`, `task`, `sample_id` | id string | `[A-Za-z0-9][A-Za-z0-9._-]{0,127}`, no `..`. Used in file paths. |
 | `protocol` | string | Name of the prompt protocol. |
 | `raw_completion` | string | The model reply as generated. At most 200 kB (UTF-8). |
-| `stop_reason` | `stop`, `length`, `error`, `unknown` | `length` means the token limit was hit. |
+| `stop_reason` | `stop`, `length`, `error`, `unknown` | `length` means the token limit was hit. `error` means the generation request failed; the grade is `infra`. |
+| `wrapped_completion` | string or null | At most 200 kB. Read instead of `raw_completion` only when `protocol` is `v3-body-only-1`. |
 | `temperature` | number or null | |
 | `seed` | int or null | |
 | `prompt_sha256`, `gguf_sha256` | 64 hex or null | |
@@ -36,6 +37,7 @@ Written only by the evaluator (`v3/eval`).
 | `stages` | list of `{name, ok, ...}` in pipeline order |
 | `sources` | `extracted` (after extraction) and `fixed` (after autofix, or null) |
 | `rustc_codes`, `diagnostics` | error codes and a repair-safe diagnostics text |
+| `extracted_from` | `raw_completion` or `wrapped_completion` |
 | `seed`, `cases`, `timing` | hidden-run seed and case count, stage wall times |
 | `scan_bypassed` | only present in containment tests; never with `pass` |
 
