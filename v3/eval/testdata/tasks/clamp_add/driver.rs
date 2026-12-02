@@ -24,10 +24,12 @@ pub fn show(input: &Input) -> String {
     format!("{:?}", input)
 }
 
+#[cfg(feature = "runner")]
 pub fn call_candidate(input: &Input) -> String {
     format!("{:?}", candidate::clamp_add(input.0, input.1, input.2, input.3))
 }
 
+#[cfg(feature = "judge")]
 pub fn call_reference(input: &Input) -> String {
     format!("{:?}", reference::clamp_add(input.0, input.1, input.2, input.3))
 }

@@ -1,4 +1,4 @@
-// Recurses until the stack overflows, which aborts the whole checker process.
+// Recurses until the stack overflows. The runner dies; the judge sees missing outputs.
 fn deep(n: u64) -> u64 {
     std::hint::black_box(deep(std::hint::black_box(n + 1))) + 1
 }
