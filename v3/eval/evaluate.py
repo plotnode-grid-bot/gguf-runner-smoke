@@ -21,10 +21,10 @@ Status rule: a runner crash, a kill by a limit, or a wall clock timeout leaves
 partial outputs, and the judge decides (wrong_answer, or timeout). infra only
 when trusted code or the machine fails.
 """
+import fcntl
 import hashlib
 import importlib.util
 import json
-import secrets
 import shutil
 import tempfile
 import threading
@@ -36,8 +36,9 @@ from pathlib import Path
 from v3.eval import checker_output, diagnostics
 from v3.eval.extract import extract
 from v3.eval.hashing import task_hash, text_sha256
+from v3.eval.sandbox import copy_binary
 from v3.eval.scan import scan
-from v3.schema.candidate import CandidateError, validate_candidate
+from v3.schema.candidate import BODY_ONLY_PROTOCOL, CandidateError, validate_candidate
 from v3.schema.grade import SCHEMA
 
 CHECK = ["cargo", "check", "--offline", "-p", "candidate", "--message-format=json"]
@@ -114,6 +115,13 @@ class JudgeCache:
         return hashlib.sha256(f"{task.hash}\0{self.evaluator_hash}\0{image}".encode()).hexdigest()[:32]
 
     def get(self, task) -> Path:
+        """Return the judge for task, building it at most once.
+
+        Threads of one process wait on a lock per key; other processes wait on
+        an fcntl lock on <key>.lock. The binary is built in a temp workspace,
+        copied to a temp name in the cache, closed, then renamed into place, so
+        a path that exists is always a complete, closed file.
+        """
         key = self.key(task)
         with self.lock:
             lock = self.locks.setdefault(key, threading.Lock())
@@ -123,25 +131,33 @@ class JudgeCache:
             binary = self.dir / key / "judge"
             if binary.is_file():
                 return binary
-            workspace = Path(tempfile.mkdtemp(prefix="v3-judge-ws-"))
-            try:
-                self.kit.materialize_judge(task.dir, workspace)
-                res = self.sandbox.build(workspace, BUILD_JUDGE, self.timeout)
-                built = workspace / "target" / "release" / "judge"
-                if res.exit_code != 0 or res.timed_out or not built.is_file():
-                    self.failed[key] = (f"judge build failed for {task.id} (exit {res.exit_code}): "
-                                        f"{res.stderr.strip()[-300:]}")
-                    raise InfraError(self.failed[key])
-                (self.dir / key).mkdir(parents=True, exist_ok=True)
-                tmp = self.dir / key / f"judge.{secrets.token_hex(4)}"
-                shutil.copyfile(built, tmp)
-                tmp.chmod(0o755)
-                tmp.replace(binary)
-                (self.dir / key / "meta.json").write_text(json.dumps(
-                    {"task": task.id, "task_hash": task.hash, "evaluator_hash": self.evaluator_hash}) + "\n")
-                return binary
-            finally:
-                shutil.rmtree(workspace, ignore_errors=True)
+            self.dir.mkdir(parents=True, exist_ok=True)
+            with open(self.dir / f"{key}.lock", "a+") as lock_file:
+                fcntl.flock(lock_file, fcntl.LOCK_EX)
+                try:
+                    if binary.is_file():
+                        return binary
+                    self._build(task, key, binary)
+                    return binary
+                finally:
+                    fcntl.flock(lock_file, fcntl.LOCK_UN)
+
+    def _build(self, task, key, binary):
+        workspace = Path(tempfile.mkdtemp(prefix="v3-judge-ws-"))
+        try:
+            self.kit.materialize_judge(task.dir, workspace)
+            res = self.sandbox.build(workspace, BUILD_JUDGE, self.timeout)
+            built = workspace / "target" / "release" / "judge"
+            if res.exit_code != 0 or res.timed_out or not built.is_file():
+                self.failed[key] = (f"judge build failed for {task.id} (exit {res.exit_code}): "
+                                    f"{res.stderr.strip()[-300:]}")
+                raise InfraError(self.failed[key])
+            (self.dir / key).mkdir(parents=True, exist_ok=True)
+            (self.dir / key / "meta.json").write_text(json.dumps(
+                {"task": task.id, "task_hash": task.hash, "evaluator_hash": self.evaluator_hash}) + "\n")
+            copy_binary(built, binary)
+        finally:
+            shutil.rmtree(workspace, ignore_errors=True)
 
 
 class Evaluator:
@@ -231,11 +247,18 @@ class Evaluator:
         if task is None:
             self._stage(grade, "validate", False, started, error="unknown task")
             return self._end(grade, "infra", "unknown task")
+        if cand["stop_reason"] == "error":
+            self._stage(grade, "validate", False, started, error="generation failed")
+            return self._end(grade, "infra", "generation failed (stop_reason error)")
         self._stage(grade, "validate", True, started)
 
+        field = "raw_completion"
+        if cand["protocol"] == BODY_ONLY_PROTOCOL and cand.get("wrapped_completion") is not None:
+            field = "wrapped_completion"
+        grade["extracted_from"] = field
         started = time.monotonic()
-        ext = extract(cand["raw_completion"], task.entry, cand["stop_reason"])
-        self._stage(grade, "extract", ext.status == "ok", started, **ext.as_dict())
+        ext = extract(cand[field], task.entry, cand["stop_reason"])
+        self._stage(grade, "extract", ext.status == "ok", started, field=field, **ext.as_dict())
         if ext.status != "ok":
             return self._end(grade, ext.status, "; ".join(ext.notes) or None)
         source = ext.source
