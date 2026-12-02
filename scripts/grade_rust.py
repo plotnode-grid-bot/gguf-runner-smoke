@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -11,7 +12,38 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_solution import isolate_reply  # noqa: E402
-from metrics import measure  # noqa: E402
+from metrics import infra_failure, measure  # noqa: E402
+
+
+CARGO_TEST_CMD = ["cargo", "test", "--test", "check", "--", "--test-threads=1"]
+
+
+def run_group(cmd, cwd, env, timeout):
+    """Run cmd in its own process group. On timeout kill the whole group.
+
+    Raises subprocess.TimeoutExpired after the group is dead. Returns
+    (returncode, stdout, stderr).
+    """
+    proc = subprocess.Popen(
+        cmd,
+        cwd=cwd,
+        env=env,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+        text=True,
+        errors="replace",
+        start_new_session=True,
+    )
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        try:
+            os.killpg(proc.pid, signal.SIGKILL)
+        except (ProcessLookupError, PermissionError):
+            pass
+        proc.communicate()
+        raise
+    return proc.returncode, out, err
 
 
 def extract_rust(text: str, entry: str) -> str:
@@ -82,6 +114,12 @@ def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: 
     }
     log = (out / "llama.log").read_text(errors="replace") if (out / "llama.log").is_file() else ""
     grade.update(measure(timed, completion, (stderr or "") + "\n" + log))
+    exit_text = (out / "exit.txt").read_text(errors="replace") if (out / "exit.txt").is_file() else ""
+    reason = infra_failure(timed, exit_text, completion)
+    if reason:
+        grade["error"] = "infra"
+        grade["infra_reason"] = reason
+        return grade
     if not code.strip():
         grade["error"] = "no-code"
         return grade
@@ -96,24 +134,22 @@ def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: 
         test_src = (base / "tests" / f"{task_id}.rs").read_text()
         (crate / "tests" / "check.rs").write_text(test_src)
         try:
-            proc = subprocess.run(
-                ["cargo", "test", "--", "--test-threads=1"],
-                cwd=crate,
-                capture_output=True,
-                text=True,
-                timeout=120,
-                env={
-                    "PATH": __import__("os").environ.get("PATH", "/usr/bin"),
-                    "HOME": __import__("os").environ.get("HOME", "/tmp"),
+            rc, out_text, err_text = run_group(
+                CARGO_TEST_CMD,
+                crate,
+                {
+                    "PATH": os.environ.get("PATH", "/usr/bin"),
+                    "HOME": os.environ.get("HOME", "/tmp"),
                     "CARGO_TERM_COLOR": "never",
                 },
+                120,
             )
         except subprocess.TimeoutExpired:
             grade["error"] = "timeout"
             return grade
-        blob = (proc.stdout or "") + "\n" + (proc.stderr or "")
+        blob = (out_text or "") + "\n" + (err_text or "")
         (out / "test-out.txt").write_text(blob)
-        ran, passed, failed = count_cargo(blob, proc.returncode)
+        ran, passed, failed = count_cargo(blob, rc)
         if "test result:" not in blob:
             grade["error"] = "compile"
             return grade
@@ -121,7 +157,7 @@ def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: 
             "tests_run": ran,
             "tests_passed": passed,
             "tests_failed": failed,
-            "passed": proc.returncode == 0 and ran > 0 and passed == ran,
+            "passed": rc == 0 and ran > 0 and passed == ran,
         })
         return grade
     finally:

@@ -2,6 +2,14 @@
 
 Eight small Q4_K_M coding models, one per GitHub-hosted runner, scored on a public repo so the machine is the 16 GB one.
 
+## Read this first: what the boards can and cannot say
+
+The boards here are **smoke only**. A suite has 3 to 5 tasks and each model gets one answer per task. That is too little to rank models. A board can show that a model loads and can sometimes write compiling code. It cannot say which model is better.
+
+Because of that, the roster and the pool search are **frozen**. The search workflow stops at once unless you set `override_freeze`. It stays frozen until the v3 suite has 40 admitted tasks.
+
+A new pipeline is being built under `v3/`. The workflows and scripts in this file stay in service as a frozen baseline so old results remain comparable. A model that is missing a task, or whose run died from the machine and not from the model, is listed as incomplete and is not ranked.
+
 The repository is **public on purpose**. On 2026-12-01 a public `ubuntu-latest` runner measured 4 vCPU, 16 GB RAM, and about 145 GB of disk. A private repo's standard runner is 8 GB. Two of the larger models do not fit in memory together, so every job loads one model.
 
 | Workflow | Question it answers | When to run it |
@@ -40,7 +48,7 @@ Read [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the files and [docs/RUNBOO
 
 ## Models
 
-`models.json` is the eight on the board. `pool.json` is the menu of single-runner GGUFs search is allowed to try, about 40 of them, in try order. A file over 8 GiB is refused. Models that need several runners wait until a suite exists where the single-runner models are short of a sweep. `wave` is `light`, `rest`, or `probe` (the three-model rung check). Arena, smoke, bench and search resolve a model id from the roster or the pool. The fit smoke already showed every current roster file loads on the 16 GB runner at context 2048.
+`models.json` is the eight on the board. `pool.json` is the menu of single-runner GGUFs search is allowed to try, about 40 of them, in try order. A file over 11 GiB is refused (set `MAX_GGUF_BYTES` to change the cap). Models that need several runners wait until a suite exists where the single-runner models are short of a sweep. `wave` is `light`, `rest`, or `probe` (the three-model rung check). Arena, smoke, bench and search resolve a model id from the roster or the pool. The fit smoke already showed every current roster file loads on the 16 GB runner at context 2048.
 
 ## What is deliberately not here
 

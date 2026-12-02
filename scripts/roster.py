@@ -13,6 +13,19 @@ from pathlib import Path
 SPEED_MARGIN = 1.05
 
 
+def decision(challenger, incumbent):
+    """Return {"accept", "no_decision", "reason"}.
+
+    A row with a missing task or an infra cell is not evidence. It is neither a
+    win nor a loss, so nobody is swapped and nobody is blamed.
+    """
+    for name, row in (("challenger", challenger), ("incumbent", incumbent)):
+        if row.get("incomplete"):
+            return {"accept": False, "no_decision": True, "reason": f"no decision: {name} is incomplete"}
+    accept, reason = better(challenger, incumbent)
+    return {"accept": accept, "no_decision": False, "reason": reason}
+
+
 def better(challenger, incumbent):
     ct = challenger["tasks_passed"]
     it = incumbent["tasks_passed"]
@@ -99,8 +112,7 @@ def main():
     if command == "decide":
         incumbent = json.loads(sys.argv[2])
         challenger = json.loads(sys.argv[3])
-        accept, reason = better(challenger, incumbent)
-        print(json.dumps({"accept": accept, "reason": reason}))
+        print(json.dumps(decision(challenger, incumbent)))
         return
     if command == "apply":
         root = Path(sys.argv[2])

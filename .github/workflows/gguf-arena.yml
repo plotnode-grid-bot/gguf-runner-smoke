@@ -44,11 +44,13 @@ permissions:
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     outputs:
       models: ${{ steps.set.outputs.models }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - id: set
         env:
           WAVE: ${{ inputs.wave }}
@@ -84,7 +86,7 @@ jobs:
   generate:
     name: ${{ matrix.id }}
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -92,14 +94,16 @@ jobs:
       matrix:
         id: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Run arena
         env:
           ARENA_SUITE: ${{ inputs.suite }}
         run: bash scripts/arena.sh ${{ matrix.id }}
       - name: Upload answers
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: arena-${{ matrix.id }}
           path: results/${{ matrix.id }}
@@ -109,11 +113,13 @@ jobs:
   rank:
     needs: generate
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Download answers
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: arena-*
           path: collected
@@ -125,7 +131,7 @@ jobs:
         run: python3 scripts/rank.py collected /tmp/board --wave "$ARENA_WAVE" --suite "$ARENA_SUITE"
       - name: Upload leaderboard
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: leaderboard
           path: /tmp/board
@@ -141,21 +147,23 @@ jobs:
   ballots:
     needs: generate
     if: ${{ !cancelled() && inputs.vote && inputs.suite == 'python' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: arena-*
           path: collected
       - name: Blind the answers
         run: python3 scripts/build_ballots.py collected ballots "${GITHUB_RUN_ID}"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ballots
           path: ballots/*.txt
           retention-days: 14
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: ballot-key
           path: ballots/key.json
@@ -165,7 +173,7 @@ jobs:
     name: vote-${{ matrix.id }}
     needs: [plan, ballots]
     if: ${{ !cancelled() && inputs.vote && needs.plan.result == 'success' && needs.ballots.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 50
     strategy:
       fail-fast: false
@@ -173,14 +181,16 @@ jobs:
       matrix:
         id: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ballots
           path: ballots
       - name: Vote
         run: bash scripts/vote.sh ${{ matrix.id }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: vote-${{ matrix.id }}
@@ -191,21 +201,23 @@ jobs:
   tally:
     needs: vote
     if: ${{ !cancelled() && inputs.vote && (needs.vote.result == 'success' || needs.vote.result == 'failure') }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: ballot-key
           path: ballot-key
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: vote-*
           path: votes
         continue-on-error: true
       - name: Tally
         run: python3 scripts/tally.py ballot-key/key.json votes /tmp/votes
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: vote-report
           path: |
@@ -221,21 +233,21 @@ jobs:
       group: gguf-main-push
       cancel-in-progress: false
     if: ${{ !cancelled() && inputs.publish && needs.rank.result == 'success' && needs.tally.result != 'cancelled' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
       actions: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: leaderboard
           path: /tmp/board
       - name: Download votes
         if: ${{ inputs.vote && needs.tally.result == 'success' }}
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: vote-report
           path: /tmp/board

@@ -32,11 +32,13 @@ permissions:
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     outputs:
       models: ${{ steps.set.outputs.models }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - id: set
         env:
           MODELS: ${{ inputs.models }}
@@ -63,22 +65,24 @@ jobs:
   generate:
     name: ${{ matrix.id }}
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 8
       matrix:
         id: ${{ fromJSON(needs.plan.outputs.models) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Run harness
         env:
           ARENA_PROTOCOL: ${{ inputs.protocol }}
         run: bash scripts/harness.sh ${{ matrix.id }}
       - name: Upload answers
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: harness-${{ matrix.id }}
           path: results/${{ matrix.id }}
@@ -88,11 +92,13 @@ jobs:
   rank:
     needs: generate
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Download answers
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           pattern: harness-*
           path: collected
@@ -103,7 +109,7 @@ jobs:
         run: python3 scripts/rank.py collected /tmp/board --wave probe --suite "$ARENA_SUITE"
       - name: Upload leaderboard
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: leaderboard
           path: /tmp/board
@@ -122,15 +128,15 @@ jobs:
       group: gguf-main-push
       cancel-in-progress: false
     if: ${{ !cancelled() && inputs.publish && needs.rank.result == 'success' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     permissions:
       contents: write
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
           name: leaderboard
           path: /tmp/board

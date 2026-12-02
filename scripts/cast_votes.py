@@ -2,6 +2,7 @@
 """Ask one already-downloaded model to vote on every ballot."""
 import json
 import os
+import shlex
 import subprocess
 import sys
 from pathlib import Path
@@ -11,7 +12,7 @@ from parse_vote import parse_vote  # noqa: E402
 
 mid = sys.argv[1]
 env_file = Path("/tmp/model.env").read_text()
-gguf = dict(line.split("=", 1) for line in env_file.splitlines() if "=" in line)["FILE"]
+gguf = shlex.split(dict(line.split("=", 1) for line in env_file.splitlines() if "=" in line)["FILE"])[0]
 out = {"id": mid, "votes": {}}
 threads = str(os.cpu_count() or 1)
 vote_dir = Path("results") / mid / "votes"

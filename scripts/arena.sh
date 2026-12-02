@@ -30,32 +30,12 @@ else
 fi
 
 mkdir -p "results/${MODEL_ID}"
+python3 scripts/machine_info.py "$MODEL_ID"
 python3 - "$MODEL_ID" "$SUITE" << 'PY'
 import json, os, pathlib, sys
 mid, suite = sys.argv[1], sys.argv[2]
-cpu = ""
-try:
-    for line in open("/proc/cpuinfo", encoding="utf-8", errors="replace"):
-        if line.startswith("model name"):
-            cpu = line.split(":", 1)[1].strip()
-            break
-except OSError:
-    pass
-mem = None
-try:
-    for line in open("/proc/meminfo", encoding="utf-8", errors="replace"):
-        if line.startswith("MemTotal"):
-            mem = int(line.split()[1])
-            break
-except OSError:
-    pass
 root = pathlib.Path("results") / mid
 root.mkdir(parents=True, exist_ok=True)
-(root / "machine.json").write_text(json.dumps({
-    "nproc": os.cpu_count(),
-    "mem_kib": mem,
-    "cpu": cpu,
-}, indent=2) + "\n")
 (root / "protocol.json").write_text(json.dumps({
     "protocol": "arena-v2",
     "suite": suite,

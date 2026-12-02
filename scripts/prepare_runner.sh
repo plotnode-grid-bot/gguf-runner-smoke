@@ -1,15 +1,17 @@
 #!/usr/bin/env bash
-# Download llama.cpp b12904 and one GGUF. Safe to re-run.
+# Download llama.cpp (pinned by sha256 in pins.json) and one GGUF. Safe to re-run.
+# Writes /tmp/model.env, /tmp/model.meta.json and /tmp/disk.txt.
 set -euo pipefail
 MODEL_ID="${1:?model id or --llama-only}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
+LLAMA_URL="$(python3 -c 'import json; print(json.load(open("pins.json"))["llama_cpp"]["url"])')"
+
 fetch_llama() {
   if [[ ! -x llama-bin/llama-cli ]]; then
-    curl -fL --retry 5 --retry-delay 2 \
-      -o /tmp/llama.tgz \
-      "https://github.com/ggml-org/llama.cpp/releases/download/b12904/llama-b12904-bin-ubuntu-x64.tar.gz"
+    curl -fL --retry 5 --retry-delay 2 -o /tmp/llama.tgz "$LLAMA_URL"
+    python3 scripts/fetch_assets.py llama-check /tmp/llama.tgz
     rm -rf /tmp/llama-extract
     mkdir -p /tmp/llama-extract
     tar --no-same-owner -xzf /tmp/llama.tgz -C /tmp/llama-extract
@@ -25,58 +27,51 @@ if [[ "$MODEL_ID" == "--llama-only" ]]; then
   exit 0
 fi
 
-python3 - "$MODEL_ID" << 'PY'
-import json, os, sys
-mid = sys.argv[1]
-found = []
-for name in ("models.json", "pool.json", "candidates.json", "split.json"):
-    if not os.path.exists(name):
-        continue
-    for item in json.load(open(name)):
-        if item["id"] == mid:
-            found.append(item)
-if len(found) != 1:
-    raise SystemExit(f"model {mid} matched {len(found)} rows in models.json, pool.json, candidates.json, split.json")
-m = found[0]
-open("/tmp/model.env", "w").write(
-    "REPO={repo}\nFILE={file}\nSPLIT={split}\n".format(
-        repo=m["repo"], file=m["file"], split="1" if m.get("split") else "0"
-    )
-)
-PY
+python3 scripts/fetch_assets.py plan "$MODEL_ID"
 
 # shellcheck disable=SC1091
 set -a
 source /tmp/model.env
 set +a
 
-sudo rm -rf \
-  /usr/share/dotnet \
-  /usr/local/lib/android \
-  /opt/ghc \
-  /opt/hostedtoolcache/CodeQL \
-  /usr/local/share/boost \
-  /usr/share/swift \
-  /usr/local/.ghcup \
-  || true
-sudo apt-get clean || true
+# Record the disk the job started with. Nothing is deleted.
+{
+  echo "df -BG --output=avail,size,target / /mnt"
+  df -BG --output=avail,size,target / /mnt 2>/dev/null || true
+} | tee /tmp/disk.txt
 
 if [[ ! -x llama-bin/llama-cli ]]; then
   fetch_llama
 fi
 
 mkdir -p models
+url="https://huggingface.co/${REPO}/resolve/${REVISION}/${FILE}?download=true"
+HEAD_HDRS=/tmp/model.head.txt
+GET_HDRS=/tmp/model.get.txt
+rm -f "$HEAD_HDRS" "$GET_HDRS"
 if [[ ! -s "models/${FILE}" ]]; then
-  echo "downloading ${REPO}/${FILE}"
-  url="https://huggingface.co/${REPO}/resolve/main/${FILE}?download=true"
-  bytes="$(curl -fsIL "$url" | awk 'tolower($1)=="content-length:" {n=$2} END {gsub("\r","",n); print n}')"
-  # 8 GiB. A split model is stored on the primary and executed on the workers.
-  if [[ "${SPLIT:-0}" != "1" && -n "${bytes}" && "${bytes}" != "0" && "${bytes}" -gt 8589934592 ]]; then
-    echo "refusing ${FILE}: ${bytes} bytes is over the 8 GiB single-runner cap" >&2
+  echo "downloading ${REPO}/${FILE} at ${REVISION}"
+  probed=0
+  for attempt in 1 2 3 4 5; do
+    if curl -fsIL -D "$HEAD_HDRS" -o /dev/null "$url"; then
+      probed=1
+      break
+    fi
+    echo "size probe failed (try ${attempt} of 5)" >&2
+    sleep $((attempt * 2))
+  done
+  if [[ "$probed" != "1" ]]; then
+    echo "could not probe ${url}" >&2
     exit 1
   fi
-  curl -fL --retry 5 --retry-delay 5 \
-    -o "models/${FILE}" \
-    "$url"
+  # Default cap is 11 GiB. Set MAX_GGUF_BYTES to change it. A split model is stored
+  # on the primary and executed on the workers, so the cap does not apply.
+  python3 scripts/fetch_assets.py probe "$HEAD_HDRS" "${SPLIT:-0}"
+  if ! curl -fL --retry 5 --retry-delay 5 -D "$GET_HDRS" -o "models/${FILE}" "$url"; then
+    rm -f "models/${FILE}"
+    echo "download failed for ${url}" >&2
+    exit 1
+  fi
 fi
+python3 scripts/fetch_assets.py finish "models/${FILE}" "$HEAD_HDRS" "$GET_HDRS" "$REVISION" "${EXPECT_SHA256:-}"
 ls -lh "models/${FILE}"
