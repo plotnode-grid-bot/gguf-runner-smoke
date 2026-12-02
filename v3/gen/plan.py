@@ -6,7 +6,7 @@
     python3 -m v3.gen.plan expected --models a,b --tasks x,y --samples K --out FILE
 
 `check` writes models (JSON list), tasks (comma list), samples, protocol,
-n_predict and seed to GITHUB_OUTPUT. The seed is never printed. It is made
+n_predict ("model" or a number), runner_label and seed to GITHUB_OUTPUT. The seed is never printed. It is made
 from GITHUB_RUN_ID, GITHUB_RUN_ATTEMPT and 16 random bytes, and it is
 published with the results after the run.
 """
@@ -30,7 +30,11 @@ MAX_MODELS = 40
 
 
 def known_models(root=ROOT):
+    """Ids from v3/models.json first, then the frozen models.json and pool.json."""
     ids = []
+    reg = Path(root) / "v3" / "models.json"
+    if reg.is_file():
+        ids += [row["id"] for row in json.loads(reg.read_text()).get("models", []) if "id" in row]
     for name in ("models.json", "pool.json"):
         path = Path(root) / name
         if path.is_file():
@@ -47,16 +51,25 @@ def split(text):
     return [x.strip() for x in (text or "").split(",") if x.strip()]
 
 
-def check(models, tasks, samples, protocol, n_predict, root=ROOT):
-    """Return the clean plan or raise ValueError with every problem found."""
+RUNNERS = {"arm64": "ubuntu-24.04-arm", "x64": "ubuntu-26.04"}
+
+
+def check(models, tasks, samples, protocol, n_predict, root=ROOT, runner="x64"):
+    """Return the clean plan or raise ValueError with every problem found.
+
+    n_predict "model" means each model's registry value. runner picks the
+    generate job's runner label (arm64 or x64).
+    """
     problems = []
+    if runner not in RUNNERS:
+        problems.append(f"unknown runner {runner!r} (arm64 or x64)")
     have = known_models(root)
     model_list = list(dict.fromkeys(split(models)))
     if not model_list:
         problems.append("no models given")
     for m in model_list:
         if not is_id(m) or m not in have:
-            problems.append(f"unknown model {m!r} (not in models.json or pool.json)")
+            problems.append(f"unknown model {m!r} (not in v3/models.json, models.json or pool.json)")
     if len(model_list) > MAX_MODELS:
         problems.append(f"at most {MAX_MODELS} models per run")
     catalog = catalog_tasks(root)
@@ -78,16 +91,20 @@ def check(models, tasks, samples, protocol, n_predict, root=ROOT):
         k = None
     if protocol not in PROTOCOLS:
         problems.append(f"unknown protocol {protocol!r}")
-    try:
-        n = int(n_predict)
-        if not 64 <= n <= 8192:
-            raise ValueError
-    except (TypeError, ValueError):
-        problems.append("n_predict must be 64..8192")
-        n = None
+    if str(n_predict).strip() == "model":
+        n = "model"
+    else:
+        try:
+            n = int(n_predict)
+            if not 64 <= n <= 8192:
+                raise ValueError
+        except (TypeError, ValueError):
+            problems.append("n_predict must be 64..8192 or model")
+            n = None
     if problems:
         raise ValueError("; ".join(problems))
-    return {"models": model_list, "tasks": task_list, "samples": k, "protocol": protocol, "n_predict": n}
+    return {"models": model_list, "tasks": task_list, "samples": k, "protocol": protocol, "n_predict": n,
+            "runner": runner, "runner_label": RUNNERS[runner]}
 
 
 def hidden_seed(run_id, attempt, rand=None):
@@ -107,6 +124,7 @@ def main(argv=None):
     c = sub.add_parser("check")
     for name in ("--models", "--tasks", "--samples", "--protocol", "--n-predict"):
         c.add_argument(name, required=True)
+    c.add_argument("--runner", default="x64")
     c.add_argument("--github-output", default=os.environ.get("GITHUB_OUTPUT"))
     e = sub.add_parser("expected")
     e.add_argument("--models", required=True)
@@ -120,13 +138,14 @@ def main(argv=None):
         args.out.write_text(json.dumps(spec, indent=1) + "\n")
         return 0
     try:
-        plan = check(args.models, args.tasks, args.samples, args.protocol, args.n_predict)
+        plan = check(args.models, args.tasks, args.samples, args.protocol, args.n_predict, runner=args.runner)
     except ValueError as exc:
         print(f"bad inputs: {exc}", file=sys.stderr)
         return 2
     seed = hidden_seed(os.environ.get("GITHUB_RUN_ID", "local"), os.environ.get("GITHUB_RUN_ATTEMPT", "1"))
     lines = [f"models={json.dumps(plan['models'])}", f"tasks={','.join(plan['tasks'])}",
              f"samples={plan['samples']}", f"protocol={plan['protocol']}", f"n_predict={plan['n_predict']}",
+             f"runner_label={plan['runner_label']}",
              f"seed={seed}"]
     if args.github_output:
         with open(args.github_output, "a", encoding="utf-8") as fh:
