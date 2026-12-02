@@ -10,8 +10,8 @@ A token is masked when it has at least 8 characters, EXCEPT that a token made on
 
 To mask a token, keep its last 4 characters and replace every earlier character with one '*'. A masked token therefore has the same number of characters as before. A token that is not masked is copied unchanged.
 
-Example: "key=abcd1234efgh5678 user=alice" gives "key=****************5678 user=alice".
+Example: "key=abcd1234efgh5678 user=alice" gives "key=************5678 user=alice".
 
-Example: "password: hunter2hunter2" gives "password: ********ter2". The word "password" has 8 letters, so it is a plain word and stays.
+Example: "password: hunter2hunter2" gives "password: **********ter2". The word "password" has 8 letters, so it is a plain word and stays.
 
 Use the standard library only. No main, no tests, no crates. A private helper is allowed.
