@@ -94,6 +94,33 @@ class AllowList(unittest.TestCase):
         self.assertEqual(RP.safe_view(g2)["public_failures"], [])
 
 
+class Redact(unittest.TestCase):
+    def test_redacted_view_is_the_same_view_and_clean(self):
+        for status in ("compile_error", "signature_mismatch", "wrong_answer", "pass"):
+            g = grade("m", "t", "s0", status, hidden=True, diagnostics="error: d", errors=3,
+                      public_failures=[{"index": 0, "input": "i", "got": "g", "want": "w"}])
+            red = RP.redact(g)
+            self.assertEqual(RP.safe_view(red), RP.safe_view(g))
+            self.assertNotIn(SENTINEL, json.dumps(red))
+            self.assertNotIn("12345", json.dumps(red))  # the hidden seed
+            poisoned = RP.redact(poison(copy.deepcopy(g)))
+            self.assertNotIn(SENTINEL, json.dumps(poisoned))
+
+    def test_export_then_build(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            src = make_round(Path(tmp) / "eval-side", 1, "qwen35-4b-fresh", ["grid_walk"],
+                             {"grid_walk": ["compile_error"] * 4},
+                             grade_kw={("grid_walk", "s1"): {"errors": 1, "diagnostics": "error: best",
+                                                             "hidden": True}})
+            views = Path(tmp) / "gen-side" / "r1-repair"
+            self.assertEqual(RP.export(src, views), 4)
+            for f in views.rglob("*.json"):
+                self.assertNotIn(SENTINEL, f.read_text())
+                self.assertNotIn("12345", f.read_text())
+            chosen, skipped = RP.plan_repairs(Path(tmp) / "gen-side", 2, ["grid_walk"])
+            self.assertEqual(chosen["grid_walk"]["diagnostics"], "error: best")
+
+
 class Choose(unittest.TestCase):
     def v(self, status, errors=None, sid="s0", **kw):
         return RP.safe_view(grade("m", "t", sid, status, errors=errors, diagnostics=f"diag {sid}", **kw))

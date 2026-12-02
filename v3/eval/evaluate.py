@@ -79,10 +79,18 @@ def outputs_sha256(box, name):
         holder = getattr(box, "holder", None)
         if holder is None:
             return None
-        res = subprocess.run(["docker", "exec", holder, "sha256sum", f"{box.inner}/{name}"],
-                             capture_output=True, text=True, timeout=60)
-        digest = res.stdout.split()[0] if res.returncode == 0 and res.stdout.split() else ""
-        return digest if HEX64.match(digest) else None
+        # `docker exec` now and then fails to start its process (an OCI
+        # runtime error) under load, so try a few times.
+        for attempt in range(4):
+            res = subprocess.run(["docker", "exec", holder, "sha256sum", f"{box.inner}/{name}"],
+                                 capture_output=True, text=True, timeout=60)
+            digest = res.stdout.split()[0] if res.returncode == 0 and res.stdout.split() else ""
+            if HEX64.match(digest):
+                return digest
+            if "No such file" in res.stderr:
+                return None
+            time.sleep(0.2 * (attempt + 1))
+        return None
     except (OSError, subprocess.SubprocessError, ValueError):
         return None
 

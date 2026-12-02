@@ -3,6 +3,7 @@
 
     python3 -m v3.rounds.repair build --prev DIR --round R --tasks a,b \
         [--tasks-dir v3/tasks] --out messages.json
+    python3 -m v3.rounds.repair export --round-dir DIR --out DIR
 
 A task gets a repair prompt when every earlier attempt at it in this run
 failed and at least one failed with compile_error or signature_mismatch. The
@@ -17,10 +18,17 @@ carry hidden counts). This is enforced here, in code: the prompt builder
 never sees a grade record, only safe_view() of it, and safe_view() copies
 fields from an allow-list and nothing else. The tests put hidden data into
 every other field and check that none of it comes out.
+
+In the workflow the allow-list is applied twice. The evaluate job of each
+round runs `export`, which writes redact()ed grades (allow-listed fields
+only, in grade shape) plus round.json as artifact r<N>-repair. Later rounds'
+prepare and generate jobs download only those, so a generation job never
+holds a grade record, the hidden seed or a behaviour_hash.
 """
 import argparse
 import json
 import re
+import shutil
 import sys
 from pathlib import Path
 
@@ -87,6 +95,54 @@ def safe_view(grade):
             public.append({k: f[k][:MAX_FIELD_CHARS] for k in ALLOWED_PUBLIC_FAILURE})
     view["public_failures"] = public[:MAX_PUBLIC_FAILURES]
     return view
+
+
+VIEW_SCHEMA = "v3-repair-view-1"
+
+
+def redact(grade):
+    """A grade-shaped record with allow-listed fields only. safe_view(redact(g)) == safe_view(g)."""
+    cand = grade.get("candidate") if isinstance(grade.get("candidate"), dict) else {}
+    sources = grade.get("sources") if isinstance(grade.get("sources"), dict) else {}
+    out = {"schema": VIEW_SCHEMA, "candidate": {k: cand.get(k) for k in ALLOWED_IDENTITY},
+           "sources": {k: sources.get(k) for k in ALLOWED_SOURCES}, "stages": []}
+    for k in ALLOWED_TOP:
+        out[k] = grade.get(k)
+    for stage in grade.get("stages") or []:
+        if isinstance(stage, dict) and stage.get("name") in ALLOWED_STAGES:
+            entry = {"name": stage["name"]}
+            for k in ALLOWED_STAGES[stage["name"]]:
+                if k in stage:
+                    entry[k] = stage[k]
+            if stage["name"] == "run_public":
+                entry["failures"] = [{k: f.get(k) for k in ALLOWED_PUBLIC_FAILURE}
+                                     for f in stage.get("failures") or [] if isinstance(f, dict)]
+            out["stages"].append(entry)
+    return out
+
+
+def export(round_dir, out):
+    """Write round.json and views/<model>/<task>/<sample>.json (redacted grades) for later rounds."""
+    round_dir, out = Path(round_dir), Path(out)
+    meta = read_json(round_dir / "round.json")
+    if not isinstance(meta, dict) or not isinstance(meta.get("config"), dict):
+        raise ValueError("no readable round.json")
+    model = meta["config"]["model"]
+    out.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(round_dir / "round.json", out / "round.json")
+    n = 0
+    for task, sid, path in grade_files(round_dir / "eval" / "grades", model):
+        try:
+            grade = validate_grade(read_json(path, 5_000_000))
+        except GradeError:
+            continue
+        if (grade["candidate"]["task"], grade["candidate"]["sample_id"]) != (task, sid):
+            continue
+        dst = out / "views" / model / task / f"{sid}.json"
+        dst.parent.mkdir(parents=True, exist_ok=True)
+        dst.write_text(json.dumps(redact(grade), indent=1, sort_keys=True) + "\n", encoding="utf-8")
+        n += 1
+    return n
 
 
 def rank_key(view, round_no):
@@ -162,14 +218,20 @@ def earlier_views(prev_root, before_round, tasks):
     for r, d in find_rounds(prev_root, before=before_round).items():
         meta = read_json(d / "round.json")
         model = meta["config"]["model"]
-        for task, _sid, path in grade_files(d / "eval" / "grades", model, set(tasks)):
+        use_views = (d / "views").is_dir()
+        base = d / "views" if use_views else d / "eval" / "grades"
+        for task, sid, path in grade_files(base, model, set(tasks)):
             obj = read_json(path, 5_000_000)
-            try:
-                grade = validate_grade(obj)
-            except GradeError:
-                continue
-            view = safe_view(grade)
-            if view["task"] == task:
+            if use_views:
+                if not isinstance(obj, dict) or obj.get("schema") != VIEW_SCHEMA:
+                    continue
+            else:
+                try:
+                    obj = validate_grade(obj)
+                except GradeError:
+                    continue
+            view = safe_view(obj)
+            if (view["task"], view["sample_id"]) == (task, sid):
                 out[task].append((r, view))
     return out
 
@@ -203,7 +265,13 @@ def main(argv=None):
     b.add_argument("--tasks", required=True, help="comma list")
     b.add_argument("--tasks-dir", type=Path, default=ROOT / "v3" / "tasks")
     b.add_argument("--out", required=True, type=Path)
+    e = sub.add_parser("export")
+    e.add_argument("--round-dir", required=True, type=Path)
+    e.add_argument("--out", required=True, type=Path)
     args = ap.parse_args(argv)
+    if args.cmd == "export":
+        print(json.dumps({"views": export(args.round_dir, args.out)}))
+        return 0
     tasks = [t for t in args.tasks.split(",") if t]
     if not all(is_id(t) for t in tasks):
         ap.error("bad task id")

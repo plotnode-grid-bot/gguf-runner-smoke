@@ -57,6 +57,9 @@ class DockerContainment(unittest.TestCase):
     def test_good_passes(self):
         g, _ = self.grade("good")
         self.assertEqual(g["status"], "pass", g)
+        self.assertRegex(g["behaviour_hash"], "^[0-9a-f]{64}$")
+        again, _ = self.ev.evaluate(record("good", sample="s2"))
+        self.assertEqual(again["behaviour_hash"], g["behaviour_hash"])
 
     def test_wrong_is_wrong_answer(self):
         g, _ = self.grade("forge")
