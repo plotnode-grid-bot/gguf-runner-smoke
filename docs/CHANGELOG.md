@@ -50,7 +50,8 @@ Status as of 2026-12-02. This is what landed on `main` on that day, from the com
 - Runner losses: four generate jobs ended with "The runner has received a shutdown signal" (three large models and one 6.7B). Cause not established. They are re-run once their runs finish.
 - Scoping study for a second public project merged under `v3/jobs/scoping/`.
 - Roadmap: order of work set by the owner. Our own tests, then the target project (including QUORRA), then other projects.
-- Runner deaths under investigation. The generator now prints a memory line every 30 s and passes `--cache-ram 0` (the pinned server build keeps a RAM prompt cache of up to 8,192 MiB by default). An A/B with the cache on and off is running.
+- Runner deaths: cause found and fixed, see FINDINGS section 11a. Memory guard now sizes the KV cache from the model header.
+- Runner deaths, first step. The generator now prints a memory line every 30 s and passes `--cache-ram 0` (the pinned server build keeps a RAM prompt cache of up to 8,192 MiB by default). An A/B with the cache on and off is running.
 - First mutant-killer run on the target project finished: each of three models killed 8 or 9 of 16 at four samples; 10 of 16 were killed by at least one.
 
 ### Outage

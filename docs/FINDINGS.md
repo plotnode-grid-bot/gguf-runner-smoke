@@ -190,6 +190,31 @@ Source: repo (`v3/realwork/README.md`). No model was run. The machine had 2 vCPU
 
 Model time, not checking time, sets the pace.
 
+## 11a. Why runners were being shut down mid-job (2026-12-02)
+
+Seven generate jobs ended with "The runner has received a shutdown signal" and uploaded nothing. The cause is memory, and it has two parts.
+
+**Part 1: the server's RAM prompt cache.** The pinned `llama-server` build keeps finished prompts in a RAM cache that defaults to 8,192 MiB (`--cache-ram`). We never asked for it and never passed the flag. It grows while the job runs.
+
+**Part 2: the KV cache was far larger than the guard believed.** The memory guard guessed 0.05 GiB per 2,048 tokens per slot. The real size depends on the model's design. For DeepSeek-Coder 6.7B (32 layers, 32 KV heads of 128) it is 8.0 GiB at 4 slots of 4,096 tokens, twice the model file.
+
+**The A/B that shows it.** Same model (DeepSeek-Coder 6.7B), same 240 requests, same arm64 runner type, one line of memory facts every 30 seconds.
+
+| | Cache at the build default (run 46981577491) | Cache off (run 46981591741) |
+| --- | --- | --- |
+| Server memory at the start | 11.84 GiB | 11.84 GiB |
+| Server memory later | climbed to 14.77 GiB | flat at 11.93 GiB |
+| Swap used | all 3.0 GiB | none |
+| Memory available at the end | 0.12 GiB | 2.79 GiB |
+| Outcome | runner shut down at 208 of 240 | finished 240 of 240 |
+
+**What changed.** The generator passes `--cache-ram 0`, prints the memory line every 30 seconds (the job log is streamed, so the lines survive a dead runner), records a telemetry summary in `generation.json`, and the guard reads layers and KV heads from the model header to size the KV cache.
+
+**What this means for earlier numbers.**
+- The open swap question in section 2 is answered for this case: the swap use came from the growing cache.
+- Jobs that survived before this fix also ran with a growing cache. Any of them that reached swap ran slower than it should have, so speed figures from long runs before 2026-12-02 22:30 UTC are lower bounds.
+- One A/B on one model proves the mechanism. The six lost models are being re-run on the fixed code (runs 46986055344 and 46986069041); their heartbeat lines will show whether each one now stays flat.
+
 ## 11. Not verifiable from the repo alone
 
 | Fact | Source |
