@@ -68,7 +68,8 @@ class Fixture:
                 complete.append(m)
             put(self.gen / m / "generation.json", {
                 "wall_s": wall_s, "model_meta": {"gguf_sha256": "d" * 64},
-                "machine": {"cpu": "AMD EPYC | test"}, "server": {"build": {"build": "12904", "commit": "b7a59f3f5"}}})
+                "machine": {"cpu": "AMD EPYC | test"}, "server": {"build": {"build": "12904", "commit": "b7a59f3f5"}},
+                "arch": "aarch64", "configuration": f"{m} / v3-whole-fn-1 / prefill / t0.7 p0.8 k20 m0"})
         self.completeness = {"ok": not incomplete, "evaluator_hash": "e" * 64, "complete_models": complete,
                              "incomplete_models": incomplete, "errors": []}
         self.evaluation = {"evaluator_hash": "e" * 64, "seed": 424242, "cases": None,
@@ -109,6 +110,8 @@ class BoardTest(unittest.TestCase):
         self.assertAlmostEqual(a["pass_at_1"]["low"], 0.15, places=2)
         self.assertEqual(a["solved_per_gen_hour"], 6.0)  # 3 tasks in half an hour
         self.assertEqual(a["gen_tokens_per_solved"], 400.0)
+        self.assertEqual(a["gen_tokens_per_second"], round(1200 / 1800, 2))
+        self.assertEqual(a["configuration"], "alpha / v3-whole-fn-1 / prefill / t0.7 p0.8 k20 m0")
         b = board["models"]["beta"]
         self.assertEqual(b["token_cap_share"]["x"], 2)
         self.assertEqual(b["status_counts"]["truncated"], 2)
@@ -129,6 +132,11 @@ class BoardTest(unittest.TestCase):
         self.assertNotIn("| delta |", md.split("## Incomplete")[0])
         self.assertIn("424242", md)
         self.assertNotIn("AMD EPYC | test", md)     # pipes in data cannot break the table
+        self.assertIn("| alpha | alpha / v3-whole-fn-1 / prefill / t0.7 p0.8 k20 m0 |", md)
+        self.assertIn("1. alpha: alpha / v3-whole-fn-1 / prefill / t0.7 p0.8 k20 m0", md)
+        self.assertIn("| aarch64 |", md)
+        self.assertIn("generated tokens per second", md)
+        self.assertEqual(board["header"]["models"]["alpha"]["arch"], "aarch64")
 
     def test_adds_and_greedy(self):
         board = self.small().build()

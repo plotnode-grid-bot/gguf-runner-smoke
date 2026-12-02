@@ -100,8 +100,11 @@ def load_generation(gen_dir, model):
     build = server.get("build") if isinstance(server.get("build"), dict) else {}
     wall = obj.get("wall_s")
     sha = meta.get("gguf_sha256")
+    arch = obj.get("arch") if isinstance(obj.get("arch"), str) else machine.get("arch")
     return {
         "present": bool(obj),
+        "arch": _clean(arch, 20),
+        "configuration": _clean(obj.get("configuration"), 160),
         "wall_s": wall if isinstance(wall, (int, float)) and not isinstance(wall, bool) and wall > 0 else None,
         "gguf_sha256": sha if isinstance(sha, str) and re.fullmatch(r"[0-9a-f]{64}", sha) else None,
         "cpu": _clean(machine.get("cpu")),
@@ -164,6 +167,8 @@ def model_metrics(grades, cands, gen, model, tasks, samples):
         "gen_tokens_per_solved": round(gen_tokens / solved, 1) if solved else None,
         "generated_tokens": gen_tokens,
         "generation_hours": round(hours, 4) if hours else None,
+        "gen_tokens_per_second": round(gen_tokens / gen["wall_s"], 2) if gen.get("wall_s") else None,
+        "configuration": gen.get("configuration") or model,
         "status_counts": dict(sorted(statuses.items())),
         "stop_reasons": dict(sorted(stop.items())),
         "token_cap_share": rate(capped, sum(stop.values())) if stop else None,
@@ -252,7 +257,8 @@ def build(expected, completeness, evaluation, grades_dir, cand_dir, gen_dir, run
         "cases": ev.get("cases"),
         "llama_build": sorted({g["llama_build"] for g in gens.values() if g["llama_build"]})
                        or ([(pins or {}).get("llama_cpp", {}).get("release")] if pins else []),
-        "models": {m: {"gguf_sha256": gens[m]["gguf_sha256"], "cpu": gens[m]["cpu"],
+        "models": {m: {"gguf_sha256": gens[m]["gguf_sha256"], "cpu": gens[m]["cpu"], "arch": gens[m]["arch"],
+                       "configuration": gens[m]["configuration"],
                        "generation_hours": round(gens[m]["wall_s"] / 3600, 4) if gens[m]["wall_s"] else None}
                    for m in models},
         "tasks": tasks,
@@ -314,17 +320,18 @@ def render_md(board):
         "",
         board["ranking_rule"] + ".",
         "",
-        f"| # | model | pass@{k_max} | pass@1 (temp 0) | mean pass rate | vs next |",
-        "| --- | --- | --- | --- | --- | --- |",
+        f"| # | model | configuration | pass@{k_max} | pass@1 (temp 0) | mean pass rate | vs next |",
+        "| --- | --- | --- | --- | --- | --- | --- |",
     ]
     for row in board["ranking"]:
         pm = board["models"][row["model"]]
         vs = row.get("vs_next")
         vs_txt = f"{vs['verdict']} from {vs['next']} (p={vs['p_value']:.3g})" if vs else ""
-        out.append(f"| {row['position']} | {row['model']} | {_pct(pm['pass_at_k'][str(k_max)])} | "
+        out.append(f"| {row['position']} | {row['model']} | {_na(pm.get('configuration'))} | "
+                   f"{_pct(pm['pass_at_k'][str(k_max)])} | "
                    f"{_pct(pm['pass_at_1'])} | {_pct(pm['mean_pass_rate'])} | {vs_txt} |")
     if not board["ranking"]:
-        out.append("| | no complete model | | | | |")
+        out.append("| | no complete model | | | | | |")
 
     out += ["", "## pass@k", "", "| model | " + " | ".join(f"pass@{k}" for k in range(1, k_max + 1)) + " |",
             "| --- |" + " --- |" * k_max]
@@ -333,16 +340,20 @@ def render_md(board):
         out.append(f"| {row['model']} | " + " | ".join(_pct(pm["pass_at_k"][str(k)]) for k in range(1, k_max + 1)) + " |")
 
     out += ["", "## Cost and stops", "",
-            "| model | solved tasks | solved per generation hour | generated tokens per solved task | hit token cap | statuses |",
-            "| --- | --- | --- | --- | --- | --- |"]
+            "| model | solved tasks | solved per generation hour | generated tokens per solved task | generated tokens per second | hit token cap | statuses |",
+            "| --- | --- | --- | --- | --- | --- | --- |"]
     for row in board["ranking"]:
         pm = board["models"][row["model"]]
         st = ", ".join(f"{k} {v}" for k, v in pm["status_counts"].items())
         out.append(f"| {row['model']} | {pm['solved_tasks']} | {_na(pm['solved_per_gen_hour'])} | "
-                   f"{_na(pm['gen_tokens_per_solved'])} | {_pct(pm['token_cap_share'])} | {st} |")
+                   f"{_na(pm['gen_tokens_per_solved'])} | {_na(pm['gen_tokens_per_second'])} | "
+                   f"{_pct(pm['token_cap_share'])} | {st} |")
 
     ranked = [r["model"] for r in board["ranking"]]
     if ranked:
+        out += ["", "## Columns", "", "Each column below is one configuration (model, protocol, request path, sampler for samples 1 and up):", ""]
+        for i, m in enumerate(ranked, 1):
+            out.append(f"{i}. {m}: {_na(h['models'][m].get('configuration'))}")
         out += ["", "## Model x task (samples passed / samples run)", "",
                 "| task | " + " | ".join(ranked) + " |", "| --- |" + " --- |" * len(ranked)]
         for t in h["tasks"]:
@@ -367,9 +378,11 @@ def render_md(board):
         for r in info["reasons"][:8]:
             out.append(f"  - {_clean(r, 300)}")
 
-    out += ["", "## Models", "", "| model | gguf sha256 | CPU | generation hours |", "| --- | --- | --- | --- |"]
+    out += ["", "## Models", "", "| model | gguf sha256 | architecture | CPU | generation hours |",
+            "| --- | --- | --- | --- | --- |"]
     for m, info in h["models"].items():
-        out.append(f"| {m} | `{_na(info['gguf_sha256'])}` | {_na(info['cpu'])} | {_na(info['generation_hours'])} |")
+        out.append(f"| {m} | `{_na(info['gguf_sha256'])}` | {_na(info.get('arch'))} | {_na(info['cpu'])} | "
+                   f"{_na(info['generation_hours'])} |")
     return "\n".join(out) + "\n"
 
 
