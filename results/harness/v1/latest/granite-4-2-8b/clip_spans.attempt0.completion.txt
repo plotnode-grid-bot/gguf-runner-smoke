@@ -1,0 +1,74 @@
+
+
+Loading model... 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b12904-b7a59f3f5
+model      : models/granite-4.2-8b-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+using custom system prompt
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Write clip_spans.
+
+It takes a list of inclusive ranges and a limit, and returns a new list of inclusive ranges. Each input range and the limit use u32 values. A range is a pair (lo, hi). Both ends are inside the range.
+
+Drop a range when lo is greater than hi. Do not swap the ends. Drop a range when lo is greater than the limit. Otherwise, if hi is greater than the limit, lower hi to the limit.
+
+Sort the ranges that remain by lo, then by hi. Merge two ranges only when they overlap, including whe ... (truncated)
+```rust
+pub fn clip_spans(ranges: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {
+    let mut filtered: Vec<(u32, u32)> = ranges.iter()
+        .filter(|&(lo, hi)| lo <= hi && lo <= limit)
+        .map(|(lo, hi)| if hi > limit { (lo, limit) } else { (lo, hi) })
+        .collect();
+
+    if filtered.is_empty() {
+        return filtered;
+    }
+
+    filtered.sort_unstable_by(|a, b| {
+        if a.0 != b.0 {
+            a.0.cmp(&b.0)
+        } else {
+            a.1.cmp(&b.1)
+        }
+    });
+
+    let mut merged: Vec<(u32, u32)> = Vec::new();
+    let mut current = filtered[0];
+
+    for &(lo, hi) in filtered.iter().skip(1) {
+        if lo <= current.1 { // overlap or touch at endpoint
+            current = (current.0, std::cmp::max(current.1, hi));
+        } else {
+            merged.push(current);
+            current = (lo, hi);
+        }
+    }
+    merged.push(current);
+
+    merged
+}
+```
+
+[ Prompt: 19.9 t/s | Generation: 5.3 t/s ]
+
+
+Exiting...

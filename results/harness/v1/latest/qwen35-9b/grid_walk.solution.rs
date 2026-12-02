@@ -11,7 +11,6 @@ pub fn grid_walk(width: u32, height: u32, blocked: &[(u32, u32)], start_x: u32, 
     }
 
     let blocked_set: std::collections::HashSet<(u32, u32)> = blocked.iter().cloned().collect();
-
     if blocked_set.contains(&(x, y)) {
         return None;
     }

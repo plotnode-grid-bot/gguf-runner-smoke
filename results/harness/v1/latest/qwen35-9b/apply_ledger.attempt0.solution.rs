@@ -1,18 +1,14 @@
 pub fn apply_ledger(start: u64, ledger: &str) -> Option<u64> {
     let mut current = start;
-    let mut lines = ledger.lines();
-
-    while let Some(line) = lines.next() {
+    for line in ledger.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             continue;
         }
-
         let fields: Vec<&str> = trimmed.split_whitespace().collect();
         if fields.len() != 3 {
             return None;
         }
-
         let base_str = fields[0];
         let action_str = fields[1];
         let amount_str = fields[2];
@@ -31,7 +27,6 @@ pub fn apply_ledger(start: u64, ledger: &str) -> Option<u64> {
         let new_current = current.checked_add(amount)?;
         current = new_current;
     }
-
     Some(current)
 }
 
@@ -39,14 +34,24 @@ fn parse_u64(s: &str) -> Option<u64> {
     if s.is_empty() {
         return None;
     }
-    if s.len() > 1 && s.starts_with('0') {
-        return None;
-    }
     if s == "0" {
         return Some(0);
     }
-    if !s.chars().all(|c| c.is_ascii_digit()) {
+    if s.starts_with('0') {
         return None;
     }
-    s.parse::<u64>().ok()
+    let mut chars = s.chars();
+    let first = chars.next()?;
+    if !first.is_ascii_digit() {
+        return None;
+    }
+    let mut num: u64 = first.to_digit(10)?;
+    for c in chars {
+        if !c.is_ascii_digit() {
+            return None;
+        }
+        let digit = c.to_digit(10)?;
+        num = num.checked_mul(10)?.checked_add(digit)?;
+    }
+    Some(num)
 }
