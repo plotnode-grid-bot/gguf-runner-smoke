@@ -38,8 +38,29 @@ END_MARKERS = (
     "<|EOT|>", "<|file_separator|>", "<|return|>",
 )
 STOP_STRINGS = (FENCE_STOP,) + END_MARKERS
+# Without a prefill the reply opens its own fence ("```rust"), so the stop must
+# not match "\n```" followed by a language tag. "\n```\n" matches only a bare
+# fence line, which in a reply that was asked for "```rust" is the closing one.
+PLAIN_FENCE_STOP = "\n```\n"
+
+
+def stop_strings(path, extra=()):
+    """Stop strings for a request path (see generate.py)."""
+    if path == "chat":
+        # Stops act on the raw text, analysis channel included, so only the
+        # model's own final markers are safe here.
+        return tuple(dict.fromkeys(extra))
+    fence = PLAIN_FENCE_STOP if path == "plain" else FENCE_STOP
+    return tuple(dict.fromkeys((fence,) + END_MARKERS + tuple(extra)))
 # Passed to /apply-template so thinking templates render with thinking off.
 TEMPLATE_KWARGS = {"enable_thinking": False}
+
+
+def template_kwargs(reasoning):
+    """chat_template_kwargs for a registry reasoning setting."""
+    if reasoning.get("mode") == "effort":
+        return {"reasoning_effort": reasoning["value"]}
+    return dict(TEMPLATE_KWARGS)
 
 
 def load_task(task_dir):
@@ -68,12 +89,24 @@ def user_text(task, protocol):
     raise ValueError(f"unknown protocol {protocol}")
 
 
-def build_messages(task, protocol=DEFAULT_PROTOCOL):
-    """System and user messages. The prefill is added after templating."""
+def build_messages(task, protocol=DEFAULT_PROTOCOL, system_line=None):
+    """System and user messages. The prefill is added after templating.
+
+    system_line is an extra last line of the system prompt, for models whose
+    reasoning is switched off by a prompt line.
+    """
+    system = system_text(protocol)
+    if system_line:
+        system += "\n" + system_line.strip()
     return [
-        {"role": "system", "content": system_text(protocol)},
+        {"role": "system", "content": system},
         {"role": "user", "content": user_text(task, protocol)},
     ]
+
+
+def raw_prompt(messages):
+    """A plain-text prompt for a model with no chat template, ending in the prefill."""
+    return "\n\n".join(m["content"] for m in messages) + "\n\n" + PREFILL
 
 
 def canonical_sha256(obj):
@@ -83,8 +116,10 @@ def canonical_sha256(obj):
 
 # Fields of a /completion body that change the output. cache_prompt and
 # timeouts do not.
-OUTPUT_FIELDS = ("prompt", "n_predict", "temperature", "seed", "stop", "top_k", "top_p",
-                 "min_p", "repeat_penalty", "samplers", "ignore_eos")
+OUTPUT_FIELDS = ("prompt", "messages", "n_predict", "max_tokens", "temperature", "seed", "stop", "top_k",
+                 "top_p", "min_p", "repeat_penalty", "presence_penalty", "frequency_penalty",
+                 "dry_multiplier", "samplers", "ignore_eos", "n_cmpl", "reasoning_effort",
+                 "chat_template_kwargs")
 
 
 def prompt_sha256(body):

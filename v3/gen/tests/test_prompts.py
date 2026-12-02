@@ -97,9 +97,16 @@ class PromptTest(unittest.TestCase):
 
     def test_job_order_groups_and_deps(self):
         jobs, deps = job_order(["a", "b", "c"], sample_plan(2), 2)
-        self.assertEqual(jobs, [("a", 0), ("b", 0), ("a", 1), ("b", 1), ("c", 0), ("c", 1)])
-        self.assertEqual(deps[("a", 1)], ("a", 0))
-        self.assertIsNone(deps[("c", 0)])
+        self.assertEqual(jobs, [("a", 0, 1), ("b", 0, 1), ("a", 1, 1), ("b", 1, 1), ("c", 0, 1), ("c", 1, 1)])
+        self.assertEqual(deps[("a", 1, 1)], ("a", 0, 1))
+        self.assertIsNone(deps[("c", 0, 1)])
+
+    def test_job_order_n_cmpl_chunks(self):
+        jobs, deps = job_order(["a", "b"], sample_plan(6), 4, group=4)
+        self.assertEqual(jobs, [("a", 0, 1), ("b", 0, 1), ("a", 1, 4), ("b", 1, 4), ("a", 5, 1), ("b", 5, 1)])
+        self.assertEqual(deps[("a", 5, 1)], ("a", 0, 1))
+        jobs, _ = job_order(["a"], sample_plan(1), 4, group=4)
+        self.assertEqual(jobs, [("a", 0, 1)])
 
     def test_stop_reason_mapping(self):
         self.assertEqual(stop_reason_of({"stop_type": "limit"}), "length")

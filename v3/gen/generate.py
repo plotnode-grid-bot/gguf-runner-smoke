@@ -2,20 +2,42 @@
 """Generate candidate records for one model.
 
     python3 -m v3.gen.generate --model ID --out DIR [--tasks all|a,b] [--samples K]
-        [--protocol v3-whole-fn-1|v3-body-only-1] [--n-predict 1024] [--parallel 4]
+        [--protocol v3-whole-fn-1|v3-body-only-1] [--n-predict N] [--slots S]
+        [--prompt-path prefill|plain|chat|raw] [--n-cmpl] [--dry-run]
         [--llama-bin llama-bin] [--model-path FILE] [--meta /tmp/model.meta.json]
         [--run-id ID] [--deadline-minutes M] [--server-url URL]
 
 Writes DIR/candidates/<model>/<task>/<sample_id>.json (one per sample, in the
 v3/schema candidate shape) and DIR/gen/<model>/generation.json (machine,
-model meta, server flags, wall time, tokens, per-request cache numbers), plus
-the templated prompts and the server log under DIR/gen/<model>/.
+architecture, model meta, settings, memory guard decision, server flags, wall
+time, tokens, per-request cache numbers), plus the templated prompts and the
+server log under DIR/gen/<model>/.
 
-One llama-server is started for the model with 4 slots, and up to 4 requests
-run at once. Sample 0 is temperature 0 with seed 1. Samples 1..K-1 are
-temperature 0.7 with seeds 1001, 1002, ... Samples 1.. of a task wait until
-sample 0 of that task is done, so their identical prompt can come from the
-server's prompt cache.
+Settings (reasoning control, sampler for samples 1 and up, slots, context,
+n_predict, end markers, prompt path) come from v3/models.json; command line
+values override them. Sample 0 is always temperature 0 with seed 1. Samples
+1..K-1 use the model's sampler with seeds 1001, 1002, ... Samples 1.. of a
+task wait until sample 0 of that task is done, so their identical prompt can
+come from the server's prompt cache.
+
+Request paths, recorded per record as generation.path:
+  prefill  /apply-template, then "```rust" + newline is appended (assistant
+           prefill), tokenized once, sent to /completion. Stop on "\\n```".
+  plain    /apply-template without the prefill. Stop on "\\n```\\n" only.
+  chat     /v1/chat/completions. The server splits reasoning from the answer:
+           the answer goes to raw_completion, the reasoning to reasoning_text.
+           Used for harmony templates (gpt-oss), where a prefill is not possible.
+  raw      no chat template: system and user text, then the prefill, as text.
+A prefill request falls back to chat when the template turns out to be
+harmony, and to raw when /apply-template fails. The fallback is recorded.
+
+--n-cmpl sends samples 1.. of a task as one /completion request with n_cmpl
+(one prompt evaluation, several completions; b12904 gives completion i the
+seed + i). Off by default.
+
+--dry-run renders and saves the requests for one model, or for every registry
+model with --model all, without starting a server. With --server-url it also
+templates and tokenizes through that server, but never asks for a completion.
 
 A request that fails or times out is written with stop_reason "error". It is
 never dropped and it never stops the job. No model-written code is compiled
@@ -25,6 +47,7 @@ or run here, and nothing is graded. That is also why there is no
 import argparse
 import importlib.util
 import json
+import platform
 import re
 import shlex
 import sys
@@ -37,31 +60,35 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
+from v3.eval.extract import find_blocks, normalize  # noqa: E402
 from v3.eval.rustlex import defines_fn, tokenize as rust_tokenize  # noqa: E402
+from v3.gen import memory as M  # noqa: E402
 from v3.gen import prompts as P  # noqa: E402
+from v3.gen import registry as R  # noqa: E402
 from v3.gen.server import LlamaServer, ServerError, http_json, install_sigterm_handler  # noqa: E402
 from v3.schema.candidate import MAX_COMPLETION_BYTES, CandidateError, is_id, validate_candidate  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMA = "v3-generation-1"
+SCHEMA = "v3-generation-2"
 GREEDY_SEED = 1
 SAMPLE_SEED_BASE = 1000
 SAMPLE_TEMPERATURE = 0.7
-SAMPLER = {"top_k": 40, "top_p": 0.95, "min_p": 0.05, "repeat_penalty": 1.0}
+NO_PENALTIES = {"repeat_penalty": 1.0, "presence_penalty": 0.0, "frequency_penalty": 0.0, "dry_multiplier": 0.0}
 FENCE_LINE_RE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n")
 TIMING_KEYS = ("prompt_n", "prompt_ms", "prompt_per_second", "predicted_n", "predicted_ms",
                "predicted_per_second", "cache_n")
+MAX_REASONING_BYTES = 200_000
 
 
 # ---------------------------------------------------------------- plan
 
-def sample_plan(k):
+def sample_plan(k, temperature=SAMPLE_TEMPERATURE):
     """Sample ids, temperatures and seeds. Sample 0 is greedy."""
     if k < 1:
         raise ValueError("samples must be at least 1")
     plan = [{"sample_id": "s0", "temperature": 0.0, "seed": GREEDY_SEED}]
     for i in range(1, k):
-        plan.append({"sample_id": f"s{i}", "temperature": SAMPLE_TEMPERATURE, "seed": SAMPLE_SEED_BASE + i})
+        plan.append({"sample_id": f"s{i}", "temperature": temperature, "seed": SAMPLE_SEED_BASE + i})
     return plan
 
 
@@ -77,20 +104,32 @@ def resolve_tasks(tasks_dir, spec):
     return list(dict.fromkeys(want))
 
 
-def job_order(task_ids, plan, parallel):
-    """Jobs (task, sample index) and their dependency.
+def job_order(task_ids, plan, parallel, group=1):
+    """Jobs (task, first sample index, count) and their dependency.
 
     Tasks go in groups of `parallel`. Within a group, all first samples come
-    first, then all second samples, and so on. A sample > 0 depends on sample 0
-    of the same task.
+    first, then the later samples. A job for samples > 0 depends on sample 0 of
+    the same task. With group > 1 the later samples of a task are sent in
+    chunks of up to `group` completions per request (n_cmpl).
     """
     jobs, deps = [], {}
+    k = len(plan)
+    group = max(1, group)
     for g in range(0, len(task_ids), max(1, parallel)):
-        group = task_ids[g:g + parallel]
-        for s in range(len(plan)):
-            for t in group:
-                jobs.append((t, s))
-                deps[(t, s)] = (t, 0) if s > 0 else None
+        names = task_ids[g:g + parallel]
+        for t in names:
+            jobs.append((t, 0, 1))
+            deps[(t, 0, 1)] = None
+        later = []
+        for t in names:
+            chunks = [(t, s, min(group, k - s)) for s in range(1, k, group)]
+            later.append(chunks)
+        # Interleave tasks: first chunk of every task, then the second chunk, ...
+        for i in range(max((len(c) for c in later), default=0)):
+            for chunks in later:
+                if i < len(chunks):
+                    jobs.append(chunks[i])
+                    deps[chunks[i]] = (chunks[i][0], 0, 1)
     return jobs, deps
 
 
@@ -119,6 +158,52 @@ class Scheduler:
             self.cond.notify_all()
 
 
+# ---------------------------------------------------------------- settings
+
+class Config:
+    """Settings for one model run: registry values with command line overrides."""
+
+    def __init__(self, model, protocol, settings, source, n_predict=None, slots=None, slot_ctx=None,
+                 prompt_path=None, n_cmpl=False, threads=4):
+        self.model = model
+        self.protocol = protocol
+        self.settings = settings
+        self.source = source
+        self.n_predict = n_predict or settings["n_predict"]
+        self.slots = slots or settings["slots"]
+        self.slot_ctx = slot_ctx or settings["slot_ctx"]
+        self.path = prompt_path or settings["prompt_path"]
+        self.n_cmpl = n_cmpl
+        self.threads = threads
+        self.sampler = dict(settings["sampler"])
+        self.reasoning = dict(settings["reasoning"])
+        self.extra_stop = list(settings["extra_stop"])
+
+    @property
+    def system_line(self):
+        return self.reasoning["value"] if self.reasoning["mode"] == "system_line" else None
+
+    @property
+    def effort(self):
+        return self.reasoning["value"] if self.reasoning["mode"] == "effort" else None
+
+    def server_options(self):
+        return {"reasoning_off": self.reasoning["mode"] != "effort",
+                "reasoning_budget": self.settings["reasoning_budget"],
+                "jinja": self.settings["jinja"]}
+
+    def label(self):
+        return f"{self.model} / {self.protocol} / {self.path} / {R.sampler_label(self.sampler)}"
+
+    def describe(self):
+        return {"model": self.model, "protocol": self.protocol, "settings_source": self.source,
+                "requested_path": self.path, "n_predict": self.n_predict, "slots": self.slots,
+                "slot_ctx": self.slot_ctx, "sampler": self.sampler, "reasoning": self.reasoning,
+                "reasoning_budget": self.settings["reasoning_budget"], "jinja": self.settings["jinja"],
+                "extra_stop": self.extra_stop, "n_cmpl": self.n_cmpl, "note": self.settings.get("note", ""),
+                "configuration": self.label()}
+
+
 # ---------------------------------------------------------------- server calls
 
 class Client:
@@ -134,9 +219,11 @@ class Client:
         base = self._base() if callable(self._base) else self._base
         return base.rstrip("/")
 
-    def apply_template(self, messages):
-        r = http_json(self.base_url + "/apply-template",
-                      {"messages": messages, "chat_template_kwargs": P.TEMPLATE_KWARGS}, timeout=120)
+    def apply_template(self, messages, kwargs=None, effort=None):
+        body = {"messages": messages, "chat_template_kwargs": dict(kwargs if kwargs is not None else P.TEMPLATE_KWARGS)}
+        if effort:
+            body["reasoning_effort"] = effort
+        r = http_json(self.base_url + "/apply-template", body, timeout=120)
         prompt = r.get("prompt")
         if not isinstance(prompt, str) or not prompt:
             raise ValueError("apply-template returned no prompt")
@@ -153,43 +240,140 @@ class Client:
     def completion(self, body):
         return http_json(self.base_url + "/completion", body, timeout=self.request_timeout)
 
+    def chat(self, body):
+        return http_json(self.base_url + "/v1/chat/completions", body, timeout=self.request_timeout)
 
-def prepare_prompt(client, messages):
-    """Template the chat, add the prefill, and tokenize once.
 
-    The templated text may already hold the BOS token as text, and the server
-    adds one more when it tokenizes a string prompt. So the prompt is sent as
-    tokens, with a doubled leading token removed. If tokenizing fails, the
-    text is sent instead.
-    """
-    text = client.apply_template(messages) + P.PREFILL
-    out = {"text": text, "method": "apply-template", "bos_deduped": False}
+def looks_harmony(templated):
+    """True for a harmony (gpt-oss) prompt, where the reply starts with a channel header."""
+    return "<|channel|>" in templated or templated.rstrip().endswith("<|start|>assistant")
+
+
+def tokens_once(client, text, out):
+    """Tokenize the prompt; drop a doubled leading BOS. Falls back to text."""
     try:
         with_special = client.tokenize(text, True)
         plain = client.tokenize(text, False)
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        out.update(prompt=text, method="apply-template+text", tokenize_error=str(exc)[:200])
+        out.update(prompt=text, method=out["method"] + "+text", tokenize_error=str(exc)[:200])
         return out
     toks = with_special
     if len(toks) >= 2 and toks[0] == toks[1] and plain[:1] == toks[:1]:
         toks = toks[1:]
         out["bos_deduped"] = True
-    out.update(prompt=toks, method="apply-template+tokens", n_tokens=len(toks))
+    out.update(prompt=toks, method=out["method"] + "+tokens", n_tokens=len(toks))
     return out
 
 
-def completion_body(prompt, sample, n_predict):
-    body = {
-        "prompt": prompt,
-        "n_predict": n_predict,
-        "temperature": sample["temperature"],
-        "seed": sample["seed"],
-        "stop": list(P.STOP_STRINGS),
-        "cache_prompt": True,
-        "stream": False,
-    }
-    body.update(SAMPLER)
+def prepare_prompt(client, messages, path="prefill", kwargs=None, effort=None):
+    """Return a dict describing how to send this prompt.
+
+    Keys: path (the path actually used), method, text (the prompt text when
+    known), prompt (tokens or text, for /completion paths), messages (chat
+    path), bos_deduped, notes (fallbacks taken).
+    """
+    out = {"path": path, "method": path, "text": None, "bos_deduped": False, "notes": [], "messages": messages}
+    if path == "chat":
+        out["method"] = "chat-endpoint"
+        if client is not None:
+            # Only to save the prompt for inspection; the chat endpoint templates it again.
+            try:
+                out["text"] = client.apply_template(messages, kwargs, effort)
+            except (urllib.error.URLError, OSError, ValueError) as exc:
+                out["notes"].append(f"apply-template failed ({str(exc)[:120]}); prompt text not saved")
+        return out
+    if path == "raw":
+        out.update(text=P.raw_prompt(messages), method="raw-text")
+        out["prompt"] = out["text"]
+        return out
+    if client is None:
+        out.update(method="apply-template (dry run, not rendered)", prompt=None)
+        return out
+    try:
+        templated = client.apply_template(messages, kwargs, effort)
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        out["notes"].append(f"apply-template failed ({str(exc)[:120]}); fell back to raw")
+        out.update(path="raw", text=P.raw_prompt(messages), method="raw-text")
+        out["prompt"] = out["text"]
+        return out
+    if looks_harmony(templated):
+        out["notes"].append("harmony template: assistant prefill is not possible; used the chat endpoint")
+        out.update(path="chat", method="chat-endpoint", text=templated)
+        return out
+    out["text"] = templated + (P.PREFILL if path == "prefill" else "")
+    out["method"] = "apply-template"
+    return tokens_once(client, out["text"], out)
+
+
+def sampler_fields(cfg, temperature):
+    fields = {"temperature": temperature, "top_k": cfg.sampler["top_k"], "top_p": cfg.sampler["top_p"],
+              "min_p": cfg.sampler["min_p"]}
+    fields.update(NO_PENALTIES)
+    return fields
+
+
+def completion_body(prep, cfg, sample, count=1):
+    body = {"prompt": prep["prompt"], "n_predict": cfg.n_predict, "seed": sample["seed"],
+            "stop": list(P.stop_strings(prep["path"], cfg.extra_stop)), "cache_prompt": True, "stream": False}
+    body.update(sampler_fields(cfg, sample["temperature"]))
+    if count > 1:
+        body["n_cmpl"] = count
     return body
+
+
+def chat_body(prep, cfg, sample):
+    body = {"messages": prep["messages"], "max_tokens": cfg.n_predict, "seed": sample["seed"],
+            "stop": list(P.stop_strings("chat", cfg.extra_stop)), "cache_prompt": True, "stream": False,
+            "chat_template_kwargs": P.template_kwargs(cfg.reasoning)}
+    if cfg.effort:
+        body["reasoning_effort"] = cfg.effort
+    body.update(sampler_fields(cfg, sample["temperature"]))
+    return body
+
+
+def results_of_completion(resp, count, seed):
+    """Normalize a /completion answer (one object, or a list for n_cmpl) to result dicts."""
+    items = resp if isinstance(resp, list) else [resp]
+    out = []
+    for pos, item in enumerate(items):
+        if not isinstance(item, dict) or not isinstance(item.get("content"), str):
+            raise ValueError("completion result has no content string")
+        index = item.get("index") if isinstance(item.get("index"), int) else pos
+        gs = item.get("generation_settings") or {}
+        out.append({
+            "index": index, "content": item["content"], "stop_type": item.get("stop_type"),
+            "stopped_limit": item.get("stopped_limit"), "stopping_word": item.get("stopping_word") or "",
+            "tokens_predicted": item.get("tokens_predicted"), "tokens_evaluated": item.get("tokens_evaluated"),
+            "timings": item.get("timings") or {}, "id_slot": item.get("id_slot"), "truncated": item.get("truncated"),
+            "seed_used": gs.get("seed") if isinstance(gs.get("seed"), int) else seed + index,
+            "reasoning_text": None,
+        })
+    out.sort(key=lambda r: r["index"])
+    if len(out) > count:
+        out = out[:count]
+    return out
+
+
+def results_of_chat(resp, seed):
+    choices = resp.get("choices") if isinstance(resp, dict) else None
+    if not choices or not isinstance(choices[0], dict):
+        raise ValueError("chat response has no choices")
+    msg = choices[0].get("message") or {}
+    content = msg.get("content")
+    if content is None:
+        content = ""
+    if not isinstance(content, str):
+        raise ValueError("chat response content is not text")
+    finish = choices[0].get("finish_reason")
+    usage = resp.get("usage") or {}
+    reasoning = msg.get("reasoning_content")
+    return [{
+        "index": 0, "content": content, "stop_type": {"length": "limit", "stop": "eos"}.get(finish, finish),
+        "stopped_limit": finish == "length", "stopping_word": "", "finish_reason": finish,
+        "tokens_predicted": usage.get("completion_tokens"), "tokens_evaluated": usage.get("prompt_tokens"),
+        "timings": resp.get("timings") or {}, "id_slot": None, "truncated": None, "seed_used": seed,
+        "reasoning_text": reasoning if isinstance(reasoning, str) else None,
+    }]
 
 
 def stop_reason_of(resp):
@@ -201,21 +385,43 @@ def stop_reason_of(resp):
     return "unknown"
 
 
-def compose(protocol, task, content, stop_type, stopping_word):
+def _first_block_body(text):
+    """Text of the first fenced block, its completeness, or (text, None) with no fence."""
+    blocks, saw = find_blocks(normalize(text))
+    if not saw or not blocks:
+        return text, None
+    return blocks[0].text, blocks[0].complete
+
+
+def compose(protocol, task, content, stop_type, stopping_word, path="prefill"):
     """Return (raw_completion, wrapped_completion or None, prefill_echo).
 
-    raw_completion is the whole assistant turn: the prefilled opening fence,
-    the generated text, and the closing fence when that is what stopped it.
-    When the model repeats the opening fence itself, the prefill is not added
-    a second time (prefill_echo is then true).
+    prefill and raw paths: raw_completion is the whole assistant turn: the
+    prefilled opening fence, the generated text, and the closing fence when
+    that is what stopped it. When the model repeats the opening fence itself,
+    the prefill is not added a second time (prefill_echo is then true).
+    plain path: the reply as generated, plus the closing fence when the stop
+    string ate it. chat path: the final answer exactly as the server gave it.
     """
-    echo = bool(FENCE_LINE_RE.match(content))
-    tail = P.FENCE_STOP if (stop_type == "word" and stopping_word == P.FENCE_STOP) else ""
-    raw = ("" if echo else P.PREFILL) + content + tail
+    echo = False
+    if path in ("prefill", "raw"):
+        echo = bool(FENCE_LINE_RE.match(content))
+        tail = P.FENCE_STOP if (stop_type == "word" and stopping_word == P.FENCE_STOP) else ""
+        raw = ("" if echo else P.PREFILL) + content + tail
+        body = FENCE_LINE_RE.sub("", content, count=1) if echo else content
+        complete = stop_type != "limit"
+    elif path == "plain":
+        tail = P.FENCE_STOP if (stop_type == "word" and stopping_word == P.PLAIN_FENCE_STOP) else ""
+        raw = content + tail
+        body, complete = _first_block_body(raw)
+        complete = (stop_type != "limit") if complete is None else complete
+    else:
+        raw = content
+        body, complete = _first_block_body(raw)
+        complete = (stop_type != "limit") if complete is None else complete
     wrapped = None
     if protocol == P.BODY_ONLY:
-        body = FENCE_LINE_RE.sub("", content, count=1) if echo else content
-        if stop_type == "limit" or defines_fn(rust_tokenize(body), task["entry"]):
+        if not complete or defines_fn(rust_tokenize(body), task["entry"]):
             wrapped = raw
         else:
             wrapped = P.wrap_body(body, task["signature"])
@@ -262,8 +468,9 @@ def write_record(path, rec, extra):
 # ---------------------------------------------------------------- the run
 
 class Run:
-    def __init__(self, args, tasks, plan, ctx, client, server=None):
+    def __init__(self, args, cfg, tasks, plan, ctx, client, server=None):
         self.args = args
+        self.cfg = cfg
         self.tasks = tasks
         self.plan = plan
         self.ctx = ctx
@@ -273,23 +480,28 @@ class Run:
         self.prompt_locks = {t: threading.Lock() for t in tasks}
         self.lock = threading.Lock()
         self.per_request = []
+        self.paths_used = {}
         self.restarts_left = args.restarts
         self.restart_lock = threading.Lock()
         self.server_dead = False
         self.deadline = (time.monotonic() + args.deadline_minutes * 60) if args.deadline_minutes else None
-        self.cand_dir = Path(args.out) / "candidates" / args.model
-        self.gen_dir = Path(args.out) / "gen" / args.model
+        self.cand_dir = Path(args.out) / "candidates" / cfg.model
+        self.gen_dir = Path(args.out) / "gen" / cfg.model
 
     def prompt_for(self, task_id):
         with self.prompt_locks[task_id]:
             if task_id not in self.prompts:
                 task = self.tasks[task_id]
-                messages = P.build_messages(task, self.args.protocol)
-                prep = prepare_prompt(self.client, messages)
-                prep["messages_sha256"] = P.messages_sha256(messages, self.args.protocol)
-                pdir = self.gen_dir / "prompts"
-                pdir.mkdir(parents=True, exist_ok=True)
-                (pdir / f"{task_id}.txt").write_text(prep["text"], encoding="utf-8")
+                messages = P.build_messages(task, self.cfg.protocol, self.cfg.system_line)
+                prep = prepare_prompt(self.client, messages, self.cfg.path,
+                                      P.template_kwargs(self.cfg.reasoning), self.cfg.effort)
+                prep["messages_sha256"] = P.messages_sha256(messages, self.cfg.protocol)
+                if prep.get("text"):
+                    pdir = self.gen_dir / "prompts"
+                    pdir.mkdir(parents=True, exist_ok=True)
+                    (pdir / f"{task_id}.txt").write_text(prep["text"], encoding="utf-8")
+                with self.lock:
+                    self.paths_used[prep["path"]] = self.paths_used.get(prep["path"], 0) + 1
                 self.prompts[task_id] = prep
             return self.prompts[task_id]
 
@@ -329,92 +541,141 @@ class Run:
                 self.server_dead = True
                 return "down"
 
+    def _request(self, task_id, samples):
+        """Send one request for `samples` (one, or several with n_cmpl).
+
+        Returns (results, prep, body, error). Retries once when the server died
+        during the request and was restarted.
+        """
+        error, prep, body = None, None, None
+        attempts = 0
+        for attempt in range(2):
+            attempts = attempt + 1
+            starts_before = self.server.starts if self.server is not None else 0
+            try:
+                prep = self.prompt_for(task_id)
+                first = samples[0]
+                if prep["path"] == "chat":
+                    body = chat_body(prep, self.cfg, first)
+                    results = results_of_chat(self.client.chat(body), first["seed"])
+                else:
+                    body = completion_body(prep, self.cfg, first, len(samples))
+                    results = results_of_completion(self.client.completion(body), len(samples), first["seed"])
+                return results, prep, body, None, attempts
+            except urllib.error.HTTPError as exc:
+                detail = ""
+                try:
+                    detail = exc.read().decode("utf-8", "replace")[:300]
+                except OSError:
+                    pass
+                error = f"HTTP {exc.code}: {detail}"
+            except Exception as exc:  # noqa: BLE001 - a request must never crash the job
+                error = f"{type(exc).__name__}: {str(exc)[:300]}"
+                self._settle()
+            if self._check_server() == "down":
+                error += " (llama-server is down)"
+                break
+            if self.server is None or self.server.starts == starts_before:
+                break
+            # The server died during this request and was restarted: try once more.
+        return None, prep, body, error, attempts
+
     def one(self, job):
-        task_id, s = job
-        sample = self.plan[s]
-        task = self.tasks[task_id]
-        rec = base_record(self.args.model, task_id, sample, self.args.protocol, self.ctx)
-        extra = {"generation": {"prefill": P.PREFILL, "attempts": 0}}
-        info = extra["generation"]
+        task_id, start, count = job
+        samples = self.plan[start:start + count]
         t0 = time.monotonic()
-        resp = None
         error = None
+        results, prep, body, attempts = None, None, None, 0
         if self.deadline is not None and time.monotonic() > self.deadline:
             error = "not run: generation deadline reached"
         elif self.server_dead:
             error = "not run: llama-server is down"
         else:
-            for attempt in range(2):
-                info["attempts"] = attempt + 1
-                starts_before = self.server.starts if self.server is not None else 0
-                try:
-                    prep = self.prompt_for(task_id)
-                    body = completion_body(prep["prompt"], sample, self.args.n_predict)
-                    rec["prompt_sha256"] = P.prompt_sha256(body)
-                    info.update(messages_sha256=prep["messages_sha256"], prompt_method=prep["method"],
-                                bos_deduped=prep["bos_deduped"])
-                    resp = self.client.completion(body)
-                    if not isinstance(resp, dict) or not isinstance(resp.get("content"), str):
-                        raise ValueError("response has no content string")
-                    error = None
-                    break
-                except urllib.error.HTTPError as exc:
-                    detail = ""
-                    try:
-                        detail = exc.read().decode("utf-8", "replace")[:300]
-                    except OSError:
-                        pass
-                    error = f"HTTP {exc.code}: {detail}"
-                except Exception as exc:  # noqa: BLE001 - a request must never crash the job
-                    error = f"{type(exc).__name__}: {str(exc)[:300]}"
-                    self._settle()
-                resp = None
-                if self._check_server() == "down":
-                    error += " (llama-server is down)"
-                    break
-                if self.server is None or self.server.starts == starts_before:
-                    break
-                # The server died during this request and was restarted: try once more.
+            prep_path = None
+            try:
+                prep_path = self.prompt_for(task_id)["path"]
+            except Exception:  # noqa: BLE001 - _request records the error
+                pass
+            if count > 1 and prep_path == "chat":
+                # n_cmpl is for /completion only: send the samples one by one.
+                results, error = [], None
+                for s in samples:
+                    res, prep, body, err, attempts = self._request(task_id, [s])
+                    if res:
+                        results.append(dict(res[0], index=len(results), seed_used=s["seed"],
+                                            body_sha=P.prompt_sha256(body)))
+                    else:
+                        results.append({"error": err, "index": len(results)})
+            else:
+                results, prep, body, error, attempts = self._request(task_id, samples)
         wall = time.monotonic() - t0
-        info["wall_s"] = round(wall, 3)
-        if resp is not None:
-            content = resp["content"]
-            stop_type = resp.get("stop_type")
-            stopping_word = resp.get("stopping_word") or ""
-            raw, wrapped, echo = compose(self.args.protocol, task, content, stop_type, stopping_word)
+        rows = []
+        for i, sample in enumerate(samples):
+            res = results[i] if results and i < len(results) else None
+            err = error
+            if res is not None and "error" in res:
+                err, res = res["error"], None
+            if res is None and err is None:
+                err = f"n_cmpl answer had {len(results or [])} results for {count} samples"
+            rows.append(self._write(task_id, sample, res, prep, body, err, wall, attempts, i, count))
+        return rows
+
+    def _write(self, task_id, sample, res, prep, body, error, wall, attempts, index, count):
+        task = self.tasks[task_id]
+        rec = base_record(self.cfg.model, task_id, sample, self.cfg.protocol, self.ctx)
+        info = {"prefill": P.PREFILL if (prep or {}).get("path") in ("prefill", "raw") else None,
+                "attempts": attempts, "wall_s": round(wall, 3)}
+        extra = {"generation": info}
+        if prep is not None:
+            info.update(path=prep["path"], prompt_method=prep["method"], bos_deduped=prep["bos_deduped"],
+                        messages_sha256=prep.get("messages_sha256"), notes=prep["notes"])
+        if body is not None:
+            rec["prompt_sha256"] = (res or {}).get("body_sha") or P.prompt_sha256(body)
+        if count > 1:
+            info["n_cmpl"] = {"index": index, "count": count}
+        if res is not None:
+            path = prep["path"]
+            raw, wrapped, echo = compose(self.cfg.protocol, task, res["content"], res["stop_type"],
+                                         res["stopping_word"], path)
             raw, clipped = clip_utf8(raw, MAX_COMPLETION_BYTES)
-            timings = resp.get("timings") or {}
+            timings = res["timings"]
             t = {k: timings[k] for k in TIMING_KEYS if isinstance(timings.get(k), (int, float))
                  and not isinstance(timings.get(k), bool)}
             t["wall_s"] = round(wall, 3)
-            gen_n = resp.get("tokens_predicted", timings.get("predicted_n"))
-            prompt_total = resp.get("tokens_evaluated")
-            rec.update(raw_completion=raw, stop_reason=stop_reason_of(resp), timings=t,
+            gen_n = res["tokens_predicted"] if res["tokens_predicted"] is not None else timings.get("predicted_n")
+            prompt_total = res["tokens_evaluated"]
+            rec.update(raw_completion=raw, stop_reason=stop_reason_of(res), timings=t,
+                       seed=res["seed_used"] if isinstance(res["seed_used"], int) else sample["seed"],
                        tokens={"prompt": prompt_total if isinstance(prompt_total, int) else None,
                                "generated": gen_n if isinstance(gen_n, int) else None})
-            info.update(stop_type=stop_type, stopping_word=stopping_word, prefill_echo=echo,
-                        prompt_truncated=resp.get("truncated"), id_slot=resp.get("id_slot"),
-                        clipped=clipped)
+            info.update(stop_type=res["stop_type"], stopping_word=res["stopping_word"], prefill_echo=echo,
+                        prompt_truncated=res["truncated"], id_slot=res["id_slot"], clipped=clipped)
+            if res.get("finish_reason") is not None:
+                info["finish_reason"] = res["finish_reason"]
             if wrapped is not None:
                 extra["wrapped_completion"] = clip_utf8(wrapped, MAX_COMPLETION_BYTES)[0]
+            if res.get("reasoning_text") is not None:
+                extra["reasoning_text"] = clip_utf8(res["reasoning_text"], MAX_REASONING_BYTES)[0]
         else:
             info["error"] = error
         path = self.cand_dir / task_id / f"{sample['sample_id']}.json"
         written = write_record(path, rec, extra)
         timings = written.get("timings") or {}
         row = {"task": task_id, "sample_id": sample["sample_id"], "stop_reason": written["stop_reason"],
-               "stop_type": info.get("stop_type"), "wall_s": info["wall_s"],
+               "stop_type": info.get("stop_type"), "path": info.get("path"), "wall_s": info["wall_s"],
                "cache_n": timings.get("cache_n"), "prompt_n": timings.get("prompt_n"),
                "prompt_tokens": (written.get("tokens") or {}).get("prompt"),
                "generated": (written.get("tokens") or {}).get("generated"),
-               "id_slot": info.get("id_slot"), "attempts": info["attempts"],
+               "id_slot": info.get("id_slot"), "attempts": info["attempts"], "n_cmpl": count,
+               "reasoning_chars": len(extra.get("reasoning_text") or ""),
                "error": written.get("generation", {}).get("error") or info.get("error")}
         with self.lock:
             self.per_request.append(row)
         return row
 
     def run(self, parallel):
-        jobs, deps = job_order(list(self.tasks), self.plan, parallel)
+        group = parallel if self.cfg.n_cmpl else 1
+        jobs, deps = job_order(list(self.tasks), self.plan, parallel, group)
         sched = Scheduler(jobs, deps)
 
         def worker():
@@ -425,15 +686,15 @@ class Run:
                 try:
                     self.one(job)
                 except Exception:  # noqa: BLE001 - last line of defence: still write a record
-                    task_id, s = job
-                    sample = self.plan[s]
-                    rec = base_record(self.args.model, task_id, sample, self.args.protocol, self.ctx)
+                    task_id, start, count = job
                     err = "generator error: " + traceback.format_exc()[-400:]
-                    write_record(self.cand_dir / task_id / f"{sample['sample_id']}.json", rec,
-                                 {"generation": {"error": err}})
-                    with self.lock:
-                        self.per_request.append({"task": task_id, "sample_id": sample["sample_id"],
-                                                 "stop_reason": "error", "error": err})
+                    for sample in self.plan[start:start + count]:
+                        rec = base_record(self.cfg.model, task_id, sample, self.cfg.protocol, self.ctx)
+                        write_record(self.cand_dir / task_id / f"{sample['sample_id']}.json", rec,
+                                     {"generation": {"error": err}})
+                        with self.lock:
+                            self.per_request.append({"task": task_id, "sample_id": sample["sample_id"],
+                                                     "stop_reason": "error", "error": err})
                 finally:
                     sched.finish(job)
 
@@ -491,18 +752,65 @@ def build_ctx(args, machine, server_info):
             "cpu": (machine.get("cpu") or None), "run_id": args.run_id}
 
 
+def make_config(args, reg, model):
+    settings, source = R.settings_for(model, reg)
+    return Config(model, args.protocol, settings, source, n_predict=args.n_predict, slots=args.slots,
+                  slot_ctx=args.slot_ctx, prompt_path=args.prompt_path, n_cmpl=args.n_cmpl, threads=args.threads)
+
+
+# ---------------------------------------------------------------- dry run
+
+def dry_run(args, reg, tasks, plan):
+    """Render and save every request for each model, without generating."""
+    models = sorted(reg["models"]) if args.model == "all" else [args.model]
+    client = Client(args.server_url, args.request_timeout) if args.server_url else None
+    report = {}
+    for model in models:
+        cfg = make_config(args, reg, model)
+        mdir = Path(args.out) / "dry-run" / model
+        mdir.mkdir(parents=True, exist_ok=True)
+        paths = {}
+        for task_id, task in tasks.items():
+            messages = P.build_messages(task, cfg.protocol, cfg.system_line)
+            prep = prepare_prompt(client, messages, cfg.path, P.template_kwargs(cfg.reasoning), cfg.effort)
+            bodies = []
+            for sample in plan[:2]:
+                if prep["path"] == "chat":
+                    bodies.append(chat_body(prep, cfg, sample))
+                else:
+                    bodies.append(completion_body(prep, cfg, sample))
+            doc = {"model": model, "task": task_id, "configuration": cfg.label(), "path": prep["path"],
+                   "method": prep["method"], "notes": prep["notes"], "bos_deduped": prep["bos_deduped"],
+                   "messages": messages, "prompt_text": prep.get("text"), "requests": bodies,
+                   "server_options": cfg.server_options()}
+            (mdir / f"{task_id}.json").write_text(json.dumps(doc, indent=1, ensure_ascii=False) + "\n",
+                                                  encoding="utf-8")
+            if prep.get("text"):
+                (mdir / f"{task_id}.txt").write_text(prep["text"], encoding="utf-8")
+            paths[prep["path"]] = paths.get(prep["path"], 0) + 1
+        report[model] = {"configuration": cfg.label(), "paths": paths}
+    print(json.dumps(report, indent=1))
+    return 0
+
+
+# ---------------------------------------------------------------- main
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    ap.add_argument("--model", required=True)
+    ap.add_argument("--model", required=True, help="model id; with --dry-run also 'all'")
     ap.add_argument("--out", required=True, type=Path)
     ap.add_argument("--tasks", default="all")
     ap.add_argument("--tasks-dir", type=Path, default=ROOT / "v3" / "tasks")
     ap.add_argument("--samples", type=int, default=4)
     ap.add_argument("--protocol", default=P.DEFAULT_PROTOCOL, choices=sorted(P.PROTOCOLS))
-    ap.add_argument("--n-predict", type=int, default=1024)
-    ap.add_argument("--parallel", type=int, default=4)
-    ap.add_argument("--slot-ctx", type=int, default=4096)
+    ap.add_argument("--n-predict", type=int, default=None, help="default: the registry value")
+    ap.add_argument("--slots", "--parallel", dest="slots", type=int, default=None,
+                    help="server slots and parallel requests; default: the registry value")
+    ap.add_argument("--slot-ctx", type=int, default=None, help="default: the registry value")
+    ap.add_argument("--prompt-path", choices=R.PROMPT_PATHS, default=None, help="default: the registry value")
+    ap.add_argument("--n-cmpl", action="store_true", help="send samples 1.. of a task as one n_cmpl request")
     ap.add_argument("--threads", type=int, default=4)
+    ap.add_argument("--registry", type=Path, default=R.REGISTRY)
     ap.add_argument("--llama-bin", type=Path, default=ROOT / "llama-bin")
     ap.add_argument("--model-path", type=Path, default=None, help="default: models/$FILE from /tmp/model.env")
     ap.add_argument("--model-env", type=Path, default=Path("/tmp/model.env"))
@@ -513,28 +821,44 @@ def main(argv=None):
     ap.add_argument("--deadline-minutes", type=float, default=None,
                     help="requests not started by then are recorded as errors")
     ap.add_argument("--restarts", type=int, default=1, help="server restarts allowed after a crash")
+    ap.add_argument("--no-memory-guard", action="store_true")
+    ap.add_argument("--mem-total-kib", type=int, default=None, help="for tests: pretend MemTotal")
+    ap.add_argument("--memory-margin-gib", type=float, default=M.DEFAULT_MARGIN_GIB)
     ap.add_argument("--server-url", default=None, help="use a running server (tests); nothing is started")
+    ap.add_argument("--dry-run", action="store_true", help="render and save requests; generate nothing")
     args = ap.parse_args(argv)
 
-    if not is_id(args.model):
+    if not (is_id(args.model) or (args.dry_run and args.model == "all")):
         ap.error("bad model id")
-    if args.samples < 1 or args.n_predict < 1 or args.parallel < 1:
-        ap.error("samples, n-predict and parallel must be positive")
+    for name in ("n_predict", "slots", "slot_ctx"):
+        if getattr(args, name) is not None and getattr(args, name) < 1:
+            ap.error(f"{name} must be positive")
+    if args.samples < 1:
+        ap.error("samples must be positive")
+    reg = R.load(args.registry)
+    task_ids = resolve_tasks(args.tasks_dir, args.tasks)
+    tasks = {t: P.load_task(args.tasks_dir / t) for t in task_ids}
+    if args.dry_run:
+        cfg0 = make_config(args, reg, args.model) if args.model != "all" else None
+        return dry_run(args, reg, tasks, sample_plan(args.samples, cfg0.sampler["temperature"] if cfg0 else 0.7))
+
     install_sigterm_handler()
     t_start = time.monotonic()
     started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    task_ids = resolve_tasks(args.tasks_dir, args.tasks)
-    tasks = {t: P.load_task(args.tasks_dir / t) for t in task_ids}
-    plan = sample_plan(args.samples)
+    cfg = make_config(args, reg, args.model)
+    plan = sample_plan(args.samples, cfg.sampler["temperature"])
     gen_dir = args.out / "gen" / args.model
     gen_dir.mkdir(parents=True, exist_ok=True)
 
     mi = load_machine_info()
     machine = mi.collect(meta=mi.load_meta(str(args.meta)) or {})
+    machine["arch"] = platform.machine()
     server = None
     server_info = {"external_url": args.server_url} if args.server_url else {}
+    guard = None
     fatal = None
     rows = []
+    run = None
     try:
         if args.server_url:
             base_url = args.server_url
@@ -543,9 +867,16 @@ def main(argv=None):
             if model_path is None:
                 env = read_model_env(args.model_env)
                 model_path = ROOT / "models" / env.get("FILE", "")
+            if not args.no_memory_guard:
+                size = model_path.stat().st_size if model_path.is_file() else \
+                    (reg["models"].get(args.model) or {}).get("size_bytes", 0)
+                mem = cfg.settings["memory"]
+                guard = M.choose_slots(size, args.mem_total_kib or M.mem_total_kib(), cfg.slots, cfg.slot_ctx,
+                                       mem["overhead_gib"], mem["gib_per_2k_per_slot"], args.memory_margin_gib)
+                cfg.slots = guard["slots"]
             server = LlamaServer(args.llama_bin / "llama-server", model_path, gen_dir / "logs",
-                                 slots=args.parallel, slot_ctx=args.slot_ctx, threads=args.threads,
-                                 ready_timeout=args.ready_timeout)
+                                 slots=cfg.slots, slot_ctx=cfg.slot_ctx, threads=cfg.threads,
+                                 ready_timeout=args.ready_timeout, options=cfg.server_options())
             try:
                 server.start()
             except ServerError as exc:
@@ -554,10 +885,10 @@ def main(argv=None):
             base_url = server.base_url if fatal is None else None
         ctx = build_ctx(args, machine, server_info)
         url = (lambda: server.base_url) if server is not None else base_url
-        run = Run(args, tasks, plan, ctx, Client(url, args.request_timeout), server)
+        run = Run(args, cfg, tasks, plan, ctx, Client(url, args.request_timeout), server)
         if fatal:
             run.server_dead = True
-        rows = run.run(args.parallel)
+        rows = run.run(cfg.slots)
         if server is not None:
             server_info = dict(server.info, starts=server.starts)
     finally:
@@ -569,14 +900,19 @@ def main(argv=None):
         "model": args.model,
         "run_id": args.run_id,
         "protocol": args.protocol,
+        "configuration": cfg.label(),
+        "settings": cfg.describe(),
+        "arch": machine["arch"],
         "tasks": task_ids,
         "samples": plan,
-        "n_predict": args.n_predict,
-        "parallel": args.parallel,
-        "stop": list(P.STOP_STRINGS),
+        "n_predict": cfg.n_predict,
+        "parallel": cfg.slots,
+        "memory_guard": guard,
+        "paths_used": dict(run.paths_used) if run else {},
+        "stop": {p: list(P.stop_strings(p, cfg.extra_stop)) for p in R.PROMPT_PATHS},
         "prefill": P.PREFILL,
-        "sampler": SAMPLER,
-        "template_kwargs": P.TEMPLATE_KWARGS,
+        "sampler": dict(cfg.sampler, **NO_PENALTIES),
+        "template_kwargs": P.template_kwargs(cfg.reasoning),
         "server": server_info,
         "server_error": fatal,
         "machine": machine,
