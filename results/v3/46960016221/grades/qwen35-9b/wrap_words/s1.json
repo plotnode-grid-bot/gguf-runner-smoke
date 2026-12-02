@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "bd98bfbeff9bc8ca6c9764f3027777649b0c8662c6c996618117ecdbd6ff4fb0",
+  "run_id": "46960016221",
+  "sample_id": "s1",
+  "task": "wrap_words"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:9:5\n   |\n 1 |   pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n   |                                                  ------------------- expected `Option<Vec<String>>` because of return type\n...\n 9 | /     while let Some(c) = chars.next() {\n10 | |         if c == '\\n' {\n11 | |             let mut paragraph_words: Vec<String> = Vec::new();\n12 | |             let mut current_word = String::new();\n...  |\n65 | |     }\n   | |_____^ expected `Option<Vec<String>>`, found `()`\n   |\n   = note:   expected enum `Option<Vec<String>>`\n           found unit type `()`\n   = note: `while` loops evaluate to unit type `()`\nhelp: try adding an expression at the end of the block\n   |\n65 ~     }\n66 +     None\n   |\n65 ~     }\n66 +     Some(())\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let mut lines: Vec<String> = Vec::new();\n    let mut chars = text.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c == '\\n' {\n            let mut paragraph_words: Vec<String> = Vec::new();\n            let mut current_word = String::new();\n\n            while let Some(&next_c) = chars.peek() {\n                if next_c == '\\n' {\n                    break;\n                }\n                if next_c == ' ' {\n                    if !current_word.is_empty() {\n                        paragraph_words.push(current_word);\n                        current_word.clear();\n                    }\n                    chars.next();\n                    continue;\n                }\n                current_word.push(chars.next().unwrap());\n            }\n\n            if !current_word.is_empty() {\n                paragraph_words.push(current_word);\n            }\n\n            if paragraph_words.is_empty() {\n                lines.push(String::new());\n            } else {\n                let mut current_line = String::new();\n                for word in paragraph_words {\n                    if word.len() > width {\n                        return None;\n                    }\n                    if current_line.is_empty() {\n                        current_line.push_str(&word);\n                    } else if current_line.len() + 1 + word.len() <= width {\n                        current_line.push(' ');\n                        current_line.push_str(&word);\n                    } else {\n                        lines.push(current_line);\n                        current_line = word;\n                    }\n                }\n                if !current_line.is_empty() {\n                    lines.push(current_line);\n                }\n            }\n        } else {\n            // Part of a word or leading space (handled in loop)\n            if c == ' ' {\n                // Skip leading spaces; they are handled by the word logic above\n                continue;\n            }\n            // If we are here, it's a non-newline, non-space char that started a word\n            // But the main loop structure above handles newlines as delimiters.\n            // We need a different approach to handle the text stream correctly.\n        }\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2371,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 531
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 424
+   },
+   "wall_ms": 518
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "eefaff0aa3f500181aa3c116f83406c40694d0d3b4e6b5de736a0572f175e2f6",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1063
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "c5aafa10c047bb1e3116b78b93c91a4654206cc3683baa0252cfaac8ae780fe4",
+  "run_id": "46960016221",
+  "sample_id": "s3",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:42:31\n   |\n42 |             if *last_s + 0 == e {\n   |                -----------    ^ expected `i32`, found `&i32`\n   |                |\n   |                expected because this is `i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n42 |             if *last_s + 0 == *e {\n   |                               +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:44:29\n   |\n19 |                     result.push((new_start, new_end));\n   |                     ------      -------------------- this argument has type `(&i32, &i32)`...\n   |                     |\n   |                     ... which causes `result` to have type `Vec<(&i32, &i32)>`\n...\n44 |                 result.push(merged);\n   |                        ---- ^^^^^^ expected `(&i32, &i32)`, found `(&&i32, &i32)`\n   |                        |\n   |                        arguments to this method are incorrect\n   |\n   = note: expected tuple `(&_, &_)`\n              found tuple `(&&_, &_)`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:5\n   |\n 1 | pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n   |                                                                           --------------- expected `Vec<(i32, i32)>` because of return type\n...\n19 |                     result.push((new_start, new_end));\n   |                     ------      -------------------- this argument has type `(&i32, &i32)`...\n   |                     |\n   |                     ... which causes `result` to have type `Vec<(&i32, &i32)>`\n...\n53 |     result\n   |     ^^^^^^ expected `Vec<(i32, i32)>`, found `Vec<(&i32, &i32)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(&_, &_)>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0369"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut k = keep.iter().filter(|(s, e)| *s < *e).cloned().collect::<Vec<_>>();\n    let mut r = remove.iter().filter(|(s, e)| *s < *e).cloned().collect::<Vec<_>>();\n    k.sort_by_key(|(s, _)| *s);\n    r.sort_by_key(|(s, _)| *s);\n\n    let mut result = Vec::new();\n    let mut current = k.first().copied();\n\n    for (rem_start, rem_end) in r {\n        if let Some((cur_start, cur_end)) = &current {\n            if cur_start >= rem_end {\n                continue;\n            }\n            if rem_start <= cur_start {\n                let new_start = cur_start;\n                let new_end = cur_end.min(rem_end);\n                if new_start < new_end {\n                    result.push((new_start, new_end));\n                }\n                current = Some((cur_start, cur_end));\n                break;\n            } else {\n                let new_start = cur_start;\n                let new_end = cur_end.min(rem_end);\n                if new_start < new_end {\n                    result.push((new_start, new_end));\n                }\n                current = Some((rem_start, cur_end.max(rem_end)));\n            }\n        }\n    }\n\n    if let Some((cur_start, cur_end)) = current {\n        if cur_start < cur_end {\n            result.push((cur_start, cur_end));\n        }\n    }\n\n    while let Some((s, e)) = result.pop() {\n        if let Some((last_s, last_e)) = result.last() {\n            if last_s + 0 == e {\n                let merged = (last_s, e);\n                result.push(merged);\n            } else {\n                result.push((s, e));\n            }\n        } else {\n            result.push((s, e));\n        }\n    }\n\n    result\n}\n",
+  "fixed": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut k = keep.iter().filter(|(s, e)| *s < *e).cloned().collect::<Vec<_>>();\n    let mut r = remove.iter().filter(|(s, e)| *s < *e).cloned().collect::<Vec<_>>();\n    k.sort_by_key(|(s, _)| *s);\n    r.sort_by_key(|(s, _)| *s);\n\n    let mut result = Vec::new();\n    let mut current = k.first().copied();\n\n    for (rem_start, rem_end) in r {\n        if let Some((cur_start, cur_end)) = &current {\n            if *cur_start >= rem_end {\n                continue;\n            }\n            if rem_start <= *cur_start {\n                let new_start = cur_start;\n                let new_end = cur_end.min(&rem_end);\n                if new_start < new_end {\n                    result.push((new_start, new_end));\n                }\n                current = Some((*cur_start, *cur_end));\n                break;\n            } else {\n                let new_start = cur_start;\n                let new_end = cur_end.min(&rem_end);\n                if new_start < new_end {\n                    result.push((new_start, new_end));\n                }\n                current = Some((rem_start, *cur_end.max(&rem_end)));\n            }\n        }\n    }\n\n    if let Some((cur_start, cur_end)) = current {\n        if cur_start < cur_end {\n            result.push((&cur_start, &cur_end));\n        }\n    }\n\n    while let Some((s, e)) = result.pop() {\n        if let Some((last_s, last_e)) = result.last() {\n            if *last_s + 0 == e {\n                let merged = (last_s, e);\n                result.push(merged);\n            } else {\n                result.push((s, e));\n            }\n        } else {\n            result.push((s, e));\n        }\n    }\n\n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1735,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0369"
+   ],
+   "errors": 13,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "wall_ms": 532
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 584
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:42:31\n   |\n42 |             if *last_s + 0 == e {\n   |                -----------    ^ expected `i32`, found `&i32`\n   |                |\n   |                expected because this is `i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n42 |             if *last_s + 0 == *e {\n   |                               +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:44:29\n   |\n19 |                     result.push((new_start, new_end));\n   |                     ------      -------------------- this argument has type `(&i32, &i32)`...\n   |                     |\n   |                     ... which causes `result` to have type `Vec<(&i32, &i32)>`\n...\n44 |                 result.push(merged);\n   |                        ---- ^^^^^^ expected `(&i32, &i32)`, found `(&&i32, &i32)`\n   |                        |\n   |                        arguments to this method are incorrect\n   |\n   = note: expected tuple `(&_, &_)`\n              found tuple `(&&_, &_)`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:5\n   |\n 1 | pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n   |                                                                           --------------- expected `Vec<(i32, i32)>` because of return type\n...\n19 |                     result.push((new_start, new_end));\n   |                     ------      -------------------- this argument has type `(&i32, &i32)`...\n   |                     |\n   |                     ... which causes `result` to have type `Vec<(&i32, &i32)>`\n...\n53 |     result\n   |     ^^^^^^ expected `Vec<(i32, i32)>`, found `Vec<(&i32, &i32)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(&_, &_)>`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:12:29\n   |\n12 |             if cur_start >= rem_end {\n   |                             ^^^^^^^ expected `&i32`, found `i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n12 |             if *cur_start >= rem_end {\n   |                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:15:29\n   |\n15 |             if rem_start <= cur_start {\n   |                ---------    ^^^^^^^^^ expected `i32`, found `&i32`\n   |                |\n   |                expected because this is `i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n15 |             if rem_start <= *cur_start {\n   |                             +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:17:43\n   |\n17 |                 let new_end = cur_end.min(rem_end);\n   |                                       --- ^^^^^^^ expected `&i32`, found `i32`\n   |                                       |\n   |                                       arguments to this method are incorrect\n   |\nhelp: the return type of this call is `i32` due to the type of the argument passed\n  --> src/lib.rs:17:31\n   |\n17 |                 let new_end = cur_end.min(rem_end);\n   |                               ^^^^^^^^^^^^-------^\n   |                                           |\n   |                                           this argument influences the return type of `min`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1073:7\nhelp: consider borrowing here\n   |\n17 |                 let new_end = cur_end.min(&rem_end);\n   |                                           +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:21:33\n   |\n21 |                 current = Some((cur_start, cur_end));\n   |                                 ^^^^^^^^^ expected `i32`, found `&i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n21 |                 current = Some((*cur_start, cur_end));\n   |                                 +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:21:44\n   |\n21 |                 current = Some((cur_start, cur_end));\n   |                                            ^^^^^^^ expected `i32`, found `&i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n21 |                 current = Some((cur_start, *cur_end));\n   |                                            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:25:43\n   |\n25 |                 let new_end = cur_end.min(rem_end);\n   |                                       --- ^^^^^^^ expected `&i32`, found `i32`\n   |                                       |\n   |                                       arguments to this method are incorrect\n   |\nhelp: the return type of this call is `i32` due to the type of the argument passed\n  --> src/lib.rs:25:31\n   |\n25 |                 let new_end = cur_end.min(rem_end);\n   |                               ^^^^^^^^^^^^-------^\n   |                                           |\n   |                                           this argument influences the return type of `min`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1073:7\nhelp: consider borrowing here\n   |\n25 |                 let new_end = cur_end.min(&rem_end);\n   |                                           +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:29:56\n   |\n29 |                 current = Some((rem_start, cur_end.max(rem_end)));\n   |                                                    --- ^^^^^^^ expected `&i32`, found `i32`\n   |                                                    |\n   |                                                    arguments to this method are incorrect\n   |\nhelp: the return type of this call is `i32` due to the type of the argument passed\n  --> src/lib.rs:29:44\n   |\n29 |                 current = Some((rem_start, cur_end.max(rem_end)));\n   |                                            ^^^^^^^^^^^^-------^\n   |                                                        |\n   |                                                        this argument influenc\n[... diagnostics cut ...]",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "wall_ms": 490
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1620
+ }
+}

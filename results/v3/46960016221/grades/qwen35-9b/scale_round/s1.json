@@ -1,0 +1,196 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "223ab0d8ba2a4e11c793c9b73c37f7b7aafb7588534a2ab42f4845f2928a7751",
+  "run_id": "46960016221",
+  "sample_id": "s1",
+  "task": "scale_round"
+ },
+ "cases": 2000,
+ "detail": "hidden: 256 mismatches, 0 panics",
+ "diagnostics": "error[E0384]: cannot assign to immutable argument `a`\n  --> src/lib.rs:83:9\n   |\n83 |         a = t;\n   |         ^^^^^ cannot assign to immutable argument\n   |\nhelp: consider making this binding mutable\n   |\n79 | fn gcd(mut a: u64, mut b: u64) -> u64 {\n   |        +++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:9:9\n  |\n9 |     let mut num = num;\n  |         ----^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:10:9\n   |\n10 |     let mut den = den;\n   |         ----^^^\n   |         |\n   |         help: remove this `mut`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn scale_round(value: u64, num: u64, den: u64) -> Option<u64> {\n    if den == 0 {\n        return None;\n    }\n    if value == 0 || num == 0 {\n        return Some(0);\n    }\n\n    let mut num = num;\n    let mut den = den;\n\n    // Reduce fraction to avoid overflow in numerator calculation if possible\n    let gcd = gcd(value, den);\n    let value = value / gcd;\n    let den = den / gcd;\n\n    // Now compute (value * num) / den with rounding\n    // We need to check if the rounded result exceeds u64::MAX\n    // Rounded result = floor((value * num + den / 2) / den) for positive numbers?\n    // Actually, standard rounding to nearest, half up: floor((value * num + den/2) / den)\n    // But we need \"round half to even\".\n    // Let x = value * num. We want round(x / den).\n    // x / den = q + r/den where q = x / den (integer division), r = x % den.\n    // If r/den < 0.5 -> q\n    // If r/den > 0.5 -> q+1\n    // If r/den == 0.5 -> round to even. 0.5 means 2*r == den.\n\n    // Since value * num can exceed u64, we cannot compute it directly.\n    // We need to work with high and low parts or use 128-bit arithmetic via wrapping.\n    // However, Rust's u128 can hold the product if we are careful about the range.\n    // Max value * num could be (2^64-1)^2 which is 2^128, fitting in u128.\n    // So we can compute the product in u128.\n\n    let product = (value as u128) * (num as u128);\n    let den_u128 = den as u128;\n\n    // Calculate quotient and remainder\n    let q = (product / den_u128) as u128;\n    let r = (product % den_u128) as u128;\n\n    // Check if r/den == 0.5 => 2*r == den\n    if 2 * r == den_u128 {\n        // Halfway case: round to even\n        let q_even = if q & 1 == 0 { q } else { q + 1 };\n        if q_even > u128::MAX {\n            return None;\n        }\n        let res = q_even as u64;\n        if res > u64::MAX {\n            return None;\n        }\n        return Some(res as u64);\n    }\n\n    // Non-halfway case: round to nearest\n    // If r/den < 0.5 => q\n    // If r/den > 0.5 => q+1\n    // Since we know 2*r != den, we can check 2*r < den or 2*r > den\n    if 2 * r > den_u128 {\n        let q_next = q + 1;\n        if q_next > u128::MAX {\n            return None;\n        }\n        let res = q_next as u64;\n        if res > u64::MAX {\n            return None;\n        }\n        return Some(res as u64);\n    }\n\n    // Otherwise round down\n    let res = q as u64;\n    if res > u64::MAX {\n        return None;\n    }\n    Some(res)\n}\n\nfn gcd(a: u64, mut b: u64) -> u64 {\n    while b != 0 {\n        let t = b;\n        b = a % b;\n        a = t;\n    }\n    a\n}\n",
+  "fixed": "pub fn scale_round(value: u64, num: u64, den: u64) -> Option<u64> {\n    if den == 0 {\n        return None;\n    }\n    if value == 0 || num == 0 {\n        return Some(0);\n    }\n\n    let num = num;\n    let den = den;\n\n    // Reduce fraction to avoid overflow in numerator calculation if possible\n    let gcd = gcd(value, den);\n    let value = value / gcd;\n    let den = den / gcd;\n\n    // Now compute (value * num) / den with rounding\n    // We need to check if the rounded result exceeds u64::MAX\n    // Rounded result = floor((value * num + den / 2) / den) for positive numbers?\n    // Actually, standard rounding to nearest, half up: floor((value * num + den/2) / den)\n    // But we need \"round half to even\".\n    // Let x = value * num. We want round(x / den).\n    // x / den = q + r/den where q = x / den (integer division), r = x % den.\n    // If r/den < 0.5 -> q\n    // If r/den > 0.5 -> q+1\n    // If r/den == 0.5 -> round to even. 0.5 means 2*r == den.\n\n    // Since value * num can exceed u64, we cannot compute it directly.\n    // We need to work with high and low parts or use 128-bit arithmetic via wrapping.\n    // However, Rust's u128 can hold the product if we are careful about the range.\n    // Max value * num could be (2^64-1)^2 which is 2^128, fitting in u128.\n    // So we can compute the product in u128.\n\n    let product = (value as u128) * (num as u128);\n    let den_u128 = den as u128;\n\n    // Calculate quotient and remainder\n    let q = (product / den_u128) as u128;\n    let r = (product % den_u128) as u128;\n\n    // Check if r/den == 0.5 => 2*r == den\n    if 2 * r == den_u128 {\n        // Halfway case: round to even\n        let q_even = if q & 1 == 0 { q } else { q + 1 };\n        if q_even > u128::MAX {\n            return None;\n        }\n        let res = q_even as u64;\n        if res > u64::MAX {\n            return None;\n        }\n        return Some(res as u64);\n    }\n\n    // Non-halfway case: round to nearest\n    // If r/den < 0.5 => q\n    // If r/den > 0.5 => q+1\n    // Since we know 2*r != den, we can check 2*r < den or 2*r > den\n    if 2 * r > den_u128 {\n        let q_next = q + 1;\n        if q_next > u128::MAX {\n            return None;\n        }\n        let res = q_next as u64;\n        if res > u64::MAX {\n            return None;\n        }\n        return Some(res as u64);\n    }\n\n    // Otherwise round down\n    let res = q as u64;\n    if res > u64::MAX {\n        return None;\n    }\n    Some(res)\n}\n\nfn gcd(mut a: u64, mut b: u64) -> u64 {\n    while b != 0 {\n        let t = b;\n        b = a % b;\n        a = t;\n    }\n    a\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2578,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0384"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 421
+   },
+   "wall_ms": 498
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 714
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0384]: cannot assign to immutable argument `a`\n  --> src/lib.rs:83:9\n   |\n83 |         a = t;\n   |         ^^^^^ cannot assign to immutable argument\n   |\nhelp: consider making this binding mutable\n   |\n79 | fn gcd(mut a: u64, mut b: u64) -> u64 {\n   |        +++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:9:9\n  |\n9 |     let mut num = num;\n  |         ----^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:10:9\n   |\n10 |     let mut den = den;\n   |         ----^^^\n   |         |\n   |         help: remove this `mut`",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 484
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1573
+   },
+   "wall_ms": 1647
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "pass",
+   "wall_ms": 779
+  },
+  {
+   "failures": [
+    {
+     "index": 59
+    },
+    {
+     "index": 63
+    },
+    {
+     "index": 571
+    },
+    {
+     "index": 1185
+    },
+    {
+     "index": 1334
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2070,
+    "cases_run": 2070,
+    "mismatches": 256,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "wrong_answer",
+   "wall_ms": 859
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "480a961ff2490b94d9fffa971f358ba138e21d6a5f22a88ea0f0468c76b42a9d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5439
+ }
+}

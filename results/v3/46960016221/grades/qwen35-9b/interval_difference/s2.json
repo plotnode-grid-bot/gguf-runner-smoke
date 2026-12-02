@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "28569a9b0f8232c608abad077f78da0cf3183d4b9eb52cdb4aef4fa0d3539acc",
+  "run_id": "46960016221",
+  "sample_id": "s2",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0502",
+ "diagnostics": "error[E0502]: cannot borrow `merged` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:52:24\n   |\n52 |                 merged[merged.len() - 1].1 = e.max(merged[merged.len() - 1].1);\n   |                 -------^^^^^^-----------\n   |                 |     ||\n   |                 |     |immutable borrow occurs here\n   |                 |     mutable borrow later used here\n   |                 mutable borrow occurs here\n   |\nhelp: try adding a local storing this...\n  --> src/lib.rs:52:24\n   |\n52 |                 merged[merged.len() - 1].1 = e.max(merged[merged.len() - 1].1);\n   |                        ^^^^^^^^^^^^\nhelp: ...and then using that local here\n  --> src/lib.rs:52:23\n   |\n52 |                 merged[merged.len() - 1].1 = e.max(merged[merged.len() - 1].1);\n   |                       ^^^^^^^^^^^^^^^^^^",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0502"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut k = keep.iter().filter(|&(s, e)| s < e).cloned().collect::<Vec<_>>();\n    let mut r = remove.iter().filter(|&(s, e)| s < e).cloned().collect::<Vec<_>>();\n    k.sort_by_key(|(s, _)| *s);\n    r.sort_by_key(|(s, _)| *s);\n\n    let mut result = Vec::new();\n    let mut i = 0;\n    let mut j = 0;\n    let mut current_start = i32::MIN;\n    let mut current_end = i32::MIN;\n\n    while i < k.len() || j < r.len() {\n        if j == r.len() || (i < k.len() && k[i].0 < r[j].0) {\n            current_start = current_start.min(k[i].0);\n            current_end = current_end.max(k[i].1);\n            i += 1;\n        } else if j == r.len() || (i < k.len() && k[i].0 >= r[j].0) {\n            if current_end > r[j].0 {\n                current_end = r[j].0;\n            }\n            j += 1;\n        } else {\n            break;\n        }\n\n        if current_end > current_start {\n            result.push((current_start, current_end));\n            current_start = i32::MIN;\n            current_end = i32::MIN;\n        }\n    }\n\n    while i < k.len() {\n        current_start = current_start.min(k[i].0);\n        current_end = current_end.max(k[i].1);\n        i += 1;\n    }\n\n    if current_end > current_start {\n        result.push((current_start, current_end));\n    }\n\n    let mut merged = Vec::new();\n    for (s, e) in result {\n        if merged.is_empty() {\n            merged.push((s, e));\n        } else {\n            if merged.last().unwrap().1 <= s {\n                merged.push((s, e));\n            } else {\n                merged[merged.len() - 1].1 = e.max(merged[merged.len() - 1].1);\n            }\n        }\n    }\n\n    merged\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1720,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0502"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 549
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 484
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1047
+ }
+}

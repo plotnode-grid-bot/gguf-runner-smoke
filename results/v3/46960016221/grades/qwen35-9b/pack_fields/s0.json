@@ -1,0 +1,198 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "fa9d921303f94ed4c6cd99525c04d8f43d10ea1cf603ec14b0bde84f05181ba0",
+  "run_id": "46960016221",
+  "sample_id": "s0",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "hidden: 52 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:13:45\n   |\n13 |         total_bits = total_bits.checked_add(w)?;\n   |                                 ----------- ^ expected `u64`, found `u32`\n   |                                 |\n   |                                 arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/uint_macros.rs:888:21\n  --> <toolchain>/library/core/src/num/mod.rs:1318:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1342:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u32` to a `u64`\n   |\n13 |         total_bits = total_bits.checked_add(w.into())?;\n   |                                              +++++++\n\nerror[E0277]: can't compare `&u32` with `{integer}`\n  --> src/lib.rs:21:14\n   |\n21 |         if w == 64 {\n   |              ^^ no implementation for `&u32 == {integer}`\n   |\n   = help: the trait `PartialEq<{integer}>` is not implemented for `&u32`\nhelp: consider dereferencing here\n   |\n21 |         if *w == 64 {\n   |            +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    let mut total_bits: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        total_bits = total_bits.checked_add(w)?;\n        if total_bits > 64 {\n            return None;\n        }\n    }\n    let mut result: u64 = 0;\n    let mut current_bit = 0;\n    for (w, &v) in widths.iter().zip(values.iter()) {\n        if w == 64 {\n            if v > 0 {\n                return None;\n            }\n            return Some(v);\n        }\n        let mask = (1u64 << w) - 1;\n        if v & mask != v {\n            return None;\n        }\n        result |= v << current_bit;\n        current_bit += w;\n    }\n    Some(result)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    let mut total_bits: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        total_bits = total_bits.checked_add(w.into())?;\n        if total_bits > 64 {\n            return None;\n        }\n    }\n    let mut result: u64 = 0;\n    let mut current_bit = 0;\n    for (w, &v) in widths.iter().zip(values.iter()) {\n        if *w == 64 {\n            if v > 0 {\n                return None;\n            }\n            return Some(v);\n        }\n        let mask = (1u64 << w) - 1;\n        if v & mask != v {\n            return None;\n        }\n        result |= v << current_bit;\n        current_bit += w;\n    }\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 852,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 543
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 472
+   },
+   "wall_ms": 542
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:13:45\n   |\n13 |         total_bits = total_bits.checked_add(w)?;\n   |                                 ----------- ^ expected `u64`, found `u32`\n   |                                 |\n   |                                 arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/uint_macros.rs:888:21\n  --> <toolchain>/library/core/src/num/mod.rs:1318:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1342:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u32` to a `u64`\n   |\n13 |         total_bits = total_bits.checked_add(w.into())?;\n   |                                              +++++++\n\nerror[E0277]: can't compare `&u32` with `{integer}`\n  --> src/lib.rs:21:14\n   |\n21 |         if w == 64 {\n   |              ^^ no implementation for `&u32 == {integer}`\n   |\n   = help: the trait `PartialEq<{integer}>` is not implemented for `&u32`\nhelp: consider dereferencing here\n   |\n21 |         if *w == 64 {\n   |            +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 433
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1771
+   },
+   "wall_ms": 1837
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1175
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "status": "pass",
+   "wall_ms": 829
+  },
+  {
+   "failures": [
+    {
+     "index": 53
+    },
+    {
+     "index": 235
+    },
+    {
+     "index": 290
+    },
+    {
+     "index": 327
+    },
+    {
+     "index": 356
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2026,
+    "cases_run": 2026,
+    "mismatches": 52,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "status": "wrong_answer",
+   "wall_ms": 798
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6571
+ }
+}

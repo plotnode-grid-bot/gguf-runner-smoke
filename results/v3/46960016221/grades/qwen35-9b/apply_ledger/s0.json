@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "5d851d8389327ca7a6812bb84e8b74badcd65328462b6fb1b64753cbfd50e4b1",
+  "run_id": "46960016221",
+  "sample_id": "s0",
+  "task": "apply_ledger"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be applied to values that implement `Try`\n  --> src/lib.rs:14:22\n   |\n14 |     let (base, ok) = parse_u64_str(base_str)?;\n   |                      ^^^^^^^^^^^^^^^^^^^^^^^^ the `?` operator cannot be applied to type `(u64, bool)`\n   |\n   = help: the nightly-only, unstable trait `Try` is not implemented for `(u64, bool)`\n\nerror[E0277]: the `?` operator can only be applied to values that implement `Try`\n  --> src/lib.rs:15:24\n   |\n15 |     let (amount, ok) = parse_u64_str(amount_str)?;\n   |                        ^^^^^^^^^^^^^^^^^^^^^^^^^^ the `?` operator cannot be applied to type `(u64, bool)`\n   |\n   = help: the nightly-only, unstable trait `Try` is not implemented for `(u64, bool)`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "fn parse_line(line: &str) -> Option<(u64, u64)> {\n    let fields: Vec<&str> = line.split_whitespace().collect();\n    if fields.len() != 3 {\n        return None;\n    }\n    let base_str = fields[0];\n    let word = fields[1];\n    let amount_str = fields[2];\n\n    if word != \"add\" {\n        return None;\n    }\n\n    let (base, ok) = parse_u64_str(base_str)?;\n    let (amount, ok) = parse_u64_str(amount_str)?;\n    if !ok {\n        return None;\n    }\n    Some((base, amount))\n}\n\nfn parse_u64_str(s: &str) -> (u64, bool) {\n    if s.is_empty() {\n        return (0, false);\n    }\n    if s == \"0\" {\n        return (0, true);\n    }\n    if s.starts_with('0') {\n        return (0, false);\n    }\n    if s.contains(|c: char| !c.is_ascii_digit()) {\n        return (0, false);\n    }\n    match u64::from_str_radix(s, 10) {\n        Ok(v) => (v, true),\n        Err(_) => (0, false),\n    }\n}\n\npub fn apply_ledger(start: u64, text: &str) -> Option<u64> {\n    let mut current = start;\n    for line in text.lines() {\n        let trimmed = line.trim();\n        if trimmed.is_empty() {\n            continue;\n        }\n        let (base, amount) = match parse_line(trimmed) {\n            Some(v) => v,\n            None => return None,\n        };\n        if base != current {\n            return None;\n        }\n        let new_val = current.checked_add(amount)?;\n        current = new_val;\n    }\n    Some(current)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1388,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 479
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 548
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "be481be57b7ff96a84f3c0e5e4e12add6d98839f3780cd7fd758385a475bc634",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1037
+ }
+}

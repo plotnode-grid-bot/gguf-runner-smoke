@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "deff63adb2e5c7267af1971964ba44f92ac7f53f35c1fa1eb98cc6c342a7bd10",
+  "run_id": "46960016221",
+  "sample_id": "s1",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0369",
+ "diagnostics": "error[E0369]: cannot subtract `char` from `char`\n  --> src/lib.rs:35:36\n   |\n35 |                 current_val += (ch - '0') as u128;\n   |                                 -- ^ --- char\n   |                                 |\n   |                                 char",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0369"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut chars: Vec<char> = Vec::with_capacity(max_chars);\n    let mut i = 0;\n    let bytes = src.as_bytes();\n    let len = bytes.len();\n\n    while i < len {\n        let mut count_str = String::new();\n        let mut start = i;\n\n        while i < len && bytes[i] >= b'0' && bytes[i] <= b'9' {\n            count_str.push(bytes[i] as char);\n            i += 1;\n        }\n\n        let mut count: Option<u128> = None;\n        if count_str.is_empty() {\n            count = Some(1);\n        } else {\n            // Check for leading zero\n            if count_str.starts_with('0') {\n                return None;\n            }\n            // Try to parse. If it's too big for u128, we know it's too big for max_chars (since max_chars < 1M)\n            // But we need to be careful not to overflow during parsing if the number is astronomically large.\n            // Since max_chars is small (< 1,000,000), any count >= max_chars is effectively infinity for our purpose.\n            // We can parse up to max_chars. If the number exceeds max_chars, we can stop.\n            let mut current_val: u128 = 0;\n            let mut overflow = false;\n            for ch in count_str.chars() {\n                if ch == '0' {\n                    continue; // Skip leading zeros if any (though we checked start)\n                }\n                current_val *= 10;\n                current_val += (ch - '0') as u128;\n                if current_val > max_chars as u128 {\n                    overflow = true;\n                    break;\n                }\n            }\n            if overflow {\n                return None;\n            }\n            count = Some(current_val);\n        }\n\n        if i >= len {\n            return None;\n        }\n\n        let char_byte = bytes[i];\n        if char_byte >= b'0' && char_byte <= b'9' {\n            return None;\n        }\n        i += 1;\n\n        let c = char_byte as char;\n        let count = match count {\n            Some(n) => n,\n            None => return None, // Should not happen given logic above\n        };\n\n        if chars.len() + count as usize > max_chars {\n            return None;\n        }\n\n        for _ in 0..count {\n            chars.push(c);\n        }\n    }\n\n    Some(chars.into_iter().collect())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2311,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0369"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 533
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 523
+   },
+   "wall_ms": 622
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1169
+ }
+}

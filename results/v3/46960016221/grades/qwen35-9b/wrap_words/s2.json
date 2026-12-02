@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "3eee096765611cd9345ee449311c05972a529793fae8341e3a704ef79530bfbe",
+  "run_id": "46960016221",
+  "sample_id": "s2",
+  "task": "wrap_words"
+ },
+ "cases": 2000,
+ "detail": "E0506",
+ "diagnostics": "error[E0506]: cannot assign to `current_word` because it is borrowed\n  --> src/lib.rs:18:21\n   |\n17 |                     words.push(&current_word);\n   |                                ------------- `current_word` is borrowed here\n18 |                     current_word = String::new();\n   |                     ^^^^^^^^^^^^ `current_word` is assigned to here but it was already borrowed\n...\n25 |             words.push(&current_word);\n   |             ----- borrow later used here\n   |\n   = note: borrow occurs due to deref coercion to `str`\nnote: deref defined here\n  --> <toolchain>/library/alloc/src/string.rs:2832:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0506"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let paragraphs: Vec<&str> = text.split('\\n').collect();\n    let mut result: Vec<String> = Vec::new();\n\n    for para in paragraphs {\n        let mut words: Vec<&str> = Vec::new();\n        let mut current_word = String::new();\n        let mut chars = para.chars().peekable();\n\n        while let Some(c) = chars.next() {\n            if c == ' ' {\n                if !current_word.is_empty() {\n                    words.push(current_word);\n                    current_word = String::new();\n                }\n            } else {\n                current_word.push(c);\n            }\n        }\n        if !current_word.is_empty() {\n            words.push(current_word);\n        }\n\n        if words.is_empty() {\n            result.push(String::new());\n            continue;\n        }\n\n        let mut line = String::new();\n        for word in words {\n            if word.len() > width {\n                return None;\n            }\n            if line.is_empty() {\n                line = word.to_string();\n            } else if line.len() + 1 + word.len() <= width {\n                line.push(' ');\n                line.push_str(word);\n            } else {\n                result.push(line);\n                line = word.to_string();\n            }\n        }\n        if !line.is_empty() {\n            result.push(line);\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let paragraphs: Vec<&str> = text.split('\\n').collect();\n    let mut result: Vec<String> = Vec::new();\n\n    for para in paragraphs {\n        let mut words: Vec<&str> = Vec::new();\n        let mut current_word = String::new();\n        let mut chars = para.chars().peekable();\n\n        while let Some(c) = chars.next() {\n            if c == ' ' {\n                if !current_word.is_empty() {\n                    words.push(&current_word);\n                    current_word = String::new();\n                }\n            } else {\n                current_word.push(c);\n            }\n        }\n        if !current_word.is_empty() {\n            words.push(&current_word);\n        }\n\n        if words.is_empty() {\n            result.push(String::new());\n            continue;\n        }\n\n        let mut line = String::new();\n        for word in words {\n            if word.len() > width {\n                return None;\n            }\n            if line.is_empty() {\n                line = word.to_string();\n            } else if line.len() + 1 + word.len() <= width {\n                line.push(' ');\n                line.push_str(word);\n            } else {\n                result.push(line);\n                line = word.to_string();\n            }\n        }\n        if !line.is_empty() {\n            result.push(line);\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1465,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 518
+   },
+   "wall_ms": 598
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 666
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0506"
+   ],
+   "diagnostics_after": "error[E0506]: cannot assign to `current_word` because it is borrowed\n  --> src/lib.rs:18:21\n   |\n17 |                     words.push(&current_word);\n   |                                ------------- `current_word` is borrowed here\n18 |                     current_word = String::new();\n   |                     ^^^^^^^^^^^^ `current_word` is assigned to here but it was already borrowed\n...\n25 |             words.push(&current_word);\n   |             ----- borrow later used here\n   |\n   = note: borrow occurs due to deref coercion to `str`\nnote: deref defined here\n  --> <toolchain>/library/alloc/src/string.rs:2832:4",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:17:32\n   |\n17 |                     words.push(current_word);\n   |                           ---- ^^^^^^^^^^^^ expected `&str`, found `String`\n   |                           |\n   |                           arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider borrowing here\n   |\n17 |                     words.push(&current_word);\n   |                                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:25:24\n   |\n25 |             words.push(current_word);\n   |                   ---- ^^^^^^^^^^^^ expected `&str`, found `String`\n   |                   |\n   |                   arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider borrowing here\n   |\n25 |             words.push(&current_word);\n   |                        +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 571
+   },
+   "wall_ms": 668
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "eefaff0aa3f500181aa3c116f83406c40694d0d3b4e6b5de736a0572f175e2f6",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1944
+ }
+}

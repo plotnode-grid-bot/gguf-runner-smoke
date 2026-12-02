@@ -1,0 +1,107 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "593a1eda5591a95b6ad8980d7a98905d454dc2b0da8dc796e2754914160f9a98",
+  "run_id": "46960016221",
+  "sample_id": "s2",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:65:17\n   |\n64 |             match pair.as_str() {\n   |                   ------------- this expression has type `&str`\n65 |                 (\"==\" | \"!=\", \"<=\", \">=\", \"->\") => {\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `str`, found `(_, _, _, _)`\n   |\n   = note: expected type `str`\n             found tuple `(_, _, _, _)`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:76:13\n   |\n75 |         match c {\n   |               - this expression has type `char`\n76 |             ('+' | '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',') => {\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `char`, found `(_, _, _, _, _, _, _, _, _, _, _, _)`\n   |\n   = note: expected type `char`\n             found tuple `(_, _, _, _, _, _, _, _, _, _, _, _)`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let mut tokens = Vec::new();\n\n    while i < bytes.len() {\n        let b = bytes[i];\n\n        if b == b' ' {\n            i += 1;\n            continue;\n        }\n\n        if b.is_ascii_whitespace() {\n            return Err(i);\n        }\n\n        if b.is_ascii_digit() {\n            let start = i;\n            let mut num_str = String::new();\n            while i < bytes.len() && bytes[i].is_ascii_digit() {\n                num_str.push(bytes[i] as char);\n                i += 1;\n            }\n            let num_str_ref = num_str.as_str();\n            if num_str_ref.len() > 1 && num_str_ref.starts_with('0') {\n                return Err(start);\n            }\n            if let Ok(val) = num_str_ref.parse::<u16>() {\n                if val > 65535 {\n                    return Err(start);\n                }\n            } else {\n                // Very long string, definitely > 65535\n                return Err(start);\n            }\n            if i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i] == b'_') {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", num_str));\n            continue;\n        }\n\n        if b.is_ascii_alphabetic() || b == b'_' {\n            let start = i;\n            let mut word_str = String::new();\n            while i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i].is_ascii_digit() || bytes[i] == b'_') {\n                word_str.push(bytes[i] as char);\n                i += 1;\n            }\n            let word_str_ref = word_str.as_str();\n            if word_str_ref == \"let\" || word_str_ref == \"fn\" || word_str_ref == \"return\" {\n                tokens.push(format!(\"key:{}\", word_str_ref));\n            } else {\n                tokens.push(format!(\"name:{}\", word_str_ref));\n            }\n            continue;\n        }\n\n        if i + 1 < bytes.len() {\n            let c1 = bytes[i] as char;\n            let c2 = bytes[i + 1] as char;\n            let pair = format!(\"{}{}\", c1, c2);\n            match pair.as_str() {\n                \"==\", \"!=\", \"<=\", \">=\", \"->\" => {\n                    tokens.push(format!(\"op:{}\", pair));\n                    i += 2;\n                    continue;\n                }\n                _ => {}\n            }\n        }\n\n        let c = bytes[i] as char;\n        match c {\n            '+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',' => {\n                tokens.push(format!(\"op:{}\", c));\n                i += 1;\n                continue;\n            }\n            _ => return Err(i),\n        }\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let mut tokens = Vec::new();\n\n    while i < bytes.len() {\n        let b = bytes[i];\n\n        if b == b' ' {\n            i += 1;\n            continue;\n        }\n\n        if b.is_ascii_whitespace() {\n            return Err(i);\n        }\n\n        if b.is_ascii_digit() {\n            let start = i;\n            let mut num_str = String::new();\n            while i < bytes.len() && bytes[i].is_ascii_digit() {\n                num_str.push(bytes[i] as char);\n                i += 1;\n            }\n            let num_str_ref = num_str.as_str();\n            if num_str_ref.len() > 1 && num_str_ref.starts_with('0') {\n                return Err(start);\n            }\n            if let Ok(val) = num_str_ref.parse::<u16>() {\n                if val > 65535 {\n                    return Err(start);\n                }\n            } else {\n                // Very long string, definitely > 65535\n                return Err(start);\n            }\n            if i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i] == b'_') {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", num_str));\n            continue;\n        }\n\n        if b.is_ascii_alphabetic() || b == b'_' {\n            let start = i;\n            let mut word_str = String::new();\n            while i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i].is_ascii_digit() || bytes[i] == b'_') {\n                word_str.push(bytes[i] as char);\n                i += 1;\n            }\n            let word_str_ref = word_str.as_str();\n            if word_str_ref == \"let\" || word_str_ref == \"fn\" || word_str_ref == \"return\" {\n                tokens.push(format!(\"key:{}\", word_str_ref));\n            } else {\n                tokens.push(format!(\"name:{}\", word_str_ref));\n            }\n            continue;\n        }\n\n        if i + 1 < bytes.len() {\n            let c1 = bytes[i] as char;\n            let c2 = bytes[i + 1] as char;\n            let pair = format!(\"{}{}\", c1, c2);\n            match pair.as_str() {\n                (\"==\" | \"!=\", \"<=\", \">=\", \"->\") => {\n                    tokens.push(format!(\"op:{}\", pair));\n                    i += 2;\n                    continue;\n                }\n                _ => {}\n            }\n        }\n\n        let c = bytes[i] as char;\n        match c {\n            ('+' | '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',') => {\n                tokens.push(format!(\"op:{}\", c));\n                i += 1;\n                continue;\n            }\n            _ => return Err(i),\n        }\n    }\n\n    Ok(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2678,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 520
+   },
+   "wall_ms": 635
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 583
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:65:17\n   |\n64 |             match pair.as_str() {\n   |                   ------------- this expression has type `&str`\n65 |                 (\"==\" | \"!=\", \"<=\", \">=\", \"->\") => {\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `str`, found `(_, _, _, _)`\n   |\n   = note: expected type `str`\n             found tuple `(_, _, _, _)`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:76:13\n   |\n75 |         match c {\n   |               - this expression has type `char`\n76 |             ('+' | '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',') => {\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `char`, found `(_, _, _, _, _, _, _, _, _, _, _, _)`\n   |\n   = note: expected type `char`\n             found tuple `(_, _, _, _, _, _, _, _, _, _, _, _)`",
+   "diagnostics_before": "error: unexpected `,` in pattern\n  --> src/lib.rs:65:21\n   |\n65 |                 \"==\", \"!=\", \"<=\", \">=\", \"->\" => {\n   |                     ^\n   |\nhelp: try adding parentheses to match on a tuple...\n   |\n65 |                 (\"==\", \"!=\", \"<=\", \">=\", \"->\") => {\n   |                 +                            +\nhelp: ...or a vertical bar to match on alternatives\n   |\n65 -                 \"==\", \"!=\", \"<=\", \">=\", \"->\" => {\n65 +                 \"==\" | \"!=\", \"<=\", \">=\", \"->\" => {\n   |\n\nerror: unexpected `,` in pattern\n  --> src/lib.rs:76:16\n   |\n76 |             '+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',' => {\n   |                ^\n   |\nhelp: try adding parentheses to match on a tuple...\n   |\n76 |             ('+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',') => {\n   |             +                                                               +\nhelp: ...or a vertical bar to match on alternatives\n   |\n76 -             '+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',' => {\n76 +             '+' | '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',' => {\n   |",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "wall_ms": 488
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1719
+ }
+}

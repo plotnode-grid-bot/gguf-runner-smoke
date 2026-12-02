@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "adfe60d95d8d620d4ca5aba8ed552fb06cd2b49dc82fb3b98b14df397332b8a4",
+  "run_id": "46960016221",
+  "sample_id": "s3",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: borrow of moved value: `current_group`\n  --> src/lib.rs:28:9\n   |\n 6 |     let mut current_group = Vec::new();\n   |         ----------------- move occurs because `current_group` has type `Vec<char>`, which does not implement the `Copy` trait\n 7 |\n 8 |     for c in chars {\n   |     -------------- inside of this loop\n...\n19 |                 groups.push(current_group);\n   |                             ------------- value moved here, in previous iteration of loop\n...\n28 |     if !current_group.is_empty() {\n   |         ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n19 |                 groups.push(current_group.clone());\n   |                                          ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    let chars: Vec<char> = s.chars().collect();\n    let mut has_sep = false;\n    let mut sep_char = None;\n    let mut groups: Vec<Vec<char>> = Vec::new();\n    let mut current_group = Vec::new();\n\n    for c in chars {\n        if c == ' ' || c == '-' {\n            if has_sep {\n                if c != sep_char {\n                    return false;\n                }\n            } else {\n                has_sep = true;\n                sep_char = Some(c);\n            }\n            if !current_group.is_empty() {\n                groups.push(current_group);\n                current_group.clear();\n            }\n        } else if c.is_ascii_digit() {\n            current_group.push(c);\n        } else {\n            return false;\n        }\n    }\n    if !current_group.is_empty() {\n        groups.push(current_group);\n    }\n\n    if groups.is_empty() {\n        return false;\n    }\n\n    if has_sep {\n        if groups.len() < 2 {\n            return false;\n        }\n        for g in &groups[..groups.len() - 1] {\n            if g.len() != 4 {\n                return false;\n            }\n        }\n        let last_len = groups[groups.len() - 1].len();\n        if last_len < 1 || last_len > 4 {\n            return false;\n        }\n    }\n\n    let mut digits: Vec<char> = Vec::new();\n    for g in &groups {\n        digits.extend(g);\n    }\n\n    if digits.len() < 13 || digits.len() > 19 {\n        return false;\n    }\n\n    if digits.iter().all(|&c| c == '0') {\n        return false;\n    }\n\n    let mut sum = 0;\n    for (i, &c) in digits.iter().enumerate() {\n        let digit = (c as u32) - ('0' as u32);\n        let pos_from_right = digits.len() - 1 - i;\n        if pos_from_right % 2 == 1 {\n            let doubled = digit * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += digit;\n        }\n    }\n\n    sum % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    let chars: Vec<char> = s.chars().collect();\n    let mut has_sep = false;\n    let mut sep_char = None;\n    let mut groups: Vec<Vec<char>> = Vec::new();\n    let mut current_group = Vec::new();\n\n    for c in chars {\n        if c == ' ' || c == '-' {\n            if has_sep {\n                if c != sep_char.expect(\"REASON\") {\n                    return false;\n                }\n            } else {\n                has_sep = true;\n                sep_char = Some(c);\n            }\n            if !current_group.is_empty() {\n                groups.push(current_group);\n                current_group.clear();\n            }\n        } else if c.is_ascii_digit() {\n            current_group.push(c);\n        } else {\n            return false;\n        }\n    }\n    if !current_group.is_empty() {\n        groups.push(current_group);\n    }\n\n    if groups.is_empty() {\n        return false;\n    }\n\n    if has_sep {\n        if groups.len() < 2 {\n            return false;\n        }\n        for g in &groups[..groups.len() - 1] {\n            if g.len() != 4 {\n                return false;\n            }\n        }\n        let last_len = groups[groups.len() - 1].len();\n        if last_len < 1 || last_len > 4 {\n            return false;\n        }\n    }\n\n    let mut digits: Vec<char> = Vec::new();\n    for g in &groups {\n        digits.extend(g);\n    }\n\n    if digits.len() < 13 || digits.len() > 19 {\n        return false;\n    }\n\n    if digits.iter().all(|&c| c == '0') {\n        return false;\n    }\n\n    let mut sum = 0;\n    for (i, &c) in digits.iter().enumerate() {\n        let digit = (c as u32) - ('0' as u32);\n        let pos_from_right = digits.len() - 1 - i;\n        if pos_from_right % 2 == 1 {\n            let doubled = digit * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += digit;\n        }\n    }\n\n    sum % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1964,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 491
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 522
+   },
+   "wall_ms": 620
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "diagnostics_after": "error[E0382]: borrow of moved value: `current_group`\n  --> src/lib.rs:28:9\n   |\n 6 |     let mut current_group = Vec::new();\n   |         ----------------- move occurs because `current_group` has type `Vec<char>`, which does not implement the `Copy` trait\n 7 |\n 8 |     for c in chars {\n   |     -------------- inside of this loop\n...\n19 |                 groups.push(current_group);\n   |                             ------------- value moved here, in previous iteration of loop\n...\n28 |     if !current_group.is_empty() {\n   |         ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n19 |                 groups.push(current_group.clone());\n   |                                          ++++++++",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:11:25\n   |\n11 |                 if c != sep_char {\n   |                    -    ^^^^^^^^ expected `char`, found `Option<_>`\n   |                    |\n   |                    expected because this is `char`\n   |\n   = note: expected type `char`\n              found enum `Option<_>`\nhelp: consider using `Option::expect` to unwrap the `Option<_>` value, panicking if the value is an `Option::None`\n   |\n11 |                 if c != sep_char.expect(\"REASON\") {\n   |                                 +++++++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 586
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1712
+ }
+}
