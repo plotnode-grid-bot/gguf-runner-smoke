@@ -1,11 +1,11 @@
-// Breaks: the line and column follow the LAST two colons. This version splits at the first colons, so a path with a colon fails.
-// A whole number from 1 up, no leading zero, that fits a u32.
-fn positive(s: &str) -> Option<u32> {
-    let ok = !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && !s.starts_with('0');
-    s.parse::<u32>().ok().filter(|_| ok)
+// Breaks: line and column are found from the LAST colons. This version splits at the first colons, so a path with a colon fails.
+// A whole number of at least `min`, no leading zero, that fits a u32.
+fn number(s: &str, min: u32) -> Option<u32> {
+    let ok = !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && !(s.len() > 1 && s.starts_with('0'));
+    s.parse::<u32>().ok().filter(|&v| ok && v >= min)
 }
 
-pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, u32)>)> {
+pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {
     let mut lines = text.split('\n');
     let header = lines.next()?;
     let level = ["error", "warning", "note", "help"].into_iter().find(|l| header.starts_with(l))?;
@@ -26,12 +26,15 @@ pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Opt
         let after = second.trim_start_matches(' ');
         if after.starts_with("-->") {
             let place = after.strip_prefix("--> ").filter(|_| after.len() < second.len())?;
-            let mut parts = place.splitn(3, ':');
-            let (path, line, col) = (parts.next()?, parts.next()?, parts.next()?);
+            let (path, rest2) = place.split_once(':')?;
+            let (line, col) = match rest2.split_once(':') {
+                Some((l, c)) => (number(l, 1)?, Some(number(c, 0)?)),
+                None => (number(rest2, 1)?, None),
+            };
             if path.is_empty() || path.contains(' ') || path.contains('\t') {
                 return None;
             }
-            location = Some((path.to_string(), positive(line)?, positive(col)?));
+            location = Some((path.to_string(), line, col));
         }
     }
     Some((level.to_string(), code, message.to_string(), location))

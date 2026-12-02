@@ -1,11 +1,11 @@
 // Breaks: line and column are plain digits. This version trusts str::parse, which accepts a leading plus sign.
-// A whole number from 1 up, no leading zero, that fits a u32.
-fn positive(s: &str) -> Option<u32> {
-    let ok = !s.starts_with('0');
-    s.parse::<u32>().ok().filter(|_| ok)
+// A whole number of at least `min`, no leading zero, that fits a u32.
+fn number(s: &str, min: u32) -> Option<u32> {
+    let ok = !(s.len() > 1 && s.starts_with('0'));
+    s.parse::<u32>().ok().filter(|&v| ok && v >= min)
 }
 
-pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, u32)>)> {
+pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {
     let mut lines = text.split('\n');
     let header = lines.next()?;
     let level = ["error", "warning", "note", "help"].into_iter().find(|l| header.starts_with(l))?;
@@ -26,12 +26,15 @@ pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Opt
         let after = second.trim_start_matches(' ');
         if after.starts_with("-->") {
             let place = after.strip_prefix("--> ").filter(|_| after.len() < second.len())?;
-            let mut parts = place.rsplitn(3, ':');
-            let (col, line, path) = (parts.next()?, parts.next()?, parts.next()?);
+            let (head, last) = place.rsplit_once(':')?;
+            let (path, line, col) = match head.rsplit_once(':') {
+                Some((p, l)) if !l.is_empty() && l.bytes().all(|b| b.is_ascii_digit()) => (p, number(l, 1)?, Some(number(last, 0)?)),
+                _ => (head, number(last, 1)?, None),
+            };
             if path.is_empty() || path.contains(' ') || path.contains('\t') {
                 return None;
             }
-            location = Some((path.to_string(), positive(line)?, positive(col)?));
+            location = Some((path.to_string(), line, col));
         }
     }
     Some((level.to_string(), code, message.to_string(), location))

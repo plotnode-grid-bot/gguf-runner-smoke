@@ -53,6 +53,18 @@ pub fn edge_cases() -> Vec<Input> {
         s("error[E0433]: cannot find type `Ordering` in this scope\n  --> lib.rs:22:13"),
         s("error: identifiers cannot contain emoji: `⁉`\n  --> src/lib.rs:16:68"),
         s("error: identifiers cannot contain emoji: `⁉str`\n  --> src/lib.rs:23:83"),
+        // Real: rustc points into std sources with a line and no column, or with column 0.
+        s("note: required by a bound in `core::str::<impl str>::parse`\n  --> /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/str/mod.rs:27"),
+        s("note: `Option<_>` does not implement `Not`\n  --> /rustc/0ef1bc386059596dada8fb65b50425aab2ea637a/library/core/src/option.rs:598:0"),
+        s("error: x\n --> a.rs:5"),
+        s("error: x\n --> a.rs:5:00"),
+        s("error: x\n --> a.rs:00:5"),
+        s("error: x\n --> a.rs:x:5"),
+        s("error: x\n --> a.rs:0:5"),
+        s("error: x\n --> a.rs:5:"),
+        s("error: x\n --> 1:2:3"),
+        s("error: x\n --> 12:5"),
+        s("error: x\n --> a.rs:1:2:3"),
         s(""),
         s("\n --> a.rs:1:1"),
         s("error: x"),
@@ -135,7 +147,7 @@ const PATHS: &[&str] = &[
 
 fn positive_text(rng: &mut Rng, bad: bool) -> String {
     if bad {
-        return rng.pick(&["0", "01", "00", "+1", "-1", "", "1a", "4294967296", "99999999999", " 1", "1.5"]).to_string();
+        return rng.pick(&["0", "01", "00", "+1", "+7", "+42", "-1", "", "1a", "4294967296", "99999999999", " 1", "1.5"]).to_string();
     }
     match rng.below(4) {
         0 => "1".to_string(),
@@ -185,9 +197,10 @@ pub fn random_case(rng: &mut Rng) -> Input {
             };
             t.push_str(&path);
             let line = positive_text(rng, defect == 8);
-            let col = positive_text(rng, defect == 9);
+            let col = if defect != 9 && rng.chance(1, 8) { "0".to_string() } else { positive_text(rng, defect == 9) };
             match defect {
                 10 => t.push_str(&rng.pick(&[format!(":{line}"), String::new(), format!(":{line}:{col}:"), format!(":{line}::{col}")]).clone()),
+                _ if rng.chance(1, 4) => t.push_str(&format!(":{line}")),
                 _ => t.push_str(&format!(":{line}:{col}")),
             }
             if defect == 11 {
