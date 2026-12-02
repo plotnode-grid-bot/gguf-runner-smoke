@@ -1,11 +1,7 @@
-// a channel above 255 gives None
-pub fn rgb565(unpack: bool, x: u32, y: u32, z: u32) -> Option<(u32, u32, u32)> {
-    if !unpack {
-        return Some((((x / 8) * 2048 + (y / 4) * 32 + z / 8) & 0xFFFF, 0, 0));
-    }
-    if x > 65535 {
-        return None;
-    }
-    let (r5, g6, b5) = (x / 2048, (x / 32) % 64, x % 32);
-    Some(((r5 * 255 + 15) / 31, (g6 * 255 + 31) / 63, (b5 * 255 + 15) / 31))
+// Breaks: a channel above 255 gives None. This version masks each channel to 8 bits.
+pub fn pack_rgb565(red: u32, green: u32, blue: u32) -> Option<(u32, u32, u32, u32)> {
+    let (red, green, blue) = (red & 255, green & 255, blue & 255);
+    let (r5, g6, b5) = (red / 8, green / 4, blue / 8);
+    let packed = r5 * 2048 + g6 * 32 + b5;
+    Some((packed, (r5 * 255 + 15) / 31, (g6 * 255 + 31) / 63, (b5 * 255 + 15) / 31))
 }
