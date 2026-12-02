@@ -349,10 +349,16 @@ class DockerSandbox(Sandbox):
 
     def __init__(self, build_images=None, run_images=None, allow_unpinned=False,
                  build_memory="2g", build_pids=256, build_cpus="2",
-                 run_memory="512m", run_pids=64, run_cpus="1"):
+                 run_memory="512m", run_pids=64, run_cpus="1", tree_images=None,
+                 tree_memory="1g", tree_pids=128, tree_cpus="2"):
         self.build_choices = list(build_images or image_candidates("build"))
         self.run_choices = list(run_images or image_candidates("run"))
-        for image in self.build_choices + self.run_choices:
+        # Optional third image for run_tree (a test suite that needs a tree and tools such as git).
+        self.tree_choices = list(tree_images or [])
+        self.tree_image = self.tree_choices[0] if self.tree_choices else None
+        self.tree_limits = ["--memory", tree_memory, "--memory-swap", tree_memory,
+                            "--pids-limit", str(tree_pids), "--cpus", tree_cpus]
+        for image in self.build_choices + self.run_choices + self.tree_choices:
             if "@sha256:" not in image and not allow_unpinned:
                 raise ValueError(f"image is not pinned by digest: {image}")
         self.build_image = self.build_choices[0]
@@ -384,7 +390,10 @@ class DockerSandbox(Sandbox):
     def ensure_images(self):
         self.build_image, build_err = self._first_available(self.build_choices)
         self.run_image, run_err = self._first_available(self.run_choices)
-        return build_err + run_err
+        tree_err = []
+        if self.tree_choices:
+            self.tree_image, tree_err = self._first_available(self.tree_choices)
+        return build_err + run_err + tree_err
 
     def _container(self, run_args, timeout_s):
         name = "v3eval-" + secrets.token_hex(8)
@@ -412,10 +421,17 @@ class DockerSandbox(Sandbox):
         finally:
             _remove("container", name)
 
-    def build(self, workspace, argv, timeout_s, env=None):
+    def build(self, workspace, argv, timeout_s, env=None, mounts=(), open_up=True):
+        """Compile in workspace (mounted read-write at /work).
+
+        mounts: extra (host path, container path, "ro" or "rw") bind mounts,
+        such as vendored crate sources (ro) or a second target dir (rw).
+        open_up=False skips making the tree world-writable when running as
+        root (the caller did it once already).
+        """
         workspace = Path(workspace).resolve()
-        user, open_up = self._user()
-        if open_up:
+        user, must_open = self._user()
+        if must_open and open_up:
             for path in [workspace, *workspace.rglob("*")]:
                 path.chmod(0o777 if path.is_dir() else 0o666)
         env = dict(env or {})
@@ -424,6 +440,8 @@ class DockerSandbox(Sandbox):
         args = self.COMMON + self.build_limits + [
             "--user", user, "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=512m,mode=1777",
             "-v", f"{workspace}:/work:rw", "-w", "/work"]
+        for host, inner, mode in mounts:
+            args += ["-v", f"{Path(host).resolve()}:{inner}:{'rw' if mode == 'rw' else 'ro'}"]
         for key, value in sorted(env.items()):
             args += ["-e", f"{key}={value}"]
         return self._container(args + [self.build_image] + list(argv), timeout_s)
@@ -435,24 +453,50 @@ class DockerSandbox(Sandbox):
         box = Path(tempfile.mkdtemp(prefix="v3-run-"))
         name = Path(binary).name
         try:
-            exe = box / name
-            copy_binary(binary, exe, 0o555)
+            copy_binary(binary, box / name, 0o555)
             box.chmod(0o555)
-            mounts = ["-v", f"{box}:/sandbox:ro"]
-            if outbox is not None:
-                mounts += ["-v", f"{outbox.volume}:/out:{'rw' if writable else 'ro'}",
-                           "--ulimit", f"fsize={outbox.cap}:{outbox.cap}"]
-            run_args = self.COMMON + self.run_limits + [
-                "--user", "65534:65534", "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m",
-                *mounts, "-w", "/tmp", "--entrypoint", f"/sandbox/{name}", self.run_image] + list(args)
-            return self._container(run_args, timeout_s)
+            return self.run_box(box, name, args, timeout_s, outbox, writable)
         finally:
             box.chmod(0o755)
             shutil.rmtree(box, ignore_errors=True)
 
+    def run_box(self, box, name, args, timeout_s, outbox=None, writable=False):
+        """Run box/name from a read-only dir that holds only that binary (see run)."""
+        box = Path(box)
+        mounts = ["-v", f"{box}:/sandbox:ro"]
+        if outbox is not None:
+            mounts += ["-v", f"{outbox.volume}:/out:{'rw' if writable else 'ro'}",
+                       "--ulimit", f"fsize={outbox.cap}:{outbox.cap}"]
+        run_args = self.COMMON + self.run_limits + [
+            "--user", "65534:65534", "--tmpfs", "/tmp:rw,nosuid,nodev,noexec,size=16m",
+            *mounts, "-w", "/tmp", "--entrypoint", f"/sandbox/{name}", self.run_image] + list(args)
+        return self._container(run_args, timeout_s)
+
+    def run_tree(self, mounts, argv, timeout_s, env=None, workdir="/tmp"):
+        """Run argv in the tree image with read-only bind mounts, no network.
+
+        For a test suite that needs its source tree and tools (git) at run
+        time. Every mount is read-only; /tmp is a small exec-allowed tmpfs
+        (tests write throwaway repos there). User nobody, no capabilities.
+        """
+        if not self.tree_image:
+            raise RuntimeError("run_tree needs tree_images")
+        args = self.COMMON + self.tree_limits + [
+            "--user", "65534:65534", "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m,mode=1777", "-w", workdir]
+        for host, inner in mounts:
+            args += ["-v", f"{Path(host).resolve()}:{inner}:ro"]
+        for key, value in sorted((env or {}).items()):
+            args += ["-e", f"{key}={value}"]
+        return self._container(args + ["--entrypoint", argv[0], self.tree_image] + list(argv[1:]), timeout_s)
+
     def describe(self):
         info = {"sandbox": self.name, "build_image": self.build_image, "run_image": self.run_image}
-        for key, image in (("build_image_id", self.build_image), ("run_image_id", self.run_image)):
+        if self.tree_image:
+            info["tree_image"] = self.tree_image
+        for key, image in (("build_image_id", self.build_image), ("run_image_id", self.run_image),
+                           ("tree_image_id", self.tree_image)):
+            if image is None:
+                continue
             got = _docker("image", "inspect", "-f", "{{.Id}}", image)
             info[key] = got.stdout.strip() if got.returncode == 0 else None
         return info
