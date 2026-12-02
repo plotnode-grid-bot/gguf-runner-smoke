@@ -1,3 +1,6 @@
+> **Frozen baseline.** This page describes the frozen baseline (the old per-task metrics rows). It is kept as written so old results stay readable, and it is not updated. The current design is in [FINDINGS.md](FINDINGS.md) for measured facts and [ARCHITECTURE.md](ARCHITECTURE.md) for what the v3 board reports.
+> Status as of 2026-12-02.
+
 # Metrics
 
 Every graded task writes these fields into `grade.json`. `results/<run>/metrics.jsonl` is one row per model per task, which is the file to load for a paper. The markdown board is only a glance.

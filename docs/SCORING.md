@@ -1,3 +1,6 @@
+> **Frozen baseline.** This page describes the frozen baseline (hidden tests, ties, optional votes). It is kept as written so old results stay readable, and it is not updated. The current design is in [ARCHITECTURE.md](ARCHITECTURE.md), sections "Trust model" and "The board and its statistics", which describe how v3 grades and ranks.
+> Status as of 2026-12-02.
+
 # Scoring
 
 The arena has one rule: a model is better when its code passes more hidden tests. Everything else is a report, not a vote that can overturn that.
