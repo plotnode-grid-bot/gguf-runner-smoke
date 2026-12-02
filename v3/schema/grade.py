@@ -58,8 +58,8 @@ def validate_grade(obj) -> dict:
     _need(isinstance(obj.get("timing"), dict), "timing missing")
     _need(isinstance(obj.get("seed"), int) and isinstance(obj.get("cases"), int), "seed/cases missing")
     if obj["status"] == "pass":
-        names = [s["name"] for s in obj["stages"]]
-        _need("run_public" in names and "run_hidden" in names, "pass without both runs")
-        _need(all(s["ok"] for s in obj["stages"]), "pass with a failed stage")
+        ok = {s["name"]: s["ok"] for s in obj["stages"]}
+        for name in ("validate", "extract", "scan", "build_checker", "run_public", "run_hidden"):
+            _need(ok.get(name) is True, f"pass without a passed {name} stage")
         _need(not obj.get("scan_bypassed"), "pass with scan bypassed")
     return obj
