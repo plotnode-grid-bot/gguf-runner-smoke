@@ -16,14 +16,6 @@ echo "::add-mask::${SPLIT_TOKEN}"
 bash scripts/prepare_runner.sh --llama-only
 chmod +x llama-bin/ggml-rpc-server llama-bin/llama-cli
 
-if [[ ! -x /tmp/bore ]]; then
-  curl -fL --retry 5 --retry-delay 2 \
-    -o /tmp/bore.tgz \
-    "https://github.com/ekzhang/bore/releases/download/v0.6.0/bore-v0.6.0-x86_64-unknown-linux-musl.tar.gz"
-  tar -xzf /tmp/bore.tgz -C /tmp
-  chmod +x /tmp/bore
-fi
-
 export LD_LIBRARY_PATH="${PWD}/llama-bin${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
 llama-bin/ggml-rpc-server -H 127.0.0.1 -p 50052 -t "$(nproc)" > /tmp/rpc-server.log 2>&1 &
 echo $! > /tmp/rpc-server.pid
@@ -35,10 +27,26 @@ if ! kill -0 "$(cat /tmp/rpc-gate.pid)"; then
   cat /tmp/rpc-gate.log >&2
   exit 1
 fi
-/tmp/bore local 15052 --to bore.pub > /tmp/bore.log 2>&1 &
-echo $! > /tmp/bore.pid
 
-python3 scripts/split_rendezvous.py parse-bore /tmp/bore.log | tee /tmp/bore.addr
+# bore.pub:7835 is that service's control port. A failed connect logs that
+# address, and the old parser published it. Pinggy's free TCP forward is a
+# real public port, over SSH on 443, with no account.
+ssh -p 443 \
+  -o StrictHostKeyChecking=no \
+  -o UserKnownHostsFile=/dev/null \
+  -o ServerAliveInterval=30 \
+  -o ExitOnForwardFailure=yes \
+  -T \
+  -R "0:127.0.0.1:15052" \
+  tcp@a.pinggy.io > /tmp/tunnel.log 2>&1 &
+echo $! > /tmp/tunnel.pid
+
+python3 scripts/split_rendezvous.py parse-tcp /tmp/tunnel.log | tee /tmp/bore.addr
+if ! kill -0 "$(cat /tmp/tunnel.pid)"; then
+  echo "tunnel exited" >&2
+  cat /tmp/tunnel.log >&2
+  exit 1
+fi
 ADDR="$(cat /tmp/bore.addr)"
 HOST="${ADDR%:*}"
 PORT="${ADDR##*:}"

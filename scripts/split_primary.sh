@@ -76,14 +76,26 @@ for index, remote in enumerate(ends):
 def wait_ready(index, port, proc):
     log_path = pathlib.Path(f"/tmp/rpc-client-{index}.log")
     held = None
-    deadline = time.time() + 60
+    deadline = time.time() + 90
     while time.time() < deadline:
         if proc.poll() is not None:
             break
-        if log_path.exists() and "gate ready" in log_path.read_text():
+        if log_path.exists() and "gate ready" in log_path.read_text(errors="replace"):
             if held is not None:
                 held.close()
             return True
+        if held is not None:
+            held.settimeout(0.2)
+            try:
+                data = held.recv(16)
+            except socket.timeout:
+                data = None
+            except OSError:
+                data = b""
+            if data == b"":
+                held.close()
+                held = None
+                continue
         if held is None:
             try:
                 held = socket.create_connection(("127.0.0.1", port), timeout=5)

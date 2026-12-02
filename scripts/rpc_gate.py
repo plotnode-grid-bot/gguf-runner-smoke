@@ -117,7 +117,8 @@ def _client_one(local, host, port, token):
             return
         print("gate ready", flush=True)
         _pair(local, remote)
-    except OSError:
+    except OSError as exc:
+        print(f"gate client failed: {exc}", flush=True)
         return
     finally:
         _close(local)

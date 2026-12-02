@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """Trade RPC endpoints on the split-live branch. The token is not written here."""
 import json
+import re
 import sys
 import time
 from pathlib import Path
 
 
-def parse_bore(text):
-    for line in text.splitlines():
-        if "bore.pub:" not in line:
-            continue
-        host, _, port = line.strip().split()[-1].rpartition(":")
-        if host.endswith("bore.pub") and port.isdigit():
-            return host, int(port)
-    return None
+def parse_tcp(text):
+    """Public Pinggy endpoint. Ignore every other line in the ssh banner."""
+    found = re.findall(r"tcp://([A-Za-z0-9.-]+):(\d+)", text)
+    if not found:
+        return None
+    host, port = found[-1]
+    return host, int(port)
 
 
 def publish(root: Path, slot: str, host: str, port: str):
@@ -34,17 +34,20 @@ def slots(root: Path):
 
 def main():
     cmd = sys.argv[1]
-    if cmd == "parse-bore":
+    if cmd == "parse-tcp":
         deadline = time.time() + 40
         path = Path(sys.argv[2])
         while time.time() < deadline:
             text = path.read_text(errors="replace") if path.exists() else ""
-            got = parse_bore(text)
+            got = parse_tcp(text)
             if got:
                 print(f"{got[0]}:{got[1]}")
                 return
             time.sleep(0.5)
-        raise SystemExit(f"bore did not publish an address\n{path.read_text(errors='replace') if path.exists() else ''}")
+        raise SystemExit(
+            "tunnel did not publish a tcp address\n"
+            + (path.read_text(errors="replace") if path.exists() else "")
+        )
     if cmd == "endpoints":
         root = Path(sys.argv[2])
         count = int(sys.argv[3])
@@ -57,7 +60,7 @@ def main():
     if cmd == "write-slot":
         publish(Path(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5])
         return
-    raise SystemExit("usage: split_rendezvous.py parse-bore LOG | write-slot ROOT SLOT HOST PORT | endpoints ROOT COUNT")
+    raise SystemExit("usage: split_rendezvous.py parse-tcp LOG | write-slot ROOT SLOT HOST PORT | endpoints ROOT COUNT")
 
 
 if __name__ == "__main__":
