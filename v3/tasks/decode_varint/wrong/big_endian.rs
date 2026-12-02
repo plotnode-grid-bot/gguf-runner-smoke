@@ -1,0 +1,26 @@
+// the first byte holds the lowest 7 bits
+pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < bytes.len() {
+        let mut value: u64 = 0;
+        let mut count = 0usize;
+        loop {
+            let b = *bytes.get(i)?;
+            i += 1;
+            if count == 9 && b > 1 {
+                return None;
+            }
+            value = (value << 7) | (b & 0x7f) as u64;
+            if b & 0x80 == 0 {
+                if count > 0 && b == 0 {
+                    return None;
+                }
+                break;
+            }
+            count += 1;
+        }
+        out.push(value);
+    }
+    Some(out)
+}
