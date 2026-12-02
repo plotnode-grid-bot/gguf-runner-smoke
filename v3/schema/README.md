@@ -56,3 +56,7 @@ Written only by the evaluator (`v3/eval`).
 | `infra` | Trusted code or the machine failed: bad record, judge build or run failed, docker error. Never caused by candidate code. |
 
 `infra` makes a model incomplete, not failed. See `v3/eval/complete.py`.
+
+## Mutant grade record (`mutant_grade.py`)
+
+Written only by `v3/realwork/evaluate_mutant.py`. Same shape as the grade record, with schema `v3-mutant-grade-1`, a `task` block (id, package, file, line, function, mutant) instead of `seed` and `cases`, `target_commit`, `test_name`, `probe`, `suite_failed`, and its own statuses and stages (validate, extract, scan, place, build_original, list, run_original, build_mutant, run_mutant, suite). An `accepted` grade needs every stage passed, a target commit, and no scan bypass. The statuses are listed in `mutant_grade.py` and in `v3/realwork/README.md`.
