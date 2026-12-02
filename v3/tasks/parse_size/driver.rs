@@ -41,14 +41,19 @@ const NUMS: &[&str] = &[
     "18446744073709", "18446744073710", "17179869183", "17179869184", "16777215", "16777216", "18446744", "18446745",
     "007", "00", "01", "99999999999999999999999",
 ];
-const UNITS: &[&str] = &[
-    "", "", "B", "KB", "MB", "GB", "TB", "KiB", "MiB", "GiB", "TiB", "KB", "MB", "GB", "TB", "KiB", "MiB", "GiB", "TiB", "KB", "KiB", "MiB", "GiB", "kb", "mb", "KIB", "Kib", "K", "M", "PB", "PiB", "b", "Bytes", "KBB",
-];
+const UNITS: &[&str] = &["", "", "B", "KB", "MB", "GB", "TB", "KiB", "MiB", "GiB", "TiB"];
+const BAD_UNITS: &[&str] = &["kb", "mb", "KIB", "Kib", "K", "M", "PB", "PiB", "b", "Bytes", "KBB"];
 
 pub fn random_case(rng: &mut Rng) -> Input {
     let num = if rng.chance(2, 3) { rng.below(5000).to_string() } else { rng.pick(NUMS).to_string() };
-    let unit = rng.pick(UNITS);
-    let sep = if unit.is_empty() { "" } else { rng.pick(&["", "", " ", " ", " ", " ", "", "", "  ", "\t"]) };
+    let unit = if rng.chance(5, 6) { rng.pick(UNITS) } else { rng.pick(BAD_UNITS) };
+    let sep = if unit.is_empty() {
+        ""
+    } else if rng.chance(1, 10) {
+        rng.pick(&["  ", "\t"])
+    } else {
+        rng.pick(&["", " "])
+    };
     let mut out = format!("{num}{sep}{unit}");
     match rng.below(30) {
         0 => out.push(' '),
