@@ -12,7 +12,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_solution import isolate_reply  # noqa: E402
-from metrics import measure  # noqa: E402
+from metrics import infra_failure, measure  # noqa: E402
 
 
 CARGO_TEST_CMD = ["cargo", "test", "--test", "check", "--", "--test-threads=1"]
@@ -114,6 +114,12 @@ def grade_text(root: Path, model_id: str, task_id: str, completion: str, timed: 
     }
     log = (out / "llama.log").read_text(errors="replace") if (out / "llama.log").is_file() else ""
     grade.update(measure(timed, completion, (stderr or "") + "\n" + log))
+    exit_text = (out / "exit.txt").read_text(errors="replace") if (out / "exit.txt").is_file() else ""
+    reason = infra_failure(timed, exit_text, completion)
+    if reason:
+        grade["error"] = "infra"
+        grade["infra_reason"] = reason
+        return grade
     if not code.strip():
         grade["error"] = "no-code"
         return grade

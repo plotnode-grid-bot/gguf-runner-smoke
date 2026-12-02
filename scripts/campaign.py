@@ -13,8 +13,8 @@ import tempfile
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from rank import copy_completions, load_rows, markdown, suite_sha, write_jsonl  # noqa: E402
-from roster import apply_swap, better, pick_slot, with_challenger  # noqa: E402
+from rank import catalog_ids, copy_completions, load_rows, markdown, split_rows, suite_sha, write_jsonl  # noqa: E402
+from roster import apply_swap, decision as roster_decision, pick_slot, with_challenger  # noqa: E402
 
 MAX_BUDGET = 40
 SIDECARS = (
@@ -183,7 +183,8 @@ def splice_board(root: Path, suite: str, replace_id: str, collected: Path, chall
         scratch = Path(tmp) / "in"
         out = Path(tmp) / "out"
         _stage(latest, scratch)
-        rows = load_rows(scratch)
+        all_rows = load_rows(scratch, catalog_ids(root, suite))
+        rows, incomplete = split_rows(all_rows)
         meta = {
             "run_id": os.environ.get("GITHUB_RUN_ID", ""),
             "sha": os.environ.get("GITHUB_SHA", ""),
@@ -196,15 +197,15 @@ def splice_board(root: Path, suite: str, replace_id: str, collected: Path, chall
             "challenger": challenger_id,
         }
         out.mkdir()
-        (out / "leaderboard.json").write_text(json.dumps({"meta": meta, "rows": rows}, indent=2) + "\n")
-        text = markdown(rows, meta)
+        (out / "leaderboard.json").write_text(json.dumps({"meta": meta, "rows": rows, "incomplete": incomplete}, indent=2) + "\n")
+        text = markdown(rows, meta, incomplete)
         text += (
             f"\nSpliced by search run `{meta['run_id'] or 'local'}`: "
             f"`{challenger_id}` replaced `{replace_id}`. "
             f"The other rows are from run `{meta['spliced_from']}` and were not re-run.\n"
         )
         (out / "leaderboard.md").write_text(text)
-        write_jsonl(rows, out)
+        write_jsonl(all_rows, out)
         copy_completions(scratch, out)
         for child in list(latest.iterdir()):
             if child.is_dir():
@@ -221,6 +222,7 @@ def judge(root: Path, suite: str, replace_id: str, challenger_id: str, collected
     path = baseline_path(root, suite)
     decision = {
         "accept": False,
+        "no_decision": False,
         "reason": "",
         "replace": replace_id,
         "challenger": challenger_id,
@@ -232,6 +234,7 @@ def judge(root: Path, suite: str, replace_id: str, challenger_id: str, collected
     if not path.is_file():
         decision["reason"] = f"no baseline at {path}"
     elif not grades:
+        decision["no_decision"] = True
         decision["reason"] = "no grades; generate failed or the artifact was empty"
     else:
         baseline = json.loads(path.read_text())
@@ -246,14 +249,17 @@ def judge(root: Path, suite: str, replace_id: str, challenger_id: str, collected
                 decision["replace"] = replace_id
                 decision["replace_reassigned"] = True
             incumbent = next(row for row in rows if row["id"] == replace_id)
-            challenger_rows = load_rows(collected)
+            challenger_rows = load_rows(collected, catalog_ids(root, suite))
             matched = [row for row in challenger_rows if row["id"] == challenger_id]
             if len(matched) != 1:
+                decision["no_decision"] = True
                 decision["reason"] = f"challenger row missing in artifact ({[r['id'] for r in challenger_rows]})"
             else:
-                accept, reason = better(matched[0], incumbent)
+                verdict = roster_decision(matched[0], incumbent)
+                accept = verdict["accept"]
+                decision["no_decision"] = verdict["no_decision"]
+                decision["reason"] = verdict["reason"]
                 decision["accept"] = accept
-                decision["reason"] = reason
                 decision["incumbent"] = {
                     "tasks_passed": incumbent["tasks_passed"],
                     "tests_passed": incumbent["tests_passed"],

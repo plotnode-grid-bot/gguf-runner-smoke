@@ -25,6 +25,7 @@ _EVAL = re.compile(
     re.S,
 )
 _TOTAL = re.compile(r"total time\s*=\s*([0-9.]+)\s*ms\s*/\s*(\d+)\s*tokens")
+_SIGNAL = re.compile(r"Command terminated by signal (\d+)")
 _BUILD = re.compile(r"(?m)^build\s*:\s*(\S+)")
 
 
@@ -57,6 +58,30 @@ def parse_elapsed(text):
     return None
 
 
+def parse_signal(text):
+    """Signal number when GNU time says the command was killed, else None."""
+    match = _SIGNAL.search(text or "")
+    return int(match.group(1)) if match else None
+
+
+def infra_failure(time_text, exit_text, completion):
+    """Why a generation counts as an infrastructure failure, or None.
+
+    Two cases: the process died from a signal (OOM kill, cancel), or it exited
+    non-zero and wrote nothing. Neither says anything about the model's code.
+    """
+    sig = parse_signal(time_text)
+    if sig is not None:
+        return f"signal {sig}"
+    try:
+        code = int((exit_text or "").strip())
+    except ValueError:
+        return None
+    if code != 0 and not (completion or "").strip():
+        return f"exit {code} with empty completion"
+    return None
+
+
 def parse_gnu_time(text):
     cpu = re.search(r"Percent of CPU this job got:\s*([0-9.]+)\s*%", text or "")
     return {
@@ -72,6 +97,7 @@ def parse_gnu_time(text):
         "fs_in": _int_field(text or "", "File system inputs"),
         "fs_out": _int_field(text or "", "File system outputs"),
         "exit_status": _int_field(text or "", "Exit status"),
+        "term_signal": parse_signal(text),
     }
 
 

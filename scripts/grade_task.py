@@ -9,7 +9,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_solution import extract  # noqa: E402
-from metrics import measure  # noqa: E402
+from metrics import infra_failure, measure  # noqa: E402
 
 
 def count_tests(blob: str, rc: int):
@@ -54,7 +54,13 @@ def main():
     }
     log = (out / "llama.log").read_text(errors="replace") if (out / "llama.log").exists() else ""
     grade.update(measure(timed, completion, stderr + "\n" + log))
-    if not code.strip():
+    exit_path = out / "exit.txt"
+    exit_text = exit_path.read_text(errors="replace") if exit_path.exists() else ""
+    reason = infra_failure(timed, exit_text, completion)
+    if reason:
+        grade["error"] = "infra"
+        grade["infra_reason"] = reason
+    elif not code.strip():
         grade["error"] = "no-code"
     else:
         env = {

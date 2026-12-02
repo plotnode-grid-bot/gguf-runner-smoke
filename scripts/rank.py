@@ -48,6 +48,21 @@ def suite_sha(root: Path, suite: str) -> str:
     return h.hexdigest()[:12]
 
 
+def catalog_ids(root: Path, suite: str):
+    """Task ids the suite is supposed to contain, or None when unknown."""
+    if suite == "python":
+        path = root / "tasks" / "catalog.json"
+    elif suite in {"rust", "rung2"}:
+        path = root / "tasks" / suite / "catalog.json"
+    elif suite in {"harness-v1", "harness-v2"}:
+        path = root / "tasks" / "rung2" / "catalog.json"
+    else:
+        return None
+    if not path.is_file():
+        return None
+    return [task["id"] for task in json.loads(path.read_text())]
+
+
 def _nums(grades, key):
     return [g[key] for g in grades if isinstance(g.get(key), (int, float))]
 
@@ -81,7 +96,13 @@ def _fmt(value, digits=1, suffix=""):
     return f"{value:.{digits}f}{suffix}"
 
 
-def load_rows(collected: Path):
+def load_rows(collected: Path, expected=None):
+    """One row per model. `expected` is the suite's task ids, when known.
+
+    A row is incomplete when a task is missing or any cell is an infra failure.
+    Incomplete rows are not ranked. Tasks where tests did not run because of
+    infra are not counted as failures of the model.
+    """
     by_model = {}
     for path in find_grades(collected):
         grade = json.loads(path.read_text())
@@ -99,10 +120,15 @@ def load_rows(collected: Path):
         prompt_weighted = _weighted(grades, "prompt_tokens", "prompt_ms")
         prompt_tokens = _nums(grades, "prompt_tokens")
         eval_tokens = _nums(grades, "eval_tokens")
+        infra = sorted(name for name, g in row["tasks"].items() if g.get("error") == "infra")
+        missing = sorted(name for name in (expected or []) if name not in row["tasks"])
         rows.append({
             "id": row["id"],
+            "incomplete": bool(infra or missing),
+            "infra_tasks": infra,
+            "missing_tasks": missing,
             "tasks_passed": sum(1 for g in grades if g.get("passed")),
-            "tasks_total": len(grades),
+            "tasks_total": len(expected) if expected else len(grades),
             "tests_passed": sum(g.get("tests_passed", 0) for g in grades),
             "tests_run": sum(g.get("tests_run", 0) for g in grades),
             "gen_sec": round(sum(elapsed), 2) if elapsed else None,
@@ -119,6 +145,9 @@ def load_rows(collected: Path):
                     "tests_passed": g.get("tests_passed"),
                     "tests_run": g.get("tests_run"),
                     "error": g.get("error"),
+                    "infra_reason": g.get("infra_reason"),
+                    "hit_cap": g.get("hit_cap"),
+                    "exit_status": g.get("exit_status"),
                     "elapsed_sec": g.get("elapsed_sec"),
                     "gen_tps": g.get("gen_tps"),
                     "prompt_tps": g.get("prompt_tps"),
@@ -137,6 +166,13 @@ def load_rows(collected: Path):
         })
     rows.sort(key=lambda r: (-r["tasks_passed"], -r["tests_passed"], r["id"]))
     return rows
+
+
+def split_rows(rows):
+    """(ranked, incomplete). Only complete rows are ranked."""
+    ranked = [r for r in rows if not r.get("incomplete")]
+    incomplete = [r for r in rows if r.get("incomplete")]
+    return ranked, incomplete
 
 
 def quality_tie(a, b):
@@ -171,9 +207,33 @@ def task_cell(grade):
     return after
 
 
-def markdown(rows, meta):
-    if not rows:
+def incomplete_section(incomplete):
+    if not incomplete:
+        return []
+    lines = [
+        "",
+        "## Incomplete, not ranked",
+        "",
+        "These models have a missing task or a cell that died from infrastructure, not from the model. They are not ranked and not compared. Run them again.",
+        "",
+        "| model | infra cells | missing tasks | tasks passed so far |",
+        "| --- | --- | --- | ---: |",
+    ]
+    for row in incomplete:
+        lines.append(
+            f"| {row['id']} | {', '.join(row.get('infra_tasks') or []) or 'none'} | "
+            f"{', '.join(row.get('missing_tasks') or []) or 'none'} | "
+            f"{row['tasks_passed']}/{row['tasks_total']} |"
+        )
+    return lines
+
+
+def markdown(rows, meta, incomplete=()):
+    incomplete = list(incomplete)
+    if not rows and not incomplete:
         return "# Arena leaderboard\n\nNo grade files were found.\n"
+    if not rows:
+        return "\n".join(["# Arena leaderboard", "", "No model finished every task, so nothing is ranked."] + incomplete_section(incomplete) + [""])
     top = rows[0]
     tied = [r["id"] for r in rows if quality_tie(r, top)]
     if len(tied) == 1:
@@ -275,6 +335,7 @@ def markdown(rows, meta):
                 f"| {row['id']} | {campaign['depth']}/{campaign['levels_total']} | "
                 f"{campaign['peak']} | {where} |"
             )
+    lines += incomplete_section(incomplete)
     lines.append("")
     return "\n".join(lines)
 
@@ -339,8 +400,9 @@ def main():
     dest = Path(args.dest)
     clear_dest(dest)
     dest.mkdir(parents=True, exist_ok=True)
-    rows = load_rows(collected)
-    annotate(rows, level_order(root, args.suite))
+    all_rows = load_rows(collected, catalog_ids(root, args.suite))
+    annotate(all_rows, level_order(root, args.suite))
+    rows, incomplete = split_rows(all_rows)
     meta = {
         "run_id": os.environ.get("GITHUB_RUN_ID", ""),
         "sha": os.environ.get("GITHUB_SHA", ""),
@@ -349,14 +411,14 @@ def main():
         "suite": suite_sha(root, args.suite),
         "repository": os.environ.get("GITHUB_REPOSITORY", ""),
     }
-    board = {"meta": meta, "rows": rows}
+    board = {"meta": meta, "rows": rows, "incomplete": incomplete}
     (dest / "leaderboard.json").write_text(json.dumps(board, indent=2) + "\n")
-    text = markdown(rows, meta)
+    text = markdown(rows, meta, incomplete)
     (dest / "leaderboard.md").write_text(text)
-    write_jsonl(rows, dest)
+    write_jsonl(all_rows, dest)
     copy_completions(collected, dest)
     print(text)
-    if not rows:
+    if not all_rows:
         sys.exit(1)
 
 

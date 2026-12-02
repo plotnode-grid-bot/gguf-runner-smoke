@@ -2,6 +2,7 @@
 """Campaign policy. No model and no network."""
 import json
 import os
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -48,7 +49,9 @@ def write_collected(root, model, task, passed, tests, tps=4.0):
 
 
 def build(tmp: Path):
-    os.symlink(REPO / "tasks", tmp / "tasks")
+    # A one-task suite, so "complete" means the one task `only` was graded.
+    shutil.copytree(REPO / "tasks" / "rust", tmp / "tasks" / "rust")
+    (tmp / "tasks" / "rust" / "catalog.json").write_text(json.dumps([{"id": "only", "entry": "only"}]))
     digest = suite_sha(tmp, "rust")
     latest = tmp / "results" / "rust" / "latest"
     latest.mkdir(parents=True)
