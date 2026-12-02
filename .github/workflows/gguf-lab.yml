@@ -1,0 +1,217 @@
+name: gguf-lab
+
+# Measures the inference engine (llama.cpp) on GitHub-hosted runners.
+# Nothing here grades model code and no model-written code is compiled or run.
+# Start it by hand. Results are JSON under results/lab/<run id>/.
+
+on:
+  workflow_dispatch:
+    inputs:
+      experiment:
+        description: What to measure
+        required: true
+        type: choice
+        options:
+          - probe
+          - memory
+          - threads
+          - determinism
+          - batched
+          - server
+          - bigmodel
+          - all-light
+        default: probe
+      models:
+        description: Comma-separated ids from models.json or pool.json
+        required: true
+        type: string
+        default: qwen35-9b
+      runner:
+        description: Which runner image
+        required: true
+        type: choice
+        options:
+          - x64
+          - arm64
+          - x64-24.04
+        default: x64
+      hf_repo:
+        description: bigmodel only. Hugging Face repo, owner/name. Leave empty to use models
+        required: false
+        type: string
+        default: ""
+      hf_file:
+        description: bigmodel only. GGUF file name in that repo
+        required: false
+        type: string
+        default: ""
+      publish:
+        description: Commit results/lab/<run id>/ to this branch
+        required: true
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      label: ${{ steps.plan.outputs.label }}
+      arch: ${{ steps.plan.outputs.arch }}
+      experiments: ${{ steps.plan.outputs.experiments }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - id: plan
+        env:
+          EXPERIMENT: ${{ inputs.experiment }}
+          MODELS: ${{ inputs.models }}
+          RUNNER_CHOICE: ${{ inputs.runner }}
+          HF_REPO: ${{ inputs.hf_repo }}
+          HF_FILE: ${{ inputs.hf_file }}
+        run: |
+          python3 lab/lab_run.py plan \
+            --experiment "$EXPERIMENT" \
+            --models "$MODELS" \
+            --runner "$RUNNER_CHOICE" \
+            --hf-repo "$HF_REPO" \
+            --hf-file "$HF_FILE"
+
+  lab:
+    name: lab-${{ matrix.id }}
+    needs: plan
+    runs-on: ${{ needs.plan.outputs.label }}
+    timeout-minutes: 300
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
+    env:
+      LAB_RUNNER_LABEL: ${{ needs.plan.outputs.label }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Fetch llama.cpp and the model
+        id: fetch
+        env:
+          ARCH: ${{ needs.plan.outputs.arch }}
+          MODEL_ID: ${{ matrix.id }}
+          MODEL_REPO: ${{ matrix.repo }}
+          MODEL_FILE: ${{ matrix.file }}
+        run: |
+          set +e
+          if [[ "$MODEL_ID" == hf-* ]]; then
+            bash lab/fetch.sh "$ARCH" --hf "$MODEL_REPO" "$MODEL_FILE" 2>&1 | tee /tmp/fetch.log
+          else
+            bash lab/fetch.sh "$ARCH" "$MODEL_ID" 2>&1 | tee /tmp/fetch.log
+          fi
+          rc="${PIPESTATUS[0]}"
+          set -e
+          if [[ "$rc" != "0" ]]; then
+            echo "fetch failed with exit code $rc"
+            msg="fetch failed ($rc): $(tail -n 3 /tmp/fetch.log | tr '\n' ' ' | cut -c1-300)"
+            echo "fetch_error=$msg" >> "$GITHUB_OUTPUT"
+            echo "model_path=" >> "$GITHUB_OUTPUT"
+          else
+            # shellcheck disable=SC1091
+            source /tmp/lab-model.env
+            echo "model_path=$MODEL_PATH" >> "$GITHUB_OUTPUT"
+            echo "fetch_error=" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Run experiments
+        env:
+          EXPERIMENTS: ${{ needs.plan.outputs.experiments }}
+          MODEL_ID: ${{ matrix.id }}
+          MODEL_PATH: ${{ steps.fetch.outputs.model_path }}
+          FETCH_ERROR: ${{ steps.fetch.outputs.fetch_error }}
+          HF_REPO: ${{ inputs.hf_repo }}
+          HF_FILE: ${{ inputs.hf_file }}
+        run: |
+          # Exit code is 0 when the lab ran, even if arms failed or ran out of
+          # memory. The JSON holds the answer. This line cannot fail the job.
+          python3 lab/lab_run.py run \
+            --experiments "$EXPERIMENTS" \
+            --model-id "$MODEL_ID" \
+            --model-path "$MODEL_PATH" \
+            --hf-repo "$HF_REPO" \
+            --hf-file "$HF_FILE" \
+            --fetch-error "$FETCH_ERROR" \
+            --out "lab-out/$MODEL_ID" \
+            --bin-dir llama-bin || echo "lab_run.py exited with $?"
+
+      - name: Job summary
+        if: always()
+        env:
+          MODEL_ID: ${{ matrix.id }}
+        run: |
+          if [[ -f "lab-out/$MODEL_ID/SUMMARY.md" ]]; then
+            cat "lab-out/$MODEL_ID/SUMMARY.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: lab-${{ matrix.id }}
+          path: lab-out/${{ matrix.id }}
+          if-no-files-found: warn
+          retention-days: 14
+
+  publish:
+    needs: [plan, lab]
+    if: ${{ !cancelled() && inputs.publish && needs.lab.result != 'skipped' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: gguf-lab-push
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: lab-*
+          path: collected
+        continue-on-error: true
+      - name: Commit results
+        env:
+          BRANCH: ${{ github.ref_name }}
+          EXPERIMENT: ${{ inputs.experiment }}
+          RUNNER_CHOICE: ${{ inputs.runner }}
+        run: |
+          python3 lab/lab_run.py collect \
+            --src collected \
+            --dest "results/lab/${GITHUB_RUN_ID}" \
+            --experiment "$EXPERIMENT" \
+            --runner "$RUNNER_CHOICE"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "results/lab/${GITHUB_RUN_ID}"
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "Lab results for run ${GITHUB_RUN_ID} (${EXPERIMENT}, ${RUNNER_CHOICE})"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin "$BRANCH" && git push origin "HEAD:${BRANCH}"; then
+              echo "pushed on try $i"
+              exit 0
+            fi
+            echo "push try $i failed"
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          echo "could not push after 5 tries" >&2
+          exit 1
