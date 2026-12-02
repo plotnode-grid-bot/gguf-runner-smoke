@@ -33,10 +33,23 @@ on:
           - v3-body-only-1
         default: v3-whole-fn-1
       n_predict:
-        description: Token cap per reply
+        description: Token cap per reply, or model to use each model's value from v3/models.json
         required: true
         type: string
-        default: "1024"
+        default: model
+      runner:
+        description: Runner for the generate jobs (evaluate and publish always run on x64)
+        required: true
+        type: choice
+        options:
+          - arm64
+          - x64
+        default: arm64
+      n_cmpl:
+        description: Experiment. Send samples 1.. of a task as one n_cmpl request
+        required: true
+        type: boolean
+        default: false
       publish:
         description: Commit results/v3/<run id>/ to this branch
         required: true
@@ -58,6 +71,7 @@ jobs:
       samples: ${{ steps.check.outputs.samples }}
       protocol: ${{ steps.check.outputs.protocol }}
       n_predict: ${{ steps.check.outputs.n_predict }}
+      runner_label: ${{ steps.check.outputs.runner_label }}
       # Hidden seed for the hidden test cases. Only the evaluate job reads it.
       # It is published with the results after the run.
       seed: ${{ steps.check.outputs.seed }}
@@ -73,14 +87,18 @@ jobs:
           IN_SAMPLES: ${{ inputs.samples }}
           IN_PROTOCOL: ${{ inputs.protocol }}
           IN_N_PREDICT: ${{ inputs.n_predict }}
+          IN_RUNNER: ${{ inputs.runner }}
         run: |
           set -euo pipefail
           python3 -m v3.gen.plan check --models "$IN_MODELS" --tasks "$IN_TASKS" \
-            --samples "$IN_SAMPLES" --protocol "$IN_PROTOCOL" --n-predict "$IN_N_PREDICT"
+            --samples "$IN_SAMPLES" --protocol "$IN_PROTOCOL" --n-predict "$IN_N_PREDICT" \
+            --runner "$IN_RUNNER"
 
   generate:
     needs: plan
-    runs-on: ubuntu-26.04
+    # arm64 (ubuntu-24.04-arm, Neoverse-N2) batches better and is the same CPU
+    # every time; x64 is ubuntu-26.04. Evaluate and publish stay on x64.
+    runs-on: ${{ needs.plan.outputs.runner_label }}
     # prepare_runner.sh downloads up to 11 GiB; generation stops starting new
     # requests after 280 minutes so the artifact is always uploaded.
     timeout-minutes: 340
@@ -109,11 +127,15 @@ jobs:
           SAMPLES: ${{ needs.plan.outputs.samples }}
           PROTOCOL: ${{ needs.plan.outputs.protocol }}
           N_PREDICT: ${{ needs.plan.outputs.n_predict }}
+          N_CMPL: ${{ inputs.n_cmpl }}
         run: |
           set -euo pipefail
+          extra=()
+          if [ "$N_PREDICT" != "model" ]; then extra+=(--n-predict "$N_PREDICT"); fi
+          if [ "$N_CMPL" = "true" ]; then extra+=(--n-cmpl); fi
           python3 -m v3.gen.generate --model "$MODEL" --tasks "$TASKS" --samples "$SAMPLES" \
-            --protocol "$PROTOCOL" --n-predict "$N_PREDICT" --out gen-out \
-            --run-id "$GITHUB_RUN_ID" --deadline-minutes 280
+            --protocol "$PROTOCOL" --out gen-out \
+            --run-id "$GITHUB_RUN_ID" --deadline-minutes 280 "${extra[@]}"
       - name: Generation summary
         if: always()
         env:
@@ -126,7 +148,9 @@ jobs:
           import json, sys
           g = json.load(open(sys.argv[1]))
           t = g["totals"]
-          print(f"### generation: {g['model']}\n")
+          print(f"### generation: {g['model']} on {g.get('arch')}\n")
+          print(f"- configuration: {g.get('configuration')}")
+          print(f"- memory guard: {(g.get('memory_guard') or {}).get('note')}; paths: {g.get('paths_used')}")
           print(f"- wall: {g['wall_s']} s, requests: {t['requests']}, errors: {t['errors']}")
           print(f"- stop reasons: {t['by_stop_reason']}")
           print(f"- generated tokens: {t['generated_tokens']}, prompt tokens evaluated: {t['prompt_tokens_evaluated']}, from cache: {t['cache_n']}")
