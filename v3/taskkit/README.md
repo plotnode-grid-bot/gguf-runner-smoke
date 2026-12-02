@@ -53,7 +53,7 @@ takes `--list-inputs` to print every input of a run.
 
 ## Files of a task
 
-    v3/tasks/<id>/task.json     id, entry, signature, family, version, cases, case_timeout_ms
+    v3/tasks/<id>/task.json     id, entry, signature, family, subfamily, version, cases, case_timeout_ms
     v3/tasks/<id>/prompt.md     what the model reads (the signature is added for it)
     v3/tasks/<id>/reference.rs  a correct solution
     v3/tasks/<id>/driver.rs     inputs and glue
@@ -109,6 +109,9 @@ is why the catalog hashes every task file.
 ## Checklist (admit.py checks the starred items)
 
 - [*] task.json has every key; `cases` is about 2000.
+- [ ] `family` is one of `text`, `numeric` or `state` (the set builder
+  groups by it); `subfamily` is a finer label such as `text-parsing`.
+  build_catalog.py rejects anything else.
 - [*] The reference agrees with itself on public mode and on hidden mode for
   seeds 1 to 5, with no panic and no timeout, and two runs with one seed
   give the same outputs byte for byte.

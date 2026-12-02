@@ -6,6 +6,9 @@ of their paths relative to the task directory (with / as separator). For
 each file it hashes: the path, a 0 byte, the file length in decimal, a 0
 byte, then the file bytes. Hidden files and __pycache__ are skipped.
 
+Every task.json must set family to one of text, numeric or state (the set
+builder groups tasks by it) and subfamily to a finer free-form label.
+
 kit_hash covers the taskkit files that decide how a task is run and judged
 (common.rs, runner_main.rs, judge_main.rs, materialize.py), in the same way.
 
@@ -28,6 +31,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 KIT_FILES = ("common.rs", "runner_main.rs", "judge_main.rs", "materialize.py")
+FAMILIES = ("text", "numeric", "state")
 
 
 def hash_files(root: Path, rel_paths: list[str]) -> str:
@@ -58,9 +62,15 @@ def build(tasks_dir: Path) -> dict:
         meta = json.loads((d / "task.json").read_text(encoding="utf-8"))
         if meta.get("id") != d.name:
             raise ValueError(f"{d}: task.json id {meta.get('id')!r} does not match the directory name")
+        if meta.get("family") not in FAMILIES:
+            raise ValueError(f"{d}: family {meta.get('family')!r} is not one of {', '.join(FAMILIES)}")
+        sub = meta.get("subfamily")
+        if not isinstance(sub, str) or not sub:
+            raise ValueError(f"{d}: task.json needs a non-empty subfamily")
         tasks.append({
             "id": meta["id"],
             "family": meta["family"],
+            "subfamily": sub,
             "version": meta["version"],
             "task_hash": hash_files(d, task_files(d)),
         })
