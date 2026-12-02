@@ -12,6 +12,7 @@ Read the `ok`, `oom` and `error` fields in the JSON.
 import argparse
 import json
 import os
+import re
 import shlex
 import shutil
 import sys
@@ -162,12 +163,38 @@ def cmd_run(a):
 
 # ---------------------------------------------------------------- collect
 
+def flat_artifact_model(src):
+    """Return the model id when --src holds one artifact's files directly."""
+    names = os.listdir(src)
+    if any(n.startswith("lab-") and os.path.isdir(os.path.join(src, n)) for n in names):
+        return None
+    for n in sorted(names):
+        if not n.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(src, n), encoding="utf-8") as fh:
+                mid = json.load(fh).get("meta", {}).get("model_id")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(mid, str) and re.fullmatch(r"[A-Za-z0-9._-]+", mid):
+            return mid
+    return None
+
 def cmd_collect(a):
     """Copy every artifact dir under --src to --dest/<model id>/ and index it."""
     run_id = os.environ.get("GITHUB_RUN_ID", "local")
     os.makedirs(a.dest, exist_ok=True)
     models, summaries = [], []
     if os.path.isdir(a.src):
+        flat = flat_artifact_model(a.src)
+        if flat:
+            # A single artifact can be unpacked straight into --src with no
+            # lab-<id> directory of its own. Give it one.
+            staged = os.path.join(a.src, "lab-" + flat)
+            os.makedirs(staged)
+            for name in os.listdir(a.src):
+                if name != "lab-" + flat:
+                    shutil.move(os.path.join(a.src, name), os.path.join(staged, name))
         for entry in sorted(os.listdir(a.src)):
             src = os.path.join(a.src, entry)
             if not os.path.isdir(src) or not entry.startswith("lab-"):
