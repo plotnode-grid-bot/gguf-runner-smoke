@@ -32,7 +32,9 @@ on:
         type: boolean
         default: true
 
-# Workers and the primary start together. Endpoints travel on branch split-live, not on main.
+# Workers and the primary start together and join one tailnet (secret TS_AUTHKEY,
+# tag:ci, ACL tag:ci -> tag:ci:50052). Endpoints are tailnet IPs and travel on
+# branch split-live, not on main. The auth key is never published.
 concurrency:
   group: gguf-split
   cancel-in-progress: false
@@ -44,17 +46,9 @@ jobs:
   prep:
     runs-on: ubuntu-latest
     outputs:
-      token: ${{ steps.token.outputs.token }}
       slots: ${{ steps.slots.outputs.slots }}
     steps:
       - uses: actions/checkout@v4
-      - id: token
-        run: |
-          token="$(openssl rand -hex 24)"
-          # Do not mask this value in this step. A masked job output is
-          # dropped, the next jobs receive an empty token, and llama.cpp
-          # then loads the whole file on the primary.
-          echo "token=$token" >> "$GITHUB_OUTPUT"
       - id: slots
         env:
           SHARDS: ${{ inputs.shards }}
@@ -102,8 +96,11 @@ jobs:
       - uses: actions/checkout@v4
       - name: Serve one slice
         env:
-          SPLIT_TOKEN: ${{ needs.prep.outputs.token }}
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
         run: bash scripts/split_worker.sh ${{ matrix.slot }}
+      - name: Tailscale logout
+        if: always()
+        run: bash scripts/tailscale_up.sh down
 
   primary:
     needs: prep
@@ -113,10 +110,13 @@ jobs:
       - uses: actions/checkout@v4
       - name: Grade through the workers
         env:
-          SPLIT_TOKEN: ${{ needs.prep.outputs.token }}
+          TS_AUTHKEY: ${{ secrets.TS_AUTHKEY }}
           ARENA_SUITE: ${{ inputs.suite }}
           TASK_TIMEOUT: 20m
         run: bash scripts/split_primary.sh ${{ inputs.model }} ${{ inputs.shards }}
+      - name: Tailscale logout
+        if: always()
+        run: bash scripts/tailscale_up.sh down
       - name: Rank
         if: success()
         env:
