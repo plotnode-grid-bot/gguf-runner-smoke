@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f3f8f0dafdf30c53febadece387364736fc9be88214a9149794252996fbe2773",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:69:31\n   |\n44 |                         val_chars.push(next_c as char);\n   |                         ---------      -------------- this argument has type `char`...\n   |                         |\n   |                         ... which causes `val_chars` to have type `Vec<char>`\n...\n69 |             String::from_utf8(val_chars).ok()?\n   |             ----------------- ^^^^^^^^^ expected `Vec<u8>`, found `Vec<char>`\n   |             |\n   |             arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<char>`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:86:45\n   |\n81 |                 val_chars.push(c);\n   |                 ---------      - this argument has type `char`...\n   |                 |\n   |                 ... which causes `val_chars` to have type `Vec<char>`\n...\n86 |             let val_str = String::from_utf8(val_chars).ok()?;\n   |                           ----------------- ^^^^^^^^^ expected `Vec<u8>`, found `Vec<char>`\n   |                           |\n   |                           arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<char>`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n  --> src/lib.rs:94:30\n   |\n94 |         match result.get_mut(&key) {\n   |                      ------- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n   |                      |\n   |                      required by a bound introduced by this call\n   |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/str.rs:229:0\n   = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get_mut`\n  --> <toolchain>/library/std/src/collections/hash/map.rs:1297:4\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n  --> src/lib.rs:96:33\n   |\n96 |                 *result.get_mut(&key).unwrap() = value;\n   |                         ------- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n   |                         |\n   |                         required by a bound introduced by this call\n   |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/str.rs:229:0\n   = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get_mut`\n  --> <toolchain>/library/std/src/collections/hash/map.rs:1297:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut keys_order: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = line.find('=')?;\n        let key_part = &line[..eq_pos];\n        let key = key_part.trim_end();\n\n        if key.is_empty() {\n            return None;\n        }\n\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &line[eq_pos + 1..];\n\n        let value = if let Some(0) = value_part.find('\"') {\n            let rest = &value_part[1..];\n            if rest.is_empty() {\n                return None;\n            }\n\n            let mut val_chars = Vec::new();\n            let mut i = 0;\n            while i < rest.len() {\n                let c = rest.as_bytes()[i];\n                if c == b'\"' {\n                    break;\n                }\n                if c == b'\\\\' {\n                    if i + 1 >= rest.len() {\n                        return None;\n                    }\n                    let next_c = rest.as_bytes()[i + 1];\n                    if next_c == b'\"' || next_c == b'\\\\' {\n                        val_chars.push(next_c as char);\n                        i += 2;\n                        continue;\n                    }\n                    return None;\n                }\n                val_chars.push(c as char);\n                i += 1;\n            }\n\n            if i < rest.len() && rest.as_bytes()[i] != b'\"' {\n                return None;\n            }\n\n            let mut trailing = &rest[i + 1..];\n            while !trailing.is_empty() && trailing.chars().next().unwrap() == ' ' || trailing.chars().next().unwrap() == '\\t' {\n                trailing = &trailing[1..];\n            }\n            if !trailing.is_empty() && trailing.starts_with('#') {\n                trailing = &trailing[trailing[1..].trim_start().is_empty() as usize..];\n            }\n            if !trailing.is_empty() {\n                return None;\n            }\n\n            String::from_utf8(val_chars).ok()?\n        } else {\n            let mut val_chars = Vec::new();\n            let mut has_quote = false;\n            for c in value_part.chars() {\n                if c == '\"' {\n                    has_quote = true;\n                    break;\n                }\n                if c == '#' {\n                    break;\n                }\n                val_chars.push(c);\n            }\n            if has_quote {\n                return None;\n            }\n            let val_str = String::from_utf8(val_chars).ok()?;\n            let trimmed = val_str.trim_end();\n            if trimmed.is_empty() {\n                return None;\n            }\n            String::from_utf8(trimmed.as_bytes()).ok()?\n        };\n\n        match result.get_mut(&key) {\n            Some(_) => {\n                *result.get_mut(&key).unwrap() = value;\n            }\n            None => {\n                keys_order.push(key.to_string());\n                result.insert(key.to_string(), value);\n            }\n        }\n    }\n\n    Some(keys_order.into_iter().map(|k| (k, result.get(&k).unwrap().clone())).collect())\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut keys_order: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = line.find('=')?;\n        let key_part = &line[..eq_pos];\n        let key = key_part.trim_end();\n\n        if key.is_empty() {\n            return None;\n        }\n\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &line[eq_pos + 1..];\n\n        let value = if let Some(0) = value_part.find('\"') {\n            let rest = &value_part[1..];\n            if rest.is_empty() {\n                return None;\n            }\n\n            let mut val_chars = Vec::new();\n            let mut i = 0;\n            while i < rest.len() {\n                let c = rest.as_bytes()[i];\n                if c == b'\"' {\n                    break;\n                }\n                if c == b'\\\\' {\n                    if i + 1 >= rest.len() {\n                        return None;\n                    }\n                    let next_c = rest.as_bytes()[i + 1];\n                    if next_c == b'\"' || next_c == b'\\\\' {\n                        val_chars.push(next_c as char);\n                        i += 2;\n                        continue;\n                    }\n                    return None;\n                }\n                val_chars.push(c as char);\n                i += 1;\n            }\n\n            if i < rest.len() && rest.as_bytes()[i] != b'\"' {\n                return None;\n            }\n\n            let mut trailing = &rest[i + 1..];\n            while !trailing.is_empty() && trailing.chars().next().unwrap() == ' ' || trailing.chars().next().unwrap() == '\\t' {\n                trailing = &trailing[1..];\n            }\n            if !trailing.is_empty() && trailing.starts_with('#') {\n                trailing = &trailing[trailing[1..].trim_start().is_empty() as usize..];\n            }\n            if !trailing.is_empty() {\n                return None;\n            }\n\n            String::from_utf8(val_chars).ok()?\n        } else {\n            let mut val_chars = Vec::new();\n            let mut has_quote = false;\n            for c in value_part.chars() {\n                if c == '\"' {\n                    has_quote = true;\n                    break;\n                }\n                if c == '#' {\n                    break;\n                }\n                val_chars.push(c);\n            }\n            if has_quote {\n                return None;\n            }\n            let val_str = String::from_utf8(val_chars).ok()?;\n            let trimmed = val_str.trim_end();\n            if trimmed.is_empty() {\n                return None;\n            }\n            String::from_utf8(trimmed.as_bytes().to_vec()).ok()?\n        };\n\n        match result.get_mut(&key) {\n            Some(_) => {\n                *result.get_mut(&key).unwrap() = value;\n            }\n            None => {\n                keys_order.push(key.to_string());\n                result.insert(key.to_string(), value);\n            }\n        }\n    }\n\n    Some(keys_order.into_iter().map(|k| (k, result.get(&k).unwrap().clone())).collect())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3387,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 526
+   },
+   "wall_ms": 589
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 572
+   },
+   "wall_ms": 670
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:69:31\n   |\n44 |                         val_chars.push(next_c as char);\n   |                         ---------      -------------- this argument has type `char`...\n   |                         |\n   |                         ... which causes `val_chars` to have type `Vec<char>`\n...\n69 |             String::from_utf8(val_chars).ok()?\n   |             ----------------- ^^^^^^^^^ expected `Vec<u8>`, found `Vec<char>`\n   |             |\n   |             arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<char>`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:86:45\n   |\n81 |                 val_chars.push(c);\n   |                 ---------      - this argument has type `char`...\n   |                 |\n   |                 ... which causes `val_chars` to have type `Vec<char>`\n...\n86 |             let val_str = String::from_utf8(val_chars).ok()?;\n   |                           ----------------- ^^^^^^^^^ expected `Vec<u8>`, found `Vec<char>`\n   |                           |\n   |                           arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<char>`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n  --> src/lib.rs:94:30\n   |\n94 |         match result.get_mut(&key) {\n   |                      ------- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n   |                      |\n   |                      required by a bound introduced by this call\n   |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/str.rs:229:0\n   = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get_mut`\n  --> <toolchain>/library/std/src/collections/hash/map.rs:1297:4\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n  --> src/lib.rs:96:33\n   |\n96 |                 *result.get_mut(&key).unwrap() = value;\n   |                         ------- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n   |                         |\n   |                         required by a bound introduced by this call\n   |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/str.rs:229:0\n   = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get_mut`\n  --> <toolchain>/library/std/src/collections/hash/map.rs:1297:4",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:69:31\n   |\n44 |                         val_chars.push(next_c as char);\n   |                         ---------      -------------- this argument has type `char`...\n   |                         |\n   |                         ... which causes `val_chars` to have type `Vec<char>`\n...\n69 |             String::from_utf8(val_chars).ok()?\n   |             ----------------- ^^^^^^^^^ expected `Vec<u8>`, found `Vec<char>`\n   |             |\n   |             arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<char>`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:86:45\n   |\n81 |                 val_chars.push(c);\n   |                 ---------      - this argument has type `char`...\n   |                 |\n   |                 ... which causes `val_chars` to have type `Vec<char>`\n...\n86 |             let val_str = String::from_utf8(val_chars).ok()?;\n   |                           ----------------- ^^^^^^^^^ expected `Vec<u8>`, found `Vec<char>`\n   |                           |\n   |                           arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<char>`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:91:31\n   |\n91 |             String::from_utf8(trimmed.as_bytes()).ok()?\n   |             ----------------- ^^^^^^^^^^^^^^^^^^ expected `Vec<u8>`, found `&[u8]`\n   |             |\n   |             arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n           found reference `&[u8]`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\nhelp: try using a conversion method\n   |\n91 |             String::from_utf8(trimmed.as_bytes().to_vec()).ok()?\n   |                                                 +++++++++\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n  --> src/lib.rs:94:30\n   |\n94 |         match result.get_mut(&key) {\n   |                      ------- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n   |                      |\n   |                      required by a bound introduced by this call\n   |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/str.rs:229:0\n   = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get_mut`\n  --> <toolchain>/library/std/src/collections/hash/map.rs:1297:4\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n  --> src/lib.rs:96:33\n   |\n96 |                 *result.get_mut(&key).unwrap() = value;\n   |                         ------- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n   |                         |\n   |                         required by a bound introduced by this call\n   |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/str.rs:229:0\n   = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get_mut`\n  --> <toolchain>/library/std/src/collections/hash/map.rs:1297:4",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 498
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1785
+ }
+}

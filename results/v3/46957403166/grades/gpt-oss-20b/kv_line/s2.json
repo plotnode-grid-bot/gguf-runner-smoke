@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0ac42c92b07ffcc572a76b29496dfcc9ee09cb395fd2c2d9ee7bcdcc76fb3b2f",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0597",
+ "diagnostics": "error[E0597]: `buf` does not live long enough\n  --> src/lib.rs:55:17\n   |\n22 |             let mut buf = String::new();\n   |                 ------- binding `buf` declared here\n...\n55 |             v = &buf;\n   |                 ^^^^ borrowed value does not live long enough\n56 |         } else {\n   |         - `buf` dropped here while still borrowed\n...\n64 |             order[idx].1 = v.to_string();\n   |                            - borrow later used here\n\nwarning: unused variable: `lineno`\n --> src/lib.rs:7:10\n  |\n7 |     for (lineno, line_raw) in text.lines().enumerate() {\n  |          ^^^^^^ help: if this is intentional, prefix it with an underscore: `_lineno`\n  |\n  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0597"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn is_key_char(c: char) -> bool {\n        c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-'\n    }\n    let mut map: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n    let mut order: Vec<(String, String)> = Vec::new();\n    for (lineno, line_raw) in text.lines().enumerate() {\n        let line = line_raw.trim_left_matches(|c: char| c == ' ' || c == '\\t');\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let mut split = line.splitn(2, '=');\n        let key_part = split.next()?;\n        let val_part = split.next()?;\n        if split.next().is_some() { return None; }\n        let key = key_part.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string();\n        if key.is_empty() || !key.chars().all(is_key_char) { return None; }\n        let mut v = val_part.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        if v.starts_with('\"') {\n            let mut iter = v.chars().peekable();\n            iter.next(); // consume first quote\n            let mut buf = String::new();\n            loop {\n                match iter.next() {\n                    None => return None,\n                    Some('\"') => {\n                        match iter.peek() {\n                            Some(' ') | Some('\\t') | Some('#') | None => {\n                                // end of quoted value\n                                // consume remaining blanks\n                                loop {\n                                    match iter.next() {\n                                        Some(c) if c == ' ' || c == '\\t' => { /* skip */ }\n                                        Some('#') => { /* comment tail, ignore */ let _: String = iter.collect(); break; }\n                                        Some(_) => return None,\n                                        None => break,\n                                    }\n                                }\n                                break;\n                            }\n                            Some(c) if c == '\\\\' => { return None; }\n                            Some(_) => return None,\n                        }\n                    }\n                    Some('\\\\') => {\n                        match iter.next() {\n                            Some('\"') => buf.push('\"'),\n                            Some('\\\\') => buf.push('\\\\'),\n                            _ => return None,\n                        }\n                    }\n                    Some(c) => buf.push(c),\n                }\n            }\n            v = &buf;\n        } else {\n            let idx = v.find('#').unwrap_or(v.len());\n            let plain = &v[..idx].trim_end_matches(|c: char| c == ' ' || c == '\\t');\n            if plain.chars().any(|c| c == '\"') { return None; }\n            v = plain;\n        }\n        if map.contains_key(&key) {\n            let idx = map[&key];\n            order[idx].1 = v.to_string();\n        } else {\n            let idx = order.len();\n            map.insert(key.clone(), idx);\n            order.push((key.clone(), v.to_string()));\n        }\n    }\n    Some(order)\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn is_key_char(c: char) -> bool {\n        c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-'\n    }\n    let mut map: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n    let mut order: Vec<(String, String)> = Vec::new();\n    for (lineno, line_raw) in text.lines().enumerate() {\n        let line = line_raw.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let mut split = line.splitn(2, '=');\n        let key_part = split.next()?;\n        let val_part = split.next()?;\n        if split.next().is_some() { return None; }\n        let key = key_part.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string();\n        if key.is_empty() || !key.chars().all(is_key_char) { return None; }\n        let mut v = val_part.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        if v.starts_with('\"') {\n            let mut iter = v.chars().peekable();\n            iter.next(); // consume first quote\n            let mut buf = String::new();\n            loop {\n                match iter.next() {\n                    None => return None,\n                    Some('\"') => {\n                        match iter.peek() {\n                            Some(' ') | Some('\\t') | Some('#') | None => {\n                                // end of quoted value\n                                // consume remaining blanks\n                                loop {\n                                    match iter.next() {\n                                        Some(c) if c == ' ' || c == '\\t' => { /* skip */ }\n                                        Some('#') => { /* comment tail, ignore */ let _: String = iter.collect(); break; }\n                                        Some(_) => return None,\n                                        None => break,\n                                    }\n                                }\n                                break;\n                            }\n                            Some(c) if *c == '\\\\' => { return None; }\n                            Some(_) => return None,\n                        }\n                    }\n                    Some('\\\\') => {\n                        match iter.next() {\n                            Some('\"') => buf.push('\"'),\n                            Some('\\\\') => buf.push('\\\\'),\n                            _ => return None,\n                        }\n                    }\n                    Some(c) => buf.push(c),\n                }\n            }\n            v = &buf;\n        } else {\n            let idx = v.find('#').unwrap_or(v.len());\n            let plain = &v[..idx].trim_end_matches(|c: char| c == ' ' || c == '\\t');\n            if plain.chars().any(|c| c == '\"') { return None; }\n            v = plain;\n        }\n        if map.contains_key(&key) {\n            let idx = map[&key];\n            order[idx].1 = v.to_string();\n        } else {\n            let idx = order.len();\n            map.insert(key.clone(), idx);\n            order.push((key.clone(), v.to_string()));\n        }\n    }\n    Some(order)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3173,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 537
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 620
+   },
+   "wall_ms": 728
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0597"
+   ],
+   "diagnostics_after": "error[E0597]: `buf` does not live long enough\n  --> src/lib.rs:55:17\n   |\n22 |             let mut buf = String::new();\n   |                 ------- binding `buf` declared here\n...\n55 |             v = &buf;\n   |                 ^^^^ borrowed value does not live long enough\n56 |         } else {\n   |         - `buf` dropped here while still borrowed\n...\n64 |             order[idx].1 = v.to_string();\n   |                            - borrow later used here\n\nwarning: unused variable: `lineno`\n --> src/lib.rs:7:10\n  |\n7 |     for (lineno, line_raw) in text.lines().enumerate() {\n  |          ^^^^^^ help: if this is intentional, prefix it with an underscore: `_lineno`\n  |\n  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0277]: can't compare `&char` with `char`\n  --> src/lib.rs:41:42\n   |\n41 | ...                   Some(c) if c == '\\\\' => { return None; }\n   |                                    ^^ no implementation for `&char == char`\n   |\n   = help: the trait `PartialEq<char>` is not implemented for `&char`\nhelp: consider dereferencing here\n   |\n41 |                             Some(c) if *c == '\\\\' => { return None; }\n   |                                        +\n\nwarning: use of deprecated method `core::str::<impl str>::trim_left_matches`: superseded by `trim_start_matches`\n --> src/lib.rs:8:29\n  |\n8 |         let line = line_raw.trim_left_matches(|c: char| c == ' ' || c == '\\t');\n  |                             ^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(deprecated)]` on by default\nhelp: replace the use of the deprecated method\n  |\n8 -         let line = line_raw.trim_left_matches(|c: char| c == ' ' || c == '\\t');\n8 +         let line = line_raw.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n  |",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 617
+   },
+   "wall_ms": 725
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 2020
+ }
+}

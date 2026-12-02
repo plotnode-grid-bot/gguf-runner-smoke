@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f19cb13ad85e0cfbb7371a7381115a1cb4de7dcf51136c72a96f5a3b19a37564",
+  "run_id": "46957403166",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:26:20\n   |\n26 |             if let Err(e) = err {\n   |                    ^^^^^^   --- this expression has type `Option<&str>`\n   |                    |\n   |                    expected `Option<&str>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<&str>`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:20\n   |\n33 |             if let Err(e) = err {\n   |                    ^^^^^^   --- this expression has type `Option<&str>`\n   |                    |\n   |                    expected `Option<&str>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<&str>`\n              found enum `Result<_, _>`\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:64:9\n   |\n64 |     let mut escaped = false;\n   |         ----^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `escaped`\n  --> src/lib.rs:64:9\n   |\n64 |     let mut escaped = false;\n   |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_escaped`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();\n    let mut order: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        let eq_idx = line.find('=')?;\n        let key_part = &line[..eq_idx];\n        let key = key_part.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &line[eq_idx + 1..];\n        let value_part = value_part.trim_start();\n\n        if value_part.starts_with('\"') {\n            let (val, err) = parse_quoted_value(value_part);\n            if let Err(e) = err {\n                return None;\n            }\n            result.insert(key.to_string(), val);\n            order.insert(0, key.to_string());\n        } else {\n            let (val, err) = parse_plain_value(value_part);\n            if let Err(e) = err {\n                return None;\n            }\n            result.insert(key.to_string(), val);\n            order.insert(0, key.to_string());\n        }\n    }\n\n    let mut final_order: Vec<String> = Vec::new();\n    for key in result.keys() {\n        if final_order.iter().any(|k| k == key) {\n            continue;\n        }\n        final_order.push(key.clone());\n    }\n\n    let mut pairs = Vec::with_capacity(final_order.len());\n    for key in final_order {\n        pairs.push((key, result.get(&key).unwrap().clone()));\n    }\n\n    Some(pairs)\n}\n\nfn parse_quoted_value(input: &str) -> (String, Option<&str>) {\n    let mut chars = input.chars().peekable();\n    if chars.next() != Some('\"') {\n        return (\"\", Some(\"expected opening quote\"));\n    }\n\n    let mut result = String::new();\n    let mut escaped = false;\n\n    while let Some(&c) = chars.peek() {\n        match c {\n            '\"' => {\n                chars.next();\n                return (result, None);\n            }\n            '\\\\' => {\n                chars.next();\n                match chars.next() {\n                    Some('\"') => result.push('\"'),\n                    Some('\\\\') => result.push('\\\\'),\n                    Some(_) => return (\"\", Some(\"invalid escape sequence\")),\n                    None => return (\"\", Some(\"unexpected end of string\")),\n                }\n            }\n            _ => {\n                chars.next();\n                result.push(c);\n            }\n        }\n    }\n\n    (\"\", Some(\"unexpected end of string\"))\n}\n\nfn parse_plain_value(input: &str) -> (String, Option<&str>) {\n    let mut chars = input.chars().peekable();\n    let mut result = String::new();\n\n    while let Some(&c) = chars.peek() {\n        if c == '#' {\n            chars.next();\n            break;\n        }\n        if c == '\"' {\n            return (\"\", Some(\"unexpected quote in plain value\"));\n        }\n        chars.next();\n        result.push(c);\n    }\n\n    (result, None)\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();\n    let mut order: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        let eq_idx = line.find('=')?;\n        let key_part = &line[..eq_idx];\n        let key = key_part.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &line[eq_idx + 1..];\n        let value_part = value_part.trim_start();\n\n        if value_part.starts_with('\"') {\n            let (val, err) = parse_quoted_value(value_part);\n            if let Err(e) = err {\n                return None;\n            }\n            result.insert(key.to_string(), val);\n            order.insert(0, key.to_string());\n        } else {\n            let (val, err) = parse_plain_value(value_part);\n            if let Err(e) = err {\n                return None;\n            }\n            result.insert(key.to_string(), val);\n            order.insert(0, key.to_string());\n        }\n    }\n\n    let mut final_order: Vec<String> = Vec::new();\n    for key in result.keys() {\n        if final_order.iter().any(|k| k == key) {\n            continue;\n        }\n        final_order.push(key.clone());\n    }\n\n    let mut pairs = Vec::with_capacity(final_order.len());\n    for key in final_order {\n        pairs.push((key, result.get(&key).unwrap().clone()));\n    }\n\n    Some(pairs)\n}\n\nfn parse_quoted_value(input: &str) -> (String, Option<&str>) {\n    let mut chars = input.chars().peekable();\n    if chars.next() != Some('\"') {\n        return (\"\".to_string(), Some(\"expected opening quote\"));\n    }\n\n    let mut result = String::new();\n    let mut escaped = false;\n\n    while let Some(&c) = chars.peek() {\n        match c {\n            '\"' => {\n                chars.next();\n                return (result, None);\n            }\n            '\\\\' => {\n                chars.next();\n                match chars.next() {\n                    Some('\"') => result.push('\"'),\n                    Some('\\\\') => result.push('\\\\'),\n                    Some(_) => return (\"\".to_string(), Some(\"invalid escape sequence\")),\n                    None => return (\"\".to_string(), Some(\"unexpected end of string\")),\n                }\n            }\n            _ => {\n                chars.next();\n                result.push(c);\n            }\n        }\n    }\n\n    (\"\".to_string(), Some(\"unexpected end of string\"))\n}\n\nfn parse_plain_value(input: &str) -> (String, Option<&str>) {\n    let mut chars = input.chars().peekable();\n    let mut result = String::new();\n\n    while let Some(&c) = chars.peek() {\n        if c == '#' {\n            chars.next();\n            break;\n        }\n        if c == '\"' {\n            return (\"\".to_string(), Some(\"unexpected quote in plain value\"));\n        }\n        chars.next();\n        result.push(c);\n    }\n\n    (result, None)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3105,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 558
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 623
+   },
+   "wall_ms": 756
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:26:20\n   |\n26 |             if let Err(e) = err {\n   |                    ^^^^^^   --- this expression has type `Option<&str>`\n   |                    |\n   |                    expected `Option<&str>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<&str>`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:20\n   |\n33 |             if let Err(e) = err {\n   |                    ^^^^^^   --- this expression has type `Option<&str>`\n   |                    |\n   |                    expected `Option<&str>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<&str>`\n              found enum `Result<_, _>`\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:64:9\n   |\n64 |     let mut escaped = false;\n   |         ----^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `escaped`\n  --> src/lib.rs:64:9\n   |\n64 |     let mut escaped = false;\n   |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_escaped`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:26:20\n   |\n26 |             if let Err(e) = err {\n   |                    ^^^^^^   --- this expression has type `Option<&str>`\n   |                    |\n   |                    expected `Option<&str>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<&str>`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:20\n   |\n33 |             if let Err(e) = err {\n   |                    ^^^^^^   --- this expression has type `Option<&str>`\n   |                    |\n   |                    expected `Option<&str>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<&str>`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:60:17\n   |\n60 |         return (\"\", Some(\"expected opening quote\"));\n   |                 ^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n60 |         return (\"\".to_string(), Some(\"expected opening quote\"));\n   |                   ++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:77:40\n   |\n77 |                     Some(_) => return (\"\", Some(\"invalid escape sequence\")),\n   |                                        ^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n77 |                     Some(_) => return (\"\".to_string(), Some(\"invalid escape sequence\")),\n   |                                          ++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:78:37\n   |\n78 |                     None => return (\"\", Some(\"unexpected end of string\")),\n   |                                     ^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n78 |                     None => return (\"\".to_string(), Some(\"unexpected end of string\")),\n   |                                       ++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:88:6\n   |\n88 |     (\"\", Some(\"unexpected end of string\"))\n   |      ^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n88 |     (\"\".to_string(), Some(\"unexpected end of string\"))\n   |        ++++++++++++\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:101:21\n    |\n101 |             return (\"\", Some(\"unexpected quote in plain value\"));\n    |                     ^^ expected `String`, found `&str`\n    |\nhelp: try using a conversion method\n    |\n101 |             return (\"\".to_string(), Some(\"unexpected quote in plain value\"));\n    |                       ++++++++++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "wall_ms": 486
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1817
+ }
+}

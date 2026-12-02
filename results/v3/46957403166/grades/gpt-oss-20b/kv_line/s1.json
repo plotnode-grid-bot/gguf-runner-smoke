@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0e96e2dfdc2cc81c3cff51e7881ce707f21bd052e1c3d0c7323e29eda8a5e3a6",
+  "run_id": "46957403166",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn ch_is_blank(c: char) -> bool { c == ' ' || c == '\\t' }\n    fn parse_key_piece(s: &str) -> Option<String> {\n        if s.is_empty() { return None; }\n        if s.chars().all(|c| c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' || c == '.' || c == '-') {\n            Some(s.to_string())\n        } else {\n            None\n        }\n    }\n    fn strip_leading_blank(s: &str) -> &str {\n        let idx = s.find(|c: char| !ch_is_blank(c)).unwrap_or(s.len());\n        &s[idx..]\n    }\n    fn strip_trailing_blank(mut s: &str) -> &str {\n        while !s.is_empty() && ch_is_blank(*s.as_bytes().last().unwrap() as char) {\n            s = &s[..s.len() - 1];\n        }\n        s\n    }\n    fn parse_value(src: &str) -> Option<(String, &str)> {\n        let src = strip_leading_blank(src);\n        if src.is_empty() { return Some((\"\".to_string(), \"\")); }\n        if src.starts_with('\"') {\n            let mut i = 1;\n            let mut buf = String::new();\n            let bytes = src.as_bytes();\n            while i < bytes.len() {\n                let c = bytes[i] as char;\n                if c == '\"' {\n                    let rest = &src[i+1..];\n                    let rest = strip_leading_blank(rest);\n                    if rest.is_empty() {\n                        return Some((buf, \"\"));\n                    }\n                    if rest.starts_with('#') {\n                        let after = &rest[1..];\n                        if after.chars().any(|c| !ch_is_blank(c)) { return None; }\n                        return Some((buf, \"\"));\n                    } else {\n                        if rest.chars().any(|c| !ch_is_blank(c)) { return None; }\n                        return Some((buf, \"\"));\n                    }\n                } else if c == '\\\\' {\n                    i += 1;\n                    if i >= bytes.len() { return None; }\n                    let nxt = bytes[i] as char;\n                    if nxt == '\"' || nxt == '\\\\' { buf.push(nxt); }\n                    else { return None; }\n                } else {\n                    buf.push(c);\n                }\n                i += 1;\n            }\n            return None;\n        } else {\n            let mut idx = None;\n            for (k, c) in src.char_indices() {\n                if c == '#' {\n                    idx = Some(k);\n                    break;\n                }\n            }\n            let end = idx.unwrap_or(src.len());\n            let mut val = &src[..end];\n            val = strip_trailing_blank(val);\n            for c in val.chars() {\n                if c == '\"' { return None; }\n            }\n            return Some((val.to_string(), \"\"));\n        }\n    }\n    let mut res: Vec<(String, String)> = Vec::new();\n    let mut keys: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n    for line in text.split('\\n') {\n        let mut line = line;\n        line = strip_leading_blank(line);\n        if line.is_empty() || line.starts_with('#') { continue; }\n        let mut eq_idx = None;\n        for (k, c) in line.char_indices() {\n            if c == '=' {\n                eq_idx = Some(k);\n                break;\n            }\n        }\n        let eq = eq_idx?;\n        let key_raw = strip_trailing_blank(&line[..eq]);\n        let key = parse_key_piece(key_raw)?;\n        let value_raw = &line[eq+1..];\n        let (value, _) = parse_value(value_raw)?;\n        match keys.get(&key) {\n            Some(&pos) => {\n                res[pos].1 = value;\n            }\n            None => {\n                let pos = res.len();\n                res.push((key.clone(), value));\n                keys.insert(key, pos);\n            }\n        }\n    }\n    Some(res)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3738,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 479
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2090
+   },
+   "wall_ms": 2148
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1744
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "kv_line(\"a = 1\\nb=\\\"x # y\\\" # note\\n\\n# skip\\na=2\")",
+     "want": "Some([(\"a\", \"2\"), (\"b\", \"x # y\")])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "status": "wrong_answer",
+   "wall_ms": 735
+  },
+  {
+   "failures": [
+    {
+     "index": 15
+    },
+    {
+     "index": 14
+    },
+    {
+     "index": 56
+    },
+    {
+     "index": 178
+    },
+    {
+     "index": 762
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 203,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "status": "wrong_answer",
+   "wall_ms": 762
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 6271
+ }
+}

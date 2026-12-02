@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "40a136c67f979d4b7c9cd0fed1f4a810e184382891e0fcc02b2062eb4c288b1f",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: cannot multiply `i64` by `Option<{integer}>`\n  --> src/lib.rs:87:49\n   |\n87 |     let total_cents = (whole * 100 + cents_val) * sign;\n   |                                                 ^ no implementation for `i64 * Option<{integer}>`\n   |\n   = help: the trait `Mul<Option<{integer}>>` is not implemented for `i64`\nhelp: the following other types implement trait `Mul<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:344:8\n   |\n   = note: `i64` implements `Mul`\n  ::: <toolchain>/library/core/src/ops/arith.rs:359:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&i64` implements `Mul<i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `i64` implements `Mul<&i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&i64` implements `Mul`\n   = note: this error originates in the macro `mul_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total: i64 = 0;\n\n    for s in items {\n        let cents = parse_amount(s)?;\n        total = total.checked_add(cents)?;\n    }\n\n    Some(format_money(total))\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n\n    let sign = if chars.peek() == Some(&'-') {\n        chars.next();\n        Some(-1)\n    } else if chars.peek() == Some(&'+') {\n        return None;\n    } else {\n        Some(1)\n    };\n\n    if chars.peek().is_none() {\n        return None;\n    }\n\n    let mut whole_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            whole_str.push(c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if whole_str.is_empty() {\n        return None;\n    }\n\n    if whole_str.len() > 1 && whole_str.starts_with('0') {\n        return None;\n    }\n\n    if chars.next() != Some('.') {\n        return None;\n    }\n\n    let mut cents_str = String::new();\n    let mut count = 0;\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            cents_str.push(c);\n            chars.next();\n            count += 1;\n            if count == 2 {\n                break;\n            }\n        } else {\n            break;\n        }\n    }\n\n    if count != 2 {\n        return None;\n    }\n\n    if chars.next().is_some() {\n        return None;\n    }\n\n    let whole: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let cents_val: i64 = match cents_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let total_cents = (whole * 100 + cents_val) * sign;\n\n    let max_cents = 9223372036854775807;\n    let min_cents = -9223372036854775808;\n\n    if total_cents > max_cents || total_cents < min_cents {\n        return None;\n    }\n\n    Some(total_cents)\n}\n\nfn format_money(cents: i64) -> String {\n    let sign = if cents < 0 { \"-\" } else { \"\" };\n    let abs_cents = cents.abs();\n    let whole = abs_cents / 100;\n    let cents_part = abs_cents % 100;\n\n    let whole_str = if whole == 0 {\n        \"0\".to_string()\n    } else {\n        whole.to_string()\n    };\n\n    format!(\"{}{}.{:02}\", sign, whole_str, cents_part)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2304,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 535
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 472
+   },
+   "wall_ms": 556
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1c7cf3c400e1f994b9cb16755b47550e3065d982e8bbc6cda09aca82b66f8cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1105
+ }
+}

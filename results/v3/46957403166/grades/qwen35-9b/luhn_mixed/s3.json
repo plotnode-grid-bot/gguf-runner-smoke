@@ -1,0 +1,203 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b3b570eae6e0b42f4079cf7aa8c671e12e7e8924073fa5df6629762c2b694e56",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0382]: use of moved value: `groups`\n  --> src/lib.rs:90:28\n   |\n 5 |     let mut groups: Vec<Vec<char>> = Vec::new();\n   |         ---------- move occurs because `groups` has type `Vec<Vec<char>>`, which does not implement the `Copy` trait\n...\n50 |             let digits: Vec<char> = groups.into_iter().flatten().collect();\n   |                                            ----------- `groups` moved due to this method call\n...\n73 |             let digits: Vec<char> = groups.into_iter().flatten().collect();\n   |                                            ----------- `groups` moved due to this method call\n...\n90 |     let digits: Vec<u32> = groups.into_iter().flatten().map(|c| c.to_digit(10).unwrap()).collect();\n   |                            ^^^^^^ value used here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `groups`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n73 |             let digits: Vec<char> = groups.clone().into_iter().flatten().collect();\n   |                                           ++++++++\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n50 |             let digits: Vec<char> = groups.clone().into_iter().flatten().collect();\n   |                                           ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    let chars: Vec<char> = s.chars().collect();\n    let mut separators: Option<char> = None;\n    let mut has_separator = false;\n    let mut groups: Vec<Vec<char>> = Vec::new();\n    let mut current_group: Vec<char> = Vec::new();\n    let mut valid = true;\n\n    for c in chars {\n        if c.is_ascii_digit() {\n            if !current_group.is_empty() {\n                if has_separator {\n                    groups.push(current_group);\n                    current_group = Vec::new();\n                }\n            }\n            current_group.push(c);\n        } else if c == ' ' || c == '-' {\n            if !c.is_ascii() {\n                return false;\n            }\n            if has_separator {\n                if separators != Some(c) {\n                    valid = false;\n                    break;\n                }\n            } else {\n                separators = Some(c);\n                has_separator = true;\n            }\n            if !current_group.is_empty() {\n                groups.push(current_group);\n                current_group = Vec::new();\n            }\n        } else {\n            valid = false;\n            break;\n        }\n    }\n\n    if valid && !current_group.is_empty() {\n        groups.push(current_group);\n    }\n\n    if valid {\n        if !has_separator {\n            if groups.is_empty() {\n                return false;\n            }\n            let digits: Vec<char> = groups.into_iter().flatten().collect();\n            if digits.is_empty() {\n                return false;\n            }\n            if digits.len() < 13 || digits.len() > 19 {\n                return false;\n            }\n            if digits.iter().all(|&d| d == '0') {\n                return false;\n            }\n        } else {\n            if groups.len() < 2 {\n                return false;\n            }\n            for g in groups.iter().take(groups.len() - 1) {\n                if g.len() != 4 {\n                    return false;\n                }\n            }\n            let last_g = &groups[groups.len() - 1];\n            if last_g.len() < 1 || last_g.len() > 4 {\n                return false;\n            }\n            let digits: Vec<char> = groups.into_iter().flatten().collect();\n            if digits.is_empty() {\n                return false;\n            }\n            if digits.len() < 13 || digits.len() > 19 {\n                return false;\n            }\n            if digits.iter().all(|&d| d == '0') {\n                return false;\n            }\n        }\n    }\n\n    if !valid {\n        return false;\n    }\n\n    let digits: Vec<u32> = groups.into_iter().flatten().map(|c| c.to_digit(10).unwrap()).collect();\n\n    let mut sum = 0;\n    for (i, &d) in digits.iter().rev().enumerate() {\n        if i % 2 == 1 {\n            let doubled = d * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += d;\n        }\n    }\n\n    sum % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    let chars: Vec<char> = s.chars().collect();\n    let mut separators: Option<char> = None;\n    let mut has_separator = false;\n    let mut groups: Vec<Vec<char>> = Vec::new();\n    let mut current_group: Vec<char> = Vec::new();\n    let mut valid = true;\n\n    for c in chars {\n        if c.is_ascii_digit() {\n            if !current_group.is_empty() {\n                if has_separator {\n                    groups.push(current_group);\n                    current_group = Vec::new();\n                }\n            }\n            current_group.push(c);\n        } else if c == ' ' || c == '-' {\n            if !c.is_ascii() {\n                return false;\n            }\n            if has_separator {\n                if separators != Some(c) {\n                    valid = false;\n                    break;\n                }\n            } else {\n                separators = Some(c);\n                has_separator = true;\n            }\n            if !current_group.is_empty() {\n                groups.push(current_group);\n                current_group = Vec::new();\n            }\n        } else {\n            valid = false;\n            break;\n        }\n    }\n\n    if valid && !current_group.is_empty() {\n        groups.push(current_group);\n    }\n\n    if valid {\n        if !has_separator {\n            if groups.is_empty() {\n                return false;\n            }\n            let digits: Vec<char> = groups.clone().into_iter().flatten().collect();\n            if digits.is_empty() {\n                return false;\n            }\n            if digits.len() < 13 || digits.len() > 19 {\n                return false;\n            }\n            if digits.iter().all(|&d| d == '0') {\n                return false;\n            }\n        } else {\n            if groups.len() < 2 {\n                return false;\n            }\n            for g in groups.iter().take(groups.len() - 1) {\n                if g.len() != 4 {\n                    return false;\n                }\n            }\n            let last_g = &groups[groups.len() - 1];\n            if last_g.len() < 1 || last_g.len() > 4 {\n                return false;\n            }\n            let digits: Vec<char> = groups.clone().into_iter().flatten().collect();\n            if digits.is_empty() {\n                return false;\n            }\n            if digits.len() < 13 || digits.len() > 19 {\n                return false;\n            }\n            if digits.iter().all(|&d| d == '0') {\n                return false;\n            }\n        }\n    }\n\n    if !valid {\n        return false;\n    }\n\n    let digits: Vec<u32> = groups.into_iter().flatten().map(|c| c.to_digit(10).unwrap()).collect();\n\n    let mut sum = 0;\n    for (i, &d) in digits.iter().rev().enumerate() {\n        if i % 2 == 1 {\n            let doubled = d * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += d;\n        }\n    }\n\n    sum % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3006,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 6
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 591
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 622
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0382]: use of moved value: `groups`\n  --> src/lib.rs:90:28\n   |\n 5 |     let mut groups: Vec<Vec<char>> = Vec::new();\n   |         ---------- move occurs because `groups` has type `Vec<Vec<char>>`, which does not implement the `Copy` trait\n...\n50 |             let digits: Vec<char> = groups.into_iter().flatten().collect();\n   |                                            ----------- `groups` moved due to this method call\n...\n73 |             let digits: Vec<char> = groups.into_iter().flatten().collect();\n   |                                            ----------- `groups` moved due to this method call\n...\n90 |     let digits: Vec<u32> = groups.into_iter().flatten().map(|c| c.to_digit(10).unwrap()).collect();\n   |                            ^^^^^^ value used here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `groups`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n73 |             let digits: Vec<char> = groups.clone().into_iter().flatten().collect();\n   |                                           ++++++++\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n50 |             let digits: Vec<char> = groups.clone().into_iter().flatten().collect();\n   |                                           ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 576
+   },
+   "wall_ms": 645
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2028
+   },
+   "wall_ms": 2082
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "false",
+     "index": 1,
+     "input": "luhn_mixed(\"4539 1488 0343 6467\")",
+     "want": "true"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "status": "wrong_answer",
+   "wall_ms": 891
+  },
+  {
+   "failures": [
+    {
+     "index": 51
+    },
+    {
+     "index": 52
+    },
+    {
+     "index": 77
+    },
+    {
+     "index": 78
+    },
+    {
+     "index": 114
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2076,
+    "cases_run": 2076,
+    "mismatches": 685,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "status": "wrong_answer",
+   "wall_ms": 849
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6181
+ }
+}

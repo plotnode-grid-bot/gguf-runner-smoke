@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "33abc43f73e650aacf9c1a12bb07a14f1c4a0f031d4935d7f963f9e09cff133c",
+  "run_id": "46957403166",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:81:32\n   |\n81 |         if single_ops.contains(&bytes[pos] as &u8) {\n   |                       -------- ^^^^^^^^^^^^^^^^^^ expected `&char`, found `&u8`\n   |                       |\n   |                       arguments to this method are incorrect\n   |\n   = note: expected reference `&char`\n              found reference `&u8`\nnote: method defined here\n  --> <toolchain>/library/core/src/slice/mod.rs:2590:11",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut pos = 0;\n    let mut tokens = Vec::new();\n\n    while pos < bytes.len() {\n        let b = bytes[pos];\n\n        if b == b' ' {\n            pos += 1;\n            continue;\n        }\n\n        if b.is_ascii_whitespace() {\n            return Err(pos);\n        }\n\n        if b.is_ascii_digit() {\n            let start = pos;\n            let mut num_str = String::new();\n            while pos < bytes.len() && bytes[pos].is_ascii_digit() {\n                num_str.push(bytes[pos] as char);\n                pos += 1;\n            }\n\n            let len = num_str.len();\n            if len > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if len > 10 {\n                return Err(start);\n            }\n            let val: u16 = match num_str.parse() {\n                Ok(v) => v,\n                Err(_) => return Err(start),\n            };\n            if val > 65535 {\n                return Err(start);\n            }\n            if pos < bytes.len() && bytes[pos].is_ascii_alphabetic() || bytes[pos] == b'_' {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", val));\n            continue;\n        }\n\n        if b.is_ascii_alphabetic() || b == b'_' {\n            let start = pos;\n            let mut word = String::new();\n            while pos < bytes.len() && (bytes[pos].is_ascii_alphabetic() || bytes[pos].is_ascii_digit() || bytes[pos] == b'_') {\n                word.push(bytes[pos] as char);\n                pos += 1;\n            }\n\n            let key = match word.as_str() {\n                \"let\" => \"key:let\",\n                \"fn\" => \"key:fn\",\n                \"return\" => \"key:return\",\n                _ => \"name:{}\",\n            };\n\n            let token = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                format!(\"key:{}\", word)\n            } else {\n                format!(\"name:{}\", word)\n            };\n            tokens.push(token);\n            continue;\n        }\n\n        if pos + 1 < bytes.len() {\n            let op = format!(\"op:{}\", &src[pos..pos+2]);\n            if src[pos..pos+2] == \"==\\u{0}\" || src[pos..pos+2] == \"!=\" || src[pos..pos+2] == \"<=\" || src[pos..pos+2] == \">=\" || src[pos..pos+2] == \"->\" {\n                tokens.push(op);\n                pos += 2;\n                continue;\n            }\n        }\n\n        let single_ops = ['+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ','];\n        if single_ops.contains(&bytes[pos] as &u8) {\n            tokens.push(format!(\"op:{}\", src.chars().nth(pos).unwrap()));\n            pos += 1;\n            continue;\n        }\n\n        return Err(pos);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut pos = 0;\n    let mut tokens = Vec::new();\n\n    while pos < bytes.len() {\n        let b = bytes[pos];\n\n        if b == b' ' {\n            pos += 1;\n            continue;\n        }\n\n        if b.is_ascii_whitespace() {\n            return Err(pos);\n        }\n\n        if b.is_ascii_digit() {\n            let start = pos;\n            let mut num_str = String::new();\n            while pos < bytes.len() && bytes[pos].is_ascii_digit() {\n                num_str.push(bytes[pos] as char);\n                pos += 1;\n            }\n\n            let len = num_str.len();\n            if len > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if len > 10 {\n                return Err(start);\n            }\n            let val: u16 = match num_str.parse() {\n                Ok(v) => v,\n                Err(_) => return Err(start),\n            };\n            if val > 65535 {\n                return Err(start);\n            }\n            if pos < bytes.len() && bytes[pos].is_ascii_alphabetic() || bytes[pos] == b'_' {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", val));\n            continue;\n        }\n\n        if b.is_ascii_alphabetic() || b == b'_' {\n            let start = pos;\n            let mut word = String::new();\n            while pos < bytes.len() && (bytes[pos].is_ascii_alphabetic() || bytes[pos].is_ascii_digit() || bytes[pos] == b'_') {\n                word.push(bytes[pos] as char);\n                pos += 1;\n            }\n\n            let key = match word.as_str() {\n                \"let\" => \"key:let\",\n                \"fn\" => \"key:fn\",\n                \"return\" => \"key:return\",\n                _ => \"name:{}\",\n            };\n\n            let token = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                format!(\"key:{}\", word)\n            } else {\n                format!(\"name:{}\", word)\n            };\n            tokens.push(token);\n            continue;\n        }\n\n        if pos + 1 < bytes.len() {\n            let op = format!(\"op:{}\", &src[pos..pos+2]);\n            if src[pos..pos+2] == *\"==\\u{0}\" || src[pos..pos+2] == *\"!=\" || src[pos..pos+2] == *\"<=\" || src[pos..pos+2] == *\">=\" || src[pos..pos+2] == *\"->\" {\n                tokens.push(op);\n                pos += 2;\n                continue;\n            }\n        }\n\n        let single_ops = ['+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ','];\n        if single_ops.contains(&bytes[pos] as &u8) {\n            tokens.push(format!(\"op:{}\", src.chars().nth(pos).unwrap()));\n            pos += 1;\n            continue;\n        }\n\n        return Err(pos);\n    }\n\n    Ok(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2763,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 6,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 549
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 571
+   },
+   "wall_ms": 667
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:81:32\n   |\n81 |         if single_ops.contains(&bytes[pos] as &u8) {\n   |                       -------- ^^^^^^^^^^^^^^^^^^ expected `&char`, found `&u8`\n   |                       |\n   |                       arguments to this method are incorrect\n   |\n   = note: expected reference `&char`\n              found reference `&u8`\nnote: method defined here\n  --> <toolchain>/library/core/src/slice/mod.rs:2590:11",
+   "diagnostics_before": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:73:32\n   |\n73 | ...   if src[pos..pos+2] == \"==\\u{0}\" || src[pos..pos+2] == \"!=\" || src[pos..pos+2] == \"<=\" || src[pos..pos+2] == \">=\" || src[pos..p...\n   |                          ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n73 |             if src[pos..pos+2] == *\"==\\u{0}\" || src[pos..pos+2] == \"!=\" || src[pos..pos+2] == \"<=\" || src[pos..pos+2] == \">=\" || src[pos..pos+2] == \"->\" {\n   |                                   +\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:73:64\n   |\n73 | ...   if src[pos..pos+2] == \"==\\u{0}\" || src[pos..pos+2] == \"!=\" || src[pos..pos+2] == \"<=\" || src[pos..pos+2] == \">=\" || src[pos..p...\n   |                                                          ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n73 |             if src[pos..pos+2] == \"==\\u{0}\" || src[pos..pos+2] == *\"!=\" || src[pos..pos+2] == \"<=\" || src[pos..pos+2] == \">=\" || src[pos..pos+2] == \"->\" {\n   |                                                                   +\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:73:91\n   |\n73 | ...   if src[pos..pos+2] == \"==\\u{0}\" || src[pos..pos+2] == \"!=\" || src[pos..pos+2] == \"<=\" || src[pos..pos+2] == \">=\" || src[pos..p...\n   |                                                                                     ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n73 |             if src[pos..pos+2] == \"==\\u{0}\" || src[pos..pos+2] == \"!=\" || src[pos..pos+2] == *\"<=\" || src[pos..pos+2] == \">=\" || src[pos..pos+2] == \"->\" {\n   |                                                                                              +\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:73:118\n   |\n73 | ...| src[pos..pos+2] == \"<=\" || src[pos..pos+2] == \">=\" || src[pos..pos+2] == \"->\" {\n   |                                                 ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n73 |             if src[pos..pos+2] == \"==\\u{0}\" || src[pos..pos+2] == \"!=\" || src[pos..pos+2] == \"<=\" || src[pos..pos+2] == *\">=\" || src[pos..pos+2] == \"->\" {\n   |                                                                                                                         +\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:73:145\n   |\n73 | ...| src[pos..pos+2] == \">=\" || src[pos..pos+2] == \"->\" {\n   |                                                 ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n73 |             if src[pos..pos+2] == \"==\\u{0}\" || src[pos..pos+2] == \"!=\" || src[pos..pos+2] == \"<=\" || src[pos..pos+2] == \">=\" || src[pos..pos+2] == *\"->\" {\n   |                                                                                                                                                    +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:81:32\n   |\n81 |         if single_ops.contains(&bytes[pos] as &u8) {\n   |                       -------- ^^^^^^^^^^^^^^^^^^ expected `&char`, found `&u8`\n   |                       |\n   |                       arguments to this method are incorrect\n   |\n   = note: expected reference `&char`\n              found reference `&u8`\nnote: method defined here\n  --> <toolchain>/library/core/src/slice/mod.rs:2590:11",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 519
+   },
+   "wall_ms": 591
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1828
+ }
+}

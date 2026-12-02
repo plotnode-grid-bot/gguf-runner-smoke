@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ad231d502aec17f07477fb56f99715229545c01063e24bc8ccfe58bbbecb4f33",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:38:13\n   |\n15 |           let (value, rest) = if val_start.starts_with('\"') {\n   |  _____________________________-\n16 | |             let mut_i = 1usize;\n17 | |             let mut_buf = String::new();\n18 | |             let mut_chars = val_start.chars().enumerate();\n...  |\n35 | |             (mut_buf, rest)\n   | |             --------------- expected because of this\n...  |\n38 | |             (&val_start[..split].trim_end_matches(|c: char| c == ' ' || c == '\\t'), &val_start[split..])\n   | |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `(String, &str)`, found `(&&str, &str)`\n39 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\n   = note: expected tuple `(String, &_)`\n              found tuple `(&&str, &_)`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn trim_blank(s: &str) -> &str { s.trim_start_matches(|c: char| c == ' ' || c == '\\t') }\n    let mut_keys: Vec<String> = Vec::new();\n    let mut_vals: Vec<String> = Vec::new();\n    for line in text.split('\\n') {\n        let line = trim_blank(line);\n        if line.is_empty() || line.starts_with('#') { continue; }\n        let mut_equal = line.find('=')?;\n        let key_raw = &line[..mut_equal];\n        let key = trim_blank(key_raw).trim_end_matches(|c: char| c == ' ' || c == '\\t');\n        if key.is_empty() { return None; }\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') { return None; }\n        let val_start = &line[mut_equal + 1..];\n        let val_start = trim_blank(val_start);\n        let (value, rest) = if val_start.starts_with('\"') {\n            let mut_i = 1usize;\n            let mut_buf = String::new();\n            let mut_chars = val_start.chars().enumerate();\n            loop {\n                match mut_chars.clone().next() {\n                    Some((i, '\\\\')) if i == mut_i => {\n                        let next = val_start.chars().nth(i + 1)?;\n                        match next {\n                            '\\\\' | '\"' => { mut_buf.push(next); mut_i += 2; },\n                            _ => return None,\n                        }\n                    }\n                    Some((i, '\"')) if i == mut_i => { mut_i += 1; break; }\n                    Some((i, c)) if i == mut_i => { mut_buf.push(c); mut_i += 1; }\n                    Some((i, _)) if i > mut_i => { return None; }\n                    None => return None,\n                }\n            }\n            let rest = &val_start[mut_i..];\n            (mut_buf, rest)\n        } else {\n            let split = val_start.find('#').unwrap_or(val_start.len());\n            (&val_start[..split].trim_end_matches(|c: char| c == ' ' || c == '\\t'), &val_start[split..])\n        };\n        if value.contains('\"') { return None; }\n        let rest = trim_blank(rest);\n        if !rest.is_empty() && !rest.starts_with('#') { return None; }\n        let pos = mut_keys.iter().position(|k| k == key).unwrap_or(mut_keys.len());\n        if pos == mut_keys.len() {\n            mut_keys.push(key.to_string());\n            mut_vals.push(value.to_string());\n        } else {\n            mut_vals[pos] = value.to_string();\n        }\n    }\n    Some(mut_keys.into_iter().zip(mut_vals.into_iter()).collect())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2482,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 623
+   },
+   "wall_ms": 729
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 629
+   },
+   "wall_ms": 700
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1450
+ }
+}

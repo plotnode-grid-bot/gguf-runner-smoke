@@ -1,0 +1,196 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e71c36a5931ba50d652b20d0f45f505206b64a19d47b6abfd81861e58ec2eb64",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "hidden: 155 mismatches, 107 panics",
+ "diagnostics": "error[E0425]: cannot find value `j` in this scope\n  --> src/lib.rs:39:27\n   |\n39 |                 dp[i + 1][j] |= dp[i][j];\n   |                           ^\n   |\nhelp: a local variable with a similar name exists\n   |\n39 -                 dp[i + 1][j] |= dp[i][j];\n39 +                 dp[i + 1][i] |= dp[i][j];\n   |\n\nerror[E0425]: cannot find value `j` in this scope\n  --> src/lib.rs:39:39\n   |\n39 |                 dp[i + 1][j] |= dp[i][j];\n   |                                       ^\n   |\nhelp: a local variable with a similar name exists\n   |\n39 -                 dp[i + 1][j] |= dp[i][j];\n39 +                 dp[i + 1][j] |= dp[i][i];\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    // preprocess pattern into tokens: plain, wildcard, star, escape\n    #[derive(Clone)]\n    enum Token {\n        Char(char),\n        Question,\n        Star,\n        Escape(char),\n    }\n    let mut tokens = Vec::new();\n    let mut pat_chars = pattern.chars().peekable();\n    while let Some(c) = pat_chars.next() {\n        if c == '\\\\' {\n            if let Some(next) = pat_chars.next() {\n                tokens.push(Token::Escape(next));\n            } else {\n                // dangling backslash\n                return None;\n            }\n        } else if c == '?' {\n            tokens.push(Token::Question);\n        } else if c == '*' {\n            tokens.push(Token::Star);\n        } else {\n            tokens.push(Token::Char(c));\n        }\n    }\n    let p_len = tokens.len();\n    let t_len = text.chars().count();\n    // dp[i][j] indicates whether first i tokens match first j chars (both 0-based)\n    let mut dp = vec![vec![false; t_len + 1]; p_len + 1];\n    dp[0][0] = true;\n    for i in 0..p_len {\n        let token = &tokens[i];\n        match token {\n            Token::Star => {\n                // star matches zero or more chars\n                // first propagate zero matches\n                dp[i + 1][j] |= dp[i][j];\n                // then for each j propagate matches with one more char\n                for j in 0..t_len {\n                    if dp[i + 1][j] {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n            }\n            Token::Question | Token::Char(_) | Token::Escape(_) => {\n                for j in 0..t_len {\n                    if !dp[i][j] { continue; }\n                    let text_char = text.chars().nth(j).unwrap();\n                    let matched = match token {\n                        Token::Question => true,\n                        Token::Char(c) => *c == text_char,\n                        Token::Escape(c) => *c == text_char,\n                        _ => false,\n                    };\n                    if matched {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n            }\n        }\n    }\n    Some(dp[p_len][t_len])\n}\n",
+  "fixed": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    // preprocess pattern into tokens: plain, wildcard, star, escape\n    #[derive(Clone)]\n    enum Token {\n        Char(char),\n        Question,\n        Star,\n        Escape(char),\n    }\n    let mut tokens = Vec::new();\n    let mut pat_chars = pattern.chars().peekable();\n    while let Some(c) = pat_chars.next() {\n        if c == '\\\\' {\n            if let Some(next) = pat_chars.next() {\n                tokens.push(Token::Escape(next));\n            } else {\n                // dangling backslash\n                return None;\n            }\n        } else if c == '?' {\n            tokens.push(Token::Question);\n        } else if c == '*' {\n            tokens.push(Token::Star);\n        } else {\n            tokens.push(Token::Char(c));\n        }\n    }\n    let p_len = tokens.len();\n    let t_len = text.chars().count();\n    // dp[i][j] indicates whether first i tokens match first j chars (both 0-based)\n    let mut dp = vec![vec![false; t_len + 1]; p_len + 1];\n    dp[0][0] = true;\n    for i in 0..p_len {\n        let token = &tokens[i];\n        match token {\n            Token::Star => {\n                // star matches zero or more chars\n                // first propagate zero matches\n                dp[i + 1][i] |= dp[i][i];\n                // then for each j propagate matches with one more char\n                for j in 0..t_len {\n                    if dp[i + 1][j] {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n            }\n            Token::Question | Token::Char(_) | Token::Escape(_) => {\n                for j in 0..t_len {\n                    if !dp[i][j] { continue; }\n                    let text_char = text.chars().nth(j).unwrap();\n                    let matched = match token {\n                        Token::Question => true,\n                        Token::Char(c) => *c == text_char,\n                        Token::Escape(c) => *c == text_char,\n                        _ => false,\n                    };\n                    if matched {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n            }\n        }\n    }\n    Some(dp[p_len][t_len])\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2219,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0425"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 547
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 536
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0425]: cannot find value `j` in this scope\n  --> src/lib.rs:39:27\n   |\n39 |                 dp[i + 1][j] |= dp[i][j];\n   |                           ^\n   |\nhelp: a local variable with a similar name exists\n   |\n39 -                 dp[i + 1][j] |= dp[i][j];\n39 +                 dp[i + 1][i] |= dp[i][j];\n   |\n\nerror[E0425]: cannot find value `j` in this scope\n  --> src/lib.rs:39:39\n   |\n39 |                 dp[i + 1][j] |= dp[i][j];\n   |                                       ^\n   |\nhelp: a local variable with a similar name exists\n   |\n39 -                 dp[i + 1][j] |= dp[i][j];\n39 +                 dp[i + 1][j] |= dp[i][i];\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 528
+   },
+   "wall_ms": 626
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1881
+   },
+   "wall_ms": 1941
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 253
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 372
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "pass",
+   "wall_ms": 842
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 652
+    },
+    {
+     "index": 1049
+    },
+    {
+     "index": 1537
+    },
+    {
+     "index": 345
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2056,
+    "cases_run": 2056,
+    "mismatches": 155,
+    "missing": 0,
+    "panics": 107,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "status": "wrong_answer",
+   "wall_ms": 866
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6014
+ }
+}

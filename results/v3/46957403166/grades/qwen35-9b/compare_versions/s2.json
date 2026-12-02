@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8967bc7041ed71b7bc2a7df9d788b01388d351d62dc741a3edc6fc63ff61baa0",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0425",
+ "diagnostics": "error[E0425]: cannot find value `num_part` in this scope\n  --> src/lib.rs:29:41\n   |\n29 |         if num_part_empty_or_invalid { &num_part } {\n   |                                         ^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find value `num_part` in this scope\n  --> src/lib.rs:34:21\n   |\n34 |         for part in num_part.split('.') {\n   |                     ^^^^^^^^ not found in this scope\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:29:12\n   |\n29 |         if num_part_empty_or_invalid { &num_part } {\n   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found fn item\n...\n58 |     fn num_part_empty_or_invalid(num_part: &str) -> bool {\n   |     ---------------------------------------------------- function `num_part_empty_or_invalid` defined here\n   |\n   = note: expected type `bool`\n           found fn item `for<'a> fn(&'a str) -> bool {num_part_empty_or_invalid}`\nhelp: use parentheses to call this function\n   |\n29 |         if num_part_empty_or_invalid(/* &str */) { &num_part } {\n   |                                     ++++++++++++\n\nwarning: unreachable statement\n  --> src/lib.rs:33:9\n   |\n30 |             return None;\n   |             ----------- any code following this expression is unreachable\n...\n33 |         let mut nums = Vec::new();\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n        if s.is_empty() {\n            return None;\n        }\n        if s.starts_with('v') {\n            return None;\n        }\n        if s.ends_with('.') {\n            return None;\n        }\n        if s.contains(' ') {\n            return None;\n        }\n        let (nums_str, tag_opt) = if let Some(idx) = s.rfind('-') {\n            let num_part = &s[..idx];\n            let tag_part = &s[idx + 1..];\n            if tag_part.is_empty() {\n                return None;\n            }\n            if !tag_part.chars().all(|c| c.is_ascii_lowercase()) {\n                return None;\n            }\n            (num_part, Some(tag_part.to_string()))\n        } else {\n            (s, None)\n        };\n\n        if num_part_empty_or_invalid(num_str: &num_part) {\n            return None;\n        }\n\n        let mut nums = Vec::new();\n        for part in num_part.split('.') {\n            if part.is_empty() {\n                return None;\n            }\n            if part.starts_with('0') && part != \"0\" {\n                return None;\n            }\n            match part.parse::<u16>() {\n                Ok(v) if v <= 65535 => nums.push(v),\n                _ => return None,\n            }\n        }\n\n        if nums.len() > 4 {\n            return None;\n        }\n\n        while nums.len() < 4 {\n            nums.push(0);\n        }\n\n        Some((nums, tag_opt))\n    }\n\n    fn num_part_empty_or_invalid(num_part: &str) -> bool {\n        num_part.is_empty() || num_part.starts_with('.') || num_part.ends_with('.')\n    }\n\n    let (nums_a, tag_a) = parse_version(a)?;\n    let (nums_b, tag_b) = parse_version(b)?;\n\n    let cmp = nums_a.cmp(&nums_b);\n    if cmp != std::cmp::Ordering::Equal {\n        return Some(cmp);\n    }\n\n    match (tag_a, tag_b) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(t_a), Some(t_b)) => {\n            if t_a < t_b {\n                Some(std::cmp::Ordering::Less)\n            } else if t_a > t_b {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n        if s.is_empty() {\n            return None;\n        }\n        if s.starts_with('v') {\n            return None;\n        }\n        if s.ends_with('.') {\n            return None;\n        }\n        if s.contains(' ') {\n            return None;\n        }\n        let (nums_str, tag_opt) = if let Some(idx) = s.rfind('-') {\n            let num_part = &s[..idx];\n            let tag_part = &s[idx + 1..];\n            if tag_part.is_empty() {\n                return None;\n            }\n            if !tag_part.chars().all(|c| c.is_ascii_lowercase()) {\n                return None;\n            }\n            (num_part, Some(tag_part.to_string()))\n        } else {\n            (s, None)\n        };\n\n        if num_part_empty_or_invalid { &num_part } {\n            return None;\n        }\n\n        let mut nums = Vec::new();\n        for part in num_part.split('.') {\n            if part.is_empty() {\n                return None;\n            }\n            if part.starts_with('0') && part != \"0\" {\n                return None;\n            }\n            match part.parse::<u16>() {\n                Ok(v) if v <= 65535 => nums.push(v),\n                _ => return None,\n            }\n        }\n\n        if nums.len() > 4 {\n            return None;\n        }\n\n        while nums.len() < 4 {\n            nums.push(0);\n        }\n\n        Some((nums, tag_opt))\n    }\n\n    fn num_part_empty_or_invalid(num_part: &str) -> bool {\n        num_part.is_empty() || num_part.starts_with('.') || num_part.ends_with('.')\n    }\n\n    let (nums_a, tag_a) = parse_version(a)?;\n    let (nums_b, tag_b) = parse_version(b)?;\n\n    let cmp = nums_a.cmp(&nums_b);\n    if cmp != std::cmp::Ordering::Equal {\n        return Some(cmp);\n    }\n\n    match (tag_a, tag_b) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(t_a), Some(t_b)) => {\n            if t_a < t_b {\n                Some(std::cmp::Ordering::Less)\n            } else if t_a > t_b {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2358,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 530
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 518
+   },
+   "wall_ms": 611
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find value `num_part` in this scope\n  --> src/lib.rs:29:41\n   |\n29 |         if num_part_empty_or_invalid { &num_part } {\n   |                                         ^^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find value `num_part` in this scope\n  --> src/lib.rs:34:21\n   |\n34 |         for part in num_part.split('.') {\n   |                     ^^^^^^^^ not found in this scope\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:29:12\n   |\n29 |         if num_part_empty_or_invalid { &num_part } {\n   |            ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found fn item\n...\n58 |     fn num_part_empty_or_invalid(num_part: &str) -> bool {\n   |     ---------------------------------------------------- function `num_part_empty_or_invalid` defined here\n   |\n   = note: expected type `bool`\n           found fn item `for<'a> fn(&'a str) -> bool {num_part_empty_or_invalid}`\nhelp: use parentheses to call this function\n   |\n29 |         if num_part_empty_or_invalid(/* &str */) { &num_part } {\n   |                                     ++++++++++++\n\nwarning: unreachable statement\n  --> src/lib.rs:33:9\n   |\n30 |             return None;\n   |             ----------- any code following this expression is unreachable\n...\n33 |         let mut nums = Vec::new();\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^ unreachable statement\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error: invalid `struct` delimiters or `fn` call arguments\n  --> src/lib.rs:29:12\n   |\n29 |         if num_part_empty_or_invalid(num_str: &num_part) {\n   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: if `num_part_empty_or_invalid` is a struct, use braces as delimiters\n   |\n29 -         if num_part_empty_or_invalid(num_str: &num_part) {\n29 +         if num_part_empty_or_invalid { num_str: &num_part } {\n   |\nhelp: if `num_part_empty_or_invalid` is a function, use the arguments directly\n   |\n29 -         if num_part_empty_or_invalid(num_str: &num_part) {\n29 +         if num_part_empty_or_invalid(&num_part) {\n   |\n\nerror[E0425]: cannot find value `num_part` in this scope\n  --> src/lib.rs:34:21\n   |\n34 |         for part in num_part.split('.') {\n   |                     ^^^^^^^^ not found in this scope",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 573
+   },
+   "wall_ms": 676
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1838
+ }
+}

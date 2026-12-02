@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "be7823b47a7743ed7f27c9966c65de524fcf1677dc4290bb2dbbefbb84a673a4",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:79:19\n   |\n76 |         bytes.push(hex_digit_value(c1) * 16 + hex_digit_value(c2));\n   |         -----      ---------------------------------------------- this argument has type `u32`...\n   |         |\n   |         ... which causes `bytes` to have type `Vec<u32>`\n...\n79 |     Some((offset, bytes))\n   |                   ^^^^^ expected `Vec<u8>`, found `Vec<u32>`\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<u32>`\nhelp: you can convert a `u32` to a `u8` and panic if the converted value doesn't fit\n   |\n76 |         bytes.push((hex_digit_value(c1) * 16 + hex_digit_value(c2)).try_into().unwrap());\n   |                    +                                              +++++++++++++++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let chars: Vec<char> = line.chars().collect();\n    let len = chars.len();\n\n    if len < 7 {\n        return None;\n    }\n\n    let offset_end = 4;\n    if chars[offset_end] != ':' {\n        return None;\n    }\n\n    if chars[offset_end + 1] != ' ' {\n        return None;\n    }\n\n    let byte_start = offset_end + 2;\n    let byte_end = len - 1;\n\n    if byte_end < byte_start {\n        return None;\n    }\n\n    let expected_byte_count = byte_end - byte_start + 1;\n    if expected_byte_count < 2 || expected_byte_count > 33 {\n        return None;\n    }\n\n    if expected_byte_count % 2 != 0 {\n        return None;\n    }\n\n    let byte_count = expected_byte_count / 2;\n    if byte_count == 0 || byte_count > 16 {\n        return None;\n    }\n\n    let mut offset: u32 = 0;\n    for i in 0..4 {\n        let c = chars[i];\n        if !is_hex(c) {\n            return None;\n        }\n        offset = offset * 16 + hex_digit_value(c);\n    }\n\n    if offset > 65536 {\n        return None;\n    }\n\n    if offset + byte_count as u32 > 65536 {\n        return None;\n    }\n\n    let mut bytes = Vec::with_capacity(byte_count);\n    for i in 0..byte_count {\n        let byte_start_idx = byte_start + i * 2;\n        let byte_end_idx = byte_start_idx + 1;\n\n        if byte_end_idx > len {\n            return None;\n        }\n\n        let c1 = chars[byte_start_idx];\n        let c2 = chars[byte_end_idx];\n\n        if !is_hex(c1) || !is_hex(c2) {\n            return None;\n        }\n\n        if chars[byte_start_idx + 1] != ' ' || byte_end_idx + 1 != len {\n            return None;\n        }\n\n        bytes.push(hex_digit_value(c1) * 16 + hex_digit_value(c2));\n    }\n\n    Some((offset, bytes))\n}\n\nfn is_hex(c: char) -> bool {\n    matches!(c, '0'..='9' | 'a'..='f' | 'A'..='F')\n}\n\nfn hex_digit_value(c: char) -> u32 {\n    match c {\n        '0'..='9' => (c as u32) - ('0' as u32),\n        'a'..='f' => (c as u32) - ('a' as u32) + 10,\n        'A'..='F' => (c as u32) - ('A' as u32) + 10,\n        _ => 0,\n    }\n}\n",
+  "fixed": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let chars: Vec<char> = line.chars().collect();\n    let len = chars.len();\n\n    if len < 7 {\n        return None;\n    }\n\n    let offset_end = 4;\n    if chars[offset_end] != ':' {\n        return None;\n    }\n\n    if chars[offset_end + 1] != ' ' {\n        return None;\n    }\n\n    let byte_start = offset_end + 2;\n    let byte_end = len - 1;\n\n    if byte_end < byte_start {\n        return None;\n    }\n\n    let expected_byte_count = byte_end - byte_start + 1;\n    if expected_byte_count < 2 || expected_byte_count > 33 {\n        return None;\n    }\n\n    if expected_byte_count % 2 != 0 {\n        return None;\n    }\n\n    let byte_count = expected_byte_count / 2;\n    if byte_count == 0 || byte_count > 16 {\n        return None;\n    }\n\n    let mut offset: u32 = 0;\n    for i in 0..4 {\n        let c = chars[i];\n        if !is_hex(c) {\n            return None;\n        }\n        offset = offset * 16 + hex_digit_value(c);\n    }\n\n    if offset > 65536 {\n        return None;\n    }\n\n    if offset + byte_count as u32 > 65536 {\n        return None;\n    }\n\n    let mut bytes = Vec::with_capacity(byte_count);\n    for i in 0..byte_count {\n        let byte_start_idx = byte_start + i * 2;\n        let byte_end_idx = byte_start_idx + 1;\n\n        if byte_end_idx > len {\n            return None;\n        }\n\n        let c1 = chars[byte_start_idx];\n        let c2 = chars[byte_end_idx];\n\n        if !is_hex(c1) || !is_hex(c2) {\n            return None;\n        }\n\n        if chars[byte_start_idx + 1] != ' ' || byte_end_idx + 1 != len {\n            return None;\n        }\n\n        bytes.push((hex_digit_value(c1) * 16 + hex_digit_value(c2)).try_into().unwrap());\n    }\n\n    Some((offset, bytes))\n}\n\nfn is_hex(c: char) -> bool {\n    matches!(c, '0'..='9' | 'a'..='f' | 'A'..='F')\n}\n\nfn hex_digit_value(c: char) -> u32 {\n    match c {\n        '0'..='9' => (c as u32) - ('0' as u32),\n        'a'..='f' => (c as u32) - ('a' as u32) + 10,\n        'A'..='F' => (c as u32) - ('A' as u32) + 10,\n        _ => 0,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2034,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 572
+   },
+   "wall_ms": 712
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 580
+   },
+   "wall_ms": 651
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:79:19\n   |\n76 |         bytes.push(hex_digit_value(c1) * 16 + hex_digit_value(c2));\n   |         -----      ---------------------------------------------- this argument has type `u32`...\n   |         |\n   |         ... which causes `bytes` to have type `Vec<u32>`\n...\n79 |     Some((offset, bytes))\n   |                   ^^^^^ expected `Vec<u8>`, found `Vec<u32>`\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<u32>`\nhelp: you can convert a `u32` to a `u8` and panic if the converted value doesn't fit\n   |\n76 |         bytes.push((hex_digit_value(c1) * 16 + hex_digit_value(c2)).try_into().unwrap());\n   |                    +                                              +++++++++++++++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 420
+   },
+   "wall_ms": 504
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1678
+   },
+   "wall_ms": 1771
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 3,
+     "input": "hex_dump_line(\"00FF: aB\")",
+     "want": "Some((255, [171]))"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "hex_dump_line(\"0010: 48 65 6c 6c 6f\")",
+     "want": "Some((16, [72, 101, 108, 108, 111]))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 323
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 422
+   },
+   "status": "wrong_answer",
+   "wall_ms": 905
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 41
+    },
+    {
+     "index": 42
+    },
+    {
+     "index": 43
+    },
+    {
+     "index": 44
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2070,
+    "cases_run": 2070,
+    "mismatches": 842,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "status": "wrong_answer",
+   "wall_ms": 834
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "68e16b4c3639f95f0349fe70e14af36d41e0d50757931f57d38667efab889538",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5892
+ }
+}

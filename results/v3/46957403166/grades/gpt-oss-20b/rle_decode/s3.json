@@ -1,0 +1,90 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e1856e13c6cc5d19a9a1723b0f3ba41efe0d69959f6103998a0bbae3598fe7ca",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0434, E0614",
+ "diagnostics": "error[E0434]: can't capture dynamic environment in a fn item\n  --> src/lib.rs:16:24\n   |\n16 |             if value > max_chars {\n   |                        ^^^^^^^^^\n   |\n   = help: use the `|| { ... }` closure form instead\n\nerror[E0434]: can't capture dynamic environment in a fn item\n  --> src/lib.rs:17:29\n   |\n17 |                 return Some(max_chars + 1);\n   |                             ^^^^^^^^^\n   |\n   = help: use the `|| { ... }` closure form instead\n\nerror[E0434]: can't capture dynamic environment in a fn item\n  --> src/lib.rs:20:24\n   |\n20 |             if value > max_chars {\n   |                        ^^^^^^^^^\n   |\n   = help: use the `|| { ... }` closure form instead\n\nerror[E0434]: can't capture dynamic environment in a fn item\n  --> src/lib.rs:21:29\n   |\n21 |                 return Some(max_chars + 1);\n   |                             ^^^^^^^^^\n   |\n   = help: use the `|| { ... }` closure form instead\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:29\n   |\n26 |     let mut chars = src.chars();\n   |                     ----------- expected due to this value\n...\n41 |                     chars = std::iter::once(d).chain(chars.clone());\n   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n   |\n   = note: expected struct `Chars<'_>`\n              found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0614]: type `Chars<'_>` cannot be dereferenced\n  --> src/lib.rs:63:13\n   |\n63 |             *chars.clone()\n   |             ^^^^^^^^^^^^^^ can't be dereferenced\n\nerror[E0308]: mismatched types\n --> src/lib.rs:8:26\n  |\n8 |                 *chars = std::iter::once(c).chain(chars.clone());\n  |                 ------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n  |                 |\n  |                 expected due to the type of this binding\n  |\n  = note: expected struct `Chars<'_>`\n             found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0434",
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    fn parse_count(chars: &mut std::str::Chars) -> Option<usize> {\n        let mut value: usize = 0;\n        let mut seen = false;\n        for c in chars.by_ref() {\n            if !c.is_ascii_digit() {\n                // push back the non-digit for further parsing\n                *chars = std::iter::once(c).chain(chars.clone());\n                break;\n            }\n            if !seen && c == '0' {\n                return None;\n            }\n            seen = true;\n            // if value would overflow we just cap it\n            if value > max_chars {\n                return Some(max_chars + 1);\n            }\n            value = value * 10 + (c as usize - '0' as usize);\n            if value > max_chars {\n                return Some(max_chars + 1);\n            }\n        }\n        if seen { Some(value) } else { None }\n    }\n    let mut chars = src.chars();\n    let mut out = String::with_capacity(max_chars);\n    let mut total: usize = 0;\n    while let Some(ch) = chars.next() {\n        let repeat = if ch.is_ascii_digit() {\n            // digit starts a count\n            let mut rev = std::iter::once(ch).chain(chars.clone()).collect::<String>();\n            let mut rev_iter = rev.chars();\n            // push back first digit\n            let first = rev_iter.next().unwrap();\n            let mut counts: Vec<char> = vec![first];\n            while let Some(d) = rev_iter.next() {\n                if d.is_ascii_digit() {\n                    counts.push(d);\n                } else {\n                    chars = std::iter::once(d).chain(chars.clone());\n                    break;\n                }\n            }\n            if counts.is_empty() || counts[0] == '0' {\n                return None;\n            }\n            let mut val: usize = 0;\n            for &c in &counts {\n                if val > max_chars {\n                    return None;\n                }\n                val = val *10 + (c as usize - '0' as usize);\n                if val > max_chars {\n                    return None;\n                }\n            }\n            val\n        } else {\n            1\n        };\n        let ch_repeat = if ch.is_ascii_digit() {\n            *chars.clone()\n        } else {\n            ch\n        };\n        if total > max_chars {\n            return None;\n        }\n        if total + repeat > max_chars {\n            return None;\n        }\n        for _ in 0..repeat {\n            out.push(ch_repeat);\n        }\n        total += repeat;\n    }\n    Some(out)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2544,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0434",
+    "E0614"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 519
+   },
+   "wall_ms": 590
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 551
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1157
+ }
+}

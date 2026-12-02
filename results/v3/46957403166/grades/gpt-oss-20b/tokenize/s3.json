@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1b56c62fb1870cebef667c350283cef382c7dbb61f51e0db4770dbdc49935ebf",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:53:13\n   |\n 6 |         match bytes[i] as char {\n   |               ---------------- this expression has type `char`\n...\n53 |             b'!' => {\n   |             ^^^^ expected `char`, found `u8`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0usize;\n    let mut tokens = Vec::new();\n    while i < bytes.len() {\n        match bytes[i] as char {\n            ' ' => { i += 1; continue; }\n            '\\t' | '\\n' | '\\r' => return Err(i),\n            c if c.is_ascii_digit() => {\n                let start = i;\n                let mut val: u32 = 0;\n                let mut len = 0usize;\n                while i < bytes.len() && bytes[i].is_ascii_digit() {\n                    let d = (bytes[i] - b'0') as u32;\n                    if len == 0 && d == 0 && i + 1 < bytes.len() && bytes[i + 1].is_ascii_digit() {\n                        return Err(start);\n                    }\n                    val = val * 10 + d;\n                    if val > 65535 {\n                        return Err(start);\n                    }\n                    i += 1;\n                    len += 1;\n                }\n                if i < bytes.len() && (bytes[i] as char).is_ascii_alphabetic() || bytes[i] == b'_' {\n                    return Err(start);\n                }\n                tokens.push(format!(\"num:{}\", &src[start..i]));\n            }\n            c if c.is_ascii_alphabetic() || c == '_' => {\n                let start = i;\n                while i < bytes.len() && ((bytes[i] as char).is_ascii_alphabetic() || bytes[i].is_ascii_digit() || bytes[i] == b'_') {\n                    i += 1;\n                }\n                let word = &src[start..i];\n                match word {\n                    \"let\" | \"fn\" | \"return\" => tokens.push(format!(\"key:{word}\")),\n                    _ => tokens.push(format!(\"name:{word}\"))\n                }\n            }\n            c if [b'+', b'-', b'*', b'/', b'<', b'>', b'=', b'(', b')', b'{', b'}', b';', b','].contains(&bytes[i]) => {\n                if i + 1 < bytes.len() {\n                    let two = &src[i..i+2];\n                    if two == \"==\" || two == \"!=\" || two == \"<=\" || two == \">=\" || two == \"->\" {\n                        tokens.push(format!(\"op:{two}\"));\n                        i += 2;\n                        continue;\n                    }\n                }\n                tokens.push(format!(\"op:{}\", bytes[i] as char));\n                i += 1;\n            }\n            b'!' => {\n                if i + 1 < bytes.len() && bytes[i+1] == b'=' {\n                    tokens.push(format!(\"op:!=\",));\n                    i += 2;\n                } else {\n                    return Err(i);\n                }\n            }\n            other if !other.is_ascii() => return Err(i),\n            _ => return Err(i),\n        }\n    }\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2656,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "wall_ms": 472
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 482
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 976
+ }
+}

@@ -1,0 +1,56 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "332e640ca361ecd3a2091a9596db83f0d265a8041764a84a0d869c1453a9b2dd",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "line 16: unsafe is not allowed",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut result = Vec::new();\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    while i < bytes.len() {\n        let b = bytes[i];\n        match b {\n            b' ' => i += 1,\n            b'\\t' | b'\\n' | b'\\r' => return Err(i),\n            48..=57 => {\n                let start = i;\n                let mut j = i;\n                while j < bytes.len() && bytes[j].is_ascii_digit() {\n                    j += 1;\n                }\n                let val_str = unsafe { std::str::from_utf8_unchecked(&bytes[start..j]) };\n                if val_str.len() > 1 && val_str.as_bytes()[0] == b'0' {\n                    return Err(start);\n                }\n                if j < bytes.len() {\n                    let c = bytes[j];\n                    if c.is_ascii_alphabetic() || c == b'_' {\n                        return Err(start);\n                    }\n                }\n                let mut num_val = 0u32;\n                for &d in &bytes[start..j] {\n                    let digit = (d - b'0') as u32;\n                    if num_val > 65535 {\n                        return Err(start);\n                    }\n                    num_val = num_val * 10 + digit;\n                    if num_val > 65535 { return Err(start); }\n                }\n                if num_val > 65535 { return Err(start); }\n                result.push(format!(\"num:{}\", val_str));\n                i = j;\n            }\n            65..=90 | 97..=122 | 95 => {\n                let start = i;\n                let mut j = i;\n                while j < bytes.len() && {\n                    let c = bytes[j];\n                    c.is_ascii_alphabetic() || c.is_ascii_digit() || c == b'_'\n                } {\n                    j += 1;\n                }\n                let word = unsafe { std::str::from_utf8_unchecked(&bytes[start..j]) };\n                let token = match word {\n                    \"let\" | \"fn\" | \"return\" => format!(\"key:{}\", word),\n                    _ => format!(\"name:{}\", word),\n                };\n                result.push(token);\n                i = j;\n            }\n            _ => {\n                // operators\n                let two = if i + 1 < bytes.len() {\n                    let c = bytes[i];\n                    let d = bytes[i + 1];\n                    Some((c, d))\n                } else { None };\n                if let Some((c, d)) = two {\n                    match (c, d) {\n                        (b'=', b'=') | (b'!', b'=') | (b'!', _) => (),\n                        (b'=', b'!') => (),\n                        _ => (),\n                    }\n                }\n                if i + 1 < bytes.len() && {\n                    let c = bytes[i];\n                    let d = bytes[i + 1];\n                    (c == b'=' && d == b'=') ||\n                    (c == b'!' && d == b'=') ||\n                    (c == b'<' && d == b'=') ||\n                    (c == b'>' && d == b'=')\n                } {\n                    let op = unsafe { std::str::from_utf8_unchecked(&bytes[i..i+2]) };\n                    result.push(format!(\"op:{}\", op));\n                    i += 2;\n                } else {\n                    let c = bytes[i];\n                    if matches!(c, b'+' | b'-' | b'*' | b'/' | b'<' | b'>' | b'=' | b'(' | b')' | b'{' | b'}' | b';' | b',') {\n                        let op = unsafe { std::str::from_utf8_unchecked(&bytes[i..i+1]) };\n                        result.push(format!(\"op:{}\", op));\n                        i += 1;\n                    } else {\n                        return Err(i);\n                    }\n                }\n            }\n        }\n    }\n    Ok(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3676,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 10
+  },
+  {
+   "hit": {
+    "detail": "unsafe is not allowed",
+    "line": 16,
+    "rule": "keyword"
+   },
+   "name": "scan",
+   "ok": false,
+   "wall_ms": 2
+  }
+ ],
+ "status": "banned_construct",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 13
+ }
+}

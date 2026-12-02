@@ -1,0 +1,203 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "469e855e7dd1255966dc8a9365b3a7de929af952f6a9b24c433a8f8538aa0503",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:37:46\n   |\n37 |         if i == widths.len() - 1 && offset > 64 - w {\n   |                                     ------   ^^^^^^ expected `u64`, found `u32`\n   |                                     |\n   |                                     expected because this is `u64`\n   |\nhelp: you can convert a `u32` to a `u64`\n   |\n37 |         if i == widths.len() - 1 && offset > (64 - w).into() {\n   |                                              +      ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    if widths[0] > 64 || widths[0] == 0 {\n        return None;\n    }\n\n    let mut total_width: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        total_width += w as u64;\n        if total_width > 64 {\n            return None;\n        }\n    }\n\n    let mut offset: u64 = 0;\n    for (i, (&w, &v)) in widths.iter().zip(values.iter()).enumerate() {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        let max_val = if w == 64 {\n            u64::MAX\n        } else {\n            1u64.wrapping_shl(w)\n        };\n        if v >= max_val {\n            return None;\n        }\n        let shifted = v << offset;\n        if i == widths.len() - 1 && offset > 64 - w {\n            // This check is redundant due to total_width check, but explicit for clarity\n        }\n        offset += w as u64;\n    }\n\n    let mut result: u64 = 0;\n    for (i, (&w, &v)) in widths.iter().zip(values.iter()).enumerate() {\n        let shifted = v << offset;\n        result |= shifted;\n        offset += w as u64;\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    if widths[0] > 64 || widths[0] == 0 {\n        return None;\n    }\n\n    let mut total_width: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        total_width += w as u64;\n        if total_width > 64 {\n            return None;\n        }\n    }\n\n    let mut offset: u64 = 0;\n    for (i, (&w, &v)) in widths.iter().zip(values.iter()).enumerate() {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        let max_val = if w == 64 {\n            u64::MAX\n        } else {\n            1u64.wrapping_shl(w)\n        };\n        if v >= max_val {\n            return None;\n        }\n        let shifted = v << offset;\n        if i == widths.len() - 1 && offset > (64 - w).into() {\n            // This check is redundant due to total_width check, but explicit for clarity\n        }\n        offset += w as u64;\n    }\n\n    let mut result: u64 = 0;\n    for (i, (&w, &v)) in widths.iter().zip(values.iter()).enumerate() {\n        let shifted = v << offset;\n        result |= shifted;\n        offset += w as u64;\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1272,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 423
+   },
+   "wall_ms": 490
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "wall_ms": 537
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: unused variable: `shifted`\n  --> src/lib.rs:36:13\n   |\n36 |         let shifted = v << offset;\n   |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_shifted`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `i`\n  --> src/lib.rs:44:10\n   |\n44 |     for (i, (&w, &v)) in widths.iter().zip(values.iter()).enumerate() {\n   |          ^ help: if this is intentional, prefix it with an underscore: `_i`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:37:46\n   |\n37 |         if i == widths.len() - 1 && offset > 64 - w {\n   |                                     ------   ^^^^^^ expected `u64`, found `u32`\n   |                                     |\n   |                                     expected because this is `u64`\n   |\nhelp: you can convert a `u32` to a `u64`\n   |\n37 |         if i == widths.len() - 1 && offset > (64 - w).into() {\n   |                                              +      ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 521
+   },
+   "wall_ms": 603
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1624
+   },
+   "wall_ms": 1735
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(8448)",
+     "index": 0,
+     "input": "pack_fields(&[4, 4], &[1, 2])",
+     "want": "Some(33)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "status": "wrong_answer",
+   "wall_ms": 830
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 34
+    },
+    {
+     "index": 63
+    },
+    {
+     "index": 70
+    },
+    {
+     "index": 108
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2026,
+    "cases_run": 2026,
+    "mismatches": 852,
+    "missing": 0,
+    "panics": 315,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 321
+   },
+   "status": "wrong_answer",
+   "wall_ms": 795
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5578
+ }
+}

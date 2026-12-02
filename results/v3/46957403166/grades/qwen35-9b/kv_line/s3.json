@@ -1,0 +1,113 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "668452ad453dc21f160433a5516c62ba7ee133b34c9d35358426971c27e55e8c",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: a value of type `Vec<char>` cannot be built from an iterator over elements of type `&char`\n  --> src/lib.rs:90:8\n   |\n90 |     }).collect();\n   |        ^^^^^^^ value of type `Vec<char>` cannot be built from `std::iter::Iterator<Item=&char>`\n   |\nhelp: the trait `FromIterator<&_>` is not implemented for `Vec<char>`\n      but trait `FromIterator<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `char`, found `&char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:88:52\n   |\n88 |       let value_chars: Vec<char> = chars[..hash_idx].iter().filter(|&c| {\n   |  __________________________________-----------------_^^^^^^_-\n   | |                                  |                 |\n   | |                                  |                 `Iterator::Item` is `&char` here\n   | |                                  this expression has type `[char]`\n89 | |         *c != '\"'\n90 | |     }).collect();\n   | |______- `Iterator::Item` remains `&char` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut order: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let line = line.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        let eq_idx = line.find('=')?;\n        let key_part = &line[..eq_idx];\n        let key = key_part.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n\n        if key.is_empty() {\n            return None;\n        }\n\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &line[eq_idx + 1..];\n        let value = parse_value(value_part)?;\n\n        match result.get_mut(key) {\n            Some(_) => {\n                *result.get_mut(key).unwrap() = value;\n            }\n            None => {\n                result.insert(key.to_string(), value);\n                order.push(key.to_string());\n            }\n        }\n    }\n\n    Some(order.into_iter().map(|k| (k, result.remove(&k).unwrap())).collect())\n}\n\nfn parse_value(s: &str) -> Option<String> {\n    if s.is_empty() {\n        return Some(String::new());\n    }\n\n    if s.starts_with('\"') {\n        let chars: Vec<char> = s.chars().collect();\n        let mut i = 1;\n        while i < chars.len() {\n            let c = chars[i];\n            if c == '\"' {\n                return Some(String::from_iter(chars[..i].iter().filter_map(|&c| {\n                    if c == '\\\\' {\n                        let next = chars[i + 1];\n                        if next == '\"' || next == '\\\\' {\n                            Some(next)\n                        } else {\n                            return None;\n                        }\n                    }\n                    Some(c)\n                })));\n            }\n            if c == '\\\\' {\n                if i + 1 >= chars.len() {\n                    return None;\n                }\n                let next = chars[i + 1];\n                if next != '\"' && next != '\\\\' {\n                    return None;\n                }\n                i += 2;\n                continue;\n            }\n            i += 1;\n        }\n        return None;\n    }\n\n    let mut end = s.len();\n    let mut chars: Vec<char> = s.chars().collect();\n    while !chars.is_empty() && (chars[0] == ' ' || chars[0] == '\\t') {\n        chars.remove(0);\n    }\n    if chars.is_empty() {\n        return Some(String::new());\n    }\n    let hash_idx = chars.iter().position(|&c| c == '#')?;\n    let value_chars: Vec<char> = chars[..hash_idx].iter().filter(|&c| {\n        *c != '\"'\n    }).collect();\n    if value_chars.iter().any(|&c| c == '\"') {\n        return None;\n    }\n    Some(String::from_iter(value_chars))\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut order: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let line = line.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        let eq_idx = line.find('=')?;\n        let key_part = &line[..eq_idx];\n        let key = key_part.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n\n        if key.is_empty() {\n            return None;\n        }\n\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &line[eq_idx + 1..];\n        let value = parse_value(value_part)?;\n\n        match result.get_mut(key) {\n            Some(_) => {\n                *result.get_mut(key).unwrap() = value;\n            }\n            None => {\n                result.insert(key.to_string(), value);\n                order.push(key.to_string());\n            }\n        }\n    }\n\n    Some(order.into_iter().map(|k| (k.clone(), result.remove(&k).unwrap())).collect())\n}\n\nfn parse_value(s: &str) -> Option<String> {\n    if s.is_empty() {\n        return Some(String::new());\n    }\n\n    if s.starts_with('\"') {\n        let chars: Vec<char> = s.chars().collect();\n        let mut i = 1;\n        while i < chars.len() {\n            let c = chars[i];\n            if c == '\"' {\n                return Some(String::from_iter(chars[..i].iter().filter_map(|&c| {\n                    if c == '\\\\' {\n                        let next = chars[i + 1];\n                        if next == '\"' || next == '\\\\' {\n                            return Some(next);\n                        } else {\n                            return None;\n                        }\n                    }\n                    Some(c)\n                })));\n            }\n            if c == '\\\\' {\n                if i + 1 >= chars.len() {\n                    return None;\n                }\n                let next = chars[i + 1];\n                if next != '\"' && next != '\\\\' {\n                    return None;\n                }\n                i += 2;\n                continue;\n            }\n            i += 1;\n        }\n        return None;\n    }\n\n    let mut end = s.len();\n    let mut chars: Vec<char> = s.chars().collect();\n    while !chars.is_empty() && (chars[0] == ' ' || chars[0] == '\\t') {\n        chars.remove(0);\n    }\n    if chars.is_empty() {\n        return Some(String::new());\n    }\n    let hash_idx = chars.iter().position(|&c| c == '#')?;\n    let value_chars: Vec<char> = chars[..hash_idx].iter().filter(|&c| {\n        *c != '\"'\n    }).collect();\n    if value_chars.iter().any(|&c| c == '\"') {\n        return None;\n    }\n    Some(String::from_iter(value_chars))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2880,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0382"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "wall_ms": 529
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 521
+   },
+   "wall_ms": 592
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: a value of type `Vec<char>` cannot be built from an iterator over elements of type `&char`\n  --> src/lib.rs:90:8\n   |\n90 |     }).collect();\n   |        ^^^^^^^ value of type `Vec<char>` cannot be built from `std::iter::Iterator<Item=&char>`\n   |\nhelp: the trait `FromIterator<&_>` is not implemented for `Vec<char>`\n      but trait `FromIterator<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `char`, found `&char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:88:52\n   |\n88 |       let value_chars: Vec<char> = chars[..hash_idx].iter().filter(|&c| {\n   |  __________________________________-----------------_^^^^^^_-\n   | |                                  |                 |\n   | |                                  |                 `Iterator::Item` is `&char` here\n   | |                                  this expression has type `[char]`\n89 | |         *c != '\"'\n90 | |     }).collect();\n   | |______- `Iterator::Item` remains `&char` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:55:29\n   |\n54 | /                         if next == '\"' || next == '\\\\' {\n55 | |                             Some(next)\n   | |                             ^^^^^^^^^^ expected `()`, found `Option<char>`\n56 | |                         } else {\n57 | |                             return None;\n58 | |                         }\n   | |_________________________- expected this to be `()`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<char>`\nhelp: you might have meant to return this value\n   |\n55 |                             return Some(next);\n   |                             ++++++           +\n\nerror[E0277]: a value of type `Vec<char>` cannot be built from an iterator over elements of type `&char`\n  --> src/lib.rs:90:8\n   |\n90 |     }).collect();\n   |        ^^^^^^^ value of type `Vec<char>` cannot be built from `std::iter::Iterator<Item=&char>`\n   |\nhelp: the trait `FromIterator<&_>` is not implemented for `Vec<char>`\n      but trait `FromIterator<_>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `char`, found `&char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:88:52\n   |\n88 |       let value_chars: Vec<char> = chars[..hash_idx].iter().filter(|&c| {\n   |  __________________________________-----------------_^^^^^^_-\n   | |                                  |                 |\n   | |                                  |                 `Iterator::Item` is `&char` here\n   | |                                  this expression has type `[char]`\n89 | |         *c != '\"'\n90 | |     }).collect();\n   | |______- `Iterator::Item` remains `&char` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4\n\nerror[E0382]: borrow of moved value: `k`\n  --> src/lib.rs:37:54\n   |\n37 |     Some(order.into_iter().map(|k| (k, result.remove(&k).unwrap())).collect())\n   |                                 -   -                ^^ value borrowed here after move\n   |                                 |   |\n   |                                 |   value moved here\n   |                                 move occurs because `k` has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n37 |     Some(order.into_iter().map(|k| (k.clone(), result.remove(&k).unwrap())).collect())\n   |                                      ++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 474
+   },
+   "wall_ms": 583
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1728
+ }
+}

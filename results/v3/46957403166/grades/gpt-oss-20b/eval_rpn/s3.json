@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "33f063dedc05def3acfa5a31cf968477343f2c556f3d5d86799b2385d131765d",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error: expected `,` following `match` arm\n  --> src/lib.rs:50:23\n   |\n50 |                     }?\n   |                       ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n50 |                     }?,\n   |                       +\n\nerror: expected `,` following `match` arm\n  --> src/lib.rs:67:23\n   |\n67 |                     }?\n   |                       ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n67 |                     }?,\n   |                       +\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:72:62\n   |\n38 | /         match parse_token(tok) {\n39 | |             Some(0) if tok == \"+\" || tok == \"-\" || tok == \"*\" || tok == \"/\" => {\n40 | |                 let right = stack.pop()?;\n41 | |                 let left = stack.pop()?;\n...  |\n53 | |                 stack.push(res);\n   | |                 ---------------- this is found to be of type `()`\n...  |\n70 | |                 stack.push(res);\n   | |                 ---------------- this is found to be of type `()`\n71 | |             }\n72 | |             Some(v) if tok.chars().next().unwrap() == '+' => None, // invalid\n   | |                                                              ^^^^ expected `()`, found `Option<_>`\n73 | |             Some(v) => stack.push(v),\n74 | |             None => return None,\n75 | |         }\n   | |_________- `match` arms have incompatible types\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn parse_token(tok: &str) -> Option<i64> {\n        if tok.is_empty() { return None; }\n        let bytes = tok.as_bytes();\n        // check operator\n        if bytes.len() == 1 {\n            return match bytes[0] {\n                b'+' => Some(0), // placeholder to keep type i64\n                b'-' => Some(0),\n                b'*' => Some(0),\n                b'/' => Some(0),\n                _ => None,\n            };\n        }\n        // integer\n        let mut idx = 0;\n        let neg = if bytes[0] == b'-' { idx = 1; true } else { false };\n        if idx == bytes.len() { return None; }\n        // digits\n        for &c in &bytes[idx..] {\n            if !(c >= b'0' && c <= b'9') { return None; }\n        }\n        // leading zero check\n        if bytes[idx] == b'0' && idx + 1 < bytes.len() { return None; }\n        if neg && idx + 1 == bytes.len() { return None; }\n        let mut val: i128 = 0;\n        for &c in &bytes[idx..] {\n            val = val * 10 + (c - b'0') as i128;\n        }\n        if neg { val = -val; }\n        if val < i128::from(i64::MIN) || val > i128::from(i64::MAX) {\n            return None;\n        }\n        Some(val as i64)\n    }\n    let mut stack: Vec<i64> = Vec::new();\n    for tok in expr.split_whitespace() {\n        match parse_token(tok) {\n            Some(0) if tok == \"+\" || tok == \"-\" || tok == \"*\" || tok == \"/\" => {\n                let right = stack.pop()?;\n                let left = stack.pop()?;\n                let res = match tok {\n                    \"+\" => left.checked_add(right)?,\n                    \"-\" => left.checked_sub(right)?,\n                    \"*\" => left.checked_mul(right)?,\n                    \"/\" => {\n                        if right == 0 { return None; }\n                        if left == i64::MIN && right == -1 { return None; }\n                        Some(left / right)\n                    }\n                    _ => unreachable!(),\n                };\n                stack.push(res);\n            }\n            Some(v) if tok == \"+\" || tok == \"-\" || tok == \"*\" || tok == \"/\" => {\n                // discard ambiguous zero from operator placeholder\n                let right = stack.pop()?;\n                let left = stack.pop()?;\n                let res = match tok {\n                    \"+\" => left.checked_add(right)?,\n                    \"-\" => left.checked_sub(right)?,\n                    \"*\" => left.checked_mul(right)?,\n                    \"/\" => {\n                        if right == 0 { return None; }\n                        if left == i64::MIN && right == -1 { return None; }\n                        Some(left / right)\n                    }\n                    _ => unreachable!(),\n                };\n                stack.push(res);\n            }\n            Some(v) if tok.chars().next().unwrap() == '+' => None, // invalid\n            Some(v) => stack.push(v),\n            None => return None,\n        }\n    }\n    if stack.len() == 1 { stack.pop() } else { None }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn parse_token(tok: &str) -> Option<i64> {\n        if tok.is_empty() { return None; }\n        let bytes = tok.as_bytes();\n        // check operator\n        if bytes.len() == 1 {\n            return match bytes[0] {\n                b'+' => Some(0), // placeholder to keep type i64\n                b'-' => Some(0),\n                b'*' => Some(0),\n                b'/' => Some(0),\n                _ => None,\n            };\n        }\n        // integer\n        let mut idx = 0;\n        let neg = if bytes[0] == b'-' { idx = 1; true } else { false };\n        if idx == bytes.len() { return None; }\n        // digits\n        for &c in &bytes[idx..] {\n            if !(c >= b'0' && c <= b'9') { return None; }\n        }\n        // leading zero check\n        if bytes[idx] == b'0' && idx + 1 < bytes.len() { return None; }\n        if neg && idx + 1 == bytes.len() { return None; }\n        let mut val: i128 = 0;\n        for &c in &bytes[idx..] {\n            val = val * 10 + (c - b'0') as i128;\n        }\n        if neg { val = -val; }\n        if val < i128::from(i64::MIN) || val > i128::from(i64::MAX) {\n            return None;\n        }\n        Some(val as i64)\n    }\n    let mut stack: Vec<i64> = Vec::new();\n    for tok in expr.split_whitespace() {\n        match parse_token(tok) {\n            Some(0) if tok == \"+\" || tok == \"-\" || tok == \"*\" || tok == \"/\" => {\n                let right = stack.pop()?;\n                let left = stack.pop()?;\n                let res = match tok {\n                    \"+\" => left.checked_add(right)?,\n                    \"-\" => left.checked_sub(right)?,\n                    \"*\" => left.checked_mul(right)?,\n                    \"/\" => {\n                        if right == 0 { return None; }\n                        if left == i64::MIN && right == -1 { return None; }\n                        Some(left / right)\n                    }?\n                    _ => unreachable!(),\n                };\n                stack.push(res);\n            }\n            Some(v) if tok == \"+\" || tok == \"-\" || tok == \"*\" || tok == \"/\" => {\n                // discard ambiguous zero from operator placeholder\n                let right = stack.pop()?;\n                let left = stack.pop()?;\n                let res = match tok {\n                    \"+\" => left.checked_add(right)?,\n                    \"-\" => left.checked_sub(right)?,\n                    \"*\" => left.checked_mul(right)?,\n                    \"/\" => {\n                        if right == 0 { return None; }\n                        if left == i64::MIN && right == -1 { return None; }\n                        Some(left / right)\n                    }?\n                    _ => unreachable!(),\n                };\n                stack.push(res);\n            }\n            Some(v) if tok.chars().next().unwrap() == '+' => None, // invalid\n            Some(v) => stack.push(v),\n            None => return None,\n        }\n    }\n    if stack.len() == 1 { stack.pop() } else { None }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3004,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 520
+   },
+   "wall_ms": 588
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 667
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error: expected `,` following `match` arm\n  --> src/lib.rs:50:23\n   |\n50 |                     }?\n   |                       ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n50 |                     }?,\n   |                       +\n\nerror: expected `,` following `match` arm\n  --> src/lib.rs:67:23\n   |\n67 |                     }?\n   |                       ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n67 |                     }?,\n   |                       +\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:72:62\n   |\n38 | /         match parse_token(tok) {\n39 | |             Some(0) if tok == \"+\" || tok == \"-\" || tok == \"*\" || tok == \"/\" => {\n40 | |                 let right = stack.pop()?;\n41 | |                 let left = stack.pop()?;\n...  |\n53 | |                 stack.push(res);\n   | |                 ---------------- this is found to be of type `()`\n...  |\n70 | |                 stack.push(res);\n   | |                 ---------------- this is found to be of type `()`\n71 | |             }\n72 | |             Some(v) if tok.chars().next().unwrap() == '+' => None, // invalid\n   | |                                                              ^^^^ expected `()`, found `Option<_>`\n73 | |             Some(v) => stack.push(v),\n74 | |             None => return None,\n75 | |         }\n   | |_________- `match` arms have incompatible types\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:49:25\n   |\n42 |                   let res = match tok {\n   |  ___________________________-\n43 | |                     \"+\" => left.checked_add(right)?,\n   | |                            ------------------------ this is found to be of type `i64`\n44 | |                     \"-\" => left.checked_sub(right)?,\n   | |                            ------------------------ this is found to be of type `i64`\n45 | |                     \"*\" => left.checked_mul(right)?,\n   | |                            ------------------------ this is found to be of type `i64`\n...  |\n49 | |                         Some(left / right)\n   | |                         ^^^^^^^^^^^^^^^^^^ expected `i64`, found `Option<i64>`\n50 | |                     }\n51 | |                     _ => unreachable!(),\n52 | |                 };\n   | |_________________- `match` arms have incompatible types\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n50 |                     }?\n   |                      +\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:66:25\n   |\n59 |                   let res = match tok {\n   |  ___________________________-\n60 | |                     \"+\" => left.checked_add(right)?,\n   | |                            ------------------------ this is found to be of type `i64`\n61 | |                     \"-\" => left.checked_sub(right)?,\n   | |                            ------------------------ this is found to be of type `i64`\n62 | |                     \"*\" => left.checked_mul(right)?,\n   | |                            ------------------------ this is found to be of type `i64`\n...  |\n66 | |                         Some(left / right)\n   | |                         ^^^^^^^^^^^^^^^^^^ expected `i64`, found `Option<i64>`\n67 | |                     }\n68 | |                     _ => unreachable!(),\n69 | |                 };\n   | |_________________- `match` arms have incompatible types\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n67 |                     }?\n   |                      +\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:72:62\n   |\n38 | /         match parse_token(tok) {\n39 | |             Some(0) if tok == \"+\" || tok == \"-\" || tok == \"*\" || tok == \"/\" => {\n40 | |                 let right = stack.pop()?;\n41 | |                 let left = stack.pop()?;\n...  |\n53 | |                 stack.push(res);\n   | |                 ---------------- this is found to be of type `()`\n...  |\n70 | |                 stack.push(res);\n   | |                 ---------------- this is found to be of type `()`\n71 | |             }\n72 | |             Some(v) if tok.chars().next().unwrap() == '+' => None, // invalid\n   | |                                                              ^^^^ expected `()`, found `Option<_>`\n73 | |             Some(v) => stack.push(v),\n74 | |             None => return None,\n75 | |         }\n   | |_________- `match` arms have incompatible types\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 623
+   },
+   "wall_ms": 712
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1987
+ }
+}

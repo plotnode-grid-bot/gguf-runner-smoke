@@ -1,0 +1,211 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cb9a919d7fed00ce5fe17585bbb9fa2dba1b44c05a2d62e9a3c2c6d118ede432",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0596]: cannot borrow `whole_start` as mutable, as it is not declared as mutable\n  --> src/lib.rs:13:34\n   |\n13 |         let whole_part: String = whole_start.by_ref().take_while(|c| c.is_ascii_digit()).collect();\n   |                                  ^^^^^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n12 |         let mut whole_start = if negative { chars.clone() } else { s.chars() };\n   |             +++\n\nerror[E0382]: use of moved value: `chars`\n  --> src/lib.rs:19:34\n   |\n 6 |         let mut chars = s.chars();\n   |             --------- move occurs because `chars` has type `Chars<'_>`, which does not implement the `Copy` trait\n...\n17 |         let last_char = chars.last();\n   |                               ------ `chars` moved due to this method call\n18 |         if last_char != Some('.') { return None; }\n19 |         let cents_part: String = chars.collect();\n   |                                  ^^^^^ value used here after move\n   |\nnote: `last` takes ownership of the receiver `self`, which moves `chars`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:257:12\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n17 |         let last_char = chars.clone().last();\n   |                              ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    const MIN_CENTS: i64 = -9223372036854775808;\n    const MAX_CENTS: i64 =  9223372036854775807;\n    let mut total: i128 = 0;\n    for s in items {\n        let mut chars = s.chars();\n        let negative = match chars.next() {\n            Some('-') => true,\n            Some('+') | Some(' ') | Some('\\t') | None => return None,\n            Some(c) => if c.is_ascii_digit() { false } else { return None },\n        };\n        let whole_start = if negative { chars.clone() } else { s.chars() };\n        let whole_part: String = whole_start.by_ref().take_while(|c| c.is_ascii_digit()).collect();\n        if whole_part.is_empty() { return None; }\n        if whole_part.len() > 1 && whole_part.starts_with('0') { return None; }\n        if whole_part == \"0\" && chars.clone().next().is_some() && chars.clone().by_ref().next() == Some('0') { /* allow 0.00 */ }\n        let last_char = chars.last();\n        if last_char != Some('.') { return None; }\n        let cents_part: String = chars.collect();\n        if cents_part.len() != 2 || !cents_part.chars().all(|c| c.is_ascii_digit()) { return None; }\n        let whole_val: i64 = whole_part.parse().ok()?;\n        let cents_val: i64 = cents_part.parse().ok()?;\n        let mut cents = whole_val\n            .checked_mul(100)?\n            .checked_add(cents_val)?;\n        if negative { cents = -cents; }\n        if cents < MIN_CENTS || cents > MAX_CENTS { return None; }\n        total = total\n            .checked_add(cents as i128)?\n    }\n    let total_cents = total as i64;\n    if total_cents < MIN_CENTS || total_cents > MAX_CENTS { return None; }\n    let negative = total_cents < 0;\n    let abs_cents = if negative { -total_cents } else { total_cents };\n    let whole = abs_cents / 100;\n    let cents = abs_cents % 100;\n    Some(format!(\n        \"{}{}.{}\",\n        if negative { \"-\" } else { \"\" },\n        whole,\n        format!(\"{:02}\", cents)\n    ))\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    const MIN_CENTS: i64 = -9223372036854775808;\n    const MAX_CENTS: i64 =  9223372036854775807;\n    let mut total: i128 = 0;\n    for s in items {\n        let mut chars = s.chars();\n        let negative = match chars.next() {\n            Some('-') => true,\n            Some('+') | Some(' ') | Some('\\t') | None => return None,\n            Some(c) => if c.is_ascii_digit() { false } else { return None },\n        };\n        let mut whole_start = if negative { chars.clone() } else { s.chars() };\n        let whole_part: String = whole_start.by_ref().take_while(|c| c.is_ascii_digit()).collect();\n        if whole_part.is_empty() { return None; }\n        if whole_part.len() > 1 && whole_part.starts_with('0') { return None; }\n        if whole_part == \"0\" && chars.clone().next().is_some() && chars.clone().by_ref().next() == Some('0') { /* allow 0.00 */ }\n        let last_char = chars.clone().last();\n        if last_char != Some('.') { return None; }\n        let cents_part: String = chars.collect();\n        if cents_part.len() != 2 || !cents_part.chars().all(|c| c.is_ascii_digit()) { return None; }\n        let whole_val: i64 = whole_part.parse().ok()?;\n        let cents_val: i64 = cents_part.parse().ok()?;\n        let mut cents = whole_val\n            .checked_mul(100)?\n            .checked_add(cents_val)?;\n        if negative { cents = -cents; }\n        if cents < MIN_CENTS || cents > MAX_CENTS { return None; }\n        total = total\n            .checked_add(cents as i128)?\n    }\n    let total_cents = total as i64;\n    if total_cents < MIN_CENTS || total_cents > MAX_CENTS { return None; }\n    let negative = total_cents < 0;\n    let abs_cents = if negative { -total_cents } else { total_cents };\n    let whole = abs_cents / 100;\n    let cents = abs_cents % 100;\n    Some(format!(\n        \"{}{}.{}\",\n        if negative { \"-\" } else { \"\" },\n        whole,\n        format!(\"{:02}\", cents)\n    ))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1952,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382",
+    "E0596"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 542
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 671
+   },
+   "wall_ms": 819
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0596]: cannot borrow `whole_start` as mutable, as it is not declared as mutable\n  --> src/lib.rs:13:34\n   |\n13 |         let whole_part: String = whole_start.by_ref().take_while(|c| c.is_ascii_digit()).collect();\n   |                                  ^^^^^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n12 |         let mut whole_start = if negative { chars.clone() } else { s.chars() };\n   |             +++\n\nerror[E0382]: use of moved value: `chars`\n  --> src/lib.rs:19:34\n   |\n 6 |         let mut chars = s.chars();\n   |             --------- move occurs because `chars` has type `Chars<'_>`, which does not implement the `Copy` trait\n...\n17 |         let last_char = chars.last();\n   |                               ------ `chars` moved due to this method call\n18 |         if last_char != Some('.') { return None; }\n19 |         let cents_part: String = chars.collect();\n   |                                  ^^^^^ value used here after move\n   |\nnote: `last` takes ownership of the receiver `self`, which moves `chars`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:257:12\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n17 |         let last_char = chars.clone().last();\n   |                              ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 532
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1720
+   },
+   "wall_ms": 1784
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "sum_money(&[\"1.00\", \"-1.25\"])",
+     "want": "Some(\"-0.25\")"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "sum_money(&[\"12.34\", \"-0.50\"])",
+     "want": "Some(\"11.84\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 720
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 67
+    },
+    {
+     "index": 94
+    },
+    {
+     "index": 96
+    },
+    {
+     "index": 126
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 1226,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "wrong_answer",
+   "wall_ms": 767
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "c1c7cf3c400e1f994b9cb16755b47550e3065d982e8bbc6cda09aca82b66f8cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5560
+ }
+}
