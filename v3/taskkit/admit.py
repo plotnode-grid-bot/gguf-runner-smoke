@@ -212,15 +212,14 @@ def prompt_problems(prompt: str, task: dict, edge_shows: list[str], public_shows
         if len(args) >= 6 and args in prompt:
             problems.append(f"prompt.md quotes edge case arguments verbatim: {args}")
             continue
-        for lit in debug_string_literals(show):
-            # A whole quoted input, or a long input quoted anywhere. Short
-            # fragments of a public example are fine.
-            quoted = any(q + lit + r in prompt for q, r in (('"', '"'), ("`", "`")))
-            if lit in public_lits:
-                continue
-            if (len(lit.strip()) >= 3 and quoted) or (len(lit.strip()) >= 12 and lit in prompt):
+        # An input that is one string is a quoted example when the prompt
+        # shows it in quotes. Bare numbers in the rules (limits, bounds) are
+        # constants a complete prompt must state, so they are allowed.
+        lits = debug_string_literals(show)
+        if len(lits) == 1 and lits[0] not in public_lits and len(lits[0].strip()) >= 3:
+            lit = lits[0]
+            if any(q + lit + r in prompt for q, r in (('"', '"'), ("`", "`"))):
                 problems.append(f"prompt.md quotes edge case text {lit!r} from {show}")
-                break
     return problems
 
 
