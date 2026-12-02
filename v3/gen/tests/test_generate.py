@@ -214,3 +214,26 @@ class SchedulerTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+@unittest.skipUnless(os.environ.get("V3_REAL_LLAMA_BIN") and os.environ.get("V3_REAL_GGUF"),
+                     "set V3_REAL_LLAMA_BIN (dir with llama-server) and V3_REAL_GGUF (a small model)")
+class RealServer(Base):
+    """Optional: one short run against a real llama-server build."""
+
+    def test_two_tasks(self):
+        rc = run_main(["--model", "real", "--out", str(self.out), "--tasks", "accept_if_current,fnv1a64_hex",
+                       "--samples", "2", "--n-predict", "128", "--llama-bin", os.environ["V3_REAL_LLAMA_BIN"],
+                       "--model-path", os.environ["V3_REAL_GGUF"], "--meta", str(self.root / "none.json"),
+                       "--request-timeout", "600"])
+        self.assertEqual(rc, 0)
+        summary = self.gen_summary("real")
+        self.assertEqual(summary["totals"]["errors"], 0)
+        self.assertEqual(summary["server"]["n_ctx_log"].get("n_ctx_slot"), 4096)
+        for task in ("accept_if_current", "fnv1a64_hex"):
+            rec = self.record("real", task, "s0")
+            self.assertTrue(rec["raw_completion"].startswith(P.PREFILL))
+            self.assertEqual(rec["generation"]["prompt_method"], "apply-template+tokens")
+            self.assertIn(rec["stop_reason"], ("stop", "length"))
+        later = [r for r in summary["per_request"] if r["sample_id"] == "s1"]
+        self.assertTrue(all(r["cache_n"] for r in later))
