@@ -167,7 +167,14 @@ Order of the checks:
 4. (c) the test passes on the real code 5 times in a row (5 separate cargo runs, so the hasher seed and test order change each time).
 5. (e) the whole existing suite of that crate (`cargo test -p <pkg>`, all targets) still passes with the test added.
 6. (d) apply the mutant diff and run the test. It must FAIL as a test (a line `test ... FAILED` for this test). A compile error, a timeout or a pass all reject. The diff is applied by content: the old lines must match exactly once, otherwise the record is stale and the check stops.
-7. (g) the same mutant build also carries a probe: one `eprintln!` line inserted at the entry of the mutated function. The run's output must contain the marker, so the failing test really went through the mutated function.
+7. (g) reach: the failing run must show that the test went through the mutated function.
+   - `reach: "probe"` (ordinary fn): the same mutant build carries a probe, one `eprintln!` line inserted at the entry of the mutated function. The run's output must contain the marker. Nothing changed here.
+   - `reach: "const_fn_demoted_probe"` (the mutant is in a `const fn`): printing is illegal there (compiler error E0015), so the probe cannot go into the exact mutant. Check (d) runs on the exact mutant with no probe. Then a second build takes the same mutant, removes the `const` keyword of that one fn (same length, so no line moves), and adds the probe. The test must fail in that build too and print the marker. If that build compiles, no const code uses the fn (a const context can only call const fns), so `const` changes nothing at run time and the marker proves reach. `pub const fn`, `const unsafe fn`, `pub(crate) const fn` and const fns inside `impl` blocks are found by `rustscan.const_fn_span`; `const NAME: T = ..` items are not const fns.
+   - If the second build does not compile, the fn is needed by other const code (another const fn, a `const` or `static` item, an array length). Then there is no run-time proof and the verdict is `status: "not_checkable"`, `stage: "g_reach_unprovable"`, `accepted: false`, exit code 3. That is not a verdict on the test: leave such mutants out of a run. `python3 accept.py --task T --workdir W --preflight` finds them without a test (one `cargo check --all-targets` on the demoted mutant); it prints `reach`: `probe`, `const_fn_demoted_probe` or `unprovable`.
+   - Why no "passes on the real code and fails on the mutant, so it must have reached" shortcut: it holds only if the test is deterministic and nothing but the mutated body differs between the builds. Neither is checked mechanically (hash order, addresses, stack depth), so it is not accepted as evidence.
+   - Compile-time evaluation: if the mutant makes a const item or `const _: () = assert!(..)` fail, the build breaks. That is a compile error, classified as "did not compile (not a kill)", rejected at (d), as for any other mutant.
+
+Verdict fields (all old fields stay): `accepted` (bool), `status` (`accepted`, `rejected` or `not_checkable`), `stage`, `reach` (`probe`, `const_fn_demoted_probe` or null), `reasons`, `checks` (`g_goes_through_function` is null when not checkable), `seconds` (`probe_build_and_run` is added for const fns). Exit codes: 0 accepted, 1 rejected, 3 not checkable, 2 internal error.
 
 Cheap source check (f), on the test text with strings and comments blanked:
 
@@ -314,6 +321,8 @@ Preparation, in this order:
 1. **Vendoring, the only step with network.** It runs `cargo vendor --locked --versioned-dirs` from the pinned toolchain image, with the target checkout mounted read-only. `cargo vendor` only downloads the crates listed in `Cargo.lock` and checks their sha256. It compiles nothing, so no build script, proc macro or test of the target or of a dependency runs. A target with a `.cargo/config` is refused, because it could change what cargo runs. No candidate data is on disk yet in the workflow at this point.
 2. **Slots.** A slot is a private copy of the target tree, with `.git` (the privacy-gate self-scan calls `git ls-files`). The evaluator checks the commit, builds every needed crate once (`cargo test --no-run`, offline, vendored sources mounted read-only), and copies the warm target dir to a second one for mutant builds. More slots are copies of the first.
 3. **Stale check and baseline.** Every task record must still match the tree (function text found, mutant diff applies by content). Each crate's existing suite must be green on the untouched tree. A stale record or a red baseline makes that task's grades `infra`.
+
+Known gap: `evaluate_mutant.py` still skips the probe for a `const fn` (grade `probe: "skipped (const fn)"`) and accepts on pass-on-original plus fail-on-mutant alone. Its const test (`\bconst\s+fn\b`) also misses `const unsafe fn`. It does not yet use the `accept.py` method above.
 
 Then, for each candidate:
 

@@ -6,6 +6,10 @@ Newest first. Dates are UTC days.
 
 Status as of 2026-12-02. This is what landed on `main` on that day, from the commit history, in plain words (the outage entry is from the planning notes).
 
+### Mutant acceptance in a `const fn`
+
+- `v3/realwork/accept.py`: a correct test on a mutant inside a `const fn` is no longer reported as "the mutant did not compile". The reach probe is illegal there, so the kill is decided on the exact mutant and reach is proven on a second build where that one fn loses `const`. The verdict now carries `reach` (`probe` or `const_fn_demoted_probe`) and `status`. If the fn is needed by other const code, the status is `not_checkable` (exit code 3), not a verdict on the test. `--preflight` finds those mutants up front. Ordinary functions are checked exactly as before.
+
 ### Trust boundary (phase 1)
 
 - The evaluator under `v3/eval/`. It extracts Rust from a reply, scans it, compiles it with no network, tries the compiler's own fix once, and runs it in a sandbox.

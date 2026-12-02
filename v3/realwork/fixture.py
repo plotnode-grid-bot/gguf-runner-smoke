@@ -103,3 +103,92 @@ def make_mutants_out(root, out):
     ], "total_mutants": 2, "missed": 1, "caught": 1}
     _w(os.path.join(out, "outcomes.json"), json.dumps(outcomes))
     return out
+
+
+# ---- a second crate, for mutants inside `const fn` -------------------------
+
+CONST_CARGO = CARGO.replace('name = "tiny"', 'name = "constfn"')
+
+CONST_LIB = '''//! crate with const fns
+pub struct Gauge {
+    pub raw: u32,
+}
+
+pub const fn is_big(n: u32) -> bool {
+    n >= 100
+}
+
+pub const fn scale(n: u32) -> u32 {
+    n * 2
+}
+
+pub const BASE: u32 = scale(21);
+
+pub const fn twice(n: u32) -> u32 {
+    n * 2
+}
+
+const _: () = assert!(twice(3) == 6);
+
+impl Gauge {
+    pub const unsafe fn peek(&self) -> u32 {
+        self.raw + 1
+    }
+}
+
+pub fn cap(a: u32) -> u32 {
+    if a >= 50 {
+        0
+    } else {
+        a
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn base_is_set() {
+        assert_eq!(BASE, 42);
+    }
+}
+'''
+
+# (name in the source, original text, mutated text)
+CONST_MUTANTS = {
+    "is_big": ("    n >= 100\n", "    n > 100\n"),
+    "scale": ("    n * 2\n}\n\npub const BASE", "    n + 2\n}\n\npub const BASE"),
+    "twice": ("    n * 2\n}\n\nconst _", "    n + 2\n}\n\nconst _"),
+    "peek": ("        self.raw + 1\n", "        self.raw - 1\n"),
+    "cap": ("    if a >= 50 {", "    if a > 50 {"),
+}
+
+
+def make_const_project(root):
+    os.makedirs(os.path.join(root, "src"))
+    os.makedirs(os.path.join(root, "tests"))
+    _w(os.path.join(root, "Cargo.toml"), CONST_CARGO)
+    _w(os.path.join(root, "src", "lib.rs"), CONST_LIB)
+
+
+def const_task(fn_name):
+    """A task record by hand for the mutant of `fn_name` in CONST_LIB, placed
+    in the crate's existing test module."""
+    import difflib
+    old, new = CONST_MUTANTS[fn_name]
+    assert CONST_LIB.count(old) == 1
+    mutated = CONST_LIB.replace(old, new)
+    diff = "".join(difflib.unified_diff(CONST_LIB.splitlines(True), mutated.splitlines(True),
+                                        "src/lib.rs", "mutated", n=3))
+    line = CONST_LIB[:CONST_LIB.index(old)].count("\n") + 1
+    fn_line = CONST_LIB[:CONST_LIB.index("fn " + fn_name)].count("\n") + 1
+    return {
+        "id": "constfn-" + fn_name, "package": "constfn", "file": "src/lib.rs", "line": line,
+        "function_name": fn_name,
+        "function_source": CONST_LIB.split("\n")[fn_line - 1],
+        "mutant_diff": diff,
+        "context": {"target": {"kind": "lib", "name": None},
+                    "placement": {"kind": "inline", "file": "src/lib.rs", "module": "tests", "existing_module": True},
+                    "use_lines": ["use super::*;"], "examples": []},
+    }
