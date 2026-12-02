@@ -16,6 +16,17 @@ def parse_tcp(text):
     return host, int(port)
 
 
+def parse_bore(text):
+    """Only a real listening line. Port 7835 is bore's control port, not a tunnel."""
+    for line in text.splitlines():
+        if "listening at " not in line:
+            continue
+        host, _, port = line.strip().split()[-1].rpartition(":")
+        if host.endswith("bore.pub") and port.isdigit() and int(port) != 7835:
+            return host, int(port)
+    return None
+
+
 def publish(root: Path, slot: str, host: str, port: str):
     path = root / ".split" / f"slot-{slot}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -34,6 +45,17 @@ def slots(root: Path):
 
 def main():
     cmd = sys.argv[1]
+    if cmd == "parse-bore":
+        deadline = time.time() + 20
+        path = Path(sys.argv[2])
+        while time.time() < deadline:
+            text = path.read_text(errors="replace") if path.exists() else ""
+            got = parse_bore(text)
+            if got:
+                print(f"{got[0]}:{got[1]}")
+                return
+            time.sleep(0.5)
+        raise SystemExit("bore did not publish a listening address")
     if cmd == "parse-tcp":
         deadline = time.time() + 40
         path = Path(sys.argv[2])
@@ -60,7 +82,7 @@ def main():
     if cmd == "write-slot":
         publish(Path(sys.argv[2]), sys.argv[3], sys.argv[4], sys.argv[5])
         return
-    raise SystemExit("usage: split_rendezvous.py parse-tcp LOG | write-slot ROOT SLOT HOST PORT | endpoints ROOT COUNT")
+    raise SystemExit("usage: split_rendezvous.py parse-bore LOG | parse-tcp LOG | write-slot ROOT SLOT HOST PORT | endpoints ROOT COUNT")
 
 
 if __name__ == "__main__":

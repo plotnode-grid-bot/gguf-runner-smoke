@@ -1,5 +1,7 @@
 # Arena leaderboard
 
+> Transport failure, not a model score. RPC did connect (`-ngl 99`, no "Failed to connect"). Each task then died while uploading one ~35MB tensor (`send failed` around 22MB of 35MB, `Remote RPC server crashed or returned malformed response`). The worker process was still alive at the end. No tokens were generated. Do not read 0/3 as the 14B failing the rung.
+
 **qwen25-coder-14b** is the winner on this suite (0/3 tasks, 0/0 tests).
 
 Quality is hidden unit tests only. A model vote is not used here.
