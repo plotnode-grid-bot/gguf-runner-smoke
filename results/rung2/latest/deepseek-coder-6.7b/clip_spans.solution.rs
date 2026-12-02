@@ -1,23 +1,25 @@
-pub fn clip_spans(spans: &mut Vec<(u32, u32)>, limit: u32) -> Vec<(u32, u32)> {
-    // Filter out spans that are out of the limit
-    spans.retain(|&(lo, hi)| lo <= limit && hi >= limit);
+pub fn clip_spans(spans: &mut [(u32, u32)], limit: u32) -> Vec<(u32, u32)> {
+    let mut result: Vec<(u32, u32)> = Vec::new();
 
     // Sort the spans by lo, then by hi
-    spans.sort_by_key(|&(lo, _)| lo);
-    spans.sort_by_key(|&(_, hi)| hi);
+    spans.sort_by_key(|&(lo, _)| (lo, std::u32::MAX - lo));
 
-    // Merge overlapping spans
-    let mut merged_spans = Vec::new();
-    let mut current_span = spans[0];
-    for &(lo, hi) in spans.iter() {
-        if (lo, hi).cover(&current_span) {
-            current_span.1 = hi.max(current_span.1);
+    for &(lo, hi) in spans {
+        if lo > limit {
+            continue;
+        }
+        if hi > limit {
+            hi = limit;
+        }
+
+        if let Some(&mut (_, last_hi)) = result.last_mut() {
+            if hi < last_hi {
+                last_hi = hi;
+            }
         } else {
-            merged_spans.push(current_span);
-            current_span = (lo, hi);
+            result.push((lo, hi));
         }
     }
-    merged_spans.push(current_span);
 
-    merged_spans
+    result
 }

@@ -19,7 +19,7 @@ pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {
             // Otherwise, if hi > limit, lower hi to the limit.
             let new_hi = std::cmp::min(hi, limit);
 
-            // Ensure the clipped range is valid after limiting
+            // Ensure the clipped range is valid after modification (lo <= new_hi)
             if lo <= new_hi {
                 Some((lo, new_hi))
             } else {
@@ -28,10 +28,6 @@ pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {
         })
         .collect();
 
-    if clipped_spans.is_empty() {
-        return Vec::new();
-    }
-
     // 2. Sort the ranges by lo, then by hi
     clipped_spans.sort_unstable_by(|a, b| {
         a.0.cmp(&b.0).then(a.1.cmp(&b.1))
@@ -39,6 +35,11 @@ pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {
 
     // 3. Merge overlapping ranges
     let mut merged_spans: Vec<(u32, u32)> = Vec::new();
+
+    if clipped_spans.is_empty() {
+        return Vec::new();
+    }
+
     let mut current_span = clipped_spans[0];
 
     for i in 1..clipped_spans.len() {
@@ -50,4 +51,4 @@ pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {
             // Merge: extend the current span's hi
             current_span.1 = std::cmp::max(current_span.1, next_span.1);
         } else {
-            // No overlap, push current span and start a
+            // No overlap

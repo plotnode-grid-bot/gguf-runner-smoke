@@ -1,13 +1,15 @@
 pub fn clip_spans(ranges: Vec<(u32, u32)>, limit: u32) -> Vec<(u32, u32)> {
     // 1. Initial filtering and clipping
     let mut clipped_ranges: Vec<(u32, u32)> = Vec::new();
-    for &(lo, hi) in &ranges {
-        if lo <= hi {
-            let new_lo = lo.min(limit);
-            let new_hi = hi.min(limit);
 
-            if new_lo <= new_hi {
-                clipped_ranges.push((new_lo, new_hi));
+    for &(lo, hi) in ranges.iter() {
+        // Drop a range when lo is greater than hi. Do not swap the ends.
+        if lo <= hi {
+            // Drop a range when lo is greater than the limit.
+            if lo <= limit {
+                // Otherwise, if hi is greater than the limit, lower hi to the limit.
+                let new_hi = std::cmp::min(hi, limit);
+                clipped_ranges.push((lo, new_hi));
             }
         }
     }
@@ -16,9 +18,13 @@ pub fn clip_spans(ranges: Vec<(u32, u32)>, limit: u32) -> Vec<(u32, u32)> {
         return Vec::new();
     }
 
-    // 2. Sort the ranges
+    // 2. Sort the ranges by lo, then by hi
     clipped_ranges.sort_by(|a, b| {
-        a.0.cmp(&b.0).then(a.1.cmp(&b.1))
+        if a.0 != b.0 {
+            a.0.cmp(&b.0)
+        } else {
+            a.1.cmp(&b.1)
+        }
     });
 
     // 3. Merge overlapping ranges
@@ -30,18 +36,10 @@ pub fn clip_spans(ranges: Vec<(u32, u32)>, limit: u32) -> Vec<(u32, u32)> {
         let (current_lo, current_hi) = current_merged;
         let (next_lo, next_hi) = next;
 
-        // Overlap condition: the next lo is less than or equal to the current hi.
-        // This handles touching endpoints as merging, e.g., (1, 3) and (3, 5) merge to (1, 5).
+        // Overlap means the next lo is less than or equal to the current hi.
+        // Merge two ranges only when they overlap, including when they share an endpoint.
         if next_lo <= current_hi {
-            // Merge: update the current merged range to encompass both
-            let new_hi = current_hi.max(next_hi);
-            current_merged = (current_lo, new_hi);
-        } else {
-            // No overlap, finalize the current merged range and start a new one
-            merged_ranges.push(current_merged);
-            current_merged = next;
-        }
-    }
-
-    // Push the last accumulated merged range
-    merged_ranges.push(current_merged);
+            // Merge: the new lo is the minimum of the two lo's (which is current_lo due to sorting)
+            // and the new hi is the maximum of the two hi's.
+            let new_hi = std::cmp::max(current_hi, next_hi);
+            current

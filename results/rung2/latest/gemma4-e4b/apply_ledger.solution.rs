@@ -1,8 +1,7 @@
 pub fn apply_ledger(start: u64, ledger: &str) -> Option<u64> {
-    let lines: Vec<&str> = ledger.lines().collect();
     let mut current = start;
 
-    for line in lines {
+    for line in ledger.lines() {
         let trimmed_line = line.trim();
         if trimmed_line.is_empty() {
             continue;
@@ -25,14 +24,14 @@ pub fn apply_ledger(start: u64, ledger: &str) -> Option<u64> {
         // Helper to validate and parse a non-negative integer without leading zeros (unless it's "0")
         let parse_non_negative_integer = |s: &str| -> Result<u64, &'static str> {
             if s.is_empty() {
-                return Err("empty string");
+                return Err("empty");
             }
             if s.len() > 1 && s.starts_with('0') {
-                return Err("leading zero");
+                return Err("leading_zero");
             }
             match s.parse::<u64>() {
                 Ok(n) => Ok(n),
-                Err(_) => Err("not a valid integer"),
+                Err(_) => Err("not_integer"),
             }
         };
 

@@ -1,0 +1,70 @@
+
+
+Loading model... 
+
+▄▄ ▄▄
+██ ██
+██ ██  ▀▀█▄ ███▄███▄  ▀▀█▄    ▄████ ████▄ ████▄
+██ ██ ▄█▀██ ██ ██ ██ ▄█▀██    ██    ██ ██ ██ ██
+██ ██ ▀█▄██ ██ ██ ██ ▀█▄██ ██ ▀████ ████▀ ████▀
+                                    ██    ██
+                                    ▀▀    ▀▀
+
+build      : b12904-b7a59f3f5
+model      : models/Qwen3-8B-Q4_K_M.gguf
+ftype      : Q4_K - Medium
+modalities : text
+using custom system prompt
+
+available commands:
+  /exit or Ctrl+C     stop or exit
+  /regen              regenerate the last response
+  /clear              clear the chat history
+  /read <file>        add a text file
+  /glob <pattern>     add text files using globbing pattern
+
+
+
+> Write clip_spans.
+
+It takes a list of inclusive ranges and a limit, and returns a new list of inclusive ranges. Each input range and the limit use u32 values. A range is a pair (lo, hi). Both ends are inside the range.
+
+Drop a range when lo is greater than hi. Do not swap the ends. Drop a range when lo is greater than the limit. Otherwise, if hi is greater than the limit, lower hi to the limit.
+
+Sort the ranges that remain by lo, then by hi. Merge two ranges only when they overlap, including whe ... (truncated)
+```rust
+pub fn clip_spans(spans: Vec<(u32, u32)>, limit: u32) -> Vec<(u32, u32)> {
+    spans.into_iter()
+        .filter(|&(lo, hi)| lo <= hi && lo <= limit)
+        .map(|(lo, hi)| {
+            if hi > limit {
+                (lo, limit)
+            } else {
+                (lo, hi)
+            }
+        })
+        .filter(|&(lo, hi)| lo <= hi)
+        .collect::<Vec<_>>()
+        .into_iter()
+        .sorted_by(|a, b| {
+            a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1))
+        })
+        .fold(Vec::new(), |mut merged, span| {
+            if let Some(last) = merged.last_mut() {
+                if span.0 <= last.1 {
+                    last.1 = last.1.max(span.1);
+                } else {
+                    merged.push(span);
+                }
+            } else {
+                merged.push(span);
+            }
+            merged
+        })
+}
+```
+
+[ Prompt: 13.3 t/s | Generation: 5.7 t/s ]
+
+
+Exiting...

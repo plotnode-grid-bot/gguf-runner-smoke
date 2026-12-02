@@ -45,12 +45,8 @@ fn parse_u64(s: &str) -> Option<u64> {
     if s.starts_with('0') {
         return None;
     }
-    let mut chars = s.chars().peekable();
-    while let Some(&c) = chars.peek() {
-        if !c.is_ascii_digit() {
-            return None;
-        }
-        chars.next();
+    if !s.chars().all(|c| c.is_ascii_digit()) {
+        return None;
     }
     s.parse::<u64>().ok()
 }

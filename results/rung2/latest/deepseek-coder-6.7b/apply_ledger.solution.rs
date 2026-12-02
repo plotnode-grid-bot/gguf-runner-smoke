@@ -6,30 +6,26 @@ fn apply_ledger(start: u64, ledger: &str) -> Option<u64> {
             continue;
         }
         let mut parts = trimmed.split_whitespace();
-        let mut iter = parts.enumerate();
-        let mut base_str = None;
-        let mut amount_str = None;
-        while let Some((i, part)) = iter.next() {
-            if i == 0 {
-                base_str = Some(part);
-            } else if i == 2 {
-                amount_str = Some(part);
-            } else {
-                return None;
-            }
-        }
-        if base_str.is_none() || amount_str.is_none() {
-            return None;
-        }
-        let base = base_str.unwrap().parse::<u64>().or(None)?;
-        let amount = amount_str.unwrap().parse::<u64>().or(None)?;
+        let mut iter = parts.into_iter();
+        let base = match iter.next()?.parse::<u64>() {
+            Ok(n) => n,
+            Err(_) => return None,
+        };
         if base != current {
             return None;
         }
-        if u64::MAX - current < amount {
+        let add = iter.next()?;
+        if add != "add" {
             return None;
         }
-        current += amount;
+        let amount = match iter.next()?.parse::<u64>() {
+            Ok(n) => n,
+            Err(_) => return None,
+        };
+        if current.checked_add(amount).is_none() {
+            return None;
+        }
+        current = current.checked_add(amount)?;
     }
     Some(current)
 }

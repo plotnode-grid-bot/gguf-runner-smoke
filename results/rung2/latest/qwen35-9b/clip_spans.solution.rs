@@ -3,13 +3,12 @@ pub fn clip_spans(ranges: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {
         .iter()
         .filter_map(|(lo, hi)| {
             if lo > hi {
-                return None;
+                None
+            } else if lo > limit {
+                None
+            } else {
+                Some((*lo, hi.min(limit)))
             }
-            if lo > limit {
-                return None;
-            }
-            let new_hi = hi.min(limit);
-            Some((lo, new_hi))
         })
         .collect();
 

@@ -17,18 +17,8 @@ pub fn grid_walk(
         return None;
     }
 
-    let blocked_set: std::collections::HashSet<(u32, u32)> = blocked
-        .chunks_exact(2)
-        .filter_map(|chunk| {
-            if chunk.len() == 2 {
-                Some((chunk[0], chunk[1]))
-            } else {
-                None
-            }
-        })
-        .collect();
-
-    if blocked_set.contains(&(start_x, start_y)) {
+    let blocked_set: std::collections::HashSet<u32> = blocked.iter().copied().collect();
+    if blocked_set.contains(&x) || blocked_set.contains(&y) {
         return None;
     }
 
@@ -61,7 +51,11 @@ pub fn grid_walk(
             _ => return None,
         }
 
-        if blocked_set.contains(&(x, y)) {
+        if x >= width || y >= height {
+            return None;
+        }
+
+        if blocked_set.contains(&x) || blocked_set.contains(&y) {
             return None;
         }
     }

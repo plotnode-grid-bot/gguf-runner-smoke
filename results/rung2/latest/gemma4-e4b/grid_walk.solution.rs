@@ -27,12 +27,12 @@ pub fn grid_walk(width: u32, height: u32, blocked: Vec<(u32, u32)>, start_x: u32
             _ => return None, // Invalid character
         };
 
-        // Check for boundary conditions (must be strictly less than width/height)
+        // Check for out of bounds
         if next_x >= width || next_y >= height {
             return None;
         }
 
-        // Check for blocked cells
+        // Check if the next cell is blocked
         if is_blocked(next_x, next_y) {
             return None;
         }
