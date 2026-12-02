@@ -35,6 +35,7 @@ import json
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -81,7 +82,8 @@ def outputs_sha256(box, name):
             return None
         # `docker exec` now and then fails to start its process (an OCI
         # runtime error) under load, so try a few times.
-        for attempt in range(4):
+        why = ""
+        for attempt in range(3):
             res = subprocess.run(["docker", "exec", holder, "sha256sum", f"{box.inner}/{name}"],
                                  capture_output=True, text=True, timeout=60)
             digest = res.stdout.split()[0] if res.returncode == 0 and res.stdout.split() else ""
@@ -89,10 +91,39 @@ def outputs_sha256(box, name):
                 return digest
             if "No such file" in res.stderr:
                 return None
+            why = f"docker exec exit {res.returncode}: {res.stderr.strip()[-200:]}"
             time.sleep(0.2 * (attempt + 1))
+        # Some hosts refuse `docker exec` into the holder. Hash with a short
+        # one-shot container on the same volume instead (read-only, no network).
+        volume, image = getattr(box, "volume", None), getattr(getattr(box, "sandbox", None), "build_image", None)
+        if volume and image:
+            from v3.eval.sandbox import DockerSandbox
+            res = subprocess.run(["docker", "run", "--rm", *DockerSandbox.COMMON, "--pids-limit", "8",
+                                  "--memory", "64m", "--user", "65534:65534", "-v", f"{volume}:{box.inner}:ro",
+                                  "--entrypoint", "sha256sum", image, f"{box.inner}/{name}"],
+                                 capture_output=True, text=True, timeout=120)
+            digest = res.stdout.split()[0] if res.returncode == 0 and res.stdout.split() else ""
+            if HEX64.match(digest):
+                _hash_note(f"hashed with a one-shot container ({why})")
+                return digest
+            if "No such file" in res.stderr:
+                return None
+            why += f"; docker run exit {res.returncode}: {res.stderr.strip()[-200:]}"
+        _hash_note(f"behaviour hash unavailable ({why})")
         return None
-    except (OSError, subprocess.SubprocessError, ValueError):
+    except (OSError, subprocess.SubprocessError, ValueError) as exc:
+        _hash_note(f"behaviour hash unavailable ({type(exc).__name__})")
         return None
+
+
+_HASH_NOTES = set()
+
+
+def _hash_note(text):
+    """Say once per distinct reason, on stderr, why the hash took the slow path or is missing."""
+    if text not in _HASH_NOTES and len(_HASH_NOTES) < 20:
+        _HASH_NOTES.add(text)
+        print(f"note: {text}", file=sys.stderr)
 
 
 class InfraError(RuntimeError):
