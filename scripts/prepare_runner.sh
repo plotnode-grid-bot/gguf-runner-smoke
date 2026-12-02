@@ -6,7 +6,8 @@ MODEL_ID="${1:?model id or --llama-only}"
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 
-LLAMA_URL="$(python3 -c 'import json; print(json.load(open("pins.json"))["llama_cpp"]["url"])')"
+# The tarball for this machine (x86_64 or aarch64), pinned in pins.json.
+LLAMA_URL="$(python3 scripts/fetch_assets.py llama-url)"
 
 fetch_llama() {
   if [[ ! -x llama-bin/llama-cli ]]; then
@@ -19,7 +20,7 @@ fetch_llama() {
     mv /tmp/llama-extract/llama-b12904 llama-bin
     rm -f /tmp/llama.tgz
   fi
-  chmod +x llama-bin/llama-cli llama-bin/llama-bench llama-bin/ggml-rpc-server
+  chmod +x llama-bin/llama-cli llama-bin/llama-bench llama-bin/ggml-rpc-server llama-bin/llama-server
 }
 
 if [[ "$MODEL_ID" == "--llama-only" ]]; then

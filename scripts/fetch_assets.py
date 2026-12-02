@@ -2,6 +2,7 @@
 """Helpers for prepare_runner.sh: pins, model lock, header parsing, checksums.
 
 Commands (called from the shell script):
+  llama-url               print the llama.cpp tarball URL for this machine (uname -m)
   llama-check FILE        verify the llama.cpp tarball against pins.json
   plan MODEL_ID           write /tmp/model.env for the model
   probe HEADERS_FILE      print the size and fail when over the cap
@@ -10,6 +11,7 @@ Commands (called from the shell script):
 import hashlib
 import json
 import os
+import platform
 import shlex
 import sys
 from pathlib import Path
@@ -79,7 +81,39 @@ def over_cap(length, split, cap):
     return (not split) and length is not None and length > 0 and length > cap
 
 
+ARCH_ALIASES = {"x86_64": "x86_64", "amd64": "x86_64", "x64": "x86_64",
+                "aarch64": "aarch64", "arm64": "aarch64"}
+
+
+def llama_pin(root=".", arch=None):
+    """The llama.cpp tarball pin for this machine.
+
+    pins.json keeps "llama_cpp" (x64, used by the old workflows) and
+    "llama_cpp_by_arch" keyed by uname -m. x86_64 falls back to "llama_cpp".
+    """
+    pins = load_json(Path(root) / "pins.json", {})
+    machine = ARCH_ALIASES.get((arch or platform.machine()).lower())
+    by_arch = pins.get("llama_cpp_by_arch", {})
+    if machine in by_arch:
+        return by_arch[machine]
+    if machine == "x86_64":
+        return pins.get("llama_cpp", {})
+    raise SystemExit(f"no llama.cpp pin for machine {arch or platform.machine()}")
+
+
+def registry_row(mid, root="."):
+    """A row of v3/models.json, or None."""
+    reg = load_json(Path(root) / "v3" / "models.json", {}) or {}
+    for item in reg.get("models", []):
+        if item.get("id") == mid:
+            return item
+    return None
+
+
 def model_row(mid, root="."):
+    row = registry_row(mid, root)
+    if row is not None:
+        return row
     found = []
     for name in ("models.json", "pool.json", "candidates.json", "split.json"):
         rows = load_json(Path(root) / name)
@@ -111,9 +145,16 @@ def plan(mid, root=".", out="/tmp/model.env"):
             raise SystemExit(f"models.lock.json entry for {mid} does not match its repo and file")
         values["REVISION"] = lock["revision"]
         values["EXPECT_SHA256"] = lock["sha256"]
+    elif m.get("revision") and m.get("sha256"):
+        # v3/models.json rows carry their own pins.
+        values["REVISION"] = m["revision"]
+        values["EXPECT_SHA256"] = m["sha256"]
     else:
         values["REVISION"] = "main"
         values["EXPECT_SHA256"] = ""
+    if isinstance(m.get("size_bytes"), int) and m["size_bytes"] > max_bytes() and not os.environ.get("MAX_GGUF_BYTES"):
+        # A registry model states its size; the generator's memory guard decides the fit.
+        values["MAX_GGUF_BYTES"] = str(m["size_bytes"])
     Path(out).write_text(env_text(values), encoding="utf-8")
     return values
 
@@ -144,14 +185,20 @@ def llama_sha_value(root="."):
     if got.exists():
         return got.read_text().strip()
     pins = load_json(Path(root) / "pins.json", {})
-    sha = pins.get("llama_cpp", {}).get("sha256")
+    try:
+        sha = llama_pin(root).get("sha256")
+    except SystemExit:
+        sha = pins.get("llama_cpp", {}).get("sha256")
     return None if sha == TOFU else sha
 
 
 def main(argv):
     cmd = argv[1]
+    if cmd == "llama-url":
+        print(llama_pin()["url"])
+        return 0
     if cmd == "llama-check":
-        pins = load_json("pins.json", {}).get("llama_cpp", {})
+        pins = llama_pin()
         actual = sha256_file(argv[2])
         ok, note = check_pin(actual, pins.get("sha256", TOFU))
         print(f"llama.cpp tarball: {note}")

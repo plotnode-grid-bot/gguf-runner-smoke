@@ -1,4 +1,5 @@
 import json
+import os
 import shlex
 import tempfile
 import unittest
@@ -98,6 +99,66 @@ class Plan(unittest.TestCase):
         root = self.make_root({"m1": {"repo": "o/r", "file": "other.gguf", "revision": "r9", "sha256": "ab"}})
         with self.assertRaises(SystemExit):
             fa.plan("m1", root, root / "model.env")
+
+
+class Arch(unittest.TestCase):
+    ROOT = Path(__file__).resolve().parent.parent
+
+    def test_pin_per_machine(self):
+        x64 = fa.llama_pin(self.ROOT, "x86_64")
+        arm = fa.llama_pin(self.ROOT, "aarch64")
+        self.assertTrue(x64["url"].endswith("bin-ubuntu-x64.tar.gz"))
+        self.assertTrue(arm["url"].endswith("bin-ubuntu-arm64.tar.gz"))
+        self.assertRegex(arm["sha256"], r"^[0-9a-f]{64}$")
+        self.assertNotEqual(x64["sha256"], arm["sha256"])
+        self.assertEqual(fa.llama_pin(self.ROOT, "arm64"), arm)
+        with self.assertRaises(SystemExit):
+            fa.llama_pin(self.ROOT, "riscv64")
+
+    def test_old_pin_is_unchanged_for_x64(self):
+        pins = json.loads((self.ROOT / "pins.json").read_text())
+        self.assertEqual(pins["llama_cpp"]["url"], fa.llama_pin(self.ROOT, "x86_64")["url"])
+        self.assertEqual(pins["llama_cpp"]["sha256"], fa.llama_pin(self.ROOT, "x86_64")["sha256"])
+
+    def test_x64_falls_back_to_old_pin(self):
+        with tempfile.TemporaryDirectory() as d:
+            (Path(d) / "pins.json").write_text(json.dumps({"llama_cpp": {"url": "u", "sha256": "s"}}))
+            self.assertEqual(fa.llama_pin(d, "x86_64")["url"], "u")
+
+
+class Registry(unittest.TestCase):
+    def make_root(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        root = Path(d.name)
+        (root / "models.json").write_text(json.dumps([{"id": "m1", "repo": "o/r", "file": "a.gguf"}]))
+        (root / "v3").mkdir()
+        (root / "v3" / "models.json").write_text(json.dumps({"models": [
+            {"id": "m1", "repo": "o/r", "file": "a.gguf", "revision": "c1", "sha256": "ff", "size_bytes": 10},
+            {"id": "big", "repo": "o/b", "file": "b.gguf", "revision": "c2", "sha256": "ee",
+             "size_bytes": 13 * 1024 ** 3}]}))
+        return root
+
+    def test_registry_row_wins_and_pins(self):
+        root = self.make_root()
+        vals = fa.plan("m1", root, root / "model.env")
+        self.assertEqual((vals["REVISION"], vals["EXPECT_SHA256"]), ("c1", "ff"))
+        self.assertNotIn("MAX_GGUF_BYTES", vals)
+
+    def test_big_registry_model_raises_the_cap_to_its_size(self):
+        root = self.make_root()
+        old = os.environ.pop("MAX_GGUF_BYTES", None)
+        try:
+            vals = fa.plan("big", root, root / "model.env")
+        finally:
+            if old is not None:
+                os.environ["MAX_GGUF_BYTES"] = old
+        self.assertEqual(vals["MAX_GGUF_BYTES"], str(13 * 1024 ** 3))
+
+    def test_repo_registry_is_readable(self):
+        root = Path(__file__).resolve().parent.parent
+        self.assertEqual(fa.model_row("gpt-oss-20b", root)["file"], "gpt-oss-20b-Q4_K_M.gguf")
+        self.assertEqual(fa.model_row("qwen25-coder-3b", root)["id"], "qwen25-coder-3b")
 
 
 class Machine(unittest.TestCase):
