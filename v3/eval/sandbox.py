@@ -43,6 +43,28 @@ STDOUT_CAP = 1_000_000
 STDERR_CAP = 256_000
 
 OUTBOX_CAP = 8 << 20
+
+# Exec of a file fails with ETXTBSY ("Text file busy") while any process holds
+# it open for writing. In a threaded evaluator a fork can copy such a write
+# descriptor into a child for a moment. So every fork and every write of a
+# binary we will execute happens under this one lock: no child can ever hold
+# a write descriptor to a binary.
+FORK_LOCK = threading.Lock()
+
+
+def spawn(argv, **kw):
+    """subprocess.Popen under FORK_LOCK. Popen returns after the child has exec'd."""
+    with FORK_LOCK:
+        return subprocess.Popen(argv, **kw)
+
+
+def copy_binary(src, dst, mode=0o755):
+    """Copy an executable so that it is complete and closed before anyone can run it."""
+    with FORK_LOCK:
+        tmp = Path(str(dst) + ".part")
+        shutil.copyfile(src, tmp)
+        tmp.chmod(mode)
+        os.replace(tmp, dst)
 IMAGES_FILE = Path(__file__).resolve().parent / "images.json"
 
 
@@ -193,8 +215,8 @@ class LocalSandbox(Sandbox):
                 except (ValueError, OSError):
                     pass
 
-        proc = subprocess.Popen(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
-                                stderr=subprocess.PIPE, start_new_session=True, preexec_fn=preexec)
+        proc = spawn(argv, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
+                     stderr=subprocess.PIPE, start_new_session=True, preexec_fn=preexec)
 
         def kill():
             try:
@@ -220,7 +242,7 @@ class LocalSandbox(Sandbox):
         box = Path(tempfile.mkdtemp(prefix="v3-run-"))
         try:
             exe = box / Path(binary).name
-            shutil.copy2(binary, exe)
+            copy_binary(binary, exe)
             limits = [(resource.RLIMIT_CPU, int(timeout_s) + 5), (resource.RLIMIT_AS, self.run_memory_bytes)]
             if outbox is not None and writable:
                 limits.append((resource.RLIMIT_FSIZE, outbox.cap))
@@ -248,8 +270,15 @@ _LIVE_LOCK = threading.Lock()
 
 
 def _docker(*args, timeout=60):
-    return subprocess.run(["docker", *args], stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                          timeout=timeout)
+    proc = spawn(["docker", *args], stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                 text=True)
+    try:
+        out, err = proc.communicate(timeout=timeout)
+    except subprocess.TimeoutExpired:
+        proc.kill()
+        out, err = proc.communicate()
+        raise
+    return subprocess.CompletedProcess(proc.args, proc.returncode, out, err)
 
 
 def _track(kind, name, add=True):
@@ -361,8 +390,8 @@ class DockerSandbox(Sandbox):
         name = "v3eval-" + secrets.token_hex(8)
         _track("container", name)
         try:
-            proc = subprocess.Popen(["docker", "run", "--name", name] + run_args, stdin=subprocess.DEVNULL,
-                                    stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+            proc = spawn(["docker", "run", "--name", name] + run_args, stdin=subprocess.DEVNULL,
+                         stdout=subprocess.PIPE, stderr=subprocess.PIPE)
 
             def kill():
                 try:
@@ -407,8 +436,7 @@ class DockerSandbox(Sandbox):
         name = Path(binary).name
         try:
             exe = box / name
-            shutil.copyfile(binary, exe)
-            exe.chmod(0o555)
+            copy_binary(binary, exe, 0o555)
             box.chmod(0o555)
             mounts = ["-v", f"{box}:/sandbox:ro"]
             if outbox is not None:

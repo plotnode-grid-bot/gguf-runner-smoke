@@ -78,7 +78,13 @@ OPTIONAL = {
     "gguf_sha256": _opt(lambda v: isinstance(v, str) and bool(HEX64_RE.match(v))),
     "cpu": _opt(_short_str(256)),
     "run_id": _opt(_short_str(64)),
+    # Set by body-only protocols: the reply wrapped in the entry signature by
+    # the generator. Same cap as raw_completion. Used only when protocol is
+    # BODY_ONLY_PROTOCOL; raw_completion stays the identity of the sample.
+    "wrapped_completion": _opt(_completion),
 }
+
+BODY_ONLY_PROTOCOL = "v3-body-only-1"
 
 FIELDS = tuple(REQUIRED) + tuple(OPTIONAL)
 
