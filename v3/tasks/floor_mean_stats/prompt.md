@@ -1,4 +1,4 @@
-Write saturating_stats.
+Write floor_mean_stats.
 
 It takes a slice of i32 values and returns Option<(i32, i32, i64, i32, usize)>: five numbers (min, max, sum, mean, at_or_above) describing the slice.
 

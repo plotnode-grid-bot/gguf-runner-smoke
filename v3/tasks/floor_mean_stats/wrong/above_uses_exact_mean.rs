@@ -1,5 +1,5 @@
 // the comparison is with the rounded mean, not the exact average
-pub fn saturating_stats(values: &[i32]) -> Option<(i32, i32, i64, i32, usize)> {
+pub fn floor_mean_stats(values: &[i32]) -> Option<(i32, i32, i64, i32, usize)> {
     let min = *values.iter().min()?;
     let max = *values.iter().max()?;
     let n = values.len() as i64;

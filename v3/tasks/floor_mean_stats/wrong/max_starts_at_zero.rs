@@ -1,5 +1,5 @@
 // the max of all-negative values is negative
-pub fn saturating_stats(values: &[i32]) -> Option<(i32, i32, i64, i32, usize)> {
+pub fn floor_mean_stats(values: &[i32]) -> Option<(i32, i32, i64, i32, usize)> {
     if values.is_empty() {
         return None;
     }

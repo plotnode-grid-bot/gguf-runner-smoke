@@ -1,5 +1,5 @@
 // the sum is an i64 and must not wrap at 32 bits
-pub fn saturating_stats(values: &[i32]) -> Option<(i32, i32, i64, i32, usize)> {
+pub fn floor_mean_stats(values: &[i32]) -> Option<(i32, i32, i64, i32, usize)> {
     let min = *values.iter().min()?;
     let max = *values.iter().max()?;
     let mut s32 = 0i32;

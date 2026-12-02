@@ -2,16 +2,16 @@ pub type Input = (Vec<i32>,);
 
 #[cfg(feature = "runner")]
 pub fn call_candidate(i: &Input) -> String {
-    format!("{:?}", candidate::saturating_stats(&i.0))
+    format!("{:?}", candidate::floor_mean_stats(&i.0))
 }
 
 #[cfg(feature = "judge")]
 pub fn call_reference(i: &Input) -> String {
-    format!("{:?}", reference::saturating_stats(&i.0))
+    format!("{:?}", reference::floor_mean_stats(&i.0))
 }
 
 pub fn show(i: &Input) -> String {
-    format!("saturating_stats({:?})", i.0)
+    format!("floor_mean_stats({:?})", i.0)
 }
 
 pub fn public_examples() -> Vec<Input> {
