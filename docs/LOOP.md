@@ -1,3 +1,6 @@
+> **Frozen baseline.** This page describes the frozen baseline (the old pool search). It is kept as written so old results stay readable, and it is not updated. The current design is in [ARCHITECTURE.md](ARCHITECTURE.md), section "The frozen baseline", and the model registry in [MODELS.md](MODELS.md). The search workflow stays frozen. Model choice now goes through the v3 board and the roadmap in [ROADMAP.md](ROADMAP.md).
+> Status as of 2026-12-02.
+
 # Search loop
 
 Models do not interact. A roster is eight independent scores. Trying every combination of a large pool is wasted runner time. One challenger against one incumbent, on the same suite hash, is the whole search.

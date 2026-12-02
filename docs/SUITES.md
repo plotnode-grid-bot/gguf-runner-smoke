@@ -1,3 +1,6 @@
+> **Frozen baseline.** This page describes the frozen baseline (the Python, Rust, rung2 and harness suites). It is kept as written so old results stay readable, and it is not updated. The current design is in [TASKS.md](TASKS.md), which describes the v3 task suite that replaces these.
+> Status as of 2026-12-02.
+
 # Suites
 
 The Python suite is the baseline. Do not replace it. The eight-model Python run is the first comparable board. If those eight tie, that is a result about these five tasks, not a reason to throw the board away. Harder tasks are a new suite with a new hash.

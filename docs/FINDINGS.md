@@ -1,0 +1,204 @@
+# Findings
+
+Status as of 2026-12-02. Lab runs are under `results/lab/<run id>/`. Tables marked **repo** were built from JSON in the repo. **notes** means the lead's working notes of the same day; the outputs of those runs are not stored in the repo. Section 11 lists what cannot be checked from the repo alone.
+
+Conventions: GiB is 2^30 bytes. "Peak" is `VmHWM`, sampled from `/proc/<pid>/status` every 0.25 s. llama.cpp b12904, `-ngl 0`, 4 threads, context 2048 unless stated. Prompt: `tasks/rung2/prompts/grid_walk.txt`.
+
+## 1. Memory with and without `--load-mode none`
+
+Source: repo (`memory.json`, `bigmodel.json`). The default load maps the file (`RssFile`) and also shows a private copy (`RssAnon`). With `--load-mode none` the weights are read once into private memory.
+
+| Model | Runner and CPU | Run | File GiB | Peak, default | Peak, none | Saved |
+| --- | --- | --- | --- | --- | --- | --- |
+| qwen35-4b | x64, Intel Xeon 6975P-C | 46936021433 | 2.81 | 5.77 | 3.61 | 2.16 |
+| qwen35-9b | x64, Intel Xeon 6975P-C | 46936021433 | 5.75 | 10.90 | 6.00 | 4.90 |
+| ornith-1-5-9b | x64, AMD EPYC 9V74 | 46936021433 | 5.38 | 8.62 | 5.65 | 2.97 |
+| qwen35-4b | arm64 | 46936038235 | 2.81 | 5.71 | 3.54 | 2.17 |
+| qwen35-9b | arm64 | 46936038235 | 5.75 | 10.79 | 5.89 | 4.90 |
+
+For models up to 9B the saving is 2 to 5 GiB. With `none` the peak is the file size plus 0.1 to 1.4 GiB across all models in section 2 (below the file size where swap was used). Speed is unchanged (qwen35-9b x64: 3.85 tok/s default, 3.92 with none). `cache_ram_0`: no change. `ctx_checkpoints_0`: saves 0.09 GiB. `kv_q8_0`: saves 0.03 GiB (qwen35-4b x64).
+
+Context cost, default load:
+
+| Model | Run | 2048 | 4096 | 8192 | Growth |
+| --- | --- | --- | --- | --- | --- |
+| qwen35-4b x64 | 46936021433 | 5.77 | 5.84 | 5.96 | 0.19 |
+| ornith-1-5-9b x64 | 46936021433 | 8.62 | 8.69 | 8.81 | 0.19 |
+| qwen35-4b arm64 | 46936038235 | 5.71 | 5.77 | 5.90 | 0.19 |
+| qwen35-9b x64, arm64 | 46936021433, 46936038235 | 10.90, 10.79 | same | same | 0 total; private memory +0.18, +0.19 |
+
+A KV cache of a small model at 2,048 tokens is a few hundred MB, so it cannot explain a 3 to 5 GiB gap. The gap is the double count of the weights.
+
+### Swap: an open question
+
+Runners on AMD hosts and arm64 report 3 GiB of swap (`swap_total_kib` 3,145,724). Runners on Intel Xeon 6975P-C hosts report none. With `none`, `VmSwap` peaked at 2.84 GiB (gpt-oss-20b, 46940974099), 2.89 GiB (Qwen3-Coder 30B, 46949254959), 2.90 GiB (Qwen3-Coder REAP 25B, 46949273582) and 1.24 GiB (LFM2.5 24B, 46949314231).
+
+`VmHWM` excludes swap, so for the large models "peak" may understate what the process needs on hosts with swap. It is not yet known whether the swapped pages were needed at the same moment as the resident peak, or were pushed out while the freshly downloaded file filled the page cache. Until a lab run settles it (record resident plus swap together over time, and repeat with swap turned off), treat the large-model peaks as resident memory only. The one large model measured on a host with no swap, Gemma 4 26B-A4B, ran at 13.22 GiB (Q3_K_M) and 11.83 GiB (IQ3_XXS).
+
+Disk: 145 GB root, 82 to 111 GB free (`raw/probe/df-hT.txt`, runs 46936021433 and 46936038235).
+
+## 2. Every model load-tested
+
+Source: repo. Speed is one sequence in the `load_mode_none` arm. Last column is the `llama-bench` generation line (`-p 512 -n 64 -r 1`) where run. All loaded. `any_oom` was no everywhere.
+
+| Model (file) | File GiB | Params, total / active (B) | Run | Runner, CPU | Peak, none | Peak, default | Speed, none | bench tg |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| qwen35-4b | 2.81 | 4 / 4 | 46936021433 | x64, Intel 6975P-C | 3.61 | 5.77 | 6.55 | n/a |
+| qwen35-9b | 5.75 | 9 / 9 | 46936021433 | x64, Intel 6975P-C | 6.00 | 10.90 | 3.92 | n/a |
+| ornith-1-5-9b | 5.38 | 9 / 9 | 46936021433 | x64, AMD 9V74 | 5.65 | 8.62 | 6.18 | n/a |
+| qwen35-4b | 2.81 | 4 / 4 | 46936038235 | arm64 | 3.54 | 5.71 | 10.07 | n/a |
+| qwen35-9b | 5.75 | 9 / 9 | 46936038235 | arm64 | 5.89 | 10.79 | 5.80 | n/a |
+| Gemma 4 12B Q4_K_M | 6.63 | 12 / 12 | 46937541082 | x64, Intel 8370C | 7.99 | 12.88 | 2.99 | 3.01 |
+| Qwen2.5-Coder 14B Q4_K_M | 8.37 | 14 / 14 | 46937517580 | x64, AMD 9V74 | 8.91 | 14.40 | 3.40 | 3.39 |
+| Strand-Rust-Coder 14B Q4_K_M | 8.37 | 14 / 14 | 46949334169 | x64, AMD 7763 | 8.91 | 14.53 | 3.11 | 3.24 |
+| LFM2.5 24B-A2B Q3_K_XL | 10.20 | 24 / 2.45 | 46949314231 | x64, AMD 9V45 | 10.34 | 10.40 | 13.56 | 13.90 |
+| Qwen3-Coder REAP 25B-A3B Q3_K_XL | 11.33 | 25 / 3 | 46949273582 | x64, AMD 9V45 | 11.18 | 11.66 | 11.80 | 15.33 |
+| gpt-oss-20b Q4_K_M | 10.83 | 21 / 3.6 | 46940974099 | x64, AMD 9V74 | 10.97 | 14.71 | 10.62 | 10.93 |
+| gpt-oss-20b Q4_K_M | 10.83 | 21 / 3.6 | 46946039442 | arm64 | 11.06 | 14.59 | 12.47 | 14.04 |
+| Qwen3.6-35B-A3B UD-IQ2_M | 10.73 | 35 / 3 | 46949233146 | x64, Intel 8573C | 11.14 | 11.14 | 7.40 | 7.50 |
+| Qwen3-Coder 30B-A3B UD-IQ3_XXS | 11.97 | 30.5 / 3.3 | 46949254959 | x64, AMD 9V74 | 11.77 | 12.30 | 6.02 | 6.94 |
+| Gemma 4 26B-A4B UD-Q3_K_M | 11.85 | 26 / 4 | 46940993968 | x64, Intel 6975P-C | 13.22 | 14.34 | 5.31 | 5.60 |
+| Gemma 4 26B-A4B UD-IQ3_XXS | 10.63 | 26 / 4 | 46949294032 | x64, Intel 6975P-C | 11.83 | 14.21 | 5.09 | 5.59 |
+
+- Everything up to a 12.0 GiB file loaded on one free runner.
+- Mixture-of-experts models use 2.5 to 4 B parameters per token and write as fast as small models. LFM2.5 24B, REAP 25B and gpt-oss-20b are the fastest large models measured.
+- 14B dense models write at about 3 tok/s.
+- Speed depends on the CPU drawn. x64 is a lottery (Intel 6975P-C, 8573C, 8370C; AMD 9V74, 9V45, 7763). arm64 is always Neoverse-N2. qwen35-9b ran at 3.92 tok/s on Intel 6975P-C (46936021433) and 6.8 on AMD 9V45 in the server run (46936071764).
+- Code quality of the Q2 and Q3 files is not measured here. Only a board can decide that.
+- A 14B model split over several runners generated at 2.2 tok/s (`results/split/latest`, run 46786229020) against 3.40 on one runner (46937517580).
+
+## 3. Parallel slots, x64 and arm64
+
+Source: repo (`batched.json`). `llama-batched-bench -npp 512 -ntg 128 -npl N -c 8192`. Generation tok/s.
+
+| Model | Runner | Run | 1 | 2 | 4 | Gain at 4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| qwen35-4b | x64 | 46936054118 | 10.52 | 12.66 | 15.63 | 1.5x |
+| qwen35-4b | arm64 | 46946023586 | 9.26 | 10.54 | 24.84 | 2.7x |
+| qwen35-9b | x64 | 46936054118 | 3.75 | 4.58 | 7.00 | 1.9x |
+| qwen35-9b | arm64 | 46946023586 | 5.76 | 5.98 | 14.95 | 2.6x |
+| gemma4-e4b | x64 | 46946054137 | 6.64 | 9.22 | 16.03 | 2.4x |
+| qwen3-8b | x64 | 46946054137 | 4.14 | 5.52 | 9.46 | 2.3x |
+
+Four sequences share one pass over the weights. That is why arm64 with four slots is the default for generation. In a real run the realised rate is lower than the bench, because prompts must be read too: the first arm64 pipeline run realised about 7 generated tok/s for the 9B and about 9 for gpt-oss-20b (run 46953714539, notes).
+
+## 4. Thread counts
+
+Source: repo (`threads.json`). `llama-bench -p 512 -n 128 -r 2`. Generation tok/s.
+
+| Model | Runner, CPU | Run | 1 | 2 | 3 | 4 |
+| --- | --- | --- | --- | --- | --- | --- |
+| qwen35-4b | x64, Intel 6975P-C | 46936021433 | 3.40 | 6.10 | 5.22 | 6.47 |
+| qwen35-9b | x64, Intel 6975P-C | 46936021433 | 1.95 | 3.67 | 3.14 | 3.82 |
+| ornith-1-5-9b | x64, AMD 9V74 | 46936021433 | 4.23 | 6.53 | 6.65 | 6.02 |
+| qwen35-4b | arm64 | 46936038235 | 3.03 | 5.75 | 8.41 | 10.37 |
+| qwen35-9b | arm64 | 46936038235 | 1.65 | 3.19 | 4.65 | 5.86 |
+
+Prompt speed is best at 4 threads in all five rows. Generation is best at 4 in four of five; ornith on x64 is faster at 3. x64 shows 4 vCPU as 2 cores with 2 threads each, so gains past 2 are small. arm64 has four real cores and scales almost with threads. The generator uses 4.
+
+## 5. Repeatability
+
+Source: repo (`determinism.json`). `--temp 0 --seed 1`, 256 tokens, two runs at 4 threads and two at 1 thread.
+
+| Model | Runner, CPU | Run | 4 threads twice | 1 thread twice | 4 against 1 |
+| --- | --- | --- | --- | --- | --- |
+| qwen35-4b | x64, Intel 6975P-C | 46936021433 | identical | identical | differ at char 711 |
+| qwen35-9b | x64, Intel 6975P-C | 46936021433 | identical | identical | identical |
+| ornith-1-5-9b | x64, AMD 9V74 | 46936021433 | identical | identical | differ at char 883 |
+| qwen35-4b | arm64 | 46936038235 | identical | identical | identical |
+| qwen35-9b | arm64 | 46936038235 | identical | identical | differ at char 882 |
+
+Same job, same threads: identical every time. A different thread count can change the text. Exact repeatability needs one chip type and one thread count, which only arm64 gives. The hidden-test seed is published with every board.
+
+## 6. Server and prompt cache
+
+Source: repo (`results/lab/46936071764/qwen35-9b/server.json`, x64 AMD 9V45). Prompts A B C A B C, same system prompt, `-n 128`, `cache_prompt: true`.
+
+| Mode | Wall s | Peak GiB |
+| --- | --- | --- |
+| Cold `llama-cli` per prompt, six times | 182.21 | 8.41 |
+| One `llama-server` (load 3.5 s) | 135.81 (139.3 with load) | 8.64 |
+
+One server saved 25% of wall time.
+
+| Request | Prompt | Prompt tokens evaluated | `cache_n` |
+| --- | --- | --- | --- |
+| 1 | apply_ledger | 322 | 0 |
+| 2 | clip_spans | 323 | 0 |
+| 3 | grid_walk | 323 | 0 |
+| 4 | apply_ledger | 4 | 318 |
+| 5 | clip_spans | 4 | 319 |
+| 6 | grid_walk | 4 | 319 |
+
+An identical prompt re-reads 4 tokens. A different prompt with the same system prompt reused nothing, so shared prefixes were not reused on Qwen3.5. Outside research gives a likely reason (these models keep a running state that cannot be rewound); that reason has not been tested here. The generator runs sample 0 first so later samples of the same task can hit the cache.
+
+## 7. Re-grade of stored answers
+
+Source: notes. The v3 evaluator re-graded 210 stored answers for the seven old Rust tasks. The output is not in the repo. Converter: `v3/eval/tools/import_old_results.py`.
+
+| Old mark | New result | Count |
+| --- | --- | --- |
+| pass | pass | 44 |
+| pass | wrong answer | 7 |
+| fail | pass | 13 |
+| fail | fail | 146 |
+
+The old marks were wrong in both directions. One false pass is a 9B grid answer that disagrees with the reference on 94 of 2,030 random inputs. The false fails were correct code the old rig could not call, or code the compiler's own fix repairs.
+
+## 8. Signature given against type-hint protocols
+
+Source: repo for the first four rows, notes for the rest. Baseline harness runs, suite `rung2`, 3 tasks. `harness-v1`: interface card (type hints) plus one repair. `harness-v2`: also gives the exact signature.
+
+| Protocol | Run | Models | Cells solved | Source |
+| --- | --- | --- | --- | --- |
+| harness-v1 | 46794173821 | 3 | 6 of 9 | repo |
+| harness-v2 | 46795473940 | 3 | 6 of 9 | repo |
+| harness-v1 | 46803313663 | 8 | 4 of 24 | repo |
+| harness-v2 | 46806921237 | 8 | 9 of 24 | repo |
+| harness-v2, three runs | 46806921237, 46934528145, 46934538307 | 8 | 27 of 72, 9 of 24 each time | notes |
+| harness-v1, three runs (one partial) | 46803313663, 46934524420, 46934534010 | 8 | 11 of 60 | notes |
+
+With so few tasks this is a hint, not a ranking. Note that these marks come from the old hand-written tests, which section 7 shows were too weak. The A/B of `v3-whole-fn-1` against `v3-body-only-1` on the new suite is on the roadmap.
+
+## 9. The first pipeline runs
+
+Source: notes, except as stated.
+
+| Run | What | Result |
+| --- | --- | --- |
+| 46949047818 | First end-to-end run: generate, evaluate, board. 2 models, 3 tasks, 2 samples, x64 | Passed. Clean stops, no token-cap hits, later samples re-read 4 to 5 prompt tokens |
+| 46953714539 | First arm64 run: gpt-oss-20b and qwen35-9b, 6 tasks, 4 samples | gpt-oss-20b solved 6 of 6 tasks in four tries (19 of 24 samples); qwen35-9b 4 of 6 (10 of 24). Six tasks cannot separate two models |
+| 46952919989 | First full board: eight models, 42 tasks, four samples | Running at the time of writing |
+
+Published boards appear under `results/v3/<run id>/` and will be added here.
+
+## 10. Real-work check on the target project (a public Rust workspace)
+
+Source: repo (`v3/realwork/README.md`). No model was run. The machine had 2 vCPU, so a runner should be faster.
+
+| Fact | Value |
+| --- | --- |
+| Mutants made by cargo-mutants 27.1.0 in three crates | 1,343 |
+| Caught / missed / unviable / timeout | 1,084 / 211 / 41 / 7 |
+| Survivors that look like fair unit-test tasks (pure code) | 181 |
+| Survivors needing files, git, a process or the clock | 27 |
+| Survivors in constant initialisers, skipped | 3 |
+| Prompt size, median / p90 (208 records, full) | 785 / 2,126 tokens |
+| Time to check one proposed test, warm, mean | 2.3 s unsandboxed; 7 to 13 s in the Docker sandbox |
+| Hand-written killing tests accepted | 10 of 10 |
+| Deliberately bad tests rejected | 4 of 4 |
+
+Model time, not checking time, sets the pace.
+
+## 11. Not verifiable from the repo alone
+
+| Fact | Source |
+| --- | --- |
+| The 210-answer re-grade (section 7) | notes |
+| The repeat harness runs (section 8) | notes; the runs exist in the Actions tab |
+| The first pipeline runs and results (section 9) | notes; the runs exist in the Actions tab |
+| Hostile answers contained on a real runner | the `v3 selftest` workflow runs in the Actions tab |
+| All tasks passed admission in CI | the `v3 admit` workflow runs in the Actions tab |
+| A second reader solved all 42 tasks from the prose | notes; the repo holds the one prose fix it produced |
+| Why Qwen3.5 does not reuse shared prefixes | outside research |
+| Research claims used in the roadmap | outside research, not re-run here |
