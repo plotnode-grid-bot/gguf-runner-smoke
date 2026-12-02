@@ -6,6 +6,7 @@
         [--prompt-path prefill|plain|chat|raw] [--n-cmpl] [--dry-run]
         [--llama-bin llama-bin] [--model-path FILE] [--meta /tmp/model.meta.json]
         [--run-id ID] [--deadline-minutes M] [--server-url URL]
+        [--sampler-json JSON] [--reasoning-json JSON] [--messages FILE] [--config-id ID]
 
 Writes DIR/candidates/<model>/<task>/<sample_id>.json (one per sample, in the
 v3/schema candidate shape) and DIR/gen/<model>/generation.json (machine,
@@ -35,6 +36,13 @@ harmony, and to raw when /apply-template fails. The fallback is recorded.
 (one prompt evaluation, several completions; b12904 gives completion i the
 seed + i). Off by default.
 
+Configurations (v3/configs, see v3/rounds/configs.py) pass their overrides
+here: --sampler-json replaces the registry sampler for samples 1 and up,
+--reasoning-json replaces the reasoning setting, and --config-id is recorded
+in generation.json. --messages FILE gives ready-made chat messages per task
+(protocol v3-repair-1; the file is made by v3/rounds/repair.py). The
+generator never reads grades itself.
+
 --dry-run renders and saves the requests for one model, or for every registry
 model with --model all, without starting a server. With --server-url it also
 templates and tokenizes through that server, but never asks for a completion.
@@ -45,6 +53,7 @@ or run here, and nothing is graded. That is also why there is no
 --stop-when-solved option: generation cannot know what is solved.
 """
 import argparse
+import hashlib
 import importlib.util
 import json
 import platform
@@ -78,6 +87,9 @@ FENCE_LINE_RE = re.compile(r"^[ \t]*(```|~~~)[^\n]*\n")
 TIMING_KEYS = ("prompt_n", "prompt_ms", "prompt_per_second", "predicted_n", "predicted_ms",
                "predicted_per_second", "cache_n")
 MAX_REASONING_BYTES = 200_000
+MESSAGES_SCHEMA = "v3-messages-1"
+MAX_MESSAGES_BYTES = 8_000_000
+MAX_MESSAGE_CHARS = 64_000
 
 
 # ---------------------------------------------------------------- plan
@@ -156,6 +168,49 @@ class Scheduler:
         with self.cond:
             self.done.add(job)
             self.cond.notify_all()
+
+
+# ---------------------------------------------------------------- messages file
+
+def load_messages(path, protocol):
+    """Read a --messages file: {"schema", "protocol", "tasks": {task: [messages]}}.
+
+    Returns {task_id: messages}. Raises ValueError on any shape problem.
+    """
+    data = Path(path).read_bytes()
+    if len(data) > MAX_MESSAGES_BYTES:
+        raise ValueError("messages file too large")
+    obj = json.loads(data.decode("utf-8"))
+    if not isinstance(obj, dict) or obj.get("schema") != MESSAGES_SCHEMA:
+        raise ValueError(f"messages file needs schema {MESSAGES_SCHEMA}")
+    if obj.get("protocol") != protocol:
+        raise ValueError(f"messages file is for protocol {obj.get('protocol')!r}, not {protocol!r}")
+    tasks = obj.get("tasks")
+    if not isinstance(tasks, dict):
+        raise ValueError("messages file has no tasks object")
+    out = {}
+    for task_id, messages in tasks.items():
+        if not is_id(task_id):
+            raise ValueError(f"bad task id {task_id!r} in messages file")
+        ok = isinstance(messages, list) and 1 <= len(messages) <= 8 and all(
+            isinstance(m, dict) and set(m) == {"role", "content"} and m["role"] in ("system", "user", "assistant")
+            and isinstance(m["content"], str) and len(m["content"]) <= MAX_MESSAGE_CHARS for m in messages)
+        if not ok or messages[-1]["role"] != "user":
+            raise ValueError(f"bad messages for task {task_id}")
+        out[task_id] = [dict(m) for m in messages]
+    return out
+
+
+def task_messages(task_id, task, cfg, external=None):
+    """Messages for one task: from the --messages file when given, else built here."""
+    if external is not None:
+        if task_id not in external:
+            raise ValueError(f"no messages for task {task_id} in the messages file")
+        messages = [dict(m) for m in external[task_id]]
+        if cfg.system_line and messages[0]["role"] == "system":
+            messages[0]["content"] = messages[0]["content"].rstrip() + "\n" + cfg.system_line.strip()
+        return messages
+    return P.build_messages(task, cfg.protocol, cfg.system_line)
 
 
 # ---------------------------------------------------------------- settings
@@ -492,7 +547,7 @@ class Run:
         with self.prompt_locks[task_id]:
             if task_id not in self.prompts:
                 task = self.tasks[task_id]
-                messages = P.build_messages(task, self.cfg.protocol, self.cfg.system_line)
+                messages = task_messages(task_id, task, self.cfg, getattr(self.args, "external_messages", None))
                 prep = prepare_prompt(self.client, messages, self.cfg.path,
                                       P.template_kwargs(self.cfg.reasoning), self.cfg.effort)
                 prep["messages_sha256"] = P.messages_sha256(messages, self.cfg.protocol)
@@ -752,8 +807,26 @@ def build_ctx(args, machine, server_info):
             "cpu": (machine.get("cpu") or None), "run_id": args.run_id}
 
 
+def apply_overrides(settings, sampler_json=None, reasoning_json=None):
+    """Lay a configuration's sampler and reasoning overrides over the settings, then check them."""
+    if sampler_json:
+        sampler = json.loads(sampler_json)
+        if not isinstance(sampler, dict):
+            raise R.RegistryError("--sampler-json must be an object")
+        settings["sampler"] = dict(settings["sampler"], **sampler)
+    if reasoning_json:
+        reasoning = json.loads(reasoning_json)
+        if not isinstance(reasoning, dict):
+            raise R.RegistryError("--reasoning-json must be an object")
+        settings["reasoning"] = reasoning
+    return R.check_settings(settings, "configuration override")
+
+
 def make_config(args, reg, model):
     settings, source = R.settings_for(model, reg)
+    if getattr(args, "sampler_json", None) or getattr(args, "reasoning_json", None):
+        settings = apply_overrides(settings, args.sampler_json, args.reasoning_json)
+        source += "+configuration"
     return Config(model, args.protocol, settings, source, n_predict=args.n_predict, slots=args.slots,
                   slot_ctx=args.slot_ctx, prompt_path=args.prompt_path, n_cmpl=args.n_cmpl, threads=args.threads)
 
@@ -771,7 +844,7 @@ def dry_run(args, reg, tasks, plan):
         mdir.mkdir(parents=True, exist_ok=True)
         paths = {}
         for task_id, task in tasks.items():
-            messages = P.build_messages(task, cfg.protocol, cfg.system_line)
+            messages = task_messages(task_id, task, cfg, getattr(args, "external_messages", None))
             prep = prepare_prompt(client, messages, cfg.path, P.template_kwargs(cfg.reasoning), cfg.effort)
             bodies = []
             for sample in plan[:2]:
@@ -826,6 +899,11 @@ def main(argv=None):
     ap.add_argument("--memory-margin-gib", type=float, default=M.DEFAULT_MARGIN_GIB)
     ap.add_argument("--server-url", default=None, help="use a running server (tests); nothing is started")
     ap.add_argument("--dry-run", action="store_true", help="render and save requests; generate nothing")
+    ap.add_argument("--sampler-json", default=None, help="configuration override of the registry sampler")
+    ap.add_argument("--reasoning-json", default=None, help="configuration override of the registry reasoning")
+    ap.add_argument("--messages", type=Path, default=None,
+                    help="ready-made messages per task (v3-repair-1), from v3/rounds/repair.py")
+    ap.add_argument("--config-id", default=None, help="configuration id, recorded in generation.json")
     args = ap.parse_args(argv)
 
     if not (is_id(args.model) or (args.dry_run and args.model == "all")):
@@ -835,7 +913,23 @@ def main(argv=None):
             ap.error(f"{name} must be positive")
     if args.samples < 1:
         ap.error("samples must be positive")
+    if args.config_id is not None and not is_id(args.config_id):
+        ap.error("bad configuration id")
+    args.external_messages = None
+    messages_sha = None
+    if args.messages is not None:
+        try:
+            args.external_messages = load_messages(args.messages, args.protocol)
+        except (OSError, ValueError) as exc:
+            ap.error(f"--messages: {exc}")
+        messages_sha = hashlib.sha256(args.messages.read_bytes()).hexdigest()
+    elif args.protocol in P.EXTERNAL_MESSAGES:
+        ap.error(f"protocol {args.protocol} needs --messages")
     reg = R.load(args.registry)
+    try:
+        make_config(args, reg, args.model if args.model != "all" else sorted(reg["models"])[0])
+    except (ValueError, R.RegistryError) as exc:
+        ap.error(str(exc))
     task_ids = resolve_tasks(args.tasks_dir, args.tasks)
     tasks = {t: P.load_task(args.tasks_dir / t) for t in task_ids}
     if args.dry_run:
@@ -901,6 +995,8 @@ def main(argv=None):
         "run_id": args.run_id,
         "protocol": args.protocol,
         "configuration": cfg.label(),
+        "config_id": args.config_id,
+        "messages_sha256": messages_sha,
         "settings": cfg.describe(),
         "arch": machine["arch"],
         "tasks": task_ids,

@@ -13,6 +13,7 @@ A small model proposes a Rust function. A compiler and hidden tests decide if it
 | `eval/` | The trusted evaluator. It compiles and runs candidates in sandboxes and writes every grade. |
 | `schema/` | The candidate and grade record shapes. |
 | `board/` | Turns grades into the results board. |
+| `configs/`, `rounds/`, `sets/` | Configurations, rounds of a set-run, the outcome log, and the set builder (below). |
 
 ## The workflow: `.github/workflows/v3-run.yml`
 
@@ -112,6 +113,65 @@ Compare two models by hand:
 ```
 python3 -m v3.board.build_board compare --grades eval-out/grades --expected eval-out/expected.json --a A --b B --k 2
 ```
+
+## Rounds, the log and sets
+
+Every attempt is graded by a deterministic filter, so every attempt is a free, exact label. This part uses those labels to find, for each type of task, a short ordered list of ways to ask (a "set") and to run down it.
+
+### Configurations (`configs/`, `rounds/configs.py`)
+
+A configuration is one way of asking one model: `v3/configs/<id>.json` with the model (registry id), protocol, samples K, sampler, reasoning and n_predict (each a value or `"model"` for the registry value), kind (`fresh` or `repair`) and runner (`arm64` or `x64`). `python3 -m v3.rounds.configs check` validates them all. The starter library has one `fresh` configuration with K=4 for each of the 11 registry models (`<model>-fresh`) and one `repair` configuration with K=2 for each model of 8B and up, counted by total parameters (`<model>-repair`). Repair with compiler errors is measured to pay only for models of about that size; smaller ones should just sample again.
+
+### Repair (`rounds/repair.py`, protocol `v3-repair-1`)
+
+A task gets a repair prompt when every earlier attempt at it in this run failed and at least one failed with `compile_error` or `signature_mismatch`. The prompt holds the task text and signature, the failed source with the fewest rustc errors (a signature mismatch counts as zero), and the evaluator's repair-safe compiler text. A failure on a public example may also be shown; those examples are already in the task text.
+
+Nothing from the hidden test run may reach a prompt. The builder reads a grade only through `safe_view()`, which copies fields from an allow-list (identity, status, rustc codes, diagnostics, sources, compiler error counts, public failures) and nothing else. In the workflow the allow-list is applied twice: each evaluate job exports redacted grades as artifact `r<N>-repair`, and later rounds download only those. A generation job never holds a grade, the hidden seed or a behaviour hash. The tests put hidden data into every other field and check that none of it comes out.
+
+### Rounds (`rounds/planner.py`, `.github/workflows/v3-round.yml`)
+
+A round is one configuration on a list of tasks: generate, then evaluate. The next round gets the tasks still unsolved. A repair round keeps only the tasks it can build a prompt for; a round with nothing to attempt passes its tasks on. `v3-round.yml` is a reusable workflow with three jobs:
+
+| Job | Permissions | What it does |
+| --- | --- | --- |
+| prepare | none | plans the round; for repair, reads the earlier `r<N>-repair` artifacts |
+| generate | contents: read | one job per shard of the task list, on the configuration's runner; uploads `r<N>-cand-s<i>` |
+| evaluate | none | joins the shards, then the same commands as `v3-run.yml` (run_eval in Docker, complete, board); gives back the unsolved tasks; uploads `r<N>-eval` and `r<N>-repair` |
+
+### A set-run (`.github/workflows/v3-set-run.yml`)
+
+GitHub Actions cannot loop, so six rounds are written out. Round i runs only when the list has an i-th configuration and round i-1 left something unsolved. The plan job picks each round's configuration and the hidden seed (the same way as `v3-run.yml`: only evaluate jobs get it, and it is published afterwards; it is the same for every round, so behaviour hashes can be compared across rounds). A report job (no permissions) merges the rounds and writes the board to the job summary. The publish job, the only one that can write, commits `results/v3/<run id>/` (per round folders, `outcomes.json`, `attempts.jsonl`, `board.md`) and `results/v3/log/attempts-<run id>.jsonl`.
+
+```
+gh workflow run v3-set-run.yml --ref <branch> \
+  -f configs=qwen35-4b-fresh,qwen35-9b-fresh,qwen35-9b-repair \
+  -f tasks=grid_walk,ring_ops,sum_money -f max_rounds=3 -f shards=2 -f publish=false
+gh workflow run v3-set-run.yml --ref <branch> -f set=write-function -f tasks=all -f publish=true
+```
+
+`set=write-function:<family>` uses the set for one task family. An explicit `configs` list is logged as `benchmark` picks.
+
+### Exploration
+
+In a set-run, each round's configuration is replaced, with probability `explore` (default 0.10), by one drawn uniformly from the configurations outside the set. Every pick is logged with `picked_by` (`set`, `explore` or `benchmark`) and its pick probability, so a later learner can weight explored rows by 1/p. There is no online learner yet; the set builder does not need weights because every estimate it makes is per task and configuration.
+
+### The outcome log (`rounds/log.py`)
+
+One JSON line per attempt (schema `v3-attempt-1`): attempt id, timestamp, run, round, task id, type, family and hash, configuration id, kind and K, model and model file sha256, protocol, sampler, temperature, reasoning, sample index, picked_by, pick probability, status, accepted, reject stage, tokens in and out, generation seconds (the request's wall time), runner seconds share (the generation job's wall time divided by its attempts, load included; this is what the set builder uses as cost), evaluator seconds, runner arch, CPU, llama build, evaluator hash, suite hash and behaviour hash. Rows never hold code, prompts or hidden test data. `python3 -m v3.rounds.log backfill --run-dir results/v3/<run>` turns a published `v3-run.yml` folder into rows (`benchmark` picks with probability 1; the configuration id is the matching library one, or `adhoc.<model>.<protocol>.k<K>`).
+
+`behaviour_hash` is set by the evaluator for every candidate whose hidden run happened: the sha256 of the runner's hidden-mode outputs file. Two candidates of one task with the same seed and the same hash behaved the same on every hidden case. It is for studying whether agreeing samples are more often right, without the reference.
+
+### Sets (`sets/build_sets.py`)
+
+`python3 -m v3.sets.build_sets` reads the log and writes `v3/sets/<task type>.json` and a markdown report. For each task type (now `write-function`) and each task family, plus `_all`:
+
+1. It keeps rows of the current task versions that are real labels.
+2. A fixed 20% of tasks (by a hash of the task id) is a test split and is never used to choose.
+3. For each task and configuration it estimates the chance that one round of that configuration (K samples) solves the task.
+4. It adds configurations one by one, each time the one with the largest expected gain in "task solved within the set" per runner-second, given what the set already solves. This is worked out task by task on measured data, so two models that fail the same tasks do not add to each other. A candidate only joins when a bootstrap over tasks puts its gain above zero. At most 8 members; a repair configuration never comes first.
+5. It reports the expected solved share and accepted tasks per runner-hour with intervals, on the chosen tasks and on the test split, a leave-one-family-out check, and says "not enough data" plainly when the intervals are wide.
+
+A set file holds the ordered configuration ids, the set version, the data window it was built from (runs, dates, row counts, hashes), the stop rule and the expected numbers. Other task types (for example `kill-mutant`) will get their own set file with the same shape.
 
 ## Tests
 
