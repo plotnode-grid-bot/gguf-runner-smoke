@@ -1,0 +1,108 @@
+"""Chat messages and request fingerprints for one task.
+
+Two protocols:
+
+- v3-whole-fn-1 (default): the model writes the whole function. The user
+  message is the task's prompt.md, then a "Signature:" line and the exact
+  signature from task.json in a rust fence.
+- v3-body-only-1 (A/B test only): the user message shows the header and the
+  model writes the body. The generator wraps the reply with the header and
+  stores it in wrapped_completion; raw_completion stays as the model wrote it.
+
+For both protocols the assistant turn is prefilled with PREFILL, so the
+opening fence is part of the prompt and the stop string FENCE_STOP can only
+match the closing fence.
+"""
+import hashlib
+import json
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+PROMPT_DIR = HERE / "prompts"
+
+WHOLE_FN = "v3-whole-fn-1"
+BODY_ONLY = "v3-body-only-1"
+PROTOCOLS = {
+    WHOLE_FN: {"system_file": "system-whole-fn.txt"},
+    BODY_ONLY: {"system_file": "system-body-only.txt"},
+}
+DEFAULT_PROTOCOL = WHOLE_FN
+
+PREFILL = "```rust\n"
+FENCE_STOP = "\n```"
+# Chat template end markers printed as text by some models. The server already
+# stops on the model's own end-of-generation tokens; these catch the text form.
+END_MARKERS = (
+    "<|im_end|>", "<|endoftext|>", "</s>", "<|eot_id|>", "<|end|>", "<end_of_turn>",
+    "<|im_start|>", "<|end_of_text|>", "<｜end▁of▁sentence｜>", "<|start_header_id|>",
+    "<|EOT|>", "<|file_separator|>", "<|return|>",
+)
+STOP_STRINGS = (FENCE_STOP,) + END_MARKERS
+# Passed to /apply-template so thinking templates render with thinking off.
+TEMPLATE_KWARGS = {"enable_thinking": False}
+
+
+def load_task(task_dir):
+    task_dir = Path(task_dir)
+    meta = json.loads((task_dir / "task.json").read_text(encoding="utf-8"))
+    for key in ("id", "entry", "signature"):
+        if not isinstance(meta.get(key), str) or not meta[key]:
+            raise ValueError(f"{task_dir}/task.json: missing {key}")
+    meta["prompt"] = (task_dir / "prompt.md").read_text(encoding="utf-8")
+    return meta
+
+
+def system_text(protocol):
+    if protocol not in PROTOCOLS:
+        raise ValueError(f"unknown protocol {protocol}")
+    return (PROMPT_DIR / PROTOCOLS[protocol]["system_file"]).read_text(encoding="utf-8").strip()
+
+
+def user_text(task, protocol):
+    prompt = task["prompt"].strip()
+    sig = task["signature"].strip()
+    if protocol == WHOLE_FN:
+        return f"{prompt}\n\nSignature:\n```rust\n{sig}\n```"
+    if protocol == BODY_ONLY:
+        return f"{prompt}\n\nHeader:\n```rust\n{sig} {{\n```"
+    raise ValueError(f"unknown protocol {protocol}")
+
+
+def build_messages(task, protocol=DEFAULT_PROTOCOL):
+    """System and user messages. The prefill is added after templating."""
+    return [
+        {"role": "system", "content": system_text(protocol)},
+        {"role": "user", "content": user_text(task, protocol)},
+    ]
+
+
+def canonical_sha256(obj):
+    data = json.dumps(obj, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    return hashlib.sha256(data.encode("utf-8")).hexdigest()
+
+
+# Fields of a /completion body that change the output. cache_prompt and
+# timeouts do not.
+OUTPUT_FIELDS = ("prompt", "n_predict", "temperature", "seed", "stop", "top_k", "top_p",
+                 "min_p", "repeat_penalty", "samplers", "ignore_eos")
+
+
+def prompt_sha256(body):
+    """sha256 over the request body fields that affect the output."""
+    return canonical_sha256({k: body.get(k) for k in OUTPUT_FIELDS if k in body})
+
+
+def messages_sha256(messages, protocol):
+    """Template-independent id of the prompt: same for every model."""
+    return canonical_sha256({"protocol": protocol, "messages": messages, "prefill": PREFILL})
+
+
+def wrap_body(body_text, signature):
+    """Wrap a body-only reply with the header. Returns the wrapped text.
+
+    body_text is the code the model wrote after the prefilled fence, without
+    the closing fence. Lines are indented by four spaces.
+    """
+    lines = body_text.replace("\r\n", "\n").strip("\n").split("\n")
+    indented = "\n".join(("    " + line) if line.strip() else "" for line in lines)
+    return f"```rust\n{signature.strip()} {{\n{indented}\n}}\n```\n"
