@@ -293,6 +293,22 @@ class Run:
                 self.prompts[task_id] = prep
             return self.prompts[task_id]
 
+    def _settle(self, seconds=5.0):
+        """After a broken connection, wait until the server is either healthy or gone.
+
+        A server that is dying can still look alive for a moment.
+        """
+        if self.server is None:
+            return
+        end = time.monotonic() + seconds
+        while time.monotonic() < end and self.server.alive():
+            try:
+                if http_json(self.server.base_url + "/health", timeout=2).get("status") == "ok":
+                    return
+            except (urllib.error.URLError, OSError, ValueError):
+                pass
+            time.sleep(0.2)
+
     def _check_server(self):
         """"up" or "down". Restarts a dead server when restarts are left."""
         if self.server is None:
@@ -351,6 +367,7 @@ class Run:
                     error = f"HTTP {exc.code}: {detail}"
                 except Exception as exc:  # noqa: BLE001 - a request must never crash the job
                     error = f"{type(exc).__name__}: {str(exc)[:300]}"
+                    self._settle()
                 resp = None
                 if self._check_server() == "down":
                     error += " (llama-server is down)"
