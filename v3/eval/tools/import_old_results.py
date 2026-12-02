@@ -18,6 +18,13 @@ protocol, `-a1` for the repaired reply). A copy under a `latest/` dir whose repl
 matches a run copy (same model, task, protocol) is skipped; a `latest/` reply
 with no run copy gets `latest-<sha12>`. Identical replies from different runs
 are all kept.
+
+harness-v2 replies are body-only: that protocol told the model not to write
+the entry header. When the reply defines no `fn <entry>` and a signature is
+known in tasks/harness/signatures.json, the first Rust block is wrapped as
+`<signature> { <body> }` and the record gets `wrapped_at_import: true` plus
+`original_sha256`. A truncated reply (token limit inside an unclosed block)
+is left as it is, so it still grades as truncated.
 """
 import argparse
 import hashlib
@@ -29,6 +36,8 @@ from pathlib import Path
 if __package__ in (None, ""):
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
+from v3.eval.extract import find_blocks, normalize, _rust_like  # noqa: E402
+from v3.eval.rustlex import defines_fn, tokenize  # noqa: E402
 from v3.schema.candidate import MAX_COMPLETION_BYTES, validate_candidate  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[3]
@@ -59,6 +68,25 @@ def isolate_reply(transcript: str, prompts=(), repair_prompt=None):
         if prompt and after.startswith(prompt):
             return after[len(prompt):].strip("\n"), "after known prompt"
     return after.strip("\n"), "prompt echo not removed"
+
+
+def harness_signatures(repo: Path):
+    path = repo / "tasks" / "harness" / "signatures.json"
+    return json.loads(path.read_text()) if path.is_file() else {}
+
+
+def wrap_body(reply: str, entry: str, signature: str, stop: str):
+    """Return the wrapped reply, or None when it should be left as it is."""
+    text = normalize(reply)
+    if defines_fn(tokenize(text), entry):
+        return None
+    blocks, _ = find_blocks(text)
+    rust = [b for b in blocks if _rust_like(b)]
+    if not rust or (not rust[0].complete and stop == "length"):
+        return None
+    body = rust[0].text.strip("\n")
+    indented = "\n".join(("    " + line) if line.strip() else "" for line in body.split("\n"))
+    return f"```rust\n{signature} {{\n{indented}\n}}\n```\n"
 
 
 def run_id_of(path: Path):
@@ -106,6 +134,13 @@ def records_for(completion: Path, repo: Path):
         "llama_build": grade.get("llama_build"), "run_id": run_id,
         "import": {"source": completion.as_posix(), "note": note},
     }
+    signature = harness_signatures(repo).get(name)
+    if rec["protocol"] == "harness-v2" and signature:
+        wrapped = wrap_body(reply, name, signature, rec["stop_reason"])
+        if wrapped is not None:
+            rec["original_sha256"] = sha
+            rec["raw_completion"] = wrapped
+            rec["wrapped_at_import"] = True
     validate_candidate(rec)
     return rec, None
 
