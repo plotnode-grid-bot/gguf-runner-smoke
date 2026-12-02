@@ -1,6 +1,6 @@
 """Chat messages and request fingerprints for one task.
 
-Two protocols:
+Three protocols:
 
 - v3-whole-fn-1 (default): the model writes the whole function. The user
   message is the task's prompt.md, then a "Signature:" line and the exact
@@ -9,7 +9,13 @@ Two protocols:
   model writes the body. The generator wraps the reply with the header and
   stores it in wrapped_completion; raw_completion stays as the model wrote it.
 
-For both protocols the assistant turn is prefilled with PREFILL, so the
+- v3-repair-1: a second try at a task whose earlier attempts in this run did
+  not compile. The messages are built by v3/rounds/repair.py from the task
+  text, the earlier source and its compiler output, and handed to the
+  generator as a file (generate.py --messages). This module only holds the
+  system prompt for it.
+
+For every protocol the assistant turn is prefilled with PREFILL, so the
 opening fence is part of the prompt and the stop string FENCE_STOP can only
 match the closing fence.
 """
@@ -22,10 +28,14 @@ PROMPT_DIR = HERE / "prompts"
 
 WHOLE_FN = "v3-whole-fn-1"
 BODY_ONLY = "v3-body-only-1"
+REPAIR = "v3-repair-1"
 PROTOCOLS = {
     WHOLE_FN: {"system_file": "system-whole-fn.txt"},
     BODY_ONLY: {"system_file": "system-body-only.txt"},
+    REPAIR: {"system_file": "system-repair.txt"},
 }
+# Protocols whose messages come from a file made outside the generator.
+EXTERNAL_MESSAGES = (REPAIR,)
 DEFAULT_PROTOCOL = WHOLE_FN
 
 PREFILL = "```rust\n"
@@ -86,6 +96,8 @@ def user_text(task, protocol):
         return f"{prompt}\n\nSignature:\n```rust\n{sig}\n```"
     if protocol == BODY_ONLY:
         return f"{prompt}\n\nHeader:\n```rust\n{sig} {{\n```"
+    if protocol in EXTERNAL_MESSAGES:
+        raise ValueError(f"{protocol} messages come from v3/rounds/repair.py (generate.py --messages)")
     raise ValueError(f"unknown protocol {protocol}")
 
 

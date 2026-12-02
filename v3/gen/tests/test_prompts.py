@@ -85,6 +85,10 @@ class PromptTest(unittest.TestCase):
         for task_json in sorted((REPO / "v3" / "tasks").glob("*/task.json")):
             task = P.load_task(task_json.parent)
             for proto in P.PROTOCOLS:
+                if proto in P.EXTERNAL_MESSAGES:
+                    with self.assertRaises(ValueError):
+                        P.build_messages(task, proto)
+                    continue
                 self.assertIn(task["signature"], P.build_messages(task, proto)[1]["content"])
 
     def test_sample_plan(self):

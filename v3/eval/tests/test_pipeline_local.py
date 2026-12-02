@@ -41,6 +41,19 @@ class LocalPipeline(unittest.TestCase):
         self.assertGreater(hidden["result"]["mismatches"], 0)
         self.assertTrue(all(set(f) == {"index"} for f in hidden["failures"]), "hidden inputs must be dropped")
 
+    def test_behaviour_hash(self):
+        """Same behaviour on hidden cases, same hash; a wrong answer differs; no run, no hash."""
+        good1, _ = self.grade(record("good", sample="s1"))
+        good2, _ = self.grade(record("good", sample="s2"))
+        self.assertRegex(good1["behaviour_hash"], "^[0-9a-f]{64}$")
+        self.assertEqual(good1["behaviour_hash"], good2["behaviour_hash"])
+        no_swap = (TASKS / "clamp_add" / "wrong" / "no_swap.rs").read_text()
+        wrong, _ = self.grade(record(no_swap))
+        self.assertRegex(wrong["behaviour_hash"], "^[0-9a-f]{64}$")
+        self.assertNotEqual(wrong["behaviour_hash"], good1["behaviour_hash"])
+        broken, _ = self.grade(record("compile_error"))
+        self.assertIsNone(broken["behaviour_hash"])
+
     def test_compile_error(self):
         g, _ = self.grade(record("compile_error"))
         self.assertEqual(g["status"], "compile_error", g)

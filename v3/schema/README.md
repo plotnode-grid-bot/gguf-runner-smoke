@@ -39,6 +39,7 @@ Written only by the evaluator (`v3/eval`).
 | `rustc_codes`, `diagnostics` | error codes and a repair-safe diagnostics text |
 | `extracted_from` | `raw_completion` or `wrapped_completion` |
 | `seed`, `cases`, `timing` | hidden-run seed and case count, stage wall times |
+| `behaviour_hash` | sha256 of the runner's hidden-mode outputs file, or null when the hidden run did not happen. Equal hashes for one task and one seed mean equal behaviour on every hidden case. For offline study only: never shown to a model. |
 | `scan_bypassed` | only present in containment tests; never with `pass` |
 
 ## Status

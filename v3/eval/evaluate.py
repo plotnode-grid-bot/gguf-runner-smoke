@@ -17,6 +17,13 @@ Stages, each recorded in the grade:
   validate -> extract -> scan -> materialize -> check [-> autofix -> rescan
   -> recheck] -> build_runner -> judge -> run_public -> run_hidden
 
+behaviour_hash: for a candidate whose hidden-mode run happened, the grade
+holds the sha256 of the runner's hidden-mode outputs file. Two candidates of
+one task graded with the same seed and the same hash behaved the same on
+every hidden case. It is for offline study only. It is derived from hidden
+cases, so it must never be shown to a model (v3/rounds/repair.py reads grades
+through an allow-list that leaves it out).
+
 Status rule: a runner crash, a kill by a limit, or a wall clock timeout leaves
 partial outputs, and the judge decides (wrong_answer, or timeout). infra only
 when trusted code or the machine fails.
@@ -25,7 +32,9 @@ import fcntl
 import hashlib
 import importlib.util
 import json
+import re
 import shutil
+import subprocess
 import tempfile
 import threading
 import time
@@ -46,6 +55,36 @@ FIX = ["cargo", "fix", "--offline", "--lib", "-p", "candidate", "--allow-no-vcs"
 BUILD_RUNNER = ["cargo", "build", "--offline", "--release", "-p", "runner", "--message-format=json"]
 BUILD_JUDGE = ["cargo", "build", "--offline", "--release", "-p", "judge"]
 OUTPUTS = "outputs-{mode}.txt"
+HEX64 = re.compile(r"^[0-9a-f]{64}$")
+
+
+def outputs_sha256(box, name):
+    """sha256 of a file in a sandbox outbox, or None when it cannot be read.
+
+    Local outbox: read the file. Docker outbox: `sha256sum` inside the idle
+    holder container that keeps the tmpfs volume mounted (read-only). The file
+    is candidate-written bytes; it is only hashed, never parsed here.
+    """
+    try:
+        local = getattr(box, "dir", None)
+        if local is not None:
+            path = Path(local) / name
+            if not path.is_file():
+                return None
+            h = hashlib.sha256()
+            with open(path, "rb") as fh:
+                for chunk in iter(lambda: fh.read(1 << 16), b""):
+                    h.update(chunk)
+            return h.hexdigest()
+        holder = getattr(box, "holder", None)
+        if holder is None:
+            return None
+        res = subprocess.run(["docker", "exec", holder, "sha256sum", f"{box.inner}/{name}"],
+                             capture_output=True, text=True, timeout=60)
+        digest = res.stdout.split()[0] if res.returncode == 0 and res.stdout.split() else ""
+        return digest if HEX64.match(digest) else None
+    except (OSError, subprocess.SubprocessError, ValueError):
+        return None
 
 
 class InfraError(RuntimeError):
@@ -196,6 +235,7 @@ class Evaluator:
             "sources": {"extracted": None, "fixed": None},
             "rustc_codes": [],
             "diagnostics": None,
+            "behaviour_hash": None,
             "seed": self.seed,
             "cases": self._cases(task) if task else 0,
             "timing": {},
@@ -395,6 +435,8 @@ class Evaluator:
         trace[f"run_{mode}"] = run
         verdict = self.sandbox.run(judge, common + ["--outputs", path], self.judge_timeout, outbox=box)
         trace[f"judge_{mode}"] = verdict
+        if mode == "hidden":
+            grade["behaviour_hash"] = outputs_sha256(box, OUTPUTS.format(mode=mode))
         if verdict.timed_out or verdict.exit_code != 0:
             raise InfraError(f"judge failed in {mode} mode (exit {verdict.exit_code}, timed out {verdict.timed_out})")
         result, reason = checker_output.parse(verdict.stdout, task.id, mode, self.seed,
