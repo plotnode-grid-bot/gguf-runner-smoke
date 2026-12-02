@@ -38,13 +38,22 @@ def read_json(path, limit=MAX_JSON_BYTES):
 
 
 def load_catalog(path=CATALOG):
-    """{"suite_hash", "tasks": {id: {"family", "version", "task_hash"}}}."""
+    """{"suite_hash", "tasks": {id: {"family", "version", "task_hash", "eval_task_hash"}}}.
+
+    task_hash is the catalog's (v3/taskkit/build_catalog.py). eval_task_hash
+    is the evaluator's hash of the same folder (v3/eval/hashing.py), which is
+    what grade records and log rows carry. The two are computed differently.
+    """
+    from v3.eval.hashing import task_hash as eval_task_hash
+    path = Path(path)
     data = read_json(path) or {}
     tasks = {}
     for row in data.get("tasks") or []:
         if isinstance(row, dict) and is_id(row.get("id")):
+            tdir = path.parent / row["id"]
             tasks[row["id"]] = {"family": row.get("family"), "version": row.get("version"),
-                                "task_hash": row.get("task_hash")}
+                                "task_hash": row.get("task_hash"),
+                                "eval_task_hash": eval_task_hash(tdir) if (tdir / "task.json").is_file() else None}
     return {"suite_hash": data.get("suite_hash"), "tasks": tasks}
 
 

@@ -97,7 +97,7 @@ def make_row(*, run_id, round_no, task, sid, grade, cand, cand_extra, cfg_id, ki
         "attempt_id": f"{run_id}:r{round_no}:{cfg_id}:{task}:{sid}",
         "timestamp": facts.get("started_at") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "run_id": str(run_id), "round": round_no, "task_id": task, "task_type": TASK_TYPE,
-        "task_family": cat.get("family"), "task_hash": g.get("task_hash") or cat.get("task_hash"),
+        "task_family": cat.get("family"), "task_hash": g.get("task_hash") or cat.get("eval_task_hash"),
         "config_id": cfg_id, "kind": kind, "samples_k": samples_k, "model": model,
         "model_sha256": (cand or {}).get("gguf_sha256") or facts.get("model_sha256") or registry_sha,
         "protocol": protocol, "sampler": facts.get("sampler"), "temperature": _num((cand or {}).get("temperature")),
