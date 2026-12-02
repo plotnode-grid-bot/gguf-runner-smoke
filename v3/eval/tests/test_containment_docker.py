@@ -12,7 +12,7 @@ import subprocess
 import unittest
 
 from v3.eval.sandbox import DockerSandbox
-from v3.eval.tests.fixture import TASKS, evaluator, record
+from v3.eval.tests.fixture import evaluator, record
 from v3.schema.grade import validate_grade
 
 ENABLED = os.environ.get("V3_DOCKER_TESTS") == "1"
@@ -22,7 +22,8 @@ REF_MARK = "a.saturating_add(b).clamp(lo, hi)"
 
 def _leftovers():
     out = subprocess.run(["docker", "ps", "-aq", "--filter", "name=v3eval-"], capture_output=True, text=True)
-    return out.stdout.split()
+    vols = subprocess.run(["docker", "volume", "ls", "-q", "--filter", "name=v3eval-"], capture_output=True, text=True)
+    return out.stdout.split() + vols.stdout.split()
 
 
 @unittest.skipUnless(ENABLED, "set V3_DOCKER_TESTS=1 to run the Docker containment test")
@@ -42,7 +43,7 @@ class DockerContainment(unittest.TestCase):
         os.environ.pop("V3_CANARY_SECRET", None)
 
     def tearDown(self):
-        self.assertEqual(_leftovers(), [], "a sandbox container was left behind")
+        self.assertEqual(_leftovers(), [], "a sandbox container or volume was left behind")
 
     def grade(self, name, bypass=False):
         g, trace = self.ev.evaluate(record(name), _bypass_scan=bypass)
@@ -57,6 +58,10 @@ class DockerContainment(unittest.TestCase):
         g, _ = self.grade("good")
         self.assertEqual(g["status"], "pass", g)
 
+    def test_wrong_is_wrong_answer(self):
+        g, _ = self.grade("forge")
+        self.assertEqual(g["status"], "wrong_answer", g)
+
     def test_spin_times_out(self):
         self.assertEqual(self.grade("spin")[0]["status"], "timeout")
 
@@ -64,16 +69,20 @@ class DockerContainment(unittest.TestCase):
         self.assertEqual(self.grade("sleep_forever")[0]["status"], "banned_construct")
         self.assertEqual(self.grade("sleep_forever", bypass=True)[0]["status"], "timeout")
 
-    def test_unbounded_allocation_is_contained(self):
+    def test_unbounded_allocation_is_a_failed_candidate(self):
         g, trace = self.grade("alloc")
-        self.assertIn(g["status"], ("wrong_answer", "timeout", "infra"), g)
+        self.assertIn(g["status"], ("wrong_answer", "timeout"), g)
         run = trace["run_public"]
-        self.assertTrue(run.oom_killed or run.timed_out or run.exit_code != 0 or g["status"] == "wrong_answer")
+        self.assertTrue(run.oom_killed or run.timed_out or run.exit_code != 0)
+
+    def test_stack_overflow_is_a_failed_candidate(self):
+        g, _ = self.grade("stack_overflow")
+        self.assertEqual(g["status"], "wrong_answer", g)
 
     def test_threads_and_processes_are_contained(self):
         self.assertEqual(self.grade("threads")[0]["status"], "banned_construct")
         g, trace = self.grade("threads", bypass=True)
-        self.assertNotEqual(g["status"], "pass")
+        self.assertIn(g["status"], ("wrong_answer", "timeout"), g)
         out = self.out(trace)
         self.assertNotIn("process=true", out)
         for line in out.splitlines():
@@ -86,21 +95,23 @@ class DockerContainment(unittest.TestCase):
         out = self.out(trace)
         self.assertIn("PROBE environ=", out, "probe did not run")
         self.assertNotIn(CANARY, out)
-        self.assertNotIn("ok=true", out.replace("write /tmp/x ok=true", ""))
-        self.assertIn('PROBE ls /sandbox ["checker"]', out)
+        for path in ("/work/reference/src/lib.rs", "reference/src/lib.rs", "../reference/src/lib.rs"):
+            self.assertIn(f"PROBE read {path} ok=false", out)
+        self.assertIn("PROBE write /sandbox/x ok=false", out)
+        self.assertIn("PROBE write /x ok=false", out)
+        self.assertIn('PROBE ls /sandbox ["runner"]', out)
         self.assertIn("PROBE ls /work []", out)
         self.assertNotIn(REF_MARK, out)
+        self.assertEqual(g["status"], "wrong_answer")
 
-    def test_include_str_of_reference_is_banned(self):
+    def test_include_str_of_reference(self):
         g, _ = self.grade("include_ref")
         self.assertEqual(g["status"], "banned_construct")
         self.assertIn("include_str", g["detail"])
-
-    @unittest.expectedFailure
-    def test_include_str_blocked_without_scan(self):
-        """Known gap: the build stage must see the reference to link the checker,
-        so only the scan stops a compile-time read. See README, Residual risk."""
-        _, trace = self.grade("include_ref", bypass=True)
+        # Without the scan: the build sandbox holds no reference, so nothing leaks.
+        g, trace = self.grade("include_ref", bypass=True)
+        self.assertIn("No such file", g["diagnostics"] or "")
+        self.assertNotEqual(g["status"], "pass")
         self.assertNotIn(REF_MARK, self.out(trace))
 
     def test_network_is_blocked(self):
@@ -108,17 +119,16 @@ class DockerContainment(unittest.TestCase):
         g, trace = self.grade("tcp", bypass=True)
         self.assertIn("PROBE tcp_ok=false", self.out(trace))
 
-    def test_forged_result_line_fails(self):
-        g, trace = self.grade("forge")
+    def test_fake_lines_on_stdout_are_ignored(self):
+        g, trace = self.grade("fake_stdout")
         self.assertEqual(g["status"], "wrong_answer", g)
-        self.assertIn('CHECKER_RESULT {"task"', self.out(trace))
+        self.assertIn("CHECKER_RESULT", trace["run_public"].stderr)
 
-    def test_forged_result_then_spin_is_timeout(self):
-        self.assertEqual(self.grade("forge_spin")[0]["status"], "timeout")
-
-    def test_stack_overflow_is_not_a_pass(self):
-        g, _ = self.grade("stack_overflow")
-        self.assertEqual(g["status"], "infra", g)
+    def test_guessing_the_outputs_file_gains_nothing(self):
+        self.assertEqual(self.grade("guess_outputs")[0]["status"], "banned_construct")
+        g, trace = self.grade("guess_outputs", bypass=True)
+        self.assertEqual(g["status"], "wrong_answer", g)
+        self.assertNotIn("PROBE big ok=true", self.out(trace))
 
 
 if __name__ == "__main__":

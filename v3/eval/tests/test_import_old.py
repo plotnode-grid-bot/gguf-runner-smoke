@@ -32,6 +32,25 @@ class Isolate(unittest.TestCase):
         self.assertEqual(note, "prompt echo not removed")
 
 
+class Wrap(unittest.TestCase):
+    SIG = "pub fn f(x: u8) -> u8"
+
+    def test_body_only_is_wrapped(self):
+        out = imp.wrap_body("```rust\nfn helper() -> u8 { 1 }\nx + helper()\n```", "f", self.SIG, "stop")
+        self.assertTrue(out.startswith("```rust\npub fn f(x: u8) -> u8 {\n    fn helper"))
+        from v3.eval.extract import extract
+        self.assertEqual(extract(out, "f").status, "ok")
+
+    def test_full_function_left_alone(self):
+        self.assertIsNone(imp.wrap_body("```rust\npub fn f(x: u8) -> u8 { x }\n```", "f", self.SIG, "stop"))
+
+    def test_truncated_left_alone(self):
+        self.assertIsNone(imp.wrap_body("```rust\nlet y = x +", "f", self.SIG, "length"))
+
+    def test_no_block_left_alone(self):
+        self.assertIsNone(imp.wrap_body("just words", "f", self.SIG, "stop"))
+
+
 class Import(unittest.TestCase):
     def test_tree(self):
         with tempfile.TemporaryDirectory() as tmp:

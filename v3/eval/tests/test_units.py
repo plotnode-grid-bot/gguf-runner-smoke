@@ -33,41 +33,37 @@ class CandidateSchema(unittest.TestCase):
                 validate_candidate(rec)
 
 
-def line(nonce="n1", **over):
+def line(**over):
     r = {"task": "t", "mode": "hidden", "seed": 5, "cases_planned": 13, "cases_run": 13, "mismatches": 0,
-         "panics": 0, "timed_out": False, "nonce": nonce, "failures": []}
+         "panics": 0, "missing": 0, "timed_out": False, "failures": []}
     r.update(over)
     return "CHECKER_RESULT " + json.dumps(r)
 
 
 class CheckerOutput(unittest.TestCase):
     def parse(self, out, cases=10):
-        return checker_output.parse(out, "n1", "t", "hidden", 5, cases)
+        return checker_output.parse(out, "t", "hidden", 5, cases)
 
     def test_ok(self):
         r, why = self.parse("noise\n" + line() + "\n")
         self.assertIsNone(why)
         self.assertTrue(checker_output.passed(r))
 
-    def test_forged_lines_ignored(self):
-        out = line(nonce="guess") + "\n" + line(mismatches=2) + "\n" + line(nonce="") + "\n"
-        r, _ = self.parse(out)
+    def test_last_line_counts(self):
+        r, _ = self.parse(line() + "\n" + line(mismatches=2) + "\n")
         self.assertEqual(r["mismatches"], 2)
 
-    def test_marker_after_partial_line(self):
-        r, _ = self.parse("candidate printed this" + line() + "\n")
-        self.assertIsNotNone(r)
-
     def test_unusable(self):
-        cases = ["", line(nonce="other"), line() + "\n" + line(), line(task="u"), line(mode="public"),
-                 line(seed=6), line(cases_planned=5), line(cases_run=14), line(mismatches=-1),
-                 line(timed_out="no"), line(mismatches=True), "CHECKER_RESULT {bad json"]
+        cases = ["", line(task="u"), line(mode="public"), line(seed=6), line(cases_planned=5),
+                 line(cases_run=14), line(mismatches=-1), line(timed_out="no"), line(mismatches=True),
+                 line(missing=1), line(missing=None), "CHECKER_RESULT {bad json", "x" + line()]
         for out in cases:
             with self.subTest(out=out[:80]):
                 self.assertIsNone(self.parse(out)[0])
 
     def test_not_passed(self):
-        for over in ({"mismatches": 1}, {"panics": 1}, {"timed_out": True}, {"cases_run": 12}):
+        for over in ({"mismatches": 1}, {"panics": 1}, {"timed_out": True},
+                     {"cases_run": 12, "missing": 1}):
             r, _ = self.parse(line(**over))
             self.assertFalse(checker_output.passed(r))
 
@@ -90,7 +86,7 @@ class Diagnostics(unittest.TestCase):
             msg("warning", "unused variable", ["candidate/src/lib.rs"]),
             msg("error", "mismatched types", ["/work/candidate/src/lib.rs"], "E0308"),
             msg("error", "secret in reference", ["reference/src/lib.rs"], "E0425"),
-            msg("error", "driver call", ["checker/src/driver.rs"], "E0061"),
+            msg("error", "driver call", ["runner/src/driver.rs"], "E0061"),
             msg("error", "aborting due to 1 previous error", []),
         ])
         s = diagnostics.summarize(out, "/tmp/ws")
@@ -108,3 +104,38 @@ class Diagnostics(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ImageChoice(unittest.TestCase):
+    def test_pins_and_order(self):
+        import os
+        from v3.eval import sandbox
+        saved = {k: os.environ.pop(k, None) for k in ("V3_BUILD_IMAGE", "V3_RUN_IMAGE")}
+        try:
+            build = sandbox.image_candidates("build")
+            self.assertTrue(build[0].startswith("mirror.gcr.io/"))
+            self.assertTrue(build[-1].startswith("docker.io/"))
+            self.assertTrue(all("@sha256:" in ref for ref in build + sandbox.image_candidates("run")))
+        finally:
+            for k, v in saved.items():
+                if v is not None:
+                    os.environ[k] = v
+
+    def test_falls_back_in_order(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from v3.eval import sandbox
+        calls = []
+
+        def fake(*args, timeout=60):
+            calls.append(args)
+            ok = args[0] == "pull" and args[1] == "b@sha256:1"
+            return SimpleNamespace(returncode=0 if ok else 1, stderr="429", stdout="")
+
+        with mock.patch.object(sandbox, "_docker", fake):
+            image, errors = sandbox.DockerSandbox._first_available(["a@sha256:1", "b@sha256:1"])
+        self.assertEqual(image, "b@sha256:1")
+        self.assertEqual(len(errors), 1)
+        with mock.patch.object(sandbox, "_docker", lambda *a, timeout=60: SimpleNamespace(returncode=1, stderr="x", stdout="")):
+            with self.assertRaises(RuntimeError):
+                sandbox.DockerSandbox._first_available(["a@sha256:1"])

@@ -28,8 +28,8 @@ class LocalPipeline(unittest.TestCase):
         g, _ = self.grade(record("good"))
         self.assertEqual(g["status"], "pass", g)
         names = [s["name"] for s in g["stages"]]
-        self.assertEqual(names, ["validate", "extract", "scan", "materialize", "check", "build_checker",
-                                 "run_public", "run_hidden"])
+        self.assertEqual(names, ["validate", "extract", "scan", "materialize", "check", "build_runner",
+                                 "judge", "run_public", "run_hidden"])
         self.assertEqual(g["stages"][-1]["result"]["cases_planned"], 53)
 
     def test_wrong_answer(self):
@@ -61,20 +61,38 @@ class LocalPipeline(unittest.TestCase):
         g, _ = self.grade(record("signature"))
         self.assertEqual(g["status"], "signature_mismatch", g)
         self.assertNotIn("driver", g["diagnostics"])
+        self.assertNotIn("runner", g["diagnostics"])
         self.assertIn("pub fn clamp_add(a: i32", g["diagnostics"])
 
     def test_spin_is_timeout(self):
         g, _ = self.grade(record("spin"))
         self.assertEqual(g["status"], "timeout", g)
 
-    def test_forged_result_is_ignored(self):
-        g, trace = self.grade(record("forge"))
-        self.assertEqual(g["status"], "wrong_answer", g)
-        self.assertIn('"nonce":""', trace["run_public"].stdout)
+    def test_forged_lines_on_stdout_are_ignored(self):
+        for name in ("forge", "fake_stdout"):
+            with self.subTest(name=name):
+                g, trace = self.grade(record(name))
+                self.assertEqual(g["status"], "wrong_answer", g)
+                self.assertIn("CHECKER_RESULT", trace["run_public"].stdout + trace["run_public"].stderr)
 
-    def test_forged_then_spin_is_timeout(self):
-        g, _ = self.grade(record("forge_spin"))
-        self.assertEqual(g["status"], "timeout", g)
+    def test_stack_overflow_is_wrong_answer(self):
+        g, _ = self.grade(record("stack_overflow"))
+        self.assertEqual(g["status"], "wrong_answer", g)
+        self.assertIn("runner exit", g["detail"])
+
+    def test_include_str_without_scan_finds_no_reference(self):
+        # The candidate workspace has no reference, so the read fails. The
+        # compiler's own autofix points it at the candidate's lib.rs instead,
+        # which holds nothing secret, and the answers are wrong.
+        g, trace = self.grade(record("include_ref"), _bypass_scan=True)
+        self.assertIn("No such file", g["diagnostics"])
+        self.assertEqual(g["status"], "wrong_answer", g)
+        self.assertNotIn("saturating_add(b).clamp(lo, hi)", trace["run_public"].stdout)
+
+    def test_judge_is_built_once_per_task(self):
+        before = len(list(self.ev.judges.dir.rglob("judge")))
+        self.grade(record("good", sample="again"))
+        self.assertEqual(len(list(self.ev.judges.dir.rglob("judge"))), max(before, 1))
 
     def test_banned_before_compile(self):
         for name in ("fs_probe", "include_ref", "tcp", "threads", "sleep_forever"):
