@@ -81,6 +81,7 @@ from v3.eval.rustlex import defines_fn, tokenize as rust_tokenize  # noqa: E402
 from v3.gen import memory as M  # noqa: E402
 from v3.gen import prompts as P  # noqa: E402
 from v3.gen import registry as R  # noqa: E402
+from v3.gen.ggufmeta import kv_shape_of_file  # noqa: E402
 from v3.gen.heartbeat import Heartbeat  # noqa: E402
 from v3.gen.server import LlamaServer, ServerError, http_json, install_sigterm_handler  # noqa: E402
 from v3.schema.candidate import MAX_COMPLETION_BYTES, CandidateError, is_id, validate_candidate  # noqa: E402
@@ -1038,8 +1039,10 @@ def main(argv=None):
                 size = model_path.stat().st_size if model_path.is_file() else \
                     (reg["models"].get(args.model) or {}).get("size_bytes", 0)
                 mem = cfg.settings["memory"]
+                shape = kv_shape_of_file(model_path) if model_path.is_file() else None
                 guard = M.choose_slots(size, args.mem_total_kib or M.mem_total_kib(), cfg.slots, cfg.slot_ctx,
-                                       mem["overhead_gib"], mem["gib_per_2k_per_slot"], args.memory_margin_gib)
+                                       mem["overhead_gib"], mem["gib_per_2k_per_slot"], args.memory_margin_gib,
+                                       kv_shape=shape)
                 cfg.slots = guard["slots"]
             options = cfg.server_options()
             options["cache_ram_mib"] = None if args.cache_ram == "server-default" else int(args.cache_ram)
