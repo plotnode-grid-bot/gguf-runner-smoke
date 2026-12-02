@@ -31,18 +31,33 @@ on:
         required: true
         type: string
         default: "3"
+      override_freeze:
+        description: Roster and pool search are frozen. Set true only to run anyway.
+        required: false
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
   plan:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     outputs:
       challenger: ${{ steps.set.outputs.challenger }}
       replace: ${{ steps.set.outputs.replace }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Refuse while search is frozen
+        env:
+          OVERRIDE: ${{ inputs.override_freeze }}
+        run: |
+          if [[ "$OVERRIDE" != "true" ]]; then
+            echo "::error::roster and pool search are frozen until the v3 suite has 40 admitted tasks. Set override_freeze to true to run anyway."
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - id: set
         env:
           CHALLENGER: ${{ inputs.challenger }}
@@ -85,15 +100,17 @@ jobs:
   generate:
     name: ${{ needs.plan.outputs.challenger }}
     needs: plan
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     timeout-minutes: 50
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Run arena
         env:
           ARENA_SUITE: ${{ inputs.suite }}
         run: bash scripts/arena.sh ${{ needs.plan.outputs.challenger }}
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: arena-${{ needs.plan.outputs.challenger }}
@@ -104,7 +121,7 @@ jobs:
   decide:
     needs: [plan, generate]
     if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-26.04
     concurrency:
       group: gguf-main-push
       cancel-in-progress: false
@@ -112,10 +129,10 @@ jobs:
       contents: write
       actions: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           ref: main
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         continue-on-error: true
         with:
           name: arena-${{ needs.plan.outputs.challenger }}
@@ -170,6 +187,7 @@ jobs:
                   "suite": plan["suite"],
                   "budget": plan["budget"],
                   "chain": "true",
+                  "override_freeze": "true",
               },
           }
           proc = subprocess.run(
