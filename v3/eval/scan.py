@@ -1,8 +1,8 @@
 """Source scan: reject constructs before anything is compiled.
 
-The candidate source is untrusted. This scan is the only thing that stops
-compile-time reads (include_str!, env!), because the build stage must see the
-reference source to link the checker. It also blocks run-time access to files,
+The candidate source is untrusted. The build sandbox holds no reference
+source, so a compile-time read (include_str!, env!) has nothing to steal;
+the scan still blocks it as a second layer. It also blocks run-time access to files,
 the environment, processes, threads and the network, and every way out of
 safe Rust that the language offers by keyword (unsafe, extern, asm).
 

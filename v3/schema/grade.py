@@ -11,15 +11,15 @@ SCHEMA = "v3-grade-1"
 
 # Exactly one of these. Order is the pipeline order.
 STATUSES = {
-    "pass": "Public and hidden checker runs finished every case with no mismatch.",
-    "wrong_answer": "It built and ran, but at least one case differed from the reference or it hit the memory limit.",
+    "pass": "The judge found every public and hidden case answered correctly, and the runner exited cleanly.",
+    "wrong_answer": "It built and ran, but the judge found a case that differed from the reference or had no output (a crash or a limit kill).",
     "compile_error": "The candidate crate did not compile on its own, even after one compiler autofix.",
-    "signature_mismatch": "The candidate compiled alone, but the checker could not call the entry function.",
+    "signature_mismatch": "The candidate compiled alone, but the runner could not call the entry function.",
     "banned_construct": "The source scan found a construct that could read files, env or escape the rules.",
     "extraction_failed": "No Rust source defining the entry function was found in the reply.",
     "truncated": "The reply hit the token limit inside an unclosed code block.",
-    "timeout": "A build or run hit its wall clock limit, or the checker hit its per-case limit.",
-    "infra": "The evaluator could not reach a verdict (bad record, tool failure, unreadable checker output).",
+    "timeout": "The runner hit its per-case limit or its wall clock limit, or a build hit its wall clock limit.",
+    "infra": "Trusted code or the machine failed (bad record, judge build or run failed, docker error). Never caused by candidate code.",
 }
 
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
@@ -59,7 +59,7 @@ def validate_grade(obj) -> dict:
     _need(isinstance(obj.get("seed"), int) and isinstance(obj.get("cases"), int), "seed/cases missing")
     if obj["status"] == "pass":
         ok = {s["name"]: s["ok"] for s in obj["stages"]}
-        for name in ("validate", "extract", "scan", "build_checker", "run_public", "run_hidden"):
+        for name in ("validate", "extract", "scan", "build_runner", "judge", "run_public", "run_hidden"):
             _need(ok.get(name) is True, f"pass without a passed {name} stage")
         _need(not obj.get("scan_bypassed"), "pass with scan bypassed")
     return obj

@@ -4,8 +4,8 @@ Input is cargo's JSON output from a build sandbox. It is produced by the
 toolchain, but the text in it quotes candidate source, so treat it as
 untrusted text.
 
-The repair text must never carry anything from the reference, the driver or
-the checker. A message is dropped when any of its spans (or its children's
+The repair text must never carry anything from the reference, the driver, the
+runner or the judge. A message is dropped when any of its spans (or its children's
 spans) points at a workspace file outside the candidate crate. Paths are made
 relative, errors come before warnings, and the text has a hard length cap.
 """
@@ -14,7 +14,7 @@ import re
 
 DIAG_CAP = 4000
 CANDIDATE_PREFIX = "candidate/"
-WORKSPACE_DIRS = ("reference/", "checker/", "candidate/")
+WORKSPACE_DIRS = ("reference/", "checker/", "runner/", "judge/", "candidate/")
 
 
 def parse_messages(stdout: str):
@@ -45,12 +45,12 @@ def _norm(path: str) -> str:
 
 
 def from_candidate_only(message) -> bool:
-    """True when no span points into the reference, driver or checker."""
+    """True when no span points into the reference, driver, runner or judge."""
     for name in _span_files(message):
         name = _norm(name)
         if name.startswith(WORKSPACE_DIRS) and not name.startswith(CANDIDATE_PREFIX):
             return False
-        if "reference" in name or "driver.rs" in name or "checker" in name:
+        if any(word in name for word in ("reference", "driver.rs", "checker", "runner", "judge", "task_meta")):
             return False
     return True
 

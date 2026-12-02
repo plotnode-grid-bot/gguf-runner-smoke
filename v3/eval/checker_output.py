@@ -1,55 +1,41 @@
-"""Read the checker's verdict from its stdout.
+"""Read the judge's verdict from its stdout.
 
-The checker binary runs candidate code in its own process, and that code can
-print anything, including a line that looks like a result. So:
+The judge is trusted code (reference + driver, no candidate code), but it
+parses the runner's outputs file, which is untrusted bytes. So its result is
+still checked: only the last `CHECKER_RESULT ` line counts, every field is
+type checked and cross checked against what was asked (task, mode, seed, case
+count). Anything else is "unparseable", which the evaluator turns into infra,
+never a pass.
 
-- The evaluator passes a fresh random nonce on the checker's command line.
-  Candidate code cannot read argv (std::env is banned by the scan) and cannot
-  guess 128 random bits.
-- Only `CHECKER_RESULT ` lines whose JSON carries that nonce count. Other
-  marker lines are ignored. Exactly one such line must exist.
-- The marker may appear after other text on the same line (a candidate can
-  print without a newline), so the line is read from the marker onward.
-- Every field is type checked and cross checked against what was asked
-  (task, mode, seed, case count). Anything else is "unparseable", which the
-  evaluator turns into infra, never a pass.
+The runner's own stdout and stderr are never read for a verdict.
 """
 import json
 
 MARKER = "CHECKER_RESULT "
+COUNTS = ("cases_planned", "cases_run", "mismatches", "panics", "missing")
 
 
 def _is_int(v):
     return isinstance(v, int) and not isinstance(v, bool) and v >= 0
 
 
-def find_results(stdout: str, nonce: str):
-    found = []
-    pos = 0
-    while True:
-        at = stdout.find(MARKER, pos)
-        if at < 0:
-            return found
-        end = stdout.find("\n", at)
-        end = len(stdout) if end < 0 else end
-        pos = at + len(MARKER)
-        try:
-            obj = json.loads(stdout[at + len(MARKER):end])
-        except ValueError:
-            continue
-        if isinstance(obj, dict) and obj.get("nonce") == nonce:
-            found.append(obj)
+def last_result(stdout: str):
+    lines = [ln for ln in stdout.splitlines() if ln.startswith(MARKER)]
+    if not lines:
+        return None
+    try:
+        obj = json.loads(lines[-1][len(MARKER):])
+    except ValueError:
+        return None
+    return obj if isinstance(obj, dict) else None
 
 
-def parse(stdout: str, nonce: str, task_id: str, mode: str, seed: int, min_cases: int):
+def parse(stdout: str, task_id: str, mode: str, seed: int, min_cases: int):
     """Return (result, None) or (None, reason)."""
-    found = find_results(stdout, nonce)
-    if not found:
-        return None, "no result line with the nonce"
-    if len(found) > 1:
-        return None, "more than one result line with the nonce"
-    r = found[0]
-    for key in ("cases_planned", "cases_run", "mismatches", "panics"):
+    r = last_result(stdout)
+    if r is None:
+        return None, "no readable result line"
+    for key in COUNTS:
         if not _is_int(r.get(key)):
             return None, f"bad {key}"
     if not isinstance(r.get("timed_out"), bool) or not isinstance(r.get("failures"), list):
@@ -62,12 +48,14 @@ def parse(stdout: str, nonce: str, task_id: str, mode: str, seed: int, min_cases
         return None, "case counts out of range"
     if r["mismatches"] > r["cases_run"] or r["panics"] > r["cases_run"]:
         return None, "counts exceed cases run"
+    if r["cases_run"] + r["missing"] != r["cases_planned"]:
+        return None, "run plus missing is not planned"
     return r, None
 
 
 def passed(result) -> bool:
-    return (result["cases_run"] == result["cases_planned"] and result["mismatches"] == 0
-            and result["panics"] == 0 and not result["timed_out"])
+    return (result["cases_run"] == result["cases_planned"] and result["missing"] == 0
+            and result["mismatches"] == 0 and result["panics"] == 0 and not result["timed_out"])
 
 
 def clean_failures(result, keep_inputs: bool):

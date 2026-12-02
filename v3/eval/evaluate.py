@@ -1,20 +1,33 @@
 """The evaluation pipeline for one candidate.
 
 Trust: the candidate record and everything derived from it (the reply, the
-extracted source, compiler output that quotes it, checker stdout) is data.
-The evaluator trusts only: the task directory, the taskkit, the toolchain
-image, and its own code. It never reads a result-like field from a candidate
-record (the schema validator drops unknown fields before anything else runs).
+extracted source, compiler output that quotes it, the runner's outputs file,
+anything the runner prints) is data. The evaluator trusts only the task
+directory, the taskkit, the toolchain image, the judge built from those, and
+its own code. It never reads a result-like field from a candidate record (the
+schema validator drops unknown fields before anything else runs).
+
+Two programs per task (CONTRACT.md, "Contract change 2"):
+  runner  candidate + driver, built in a workspace with NO reference source.
+          Runs in a sandbox with only its own binary and a size-capped outbox.
+  judge   reference + driver, trusted. Built once per task and cached. Runs
+          in its own sandbox with the outbox read-only and prints the verdict.
 
 Stages, each recorded in the grade:
   validate -> extract -> scan -> materialize -> check [-> autofix -> rescan
-  -> recheck] -> build_checker -> run_public -> run_hidden
+  -> recheck] -> build_runner -> judge -> run_public -> run_hidden
+
+Status rule: a runner crash, a kill by a limit, or a wall clock timeout leaves
+partial outputs, and the judge decides (wrong_answer, or timeout). infra only
+when trusted code or the machine fails.
 """
+import hashlib
 import importlib.util
 import json
 import secrets
 import shutil
 import tempfile
+import threading
 import time
 import traceback
 from dataclasses import dataclass
@@ -29,7 +42,13 @@ from v3.schema.grade import SCHEMA
 
 CHECK = ["cargo", "check", "--offline", "-p", "candidate", "--message-format=json"]
 FIX = ["cargo", "fix", "--offline", "--lib", "-p", "candidate", "--allow-no-vcs", "--broken-code"]
-BUILD = ["cargo", "build", "--offline", "--release", "-p", "checker", "--message-format=json"]
+BUILD_RUNNER = ["cargo", "build", "--offline", "--release", "-p", "runner", "--message-format=json"]
+BUILD_JUDGE = ["cargo", "build", "--offline", "--release", "-p", "judge"]
+OUTPUTS = "outputs.txt"
+
+
+class InfraError(RuntimeError):
+    """Trusted code or the machine failed. Never a verdict on the candidate."""
 
 
 @dataclass
@@ -64,20 +83,73 @@ def load_tasks(tasks_dir):
     return tasks
 
 
-def load_materialize(taskkit_dir):
-    """Import materialize() from a taskkit directory (the real one or a test stand-in)."""
+def load_kit(taskkit_dir):
+    """Import materialize.py from a taskkit directory (the real one or a test stand-in)."""
     path = Path(taskkit_dir) / "materialize.py"
-    spec = importlib.util.spec_from_file_location(f"v3_taskkit_materialize_{abs(hash(str(path)))}", path)
+    name = "v3_taskkit_materialize_" + hashlib.sha256(str(path).encode()).hexdigest()[:12]
+    spec = importlib.util.spec_from_file_location(name, path)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
-    return module.materialize
+    for fn in ("materialize_candidate", "materialize_judge"):
+        if not callable(getattr(module, fn, None)):
+            raise ValueError(f"{path} has no {fn}()")
+    return module
+
+
+class JudgeCache:
+    """Judge binaries, one per (task hash, evaluator hash, build image)."""
+
+    def __init__(self, kit, sandbox, evaluator_hash, cache_dir=None, timeout=300):
+        self.kit = kit
+        self.sandbox = sandbox
+        self.evaluator_hash = evaluator_hash
+        self.dir = Path(cache_dir) if cache_dir else Path(tempfile.mkdtemp(prefix="v3-judges-"))
+        self.timeout = timeout
+        self.locks = {}
+        self.lock = threading.Lock()
+        self.failed = {}
+
+    def key(self, task):
+        image = getattr(self.sandbox, "build_image", self.sandbox.name)
+        return hashlib.sha256(f"{task.hash}\0{self.evaluator_hash}\0{image}".encode()).hexdigest()[:32]
+
+    def get(self, task) -> Path:
+        key = self.key(task)
+        with self.lock:
+            lock = self.locks.setdefault(key, threading.Lock())
+        with lock:
+            if key in self.failed:
+                raise InfraError(self.failed[key])
+            binary = self.dir / key / "judge"
+            if binary.is_file():
+                return binary
+            workspace = Path(tempfile.mkdtemp(prefix="v3-judge-ws-"))
+            try:
+                self.kit.materialize_judge(task.dir, workspace)
+                res = self.sandbox.build(workspace, BUILD_JUDGE, self.timeout)
+                built = workspace / "target" / "release" / "judge"
+                if res.exit_code != 0 or res.timed_out or not built.is_file():
+                    self.failed[key] = (f"judge build failed for {task.id} (exit {res.exit_code}): "
+                                        f"{res.stderr.strip()[-300:]}")
+                    raise InfraError(self.failed[key])
+                (self.dir / key).mkdir(parents=True, exist_ok=True)
+                tmp = self.dir / key / f"judge.{secrets.token_hex(4)}"
+                shutil.copyfile(built, tmp)
+                tmp.chmod(0o755)
+                tmp.replace(binary)
+                (self.dir / key / "meta.json").write_text(json.dumps(
+                    {"task": task.id, "task_hash": task.hash, "evaluator_hash": self.evaluator_hash}) + "\n")
+                return binary
+            finally:
+                shutil.rmtree(workspace, ignore_errors=True)
 
 
 class Evaluator:
     def __init__(self, tasks, taskkit_dir, sandbox, evaluator_hash, seed, cases=None,
-                 check_timeout=180, build_timeout=300, run_timeout=120, keep_hidden_failures=False):
+                 check_timeout=180, build_timeout=300, run_timeout=120, judge_timeout=60,
+                 keep_hidden_failures=False, judge_cache=None):
         self.tasks = tasks
-        self.materialize = load_materialize(taskkit_dir)
+        self.kit = load_kit(taskkit_dir)
         self.sandbox = sandbox
         self.evaluator_hash = evaluator_hash
         self.seed = int(seed)
@@ -85,7 +157,9 @@ class Evaluator:
         self.check_timeout = check_timeout
         self.build_timeout = build_timeout
         self.run_timeout = run_timeout
+        self.judge_timeout = judge_timeout
         self.keep_hidden_failures = keep_hidden_failures
+        self.judges = JudgeCache(self.kit, sandbox, evaluator_hash, judge_cache, build_timeout)
 
     # ------------------------------------------------------------ helpers
 
@@ -141,7 +215,7 @@ class Evaluator:
             self._run(record, grade, trace, _bypass_scan)
         except Exception as exc:  # any failure of our own is infra, never a verdict
             trace["exception"] = traceback.format_exc()
-            self._end(grade, "infra", f"evaluator error: {type(exc).__name__}: {str(exc)[:200]}")
+            self._end(grade, "infra", f"evaluator error: {type(exc).__name__}: {str(exc)[:300]}")
         finally:
             grade["timing"]["total_ms"] = int((time.monotonic() - t0) * 1000)
         return grade, trace
@@ -179,20 +253,24 @@ class Evaluator:
 
         workspace = Path(tempfile.mkdtemp(prefix="v3-ws-"))
         try:
-            return self._compile_and_run(cand, task, source, workspace, grade, trace, bypass)
+            return self._compile_and_run(task, source, workspace, grade, trace, bypass)
         finally:
             shutil.rmtree(workspace, ignore_errors=True)
 
     def _cargo(self, workspace, argv, timeout, env=None):
         return self.sandbox.build(workspace, argv, timeout, env)
 
-    def _compile_and_run(self, cand, task, source, workspace, grade, trace, bypass):
+    def _compile_and_run(self, task, source, workspace, grade, trace, bypass):
         started = time.monotonic()
-        self.materialize(task.dir, source, workspace)
+        self.kit.materialize_candidate(task.dir, source, workspace)
         lib = workspace / "candidate" / "src" / "lib.rs"
-        self._stage(grade, "materialize", lib.is_file() and lib.read_text() == source, started)
-        if lib.read_text() != source:
+        same = lib.is_file() and lib.read_text() == source
+        no_ref = not (workspace / "reference").exists() and not (workspace / "judge").exists()
+        self._stage(grade, "materialize", same and no_ref, started)
+        if not same:
             return self._end(grade, "infra", "materialize changed the candidate source")
+        if not no_ref:
+            return self._end(grade, "infra", "candidate workspace contains reference or judge crates")
 
         # e. compile the candidate crate on its own
         started = time.monotonic()
@@ -208,31 +286,38 @@ class Evaluator:
                 return self._end(grade, "infra", f"cargo check failed without compiler errors (exit {res.exit_code})")
             grade["rustc_codes"] = before["codes"]
             grade["diagnostics"] = before["text"]
-            fixed = self._autofix(workspace, lib, source, grade, trace, before, bypass)
-            if fixed is None:
+            if self._autofix(workspace, lib, source, grade, trace, before, bypass) is None:
                 return grade
             stage["autofix_applied"] = True
 
-        # f. build the checker; a failure here means the signature is wrong
+        # f. build the runner; a failure here means the signature is wrong
         started = time.monotonic()
-        res = self._cargo(workspace, BUILD, self.build_timeout)
+        res = self._cargo(workspace, BUILD_RUNNER, self.build_timeout)
         trace["build"] = res
         summary = diagnostics.summarize(res.stdout, str(workspace))
-        self._stage(grade, "build_checker", res.exit_code == 0 and not res.timed_out, started,
+        self._stage(grade, "build_runner", res.exit_code == 0 and not res.timed_out, started,
                     sandbox=res.summary(), codes=summary["codes"])
         if res.timed_out:
-            return self._end(grade, "timeout", "checker build hit the wall clock limit")
+            return self._end(grade, "timeout", "runner build hit the wall clock limit")
         if res.exit_code != 0:
             if summary["errors"] == 0:
-                return self._end(grade, "infra", f"checker build failed without compiler errors (exit {res.exit_code})")
+                return self._end(grade, "infra", f"runner build failed without compiler errors (exit {res.exit_code})")
             grade["rustc_codes"] = sorted(set(grade["rustc_codes"]) | set(summary["codes"]))
             grade["diagnostics"] = ("The crate compiles on its own, but the entry function does not match "
                                     f"the required signature:\n{task.signature}")
             return self._end(grade, "signature_mismatch", ", ".join(summary["codes"]) or None)
-        binary = workspace / "target" / "release" / "checker"
-        if not binary.is_file():
-            return self._end(grade, "infra", "checker binary missing after build")
-        return self._runs(task, binary, grade, trace)
+        runner = workspace / "target" / "release" / "runner"
+        if not runner.is_file():
+            return self._end(grade, "infra", "runner binary missing after build")
+
+        started = time.monotonic()
+        try:
+            judge = self.judges.get(task)
+        except InfraError as exc:
+            self._stage(grade, "judge", False, started, error=str(exc)[:300])
+            return self._end(grade, "infra", str(exc)[:300])
+        self._stage(grade, "judge", True, started)
+        return self._runs(task, runner, judge, grade, trace)
 
     def _autofix(self, workspace, lib, source, grade, trace, before, bypass):
         """One round of the compiler's own fixes on the candidate crate. Returns new source or None."""
@@ -277,41 +362,47 @@ class Evaluator:
 
     # ------------------------------------------------------------ run
 
-    def _one_run(self, task, binary, mode, grade, trace):
-        nonce = secrets.token_hex(16)
+    def _one_run(self, task, runner, judge, mode, grade, trace):
+        """Runner writes outputs into the outbox; the judge reads them and decides."""
         cases = self._cases(task)
-        args = ["--mode", mode, "--seed", str(self.seed), "--cases", str(cases), "--nonce", nonce]
+        common = ["--mode", mode, "--seed", str(self.seed), "--cases", str(cases)]
         started = time.monotonic()
-        res = self.sandbox.run(binary, args, self.run_timeout)
-        trace[f"run_{mode}"] = res
-        result, reason = (None, "wall clock limit") if res.timed_out else (
-            checker_output.parse(res.stdout, nonce, task.id, mode, self.seed, cases if mode == "hidden" else 1))
-        if result is not None and res.exit_code != 0:
-            result, reason = None, f"checker exit {res.exit_code} after printing a result"
-        if res.timed_out:
-            status, detail = "timeout", "run hit the wall clock limit"
-        elif result is None and res.oom_killed:
-            status, detail = "wrong_answer", "memory limit"
-        elif result is None:
-            status, detail = "infra", f"checker output unusable: {reason} (exit {res.exit_code})"
-        elif result["timed_out"]:
-            status, detail = "timeout", "a case hit the per-case limit"
-        elif checker_output.passed(result):
+        with self.sandbox.outbox() as box:
+            path = f"{box.inner}/{OUTPUTS}"
+            run = self.sandbox.run(runner, common + ["--out", path], self.run_timeout, outbox=box, writable=True)
+            trace[f"run_{mode}"] = run
+            verdict = self.sandbox.run(judge, common + ["--outputs", path], self.judge_timeout, outbox=box)
+            trace[f"judge_{mode}"] = verdict
+        if verdict.timed_out or verdict.exit_code != 0:
+            raise InfraError(f"judge failed in {mode} mode (exit {verdict.exit_code}, timed out {verdict.timed_out})")
+        result, reason = checker_output.parse(verdict.stdout, task.id, mode, self.seed,
+                                              cases if mode == "hidden" else 1)
+        if result is None:
+            raise InfraError(f"judge output unusable in {mode} mode: {reason}")
+        clean_exit = run.exit_code == 0 and not run.timed_out and not run.oom_killed
+        crash = None if clean_exit else (
+            "wall clock limit" if run.timed_out else "memory limit" if run.oom_killed else f"runner exit {run.exit_code}")
+        if checker_output.passed(result) and clean_exit:
             status, detail = "pass", None
-        else:
+        elif result["mismatches"] > 0:
             status, detail = "wrong_answer", f"{result['mismatches']} mismatches, {result['panics']} panics"
-        info = {"sandbox": res.summary(), "status": status}
-        if result is not None:
-            info["result"] = {k: result[k] for k in ("cases_planned", "cases_run", "mismatches", "panics", "timed_out")}
-            info["failures"] = checker_output.clean_failures(result, mode == "public" or self.keep_hidden_failures)
+        elif result["timed_out"] or run.timed_out:
+            status, detail = "timeout", "a case hit the per-case limit" if result["timed_out"] else "wall clock limit"
+        else:
+            status, detail = "wrong_answer", f"{result['missing']} cases without output"
+        if crash and status != "timeout":
+            detail = f"{detail}; {crash}"
+        info = {"sandbox": run.summary(), "judge_sandbox": verdict.summary(), "status": status,
+                "result": {k: result[k] for k in checker_output.COUNTS + ("timed_out",)},
+                "failures": checker_output.clean_failures(result, mode == "public" or self.keep_hidden_failures)}
         self._stage(grade, f"run_{mode}", status == "pass", started, **info)
         return status, detail
 
-    def _runs(self, task, binary, grade, trace):
-        pub, pub_detail = self._one_run(task, binary, "public", grade, trace)
-        if pub in ("timeout", "infra"):
+    def _runs(self, task, runner, judge, grade, trace):
+        pub, pub_detail = self._one_run(task, runner, judge, "public", grade, trace)
+        if pub == "timeout":
             return self._end(grade, pub, f"public: {pub_detail}")
-        hid, hid_detail = self._one_run(task, binary, "hidden", grade, trace)
+        hid, hid_detail = self._one_run(task, runner, judge, "hidden", grade, trace)
         if pub == "wrong_answer":
             return self._end(grade, "wrong_answer", f"public: {pub_detail}")
         return self._end(grade, hid, None if hid == "pass" else f"hidden: {hid_detail}")

@@ -2,7 +2,7 @@
 """Evaluate every candidate record in a directory.
 
     python3 -m v3.eval.run_eval --candidates DIR --tasks DIR --out DIR \
-        --sandbox docker|local --seed S [--cases N] [--jobs J]
+        --sandbox docker|local --seed S [--cases N] [--jobs J] [--judge-cache DIR]
 
 Writes OUT/grades/<model>/<task>/<sample_id>.json and OUT/evaluation.json.
 OUT/grades must not exist yet, so old grades can never mix with new ones.
@@ -70,6 +70,8 @@ def main(argv=None):
     ap.add_argument("--jobs", type=int, default=1)
     ap.add_argument("--taskkit", type=Path, default=ROOT / "v3" / "taskkit")
     ap.add_argument("--run-timeout", type=float, default=120)
+    ap.add_argument("--judge-cache", type=Path, default=None,
+                    help="where built judge binaries are kept, keyed by task hash (default: a temp dir)")
     ap.add_argument("--keep-hidden-failures", action="store_true",
                     help="store hidden failing inputs in grades (never publish those grades)")
     args = ap.parse_args(argv)
@@ -85,10 +87,12 @@ def main(argv=None):
     tasks = load_tasks(args.tasks)
     sandbox = make_sandbox(args.sandbox)
     if hasattr(sandbox, "ensure_images"):
-        sandbox.ensure_images()
+        for problem in sandbox.ensure_images():
+            print(f"note: image source skipped: {problem}", file=sys.stderr)
     ev_hash = evaluator_hash(args.taskkit)
     ev = Evaluator(tasks, args.taskkit, sandbox, ev_hash, seed=args.seed, cases=args.cases,
-                   run_timeout=args.run_timeout, keep_hidden_failures=args.keep_hidden_failures)
+                   run_timeout=args.run_timeout, keep_hidden_failures=args.keep_hidden_failures,
+                   judge_cache=args.judge_cache)
 
     found, rejected = load_candidates(args.candidates)
     jobs = []

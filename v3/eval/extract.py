@@ -164,7 +164,7 @@ def add_pub(source: str, entry: str):
         if k > 0 and toks[k - 1].text == "pub":
             return source, False
         if k > 0 and toks[k - 1].text == ")" :
-            return source, False  # pub(crate) and similar: leave it, the checker build decides
+            return source, False  # pub(crate) and similar: leave it, the runner build decides
         at = toks[k].start
         return source[:at] + "pub " + source[at:], True
     return source, False
