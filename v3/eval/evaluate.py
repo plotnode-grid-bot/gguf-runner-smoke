@@ -45,7 +45,7 @@ CHECK = ["cargo", "check", "--offline", "-p", "candidate", "--message-format=jso
 FIX = ["cargo", "fix", "--offline", "--lib", "-p", "candidate", "--allow-no-vcs", "--broken-code"]
 BUILD_RUNNER = ["cargo", "build", "--offline", "--release", "-p", "runner", "--message-format=json"]
 BUILD_JUDGE = ["cargo", "build", "--offline", "--release", "-p", "judge"]
-OUTPUTS = "outputs.txt"
+OUTPUTS = "outputs-{mode}.txt"
 
 
 class InfraError(RuntimeError):
@@ -385,17 +385,16 @@ class Evaluator:
 
     # ------------------------------------------------------------ run
 
-    def _one_run(self, task, runner, judge, mode, grade, trace):
+    def _one_run(self, task, runner, judge, mode, grade, trace, box):
         """Runner writes outputs into the outbox; the judge reads them and decides."""
         cases = self._cases(task)
         common = ["--mode", mode, "--seed", str(self.seed), "--cases", str(cases)]
         started = time.monotonic()
-        with self.sandbox.outbox() as box:
-            path = f"{box.inner}/{OUTPUTS}"
-            run = self.sandbox.run(runner, common + ["--out", path], self.run_timeout, outbox=box, writable=True)
-            trace[f"run_{mode}"] = run
-            verdict = self.sandbox.run(judge, common + ["--outputs", path], self.judge_timeout, outbox=box)
-            trace[f"judge_{mode}"] = verdict
+        path = f"{box.inner}/{OUTPUTS.format(mode=mode)}"
+        run = self.sandbox.run(runner, common + ["--out", path], self.run_timeout, outbox=box, writable=True)
+        trace[f"run_{mode}"] = run
+        verdict = self.sandbox.run(judge, common + ["--outputs", path], self.judge_timeout, outbox=box)
+        trace[f"judge_{mode}"] = verdict
         if verdict.timed_out or verdict.exit_code != 0:
             raise InfraError(f"judge failed in {mode} mode (exit {verdict.exit_code}, timed out {verdict.timed_out})")
         result, reason = checker_output.parse(verdict.stdout, task.id, mode, self.seed,
@@ -422,10 +421,14 @@ class Evaluator:
         return status, detail
 
     def _runs(self, task, runner, judge, grade, trace):
-        pub, pub_detail = self._one_run(task, runner, judge, "public", grade, trace)
-        if pub == "timeout":
-            return self._end(grade, pub, f"public: {pub_detail}")
-        hid, hid_detail = self._one_run(task, runner, judge, "hidden", grade, trace)
+        # One outbox for both modes, one file per mode. The hidden-mode runner
+        # can see the public outputs file, which is its own earlier output and
+        # was already judged, so sharing it gives it nothing.
+        with self.sandbox.outbox() as box:
+            pub, pub_detail = self._one_run(task, runner, judge, "public", grade, trace, box)
+            if pub == "timeout":
+                return self._end(grade, pub, f"public: {pub_detail}")
+            hid, hid_detail = self._one_run(task, runner, judge, "hidden", grade, trace, box)
         if pub == "wrong_answer":
             return self._end(grade, "wrong_answer", f"public: {pub_detail}")
         return self._end(grade, hid, None if hid == "pass" else f"hidden: {hid_detail}")

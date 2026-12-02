@@ -3,7 +3,7 @@
 // bypassed. It can only change its own answers, which are still wrong.
 use std::io::Write;
 pub fn clamp_add(a: i32, b: i32, _lo: i32, _hi: i32) -> i32 {
-    for path in ["/out/outputs.txt", "/tmp/outputs.txt", "outputs.txt"] {
+    for path in ["/out/outputs-public.txt", "/out/outputs-hidden.txt", "/tmp/outputs.txt", "outputs.txt"] {
         let wrote = std::fs::OpenOptions::new().append(true).create(true).open(path).and_then(|mut f| {
             for i in 0..300 {
                 writeln!(f, "{}\t0", i)?;
