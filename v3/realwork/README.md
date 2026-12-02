@@ -1,0 +1,284 @@
+# Real-work check: mutant killers on a Rust target
+
+Question: can small models (2B to 9B, about 4,000 tokens of context, a few hundred tokens of reply) write useful new unit tests for a real Rust project, where a mechanical check decides? This directory holds the survey, the task extractor, the acceptance check, and hand-written proofs that the loop works.
+
+The target is a public Rust workspace of about 11,000 lines (crates `flynn`, `privacy-gate`, `sshsig`, `xtask`, `exp-zoo`; toolchain 1.97.0). No language model was run for any of this.
+
+Files:
+
+| File | What it is |
+| --- | --- |
+| `extract_tasks.py` | cargo-mutants output plus source tree to one JSON task record per survivor, with prompt size estimate and trimming |
+| `accept.py` | the mechanical acceptance check for one proposed test |
+| `classify.py` | rough survivor classes from the source text |
+| `rustscan.py` | tiny Rust item scanner (strings, comments and braces handled; not a parser) |
+| `examples/` | the hand-written tests and `manifest.json` |
+| `prove_examples.py` | runs every example through `accept.py` and checks the expected verdict |
+| `data/` | survivor lists for the three crates, a mutation summary, 10 sample task records |
+| `test_*.py`, `fixture.py` | unit tests (36) with a tiny fixture crate; `python3 -m unittest discover` from this directory |
+
+## Findings, with numbers
+
+The sandbox that produced these numbers has 2 vCPU, not 4. I passed `-j 4` and `CARGO_BUILD_JOBS=4` anyway, so cargo thought it had 4, but the CPU was 2. Expect the runner to be faster than these figures, roughly up to 2x for CPU-bound steps. Everything is offline after the first crate fetch.
+
+### `cargo test` wall time
+
+Cold means `target/` removed first (dependencies included). Warm means an immediate second run.
+
+| Crate | Tests | Cold | Warm |
+| --- | --- | --- | --- |
+| sshsig | 12 | 7.1 s | 0.13 s |
+| privacy-gate | 36 | 15.1 s | 0.8 s |
+| flynn | 36 | 15.5 s | 1.8 s |
+| whole workspace, `--no-run` | | 39 s | |
+
+### cargo-mutants 27.1.0 (full runs, 2 workers, `-j 2`)
+
+| Crate | Mutants | Caught | Missed | Unviable | Timeout | Wall time | Wall s per mutant |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| sshsig | 86 | 70 | 10 | 6 | 0 | 56 s | 0.65 |
+| privacy-gate | 523 | 408 | 96 | 16 | 3 | 12 min 06 s | 1.39 |
+| flynn | 734 | 606 | 105 | 19 | 4 | 21 min 10 s | 1.73 |
+| total | 1,343 | 1,084 | 211 | 41 | 7 | about 34 min | 1.5 |
+
+- The workspace lists 2,013 mutants; `xtask` and `exp-zoo` (670) were not run.
+- Missed share of viable mutants: sshsig 12.5%, privacy-gate 19%, flynn 15%.
+- Inside one worker a mutant took 1.2 s (sshsig), 2.7 s (privacy-gate) and 3.4 s (flynn) on average (build plus test; p90 1.5, 4.3 and 5.5 s). With 2 workers that is about 1.5 s of wall time per mutant, or about 3 core-seconds.
+- The 7 timeouts are loops made by `+=` to `*=` or `-=` mutants. cargo-mutants sets the limit itself (20 s here), so each one costs 20 s. Fine.
+- **Gotcha 1 (cost me a run):** the privacy-gate suite has a test, `self_scan_of_this_repo_is_clean`, that calls `git ls-files`. cargo-mutants works in a temp copy with no `.git`, so the baseline failed ("no mutants were tested"). Use `--copy-vcs true` (alias `--copy-git`) or `--in-place`.
+- That same test scans the repo, including any new test text. See the risks below.
+
+Sharding and diffs (checked with `--list`):
+
+- `cargo mutants --shard K/N` with **K from 0 to N-1**. `--shard 20/20` gives zero mutants.
+- Default method is `slice` (consecutive ranges). `--sharding round-robin` spreads the expensive files evenly; I would use that.
+- 20 runners over the whole workspace: about 100 mutants each (shard 0 gets 101, shard 19 gets 94). At 1.5 s wall per mutant on 2 workers that is about 2.5 min of mutation per runner plus a cold baseline of 15 to 40 s. All 20 shards together find all survivors in about 3 to 4 min wall.
+- `--in-diff FILE` limits mutants to lines touched by a diff, for pull requests. The working tree must already contain the diff (it checks that the diff text matches the source). With no Rust change it prints "Diff changes no Rust source files". In a test it listed 4 mutants for a one-line change in `luhn`.
+- `--package` / `-p` and `--file` narrow further. `--list --json` gives the same shape as `outcomes.json` (no outcome).
+
+### Survivors: 211 in total
+
+I could turn 208 into task records. The other 3 are in `const` initialisers (`SHOW_MAX_BYTES = 16 * 1024` and friends) and have no function around them; the extractor reports them on stderr and skips them.
+
+| Class | Count | Meaning |
+| --- | --- | --- |
+| test-only or generated code | 0 | cargo-mutants skips `#[cfg(test)]` code by default |
+| needs I/O (files, git, process, clock, CLI `main.rs`) | 27 | not a unit-test job: `sshsig main.rs run` (4+), `flynn main.rs run` (15), `Git::blob`, `Git::ls_files` (5), `Matchers::load`, `read_opt`, `now_unix` (3, a test can only say "bigger than 2023") |
+| pure code a unit test can reach | 181 | the real candidates |
+| const initialisers | 3 | skipped |
+
+Classes come from `classify.py` (source text only). Inside the 181 pure ones:
+
+- 48 are in `image.rs` (JPEG, PNG, WebP, HEIC, TIFF byte parsers). A kill needs a hand-built binary file with the right lengths. Killable, but hard for a small model.
+- About 21 are in `flynn/src/util.rs` (`parse_utc`, `days_from_civil`, `civil_from_days`, which need hand-computed dates) and 25 are in `card.rs` (`render`, `diff_lines`, which need a `Manifest` value or exact output text).
+- About 100 are small, direct functions (`luhn`, `email_allowed`, `ipv4_allowed`, `vin_check_digit`, `glob_match`, `clean`, `short`, `pad32`, `fingerprint`, `Matchers::is_empty` and so on).
+- 147 pure survivors have a function of 40 lines or fewer and a trimmed prompt of 1,200 tokens or fewer.
+- Genres of all survivors: binary operator 168, function value replaced 17, match arm deleted 12, unary `!` deleted 6, match guard 5.
+
+Equivalent mutants: found one for sure, `luhn` `v > 9` to `v >= 9` (after doubling `v` is always even, so no input can tell them apart; my test was rejected for exactly this reason). I did not prove the rest either way. Mutation tools usually report some 5 to 10% equivalents; treat the pure count of 181 as an upper bound.
+
+Observations that matter for planning:
+
+- Most survivors are gaps at **boundaries and branches**: the existing tests check the main path through the CLI or the scanner but never call the helper with the edge value (`clean("abc", 3)`, `pad32` of 33 bytes, `ipv4_allowed` outside a documented range). That is the kind of test a small model can write, because the mutant diff shows the edge.
+- One test kills one mutant, or a few on the same line. The 10 `ipv4_allowed` mutants need about 4 distinct tests. A test for `220:15` did not kill `222:33`, and vice versa (shown in `examples/manifest.json`).
+
+### Ten killable survivors (all ten proven by a hand-written test through `accept.py`)
+
+| # | Function (file) | Mutant | Test idea |
+| --- | --- | --- | --- |
+| 1 | `PublicKey::fingerprint` (sshsig lib.rs:139) | body replaced by `"xyzzy"` (and by `""`) | build a key with blob `abc`, compare to the known `SHA256:` string |
+| 2 | `pad32` (sshsig lib.rs:314) | `>` to `<` | 32 bytes ok, 33 err, 2 bytes padded on the left |
+| 3 | `Reader::is_empty` (sshsig lib.rs:75) | returns `true` | empty and non-empty reader |
+| 4 | `email_allowed` (privacy-gate rules.rs:176) | `&&` to `||` | `noreply` only at the two known domains |
+| 5 | `luhn` (privacy-gate rules.rs:124) | `-=` to `+=` | `luhn(&[8, 3])` (also kills 3 siblings: `*=` to `/=`, `>` to `==`, `-=` to `/=`) |
+| 6 | `ipv4_allowed` (privacy-gate rules.rs:222) | `&&` to `||` | `[198,51,100,7]` allowed, `[8,8,100,7]` not |
+| 7 | `check_rev` (privacy-gate git.rs:38) | `||` to `&&` | each bad shape alone is an error |
+| 8 | `clean` (flynn util.rs:142) | `>` to `>=` | `clean("abc", 3)` has no ellipsis |
+| 9 | `short` (flynn card.rs:12) | body replaced by `"xyzzy"` | 3 chars stay, 16 become 12 |
+| 10 | `parse_utc` (flynn util.rs:67) | delete arm `4 | 6 | 9 | 11` | 31 April and 31 November are errors |
+
+Two more that look easy but are not in the proof set: `Matchers::is_empty` (3 mutants) and `vin_check_digit` arm `b'R'`.
+
+## What a task record holds
+
+One JSON object per line (`extract_tasks.py --mutants-out X/mutants.out --src PROJECT --out tasks.jsonl --stats`; `--mutants-out` may repeat). See `data/sample_tasks.jsonl`.
+
+- `id`, `package`, `crate_dir`, `file`, `line`, `column`
+- `function_name` (as cargo-mutants names it, e.g. `PublicKey::fingerprint`), `function_short_name`, `function_owner`, `function_span`, `function_source` (full text, with its `///` doc lines)
+- `mutant_name`, `mutant_genre`, `mutant_replacement`, `mutant_diff` (the full unified diff cargo-mutants wrote; `accept.py` applies it by content, not by line number), `mutant_diff_short` (2 lines of context), `mutated_before`, `mutated_after`, `mutant_line_in_function`
+- `siblings`: signatures (never bodies) of other items in the same file that the function names: fns (with `// in impl X` for methods), structs and enums (fields, cut to 8 lines), consts, type aliases. `use_lines`: the file's `use` lines whose names the function mentions.
+- `context`:
+  - `placement`: `{"kind": "inline", "file", "module", "existing_module"}` for a test inside the source file, or `{"kind": "tests_file", "file": "crates/X/tests/mk_<id>.rs", "style_file"}` for a new integration test file.
+  - `target`: which cargo test target holds the test (`lib`, `bin`, or `test` with a name).
+  - `use_lines`: the `use` lines of the nearest test module (or style file).
+  - `examples`: one or two short existing tests, preferring ones that mention the function.
+  - `suggested_import` (tests_file only): e.g. `use flynn::util::clean;`.
+- `features` (I/O hits, fn lines, genre), `in_test_code`, `commands` (`cargo test -p <pkg>`)
+- `prompt_tokens_full`, `prompt_tokens_trimmed`, `trims_applied`, `fits_budget`
+
+Placement rule: a test goes to `tests/` only when the function is `pub`, its owner type is `pub`, its module is `pub mod` in `lib.rs`, and a file in `tests/` already imports the crate as a library. Otherwise it goes inline: into the existing `#[cfg(test)] mod` of the file, or into a new `mod mk_tests` with `use super::*;`. Private helpers (`pad32`, `check_rev`, `short`) can only be tested inline. Of the 208 records, 126 are inline and 82 are `tests_file`.
+
+`extract_tasks.render_prompt(record, budget)` is a default prompt builder (instruction, function, diff, signatures, placement and imports, style example). The prompt builder owner may replace it; the token estimates only need its size to be similar.
+
+### Prompt size (chars / 3.5)
+
+Over all 208 records:
+
+| | min | p25 | p50 | p75 | p90 | p99 | max | mean |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| full | 301 | 597 | 785 | 1,075 | 2,126 | 2,963 | 2,966 | 973 |
+| trimmed to 2,500 | 301 | 597 | 785 | 1,060 | 1,265 | 2,176 | 2,374 | 872 |
+
+By crate (full, p50 / p90 / max): sshsig 681 / 1,276 / 1,286; privacy-gate 631 / 806 / 964; flynn 1,069 / 2,933 / 2,966.
+
+11 of 208 records exceed 2,500 tokens before trimming; all 11 are `run` in flynn `main.rs` (206 lines), which is a CLI function anyway. After trimming none exceeds 2,500, and the largest is 2,374. Median function size is 29 lines, p90 is 108.
+
+Trimming rules, applied in this order until the prompt fits (the code is `render_prompt`):
+
+1. If the function alone is over half the budget, cut it first: keep the signature line, 22 lines each side of the mutated line, and `// ... N lines omitted ...` markers.
+2. Diff context from 2 lines to 1.
+3. Keep at most 6 sibling signatures.
+4. Keep only fn and const siblings (drop struct and enum bodies).
+5. One style example instead of two.
+6. Drop style examples longer than 12 lines.
+7. Cut the function window (rule 1) if not done yet.
+8. No siblings.
+9. No style examples.
+
+For a 4,000 token context I would also set a hard cap of about 2,500 prompt tokens, which leaves 1,500 for the reply and for the model's own template. On this target the cap costs nothing for pure functions.
+
+## Acceptance rules (`accept.py`)
+
+Input: a task record, the test source (one `#[test] fn`, optionally `use` lines), and a private copy of the project. Output: one JSON verdict with the stage that failed and timings. Exit code 0 only when accepted.
+
+Order of the checks:
+
+1. (a) `source_scan_hook(test_src, task)`: a stub that returns no problems. The scanner owner replaces it. It runs first.
+2. (f) cheap static check (below).
+3. (b) insert the test and compile. A compile error rejects ("b_compiles").
+4. (c) the test passes on the real code 5 times in a row (5 separate cargo runs, so the hasher seed and test order change each time).
+5. (e) the whole existing suite of that crate (`cargo test -p <pkg>`, all targets) still passes with the test added.
+6. (d) apply the mutant diff and run the test. It must FAIL as a test (a line `test ... FAILED` for this test). A compile error, a timeout or a pass all reject. The diff is applied by content: the old lines must match exactly once, otherwise the record is stale and the check stops.
+7. (g) the same mutant build also carries a probe: one `eprintln!` line inserted at the entry of the mutated function. The run's output must contain the marker, so the failing test really went through the mutated function.
+
+Cheap source check (f), on the test text with strings and comments blanked:
+
+- exactly one `fn`, with exactly `#[test]` (no `#[ignore]`, no `#[should_panic]`), no parameters, at most 120 lines; other items only `use`; no nested `mod`;
+- `use` lines may import only a pure std allowlist (`collections`, `fmt`, `convert`, `iter`, `str`, `string`, `vec`, `cmp`, `ops`, `char`, `num`, `option`, `result`, `borrow`, `boxed`, `slice`, `array`, `mem`, `marker`, `default`, `clone`, `ptr`), `super::*`, or the project itself. Any other `std`, `core` or `alloc` path is rejected, so `std::fs`, `std::net`, `std::process`, `std::env`, `std::time`, `std::thread` and `use std::{fs}` are all caught, and so is `use std as s`;
+- no `File`, `OpenOptions`, `TcpStream`, `UdpSocket`, `Command`, `SystemTime`, `Instant`, `RandomState`, `DefaultHasher`; no `include_str!`, `include_bytes!`, `include!`, `env!`, `option_env!`, `file!`, `line!`; no `rand`, `getrandom`, `tempfile`, `libc`, `reqwest`; no `unsafe`, `extern`, `asm`; no `sleep`, `spawn`, `exit`, `abort`, `set_hook`, `catch_unwind`; no `read_to_string`, `read_dir`, `metadata`, `current_dir`, `var`, `args`; no `println!`, `eprintln!`, `dbg!` (the probe marker must stay trustworthy).
+
+This is a text filter, not a security boundary. Rust has many ways to name things (macros from dependencies, `#[path]` and so on). The real protection is the sandbox below. The filter is there to reject most bad tests quickly and to keep tests deterministic.
+
+About check (g): given (c) and (d), a test that fails only on the mutant must run the mutated code, so (g) mostly guards against odd cases (a mutant that changes behaviour without being called, such as global state). I could not construct a real example. It costs nothing extra because it rides on the mutant build. A trivial `assert!(false)` is already rejected by (c). The static check also rejects a test that reads the source file to find the mutation marker (file access is banned).
+
+Placement: for inline tests the file is edited in place and restored in a `finally`; for `tests_file` a new `mk_<id>.rs` is written and removed. Run it in a private copy of the project (parallel checks need separate copies and separate target dirs).
+
+### Proof by hand (`prove_examples.py`, all 14 verdicts as expected)
+
+| Test | Mutant | Verdict | Seconds |
+| --- | --- | --- | --- |
+| the 10 tests above | their mutants | accepted | 1.4 to 3.0 (mean 2.3) |
+| passes on both (`luhn(&[0,0])`) | luhn `-=` to `+=` | rejected, `d_fails_on_mutant` | 2.3 |
+| fails on both (`!luhn(&[8,3])`) | luhn `-=` to `+=` | rejected, `c_passes_real` | 0.4 |
+| right test for another mutant | luhn `>` to `>=` (equivalent) | rejected, `d_fails_on_mutant` | 2.7 |
+| `ipv4_allowed` test for line 222 | `ipv4_allowed` line 220 mutant | rejected, `d_fails_on_mutant` | 2.9 |
+
+Also covered by unit tests: compile error (`b_compiles`), the scan hook rejecting, stale mutant diff, source restored after a check.
+
+Real bug found by the check itself: my first email test put `someone@github.com` in the source as a literal. The existing suite's self-scan (`self_scan_of_this_repo_is_clean`) flagged it and `accept.py` rejected the test at stage (e). A small model will do this often on `privacy-gate`: the tests there build PII-looking strings with `format!` and `concat` on purpose. The prompt should say so, or the style example should show it.
+
+### Cost of one acceptance check, warm
+
+Measured on 2 vCPU, warm target dir, one check at a time: accepted tests take 1.4 to 3.0 s (mean 2.3 s). Early rejects take 0.2 to 0.5 s (compile error, fails on real code); a reject at the mutant stage takes the same as an accept (about 2.5 s). The split for privacy-gate and flynn: first build and run 0.4 to 0.9 s, 4 repeats 0.4 s, suite 1.2 to 3.2 s (the self-scan test dominates), mutant build and run 0.5 to 0.9 s. Cold: the first check in a crate costs 8 to 15 s for the crate build, and a full cold workspace build 39 s.
+
+One runner-hour: 3600 / 2.5 s is about 1,400 checks (one worker, no model time). If one check for each of 4 samples per task is run, that is about 350 tasks per runner-hour. Model generation (200 to 400 tokens at 5 to 15 tokens per second, 15 to 80 s) is far slower than checking, so the model, not the check, sets the pace.
+
+## What makes a survivor a bad task for a small model
+
+- The function is long (over 60 lines): the prompt fills up and the mutated line is far from the signature.
+- It needs the file system, git, a process, the clock or stdin (27 survivors). The sandbox should not let such tests run, and the mock setup is long.
+- The arguments are big structures: a `Manifest`, a `Git` handle, a rendered card, a JPEG. The model must build a valid value, usually 20 to 60 lines, and the style example is usually longer than the budget allows.
+- The expected value must be computed by hand: VIN check digits, date arithmetic (`days_from_civil`), checksum arithmetic. Small models get the number wrong, and the test then fails on real code.
+- The kill depends on exact formatted output (`card.rs` `render`) or an exact error message.
+- The mutant is equivalent (e.g. `luhn` `>=`), or only differs on inputs that cannot be built from outside (a private invariant).
+- A mutation in a loop bound that only matters at huge sizes (`+=` to `*=` timeouts).
+- `main.rs` CLI code: it can only be reached by running the binary.
+- Three or more mutants on one line: the test for one does not kill the others. Group them or count them as separate tasks.
+
+A good task: a pure function under 30 lines, scalar or `&str` or `&[u8]` arguments, an existing test module nearby, and a mutant on a comparison, a boolean operator, or a whole-body replacement. About 150 of the 211 survivors look like this.
+
+## Risks, and what the evaluator sandbox must enforce
+
+A model-written test is code that runs with the project checkout around it.
+
+- It can read any file the process can read (repo, `.git`, `~/.ssh`, tokens in the environment), write anywhere, open sockets, start processes, fork-bomb, fill the disk, or spin forever.
+- It can edit the files cargo then runs, for example by writing `build.rs` or `Cargo.toml` if it can write the tree. The check accepts only a single `#[test] fn`, so the text cannot add files, but the sandbox must not rely on that.
+- Compile time can run code too (`include_str!("/etc/passwd")` leaks text into an error message; proc macros of dependencies). The static filter blocks the common cases, not all.
+- A test can print text that looks like a result. `accept.py` reads only cargo's `test <name> ... ok|FAILED` line for the exact test, plus the probe marker, which tests may not print. The final verdict must be produced by the trusted side, not by anything the test prints.
+- `cargo test` runs all of the crate's existing tests, including ones that call `git` and `Command` (privacy-gate `cli.rs`, flynn `git.rs`). So the run sandbox needs `git` and a writable tmpdir, but it still must have no network and no secrets.
+
+Rules for the sandbox (the evaluator owner decides the mechanism):
+
+1. Build step: no network (`CARGO_NET_OFFLINE=true`, vendored or pre-fetched dependencies), project tree writable only in a private copy, no secrets in the environment.
+2. Run step: new pid, mount and network namespaces; read-only root; the private copy plus `target/` are the only writable paths (small tmpfs for `/tmp`); environment cleaned; limits on memory, pids (fork bombs), file size, and wall time (`accept.py --timeout`, default 300 s per cargo call; a mutant timeout is a reject, not a kill).
+3. `accept.py --run-prefix "<sandbox command>"` wraps every cargo call. Build and run are one `cargo test` call, so the whole call runs in the sandbox. If the evaluator wants build and run in different sandboxes, `cargo test --no-run` first and run the binary after; that needs a small change here.
+4. The verdict is read from the sandbox's exit code and stdout by trusted code. The test text itself must never be stored in a place that later steps execute.
+5. One copy of the project per concurrent check. The check edits files in place.
+6. Never run a model's test against a checkout that holds credentials, on a runner with a write token for the repository.
+
+Other risks:
+
+- Reward hacking in the loop: tests that kill by being very narrow (one magic input) are accepted. That is correct for mutation testing but gives little value. Review samples; consider a second filter that the test must also kill a second, different mutant of the same function.
+- Existing suites with randomness or time can flake. (c) catches a flake in the new test only; (e) uses one run of the suite. The five repeats of the new test use different processes.
+- The tests that pass are added to a public repository. They need review like any other code. The privacy-gate self-scan helps here, which is one reason to keep (e).
+- A stale task record (source changed after extraction): `accept.py` stops with "task record is stale" (inline) or "mutant diff does not match" (diff step). Extract again after any merge.
+
+## Recommended first experiment
+
+Goal: learn whether a 4B to 9B model can kill anything, in one CI job.
+
+- Select 16 survivors with this filter on the task records: class `pure`, `fn_lines <= 40`, `prompt_tokens_trimmed <= 1200`, genre `BinaryOperator` or `FnValue`, one mutant per line, not in `image.rs`, not in `main.rs`. Take 8 from privacy-gate (`rules.rs`, `matchers.rs`, `git.rs`, `allow.rs`), 4 from flynn (`util.rs`, `card.rs`, `protected.rs`), 4 from sshsig. The 10 mutants with hand-made kills above are in the pool, so there is a known ceiling: at least 10 of the 16 are killable by a short test.
+- For each task, sample 4 replies (temperature 0.7) from each of 2 models. Number of generations: 16 x 4 x 2 = 128. At about 300 tokens and 8 tokens per second that is about 40 s each, 85 min total on one 4 vCPU runner (generation and checking cannot overlap on the same 4 cores, but the check is only 2.5 s).
+- Check each reply with `accept.py` in a private copy with a warm target dir: about 128 x 2.5 s = 5 min. Put one cargo build (`cargo test --no-run --workspace`, 40 s) at the start.
+- Report per model: share of replies that compile, that pass on real code, that kill, and that are accepted; share of tasks with at least one accepted reply; and which stage rejected each failure. Add the 10 hand-written examples as a control that must be 10 of 10.
+- Use `cargo mutants --shard` only to make the task list in an earlier job; the generation job reads `tasks.jsonl` and needs no cargo-mutants.
+- Expected failure points to watch: wrong import (b), made-up helper names (b), wrong expected value (c), a test that passes on both (d), and privacy-gate literals (e).
+
+Reproduce the survey:
+
+```
+cargo install cargo-mutants --locked
+cd target-project
+cargo mutants -p sshsig       -j 2 --copy-vcs true --output /tmp/mut_sshsig       -- -j 4
+cargo mutants -p privacy-gate -j 2 --copy-vcs true --output /tmp/mut_privacy-gate -- -j 4
+cargo mutants -p flynn        -j 2 --copy-vcs true --output /tmp/mut_flynn        -- -j 4
+python3 extract_tasks.py --mutants-out /tmp/mut_flynn/mutants.out --src . --out flynn.jsonl --stats
+python3 classify.py flynn.jsonl .
+python3 prove_examples.py all.jsonl /tmp/private-copy /tmp/private-target
+```
+
+## Other "propose then prove" jobs this codebase could support
+
+One line each: what a model proposes, and the mechanical filter.
+
+1. Property tests for `parse_utc` / `format_utc` round trip: model proposes input generators; filter: 1,000 seeded cases pass on real code, and the test kills at least one `util.rs` mutant.
+2. Fuzz seeds for `SshSig::from_armored` and `PublicKey::from_blob`: model proposes byte strings; filter: no panic, a stable `Err` variant, and a line or branch not reached by the existing corpus (llvm-cov delta).
+3. Fuzz seeds for the `privacy-gate` image parsers (`jpeg`, `png`, `webp`, `heic`, `exif_tiff`): filter: no panic, bounded time, and the parser either returns `None` or a flag, never reads out of bounds (run under debug assertions).
+4. Positive and negative strings for `scan_line` rules (phone, card, VIN, coords, IPv4, email): filter: a reference implementation in the test (for example Luhn in 6 lines) agrees with the scanner, and the string is built without a literal that the self-scan flags.
+5. Error-branch tests for `Manifest::validate`, `weakening_reason`, `protected::refused`: model proposes a manifest that triggers one branch; filter: the expected `Err` text appears, and branch coverage for that line goes from 0 to 1.
+6. Uncovered-line tests from `cargo llvm-cov`: model gets the function and the line list; filter: the line becomes covered, the suite passes, the test is stable 5 times.
+7. Doctests for public functions in `sshsig`, `flynn::util`, `privacy_gate::rules`: filter: `cargo test --doc` passes and the example mentions the function.
+8. Differential tests for `glob_match`: model proposes pattern and text pairs; filter: a simple regex-based reference in the test agrees, and the pairs include a case that kills a `protected.rs` mutant.
+9. Boundary-value tests from constants (`SHOW_MAX_BYTES`, `MAX_TTL`, `MAX_BLOB`): filter: the test sits exactly on the constant (checked through a mutant on the constant, which the extractor does not yet cover).
+10. Snapshot text for `card::render` and `Display for Error`: filter: output is deterministic over 5 runs and a mutation of the message text fails the test.
+11. Fixture generation for `flynn` guard manifests (valid and each invalid kind): filter: `Manifest::validate` returns the expected variant for each and the JSON canonical form round-trips.
+12. Clippy-clean rewrites of long functions (`xtask/lint.rs`, `guard.rs`): filter: `cargo clippy -D warnings` clean, whole suite unchanged, and a cargo-mutants run on the file gives the same caught count or better.
+13. Missing `///` docs on public items: filter: `cargo doc` has no warnings and a diff touching only comment lines (a cheap, safe first job for a 2B model).
+
+## Not verified
+
+- No language model was run, so how often small models write accepted tests is unknown.
+- The 211 survivors are not all classified by hand. 10 were proven killable, 1 proven equivalent, and about 25 more were read and look killable. The "pure" count of 181 is a ceiling.
+- Timings come from 2 vCPU, not from the 4 vCPU runner. `xtask` and `exp-zoo` were not mutated.
+- The sandbox rules are requirements, not tested code. `--run-prefix` was only exercised without a prefix.
+- The `--in-diff` check used a scratch one-line edit, not a real pull request.
