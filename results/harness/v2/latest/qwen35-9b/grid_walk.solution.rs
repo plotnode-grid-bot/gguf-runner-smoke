@@ -17,8 +17,8 @@ pub fn grid_walk(width: u32, height: u32, blocked: &[(u32, u32)], x: u32, y: u32
     let mut cx = x;
     let mut cy = y;
 
-    for c in moves.chars() {
-        let (dx, dy) = match c {
+    for ch in moves.chars() {
+        let (dx, dy) = match ch {
             'N' => (0, 1),
             'S' => (0, -1),
             'E' => (1, 0),

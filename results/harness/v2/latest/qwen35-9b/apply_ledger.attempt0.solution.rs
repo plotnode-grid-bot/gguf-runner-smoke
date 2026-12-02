@@ -38,11 +38,24 @@ fn parse_u64(s: &str) -> Option<u64> {
     if s.is_empty() {
         return None;
     }
-    if s.len() > 1 && s.starts_with('0') {
+
+    if s == "0" {
+        return Some(0);
+    }
+
+    if s.starts_with('0') {
         return None;
     }
-    if !s.chars().all(|c| c.is_ascii_digit()) {
-        return None;
+
+    let mut chars = s.chars().peekable();
+    let mut num: u64 = 0;
+
+    while let Some(c) = chars.next() {
+        if !c.is_ascii_digit() {
+            return None;
+        }
+        num = num.checked_mul(10)?.checked_add(c.to_digit(10)?)?;
     }
-    s.parse::<u64>().ok()
+
+    Some(num)
 }
