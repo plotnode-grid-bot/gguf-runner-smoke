@@ -16,6 +16,14 @@ Files:
 | `prove_examples.py` | runs every example through `accept.py` and checks the expected verdict |
 | `data/` | survivor lists for the three crates, a mutation summary, 10 sample task records |
 | `test_*.py`, `fixture.py` | unit tests (36) with a tiny fixture crate; `python3 -m unittest discover` from this directory |
+| `prompts.py` | the `v3-kill-mutant-1` prompt builder and the generator's mutant task source |
+| `triage.py` | drops unfair survivors before generation, with a reason each (`data/triage.json`) |
+| `mutscan.py` | extracts the test from a reply and scans it |
+| `evaluate_mutant.py` | the trusted evaluator for this job (vendoring step, slots, sandboxes, grades) |
+| `plan_mutants.py`, `mutboard.py` | the workflow's plan, board and publish steps |
+| `prove_mutants.py` | runs examples and hostile tests through the real Docker path |
+| `tests/` | unit tests (run from the repo root: `python3 -m unittest discover`) |
+| `data/tasks.jsonl`, `data/target.json` | all 208 task records, and the target commit they belong to |
 
 ## Findings, with numbers
 
@@ -282,3 +290,76 @@ One line each: what a model proposes, and the mechanical filter.
 - Timings come from 2 vCPU, not from the 4 vCPU runner. `xtask` and `exp-zoo` were not mutated.
 - The sandbox rules are requirements, not tested code. `--run-prefix` was only exercised without a prefix.
 - The `--in-diff` check used a scratch one-line edit, not a real pull request.
+
+## The mutant-killer job (workflow `v3-mutants.yml`)
+
+A small model gets one surviving mutant and writes one `#[test]` function. A trusted evaluator decides if it kills the mutant. The same trust rules hold as in the benchmark: generation never compiles or runs anything, a separate evaluator with no secrets and no token builds and runs model tests only in Docker sandboxes with no network, and grades come only from the evaluator.
+
+### Before generation: triage (`triage.py`, no model)
+
+`data/triage.json` keeps 180 of the 211 survivors. It drops 3 const initialisers (no function around them), 27 that need I/O or are CLI code in `main.rs` (`classify.py`), 1 equivalent mutant (`data/equivalent.json`, the `luhn` `>=` case), and any diff that only changes comments or whitespace (none here). Every drop has a reason. The plan step picks from the kept list.
+
+### Plan (`plan_mutants.py`)
+
+`count` picks mutants in a fixed way: function of 40 lines or fewer, prompt of 1,600 tokens or fewer, a binary operator, a whole-body replacement or a deleted match arm, not in `image.rs` or `main.rs`, at most one mutant per line. Then half privacy-gate, a quarter flynn, a quarter sshsig. Inside a crate, the mutants with a hand-proven kill come first, so a run of 16 always holds the 10 known killable ones. `ids` overrides the pick.
+
+### Prompt (`prompts.py`, protocol `v3-kill-mutant-1`)
+
+In this order: the task in one line; a short summary from the doc comment, if there is one; the function source and its signature; where the test goes and which items are private; the types it uses and the exact `use` lines in scope; two existing tests as style examples; the mutant as a small diff with "the current tests still pass with this change"; the rules (assert what the contract implies, pass on the real code and fail on the change, no file, network, process, time or randomness, and for privacy-gate: build PII-like strings with `format!`); the output format. The trimming rules above keep it under 2,500 tokens (largest now 2,431, median 1,107). The generator reads these tasks with `--task-source mutants:v3/realwork/data/tasks.jsonl`; request paths and per-model settings are the same as in the benchmark.
+
+### Evaluator (`evaluate_mutant.py`)
+
+Preparation, in this order:
+
+1. **Vendoring, the only step with network.** It runs `cargo vendor --locked --versioned-dirs` from the pinned toolchain image, with the target checkout mounted read-only. `cargo vendor` only downloads the crates listed in `Cargo.lock` and checks their sha256. It compiles nothing, so no build script, proc macro or test of the target or of a dependency runs. A target with a `.cargo/config` is refused, because it could change what cargo runs. No candidate data is on disk yet in the workflow at this point.
+2. **Slots.** A slot is a private copy of the target tree, with `.git` (the privacy-gate self-scan calls `git ls-files`). The evaluator checks the commit, builds every needed crate once (`cargo test --no-run`, offline, vendored sources mounted read-only), and copies the warm target dir to a second one for mutant builds. More slots are copies of the first.
+3. **Stale check and baseline.** Every task record must still match the tree (function text found, mutant diff applies by content). Each crate's existing suite must be green on the untouched tree. A stale record or a red baseline makes that task's grades `infra`.
+
+Then, for each candidate:
+
+| Stage | What happens | Where |
+| --- | --- | --- |
+| validate, extract, scan | record shape; first rust block with a `#[test]`; benchmark deny-list plus: exactly one fn, exactly `#[test]`, no parameters, no `mod`, `use` only from the lines the prompt showed (or `super`, the crate itself, or a pure part of std), must name the mutated function, no `line!`/`file!`/panic `Location` (they could tell the mutant build apart), no printing | evaluator, text only |
+| place | inline into the module the record names, or a new `tests/mk_<id>.rs` | slot |
+| build_original | `cargo test --no-run -p <crate>` | build sandbox: pinned rust 1.97.0 image, no network, vendored sources read-only |
+| list | the test binary must list the new test exactly once | run sandbox |
+| run_original | the new test alone, 5 times, each in a fresh container | run sandbox: only the binary, read-only root, no network, no env, limits |
+| build_mutant | mutant diff applied, plus a probe at the mutated function's entry that prints a random nonce on the same line (line numbers do not move); built into the second target dir | build sandbox |
+| run_mutant | the new test alone must fail (libtest exit 101) and the nonce must appear | run sandbox |
+| suite | every test binary of the crate (with the new test in it), plus the repository checks in `target.json` (the privacy self-scan, for every candidate) | suite sandbox: tree read-only, git, no network, user nobody |
+
+All verdicts come from exit codes, the evaluator's own `--list` check and the nonce. Text a test prints is never read as a result. Every file the evaluator changed is restored after each candidate.
+
+Statuses (`v3/schema/mutant_grade.py`): `accepted`, `fails_on_original` (usually a wrong assertion), `flaky`, `does_not_kill` (passes on the mutant, or fails there only by timeout, crash, or without entering the mutated function), `mutant_build_error`, `suite_regression`, `compile_error`, `banned_construct`, `extraction_failed`, `truncated`, `timeout`, `infra`.
+
+The privacy self-scan is a real project rule, so a test that trips it (for example an email address written as a literal) is `suite_regression`, and the detail names the self-scan. It is reported apart from other failures on the board.
+
+The suite stage runs after the mutant run (the order asked for). It still uses the original build: the mutant is built into a second target dir, so nothing needs to be rebuilt.
+
+### Workflow (`.github/workflows/v3-mutants.yml`)
+
+`plan`, then `generate` (one job per model, arm64 by default), then `evaluate` (x64, `permissions: {}`, both checkouts with `persist-credentials: false`, no secrets), then `publish` (only when asked; the only job with `contents: write`). Publish writes `results/v3-mutants/<run id>/`: candidates, grades, the accepted tests as `accepted/<model>/<mutant>/<sample>.rs.txt`, and the board. The `.rs.txt` name keeps any tool from treating them as code. Nothing is ever pushed to the target project.
+
+```
+gh workflow run v3-mutants.yml --ref <branch> -f models=qwen35-9b,gpt-oss-20b,qwen35-4b \
+  -f count=16 -f samples=4 -f runner=arm64 -f publish=false
+```
+
+The board (`mutboard.py`) shows per model: killed mutants at pass@1 and pass@k with Wilson intervals, killed mutants and accepted tests per generation hour, generated tokens per accepted test, every status, and error classes from rustc error codes (unknown symbol, wrong import, private item, type error, borrow error, other) plus wrong assertion.
+
+### Local proof (`prove_mutants.py`, Docker, 2 vCPU sandbox)
+
+All 36 runs (30 cases, 6 of them run twice) gave the expected status: the 10 hand-written kills `accepted`; the 4 known rejections as expected; an email literal `suite_regression` (self-scan); a made-up helper `compile_error` (E0425); a private function from a tests file `compile_error` (E0603); a foreign import, a helper fn, and a test that never calls the function `banned_construct`; a HashMap-order test `fails_on_original` or `flaky`; no code `extraction_failed`; a cut-off reply `truncated`. Hostile tests (read a host file, read the environment, open a socket, sleep forever, print a fake success line and a fake probe, exit 0) are all `banned_construct`; with the scan switched off they are contained: `fails_on_original` (no file, no env, no network), `timeout`, `fails_on_original` (printed text is ignored), `does_not_kill` (exit 0 cannot fake a kill). A busy loop that uses only allowed names is `timeout`.
+
+Timings, warm, one slot on 2 vCPU: an accepted candidate takes 7 to 13 s, median 9.7 s (medians: build 2.0 s, list 0.4 s, five runs 2.1 s, mutant build 1.6 s, mutant run 0.4 s, suite with the self-scan 2.5 s). Most of the run stages are container start-up. Early rejects take 0 to 3 s. A hanging test costs the run limit (30 s; the proof ran with 60 s). Preparation (three crates, cold builds of 28 s, 22 s and 2 s, plus baselines) took 59 s, plus vendoring (2 s).
+
+### Residual risks
+
+- **The scan is a filter, not a boundary.** A test that gets past it can do anything safe Rust can do inside the sandboxes. It sees only its own binary (run sandbox) or the public target tree read-only (suite sandbox), with no network, no secrets and no token.
+- **Telling the mutant build apart.** A test could try to detect the mutant build without testing behaviour (by line numbers, binary size, timing). `line!` and friends are banned and the probe keeps line numbers, but the cargo-mutants diff itself can move lines (a whole-body replacement is shorter). Timing tricks are not blocked. Accepted tests should be reviewed before anyone copies them into the target.
+- **Exit codes as verdicts.** A test that ends the process with exit code 0 can only make itself look like "passes", which never makes a kill. A test that aborts is a crash, not a kill.
+- **Narrow tests.** A test that kills by one magic input is accepted. That is correct for mutation testing but may have little value.
+- **The suite sandbox runs the target's own tests** with git available (they need it). They are trusted code at the pinned commit, but they run next to model code in the same container.
+- **Doc tests are not run** in the suite stage (they need the toolchain at run time). A new unit test cannot change them.
+- **Toolchain.** The build image is `rust:1.97.0-slim` by digest, the exact pin of the target. `RUSTUP_TOOLCHAIN` is set so rustup never tries to install components.
+- **A target commit other than the pinned one** makes every record whose code changed `infra` (stale). New records need a new extraction.

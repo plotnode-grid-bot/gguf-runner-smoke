@@ -14,6 +14,7 @@ A small model proposes a Rust function. A compiler and hidden tests decide if it
 | `schema/` | The candidate and grade record shapes. |
 | `board/` | Turns grades into the results board. |
 | `configs/`, `rounds/`, `sets/` | Configurations, rounds of a set-run, the outcome log, and the set builder (below). |
+| `realwork/` | Real-work jobs on a public Rust target. The mutant-killer job (`.github/workflows/v3-mutants.yml`): a model writes one test per surviving mutant, a trusted evaluator decides. See `realwork/README.md`. |
 
 ## The workflow: `.github/workflows/v3-run.yml`
 

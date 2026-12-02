@@ -2,7 +2,8 @@
 """Generate candidate records for one model.
 
     python3 -m v3.gen.generate --model ID --out DIR [--tasks all|a,b] [--samples K]
-        [--protocol v3-whole-fn-1|v3-body-only-1] [--n-predict N] [--slots S]
+        [--protocol v3-whole-fn-1|v3-body-only-1|v3-kill-mutant-1] [--n-predict N] [--slots S]
+        [--task-source dir|mutants:FILE.jsonl]
         [--prompt-path prefill|plain|chat|raw] [--n-cmpl] [--dry-run]
         [--llama-bin llama-bin] [--model-path FILE] [--meta /tmp/model.meta.json]
         [--run-id ID] [--deadline-minutes M] [--server-url URL]
@@ -31,6 +32,12 @@ Request paths, recorded per record as generation.path:
   raw      no chat template: system and user text, then the prefill, as text.
 A prefill request falls back to chat when the template turns out to be
 harmony, and to raw when /apply-template fails. The fallback is recorded.
+
+Task sources: by default tasks come from --tasks-dir (v3/tasks). With
+--task-source mutants:FILE.jsonl they are mutant-killer task records (see
+v3/realwork/prompts.py); the protocol is then v3-kill-mutant-1. A task source
+only changes where tasks and prompts come from; request paths, settings and
+records are the same.
 
 --n-cmpl sends samples 1.. of a task as one /completion request with n_cmpl
 (one prompt evaluation, several completions; b12904 gives completion i the
@@ -114,6 +121,42 @@ def resolve_tasks(tasks_dir, spec):
     if unknown or not want:
         raise SystemExit(f"unknown tasks: {', '.join(unknown) or '(none given)'}")
     return list(dict.fromkeys(want))
+
+
+class DirTaskSource:
+    """Tasks from a directory of task dirs (v3/tasks). The default task source.
+
+    A task source has: protocols, default_protocol, resolve(spec) -> ids,
+    load(id) -> task dict (id, entry, signature, ...), and
+    build_messages(task, protocol, system_line) -> chat messages.
+    """
+
+    kind = "dir"
+    protocols = tuple(sorted(P.PROTOCOLS))
+    default_protocol = P.DEFAULT_PROTOCOL
+
+    def __init__(self, tasks_dir):
+        self.tasks_dir = Path(tasks_dir)
+
+    def resolve(self, spec):
+        return resolve_tasks(self.tasks_dir, spec)
+
+    def load(self, task_id):
+        return P.load_task(self.tasks_dir / task_id)
+
+    def build_messages(self, task, protocol, system_line=None):
+        return P.build_messages(task, protocol, system_line)
+
+
+def load_task_source(spec, tasks_dir):
+    """None or "dir" -> DirTaskSource(tasks_dir); "mutants:FILE.jsonl" -> mutant task records."""
+    if not spec or spec == "dir":
+        return DirTaskSource(tasks_dir)
+    kind, _, arg = spec.partition(":")
+    if kind == "mutants" and arg:
+        from v3.realwork.prompts import MutantTaskSource
+        return MutantTaskSource(arg)
+    raise SystemExit(f"unknown task source {spec!r} (use dir or mutants:FILE.jsonl)")
 
 
 def job_order(task_ids, plan, parallel, group=1):
@@ -523,8 +566,9 @@ def write_record(path, rec, extra):
 # ---------------------------------------------------------------- the run
 
 class Run:
-    def __init__(self, args, cfg, tasks, plan, ctx, client, server=None):
+    def __init__(self, args, cfg, tasks, plan, ctx, client, server=None, source=None):
         self.args = args
+        self.source = source
         self.cfg = cfg
         self.tasks = tasks
         self.plan = plan
@@ -547,7 +591,11 @@ class Run:
         with self.prompt_locks[task_id]:
             if task_id not in self.prompts:
                 task = self.tasks[task_id]
-                messages = task_messages(task_id, task, self.cfg, getattr(self.args, "external_messages", None))
+                ext = getattr(self.args, "external_messages", None)
+                if ext is not None or self.source is None:
+                    messages = task_messages(task_id, task, self.cfg, ext)
+                else:
+                    messages = self.source.build_messages(task, self.cfg.protocol, self.cfg.system_line)
                 prep = prepare_prompt(self.client, messages, self.cfg.path,
                                       P.template_kwargs(self.cfg.reasoning), self.cfg.effort)
                 prep["messages_sha256"] = P.messages_sha256(messages, self.cfg.protocol)
@@ -833,7 +881,7 @@ def make_config(args, reg, model):
 
 # ---------------------------------------------------------------- dry run
 
-def dry_run(args, reg, tasks, plan):
+def dry_run(args, reg, tasks, plan, source=None):
     """Render and save every request for each model, without generating."""
     models = sorted(reg["models"]) if args.model == "all" else [args.model]
     client = Client(args.server_url, args.request_timeout) if args.server_url else None
@@ -844,7 +892,11 @@ def dry_run(args, reg, tasks, plan):
         mdir.mkdir(parents=True, exist_ok=True)
         paths = {}
         for task_id, task in tasks.items():
-            messages = task_messages(task_id, task, cfg, getattr(args, "external_messages", None))
+            ext = getattr(args, "external_messages", None)
+            if ext is not None:
+                messages = task_messages(task_id, task, cfg, ext)
+            else:
+                messages = (source or DirTaskSource(args.tasks_dir)).build_messages(task, cfg.protocol, cfg.system_line)
             prep = prepare_prompt(client, messages, cfg.path, P.template_kwargs(cfg.reasoning), cfg.effort)
             bodies = []
             for sample in plan[:2]:
@@ -875,7 +927,9 @@ def main(argv=None):
     ap.add_argument("--tasks", default="all")
     ap.add_argument("--tasks-dir", type=Path, default=ROOT / "v3" / "tasks")
     ap.add_argument("--samples", type=int, default=4)
-    ap.add_argument("--protocol", default=P.DEFAULT_PROTOCOL, choices=sorted(P.PROTOCOLS))
+    ap.add_argument("--task-source", default=None,
+                    help="dir (default: --tasks-dir) or mutants:FILE.jsonl (mutant-killer task records)")
+    ap.add_argument("--protocol", default=None, help="default: the task source's protocol")
     ap.add_argument("--n-predict", type=int, default=None, help="default: the registry value")
     ap.add_argument("--slots", "--parallel", dest="slots", type=int, default=None,
                     help="server slots and parallel requests; default: the registry value")
@@ -913,6 +967,10 @@ def main(argv=None):
             ap.error(f"{name} must be positive")
     if args.samples < 1:
         ap.error("samples must be positive")
+    source = load_task_source(args.task_source, args.tasks_dir)
+    args.protocol = args.protocol or source.default_protocol
+    if args.protocol not in source.protocols and args.protocol not in P.EXTERNAL_MESSAGES:
+        ap.error(f"protocol {args.protocol} is not one of {', '.join(source.protocols)} for this task source")
     if args.config_id is not None and not is_id(args.config_id):
         ap.error("bad configuration id")
     args.external_messages = None
@@ -930,11 +988,12 @@ def main(argv=None):
         make_config(args, reg, args.model if args.model != "all" else sorted(reg["models"])[0])
     except (ValueError, R.RegistryError) as exc:
         ap.error(str(exc))
-    task_ids = resolve_tasks(args.tasks_dir, args.tasks)
-    tasks = {t: P.load_task(args.tasks_dir / t) for t in task_ids}
+    task_ids = source.resolve(args.tasks)
+    tasks = {t: source.load(t) for t in task_ids}
     if args.dry_run:
         cfg0 = make_config(args, reg, args.model) if args.model != "all" else None
-        return dry_run(args, reg, tasks, sample_plan(args.samples, cfg0.sampler["temperature"] if cfg0 else 0.7))
+        return dry_run(args, reg, tasks, sample_plan(args.samples, cfg0.sampler["temperature"] if cfg0 else 0.7),
+                       source)
 
     install_sigterm_handler()
     t_start = time.monotonic()
@@ -979,7 +1038,7 @@ def main(argv=None):
             base_url = server.base_url if fatal is None else None
         ctx = build_ctx(args, machine, server_info)
         url = (lambda: server.base_url) if server is not None else base_url
-        run = Run(args, cfg, tasks, plan, ctx, Client(url, args.request_timeout), server)
+        run = Run(args, cfg, tasks, plan, ctx, Client(url, args.request_timeout), server, source)
         if fatal:
             run.server_dead = True
         rows = run.run(cfg.slots)
@@ -994,6 +1053,7 @@ def main(argv=None):
         "model": args.model,
         "run_id": args.run_id,
         "protocol": args.protocol,
+        "task_source": source.kind,
         "configuration": cfg.label(),
         "config_id": args.config_id,
         "messages_sha256": messages_sha,
