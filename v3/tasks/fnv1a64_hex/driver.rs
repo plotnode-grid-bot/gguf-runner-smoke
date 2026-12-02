@@ -1,9 +1,11 @@
 pub type Input = (Vec<u8>,);
 
+#[cfg(feature = "runner")]
 pub fn call_candidate(i: &Input) -> String {
     format!("{:?}", candidate::fnv1a64_hex(&i.0))
 }
 
+#[cfg(feature = "judge")]
 pub fn call_reference(i: &Input) -> String {
     format!("{:?}", reference::fnv1a64_hex(&i.0))
 }

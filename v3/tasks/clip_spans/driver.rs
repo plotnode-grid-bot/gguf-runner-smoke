@@ -1,9 +1,11 @@
 pub type Input = (Vec<(u32, u32)>, u32);
 
+#[cfg(feature = "runner")]
 pub fn call_candidate(i: &Input) -> String {
     format!("{:?}", candidate::clip_spans(&i.0, i.1))
 }
 
+#[cfg(feature = "judge")]
 pub fn call_reference(i: &Input) -> String {
     format!("{:?}", reference::clip_spans(&i.0, i.1))
 }

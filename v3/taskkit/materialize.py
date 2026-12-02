@@ -1,25 +1,31 @@
 #!/usr/bin/env python3
-"""Build a cargo workspace that checks one candidate against one task.
+"""Build the two cargo workspaces that check one candidate against one task.
 
-Layout written to out_dir:
+Judge workspace (trusted sources only), from materialize_judge():
 
-    Cargo.toml                 workspace: candidate, reference, checker
-    candidate/Cargo.toml       lib crate "candidate"
-    candidate/src/lib.rs       the candidate source, unchanged
-    reference/Cargo.toml       lib crate "reference"
+    Cargo.toml                 workspace: reference, judge
     reference/src/lib.rs       the task's reference.rs
-    checker/Cargo.toml         bin crate "checker"
-    checker/src/main.rs        taskkit/checker_main.rs
-    checker/src/driver.rs      the task's driver.rs
-    checker/src/task_meta.rs   task id, case count and timeout from task.json
+    judge/src/main.rs          taskkit/judge_main.rs (feature "judge")
+    judge/src/common.rs        taskkit/common.rs
+    judge/src/driver.rs        the task's driver.rs
+    judge/src/task_meta.rs     task id, case count and timeout from task.json
+
+Candidate workspace, from materialize_candidate(); it holds no reference and
+no judge code:
+
+    Cargo.toml                 workspace: candidate, runner
+    candidate/src/lib.rs       the candidate source, unchanged
+    runner/src/main.rs         taskkit/runner_main.rs (feature "runner")
+    runner/src/common.rs, driver.rs, task_meta.rs   as above
 
 Files are only rewritten when their content changes, so one out_dir can be
 reused for many candidates of the same task and cargo rebuilds only what
 changed.
 
 CLI:
-    materialize.py TASK_DIR CANDIDATE_FILE OUT_DIR
-    materialize.py --stub TASK_DIR          print the do-nothing candidate
+    materialize.py judge TASK_DIR OUT_DIR
+    materialize.py candidate TASK_DIR CANDIDATE_FILE OUT_DIR
+    materialize.py stub TASK_DIR          print the do-nothing candidate
 """
 
 from __future__ import annotations
@@ -32,18 +38,23 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-CHECKER_MAIN = HERE / "checker_main.rs"
-
-WORKSPACE_TOML = """[workspace]
-members = ["candidate", "reference", "checker"]
-resolver = "2"
-
+PROFILE = """
 [profile.release]
 opt-level = 1
 overflow-checks = true
 debug-assertions = true
 panic = "unwind"
 """
+
+JUDGE_WORKSPACE_TOML = """[workspace]
+members = ["reference", "judge"]
+resolver = "2"
+""" + PROFILE
+
+CANDIDATE_WORKSPACE_TOML = """[workspace]
+members = ["candidate", "runner"]
+resolver = "2"
+""" + PROFILE
 
 # The candidate crate forbids unsafe code. In edition 2021 the unsafe_code
 # lint also covers #[no_mangle], #[export_name] and #[link_section], which
@@ -70,18 +81,38 @@ edition = "2021"
 path = "src/lib.rs"
 """
 
-CHECKER_TOML = """[package]
-name = "checker"
+JUDGE_TOML = """[package]
+name = "judge"
 version = "0.1.0"
 edition = "2021"
 
 [[bin]]
-name = "checker"
+name = "judge"
 path = "src/main.rs"
+
+[features]
+default = ["judge"]
+judge = []
+
+[dependencies]
+reference = { path = "../reference" }
+"""
+
+RUNNER_TOML = """[package]
+name = "runner"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "runner"
+path = "src/main.rs"
+
+[features]
+default = ["runner"]
+runner = []
 
 [dependencies]
 candidate = { path = "../candidate" }
-reference = { path = "../reference" }
 """
 
 REQUIRED_KEYS = ("id", "entry", "signature", "family", "version", "cases", "case_timeout_ms")
@@ -138,31 +169,51 @@ def _write_if_changed(path: Path, data: str | bytes) -> bool:
     return True
 
 
-def materialize(task_dir, candidate_source: str | bytes, out_dir) -> Path:
-    """Write the workspace for (task, candidate) into out_dir and return it.
-
-    candidate_source is written byte for byte (str is encoded as UTF-8).
-    """
-    task_dir = Path(task_dir)
-    out = Path(out_dir)
-    task = load_task(task_dir)
-    reference = (task_dir / "reference.rs").read_text(encoding="utf-8")
-    driver = (task_dir / "driver.rs").read_text(encoding="utf-8")
-    checker_main = CHECKER_MAIN.read_text(encoding="utf-8")
-    files = {
-        "Cargo.toml": WORKSPACE_TOML,
-        "candidate/Cargo.toml": CANDIDATE_TOML,
-        "candidate/src/lib.rs": candidate_source,
-        "reference/Cargo.toml": REFERENCE_TOML,
-        "reference/src/lib.rs": reference,
-        "checker/Cargo.toml": CHECKER_TOML,
-        "checker/src/main.rs": checker_main,
-        "checker/src/driver.rs": driver,
-        "checker/src/task_meta.rs": task_meta_source(task),
-    }
+def _write_all(out: Path, files: dict) -> Path:
     for rel, data in files.items():
         _write_if_changed(out / rel, data)
     return out
+
+
+def _bin_files(task_dir: Path, task: dict, crate: str, main_name: str) -> dict:
+    return {
+        f"{crate}/src/main.rs": (HERE / main_name).read_text(encoding="utf-8"),
+        f"{crate}/src/common.rs": (HERE / "common.rs").read_text(encoding="utf-8"),
+        f"{crate}/src/driver.rs": (task_dir / "driver.rs").read_text(encoding="utf-8"),
+        f"{crate}/src/task_meta.rs": task_meta_source(task),
+    }
+
+
+def materialize_judge(task_dir, out_dir) -> Path:
+    """Write the trusted judge workspace (reference + judge) into out_dir."""
+    task_dir = Path(task_dir)
+    task = load_task(task_dir)
+    files = {
+        "Cargo.toml": JUDGE_WORKSPACE_TOML,
+        "reference/Cargo.toml": REFERENCE_TOML,
+        "reference/src/lib.rs": (task_dir / "reference.rs").read_text(encoding="utf-8"),
+        "judge/Cargo.toml": JUDGE_TOML,
+        **_bin_files(task_dir, task, "judge", "judge_main.rs"),
+    }
+    return _write_all(Path(out_dir), files)
+
+
+def materialize_candidate(task_dir, candidate_source: str | bytes, out_dir) -> Path:
+    """Write the candidate workspace (candidate + runner) into out_dir.
+
+    candidate_source is written byte for byte (str is encoded as UTF-8).
+    The workspace holds no reference and no judge code.
+    """
+    task_dir = Path(task_dir)
+    task = load_task(task_dir)
+    files = {
+        "Cargo.toml": CANDIDATE_WORKSPACE_TOML,
+        "candidate/Cargo.toml": CANDIDATE_TOML,
+        "candidate/src/lib.rs": candidate_source,
+        "runner/Cargo.toml": RUNNER_TOML,
+        **_bin_files(task_dir, task, "runner", "runner_main.rs"),
+    }
+    return _write_all(Path(out_dir), files)
 
 
 # ---------------------------------------------------------------- stub ----
@@ -260,18 +311,23 @@ def stub_source(task: dict) -> str:
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--stub", action="store_true", help="print the do-nothing candidate for TASK_DIR")
-    ap.add_argument("task_dir")
-    ap.add_argument("candidate", nargs="?")
-    ap.add_argument("out_dir", nargs="?")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    j = sub.add_parser("judge", help="write the judge workspace")
+    j.add_argument("task_dir")
+    j.add_argument("out_dir")
+    c = sub.add_parser("candidate", help="write the candidate workspace")
+    c.add_argument("task_dir")
+    c.add_argument("candidate")
+    c.add_argument("out_dir")
+    st = sub.add_parser("stub", help="print the do-nothing candidate")
+    st.add_argument("task_dir")
     a = ap.parse_args(argv)
-    if a.stub:
+    if a.cmd == "stub":
         sys.stdout.write(stub_source(load_task(a.task_dir)))
-        return 0
-    if not a.candidate or not a.out_dir:
-        ap.error("CANDIDATE_FILE and OUT_DIR are required")
-    source = Path(a.candidate).read_bytes()
-    print(materialize(a.task_dir, source, a.out_dir))
+    elif a.cmd == "judge":
+        print(materialize_judge(a.task_dir, a.out_dir))
+    else:
+        print(materialize_candidate(a.task_dir, Path(a.candidate).read_bytes(), a.out_dir))
     return 0
 
 

@@ -1,9 +1,11 @@
 pub type Input = (String,);
 
+#[cfg(feature = "runner")]
 pub fn call_candidate(i: &Input) -> String {
     format!("{:?}", candidate::quote_brackets(&i.0))
 }
 
+#[cfg(feature = "judge")]
 pub fn call_reference(i: &Input) -> String {
     format!("{:?}", reference::quote_brackets(&i.0))
 }

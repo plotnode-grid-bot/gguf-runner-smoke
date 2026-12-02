@@ -1,9 +1,11 @@
 pub type Input = (u64, u64);
 
+#[cfg(feature = "runner")]
 pub fn call_candidate(i: &Input) -> String {
     format!("{:?}", candidate::accept_if_current(i.0, i.1))
 }
 
+#[cfg(feature = "judge")]
 pub fn call_reference(i: &Input) -> String {
     format!("{:?}", reference::accept_if_current(i.0, i.1))
 }

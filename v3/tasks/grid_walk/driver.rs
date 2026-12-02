@@ -7,10 +7,12 @@ macro_rules! call {
     }};
 }
 
+#[cfg(feature = "runner")]
 pub fn call_candidate(input: &Input) -> String {
     call!(candidate, input)
 }
 
+#[cfg(feature = "judge")]
 pub fn call_reference(input: &Input) -> String {
     call!(reference, input)
 }

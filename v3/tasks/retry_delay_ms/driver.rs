@@ -1,9 +1,11 @@
 pub type Input = (u32, u32, u32);
 
+#[cfg(feature = "runner")]
 pub fn call_candidate(i: &Input) -> String {
     format!("{:?}", candidate::retry_delay_ms(i.0, i.1, i.2))
 }
 
+#[cfg(feature = "judge")]
 pub fn call_reference(i: &Input) -> String {
     format!("{:?}", reference::retry_delay_ms(i.0, i.1, i.2))
 }

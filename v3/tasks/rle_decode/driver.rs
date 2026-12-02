@@ -1,9 +1,11 @@
 pub type Input = (String, usize);
 
+#[cfg(feature = "runner")]
 pub fn call_candidate(i: &Input) -> String {
     format!("{:?}", candidate::rle_decode(&i.0, i.1))
 }
 
+#[cfg(feature = "judge")]
 pub fn call_reference(i: &Input) -> String {
     format!("{:?}", reference::rle_decode(&i.0, i.1))
 }

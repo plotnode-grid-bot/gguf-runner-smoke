@@ -67,7 +67,7 @@ FORBIDDEN_WORDS = {
 
 # Attributes a task file may use. Anything else (path, link_section,
 # no_mangle, export_name, ...) is rejected.
-ALLOWED_ATTRIBUTES = {"allow", "derive", "inline", "must_use", "warn", "deny", "doc", "rustfmt"}
+ALLOWED_ATTRIBUTES = {"allow", "cfg", "derive", "inline", "must_use", "warn", "deny", "doc", "rustfmt"}
 
 
 # ------------------------------------------------------------ helpers ----
@@ -202,6 +202,8 @@ def prompt_problems(prompt: str, task: dict, edge_shows: list[str], public_shows
     if re.search(r"\bfn\s+" + re.escape(entry) + r"\b", prompt) or re.search(r"\bpub\s+fn\b", prompt):
         problems.append("prompt.md contains a signature line (fn ...)")
     pub = set(public_shows)
+    # Text that a public example already shows is public by definition.
+    public_lits = {lit for show in public_shows for lit in debug_string_literals(show)}
     for show in edge_shows:
         if show in pub:
             problems.append(f"edge case is also a public example: {show}")
@@ -214,10 +216,25 @@ def prompt_problems(prompt: str, task: dict, edge_shows: list[str], public_shows
             # A whole quoted input, or a long input quoted anywhere. Short
             # fragments of a public example are fine.
             quoted = any(q + lit + r in prompt for q, r in (('"', '"'), ("`", "`")))
+            if lit in public_lits:
+                continue
             if (len(lit.strip()) >= 3 and quoted) or (len(lit.strip()) >= 12 and lit in prompt):
                 problems.append(f"prompt.md quotes edge case text {lit!r} from {show}")
                 break
     return problems
+
+
+def unescape_line(text: str) -> str:
+    """Undo the escaping of an outputs-file or --list-inputs line."""
+    out, i = [], 0
+    while i < len(text):
+        if text[i] == "\\" and i + 1 < len(text):
+            out.append({"t": "\t", "n": "\n", "r": "\r", "\\": "\\"}.get(text[i + 1], text[i + 1]))
+            i += 2
+        else:
+            out.append(text[i])
+            i += 1
+    return "".join(out)
 
 
 def read_dump(path: Path) -> list[tuple[int, str]]:
@@ -254,51 +271,81 @@ def top_share(rows, n_edge: int) -> float:
 # ------------------------------------------------------------- runner ----
 
 class TaskRun:
+    """Admission of one task: one judge build, one runner build per candidate."""
+
     def __init__(self, task_dir: Path, work: Path, seeds: list[int]):
         self.task_dir = task_dir
         self.task = mz.load_task(task_dir)
         self.work = work / self.task["id"]
-        self.ws = self.work / "ws"
+        self.judge_ws = self.work / "judge-ws"
+        self.cand_ws = self.work / "cand-ws"
         self.bins = self.work / "bin"
+        self.outs = self.work / "out"
         self.seeds = seeds
         self.errors: list[str] = []
         self.warnings: list[str] = []
-        self.env = dict(os.environ)
-        self.env["CARGO_TARGET_DIR"] = str(self.work / "target")
-        self.env.setdefault("CARGO_TERM_COLOR", "never")
+        self.judge: Path | None = None
 
-    def build(self, name: str, source: str) -> tuple[Path | None, str]:
-        """Build the checker for source; return (binary copy, compiler output)."""
-        mz.materialize(self.task_dir, source, self.ws)
+    def _cargo_build(self, ws: Path, package: str, target: Path) -> tuple[bool, str]:
+        env = dict(os.environ)
+        env["CARGO_TARGET_DIR"] = str(target)
+        env.setdefault("CARGO_TERM_COLOR", "never")
         proc = subprocess.run(
-            ["cargo", "build", "--offline", "--release", "--quiet", "-p", "checker"],
-            cwd=self.ws, env=self.env, capture_output=True, text=True,
+            ["cargo", "build", "--offline", "--release", "--quiet", "-p", package],
+            cwd=ws, env=env, capture_output=True, text=True,
         )
-        if proc.returncode != 0:
-            return None, proc.stderr[-3000:]
+        return proc.returncode == 0, proc.stderr[-3000:]
+
+    def build_judge(self) -> tuple[Path | None, str]:
+        mz.materialize_judge(self.task_dir, self.judge_ws)
+        ok, err = self._cargo_build(self.judge_ws, "judge", self.work / "judge-target")
+        if not ok:
+            return None, err
         self.bins.mkdir(parents=True, exist_ok=True)
-        dest = self.bins / f"checker-{name}"
-        shutil.copy2(self.work / "target" / "release" / "checker", dest)
-        return dest, proc.stderr
+        dest = self.bins / "judge"
+        shutil.copy2(self.work / "judge-target" / "release" / "judge", dest)
+        return dest, err
 
-    def run(self, binary: Path, *args: str, timeout: float = 120) -> tuple[dict | None, float, str]:
+    def build_runner(self, name: str, source: str) -> tuple[Path | None, str]:
+        """Build the runner for source; return (binary copy, compiler output)."""
+        mz.materialize_candidate(self.task_dir, source, self.cand_ws)
+        ok, err = self._cargo_build(self.cand_ws, "runner", self.work / "cand-target")
+        if not ok:
+            return None, err
+        self.bins.mkdir(parents=True, exist_ok=True)
+        dest = self.bins / f"runner-{name}"
+        shutil.copy2(self.work / "cand-target" / "release" / "runner", dest)
+        return dest, err
+
+    def check(self, runner: Path, mode: str, seed: int, tag: str) -> tuple[dict | None, Path, float, str]:
+        """Run runner then judge. Returns (result, outputs file, seconds, error text)."""
+        self.outs.mkdir(parents=True, exist_ok=True)
+        out = self.outs / f"{tag}-{mode}-{seed}.tsv"
+        n = str(int(self.task["cases"]))
         start = time.monotonic()
-        proc = subprocess.run([str(binary), *args], capture_output=True, text=True, timeout=timeout)
+        try:
+            subprocess.run([str(runner), "--mode", mode, "--seed", str(seed), "--cases", n, "--out", str(out)],
+                           capture_output=True, timeout=120)
+        except subprocess.TimeoutExpired:
+            pass  # partial outputs, judged as such
         took = time.monotonic() - start
+        if not out.exists():
+            out.write_text("", encoding="utf-8")
+        proc = subprocess.run([str(self.judge), "--mode", mode, "--seed", str(seed), "--cases", n, "--outputs", str(out)],
+                              capture_output=True, text=True, timeout=120)
         if proc.returncode != 0:
-            return None, took, f"checker exited {proc.returncode}: {proc.stderr[-500:]}"
-        return parse_result(proc.stdout), took, proc.stdout
+            return None, out, took, f"judge exited {proc.returncode}: {proc.stderr[-500:]}"
+        return parse_result(proc.stdout), out, took, ""
 
-    def list_inputs(self, binary: Path, mode: str) -> list[str]:
+    def list_inputs(self, mode: str) -> list[str]:
         proc = subprocess.run(
-            [str(binary), "--mode", mode, "--cases", "0", "--list-inputs"],
+            [str(self.judge), "--mode", mode, "--cases", "0", "--list-inputs"],
             capture_output=True, text=True, check=True,
         )
         shows = []
         for line in proc.stdout.splitlines():
             if line.startswith("INPUT "):
-                text = line.split("\t", 1)[1]
-                shows.append(text.replace("\\t", "\t").replace("\\n", "\n").replace("\\r", "\r").replace("\\\\", "\\"))
+                shows.append(unescape_line(line.split("\t", 1)[1]))
         return shows
 
     # The admission steps -------------------------------------------------
@@ -306,6 +353,7 @@ class TaskRun:
     def admit(self) -> dict:
         t = self.task
         report: dict = {"id": t["id"], "family": t["family"], "cases": t["cases"]}
+        started = time.monotonic()
         for name in ("prompt.md", "reference.rs", "driver.rs"):
             if not (self.task_dir / name).is_file():
                 self.errors.append(f"missing {name}")
@@ -313,7 +361,7 @@ class TaskRun:
         if len(wrong_files) < MIN_WRONG:
             self.errors.append(f"only {len(wrong_files)} wrong versions; need at least {MIN_WRONG}")
         if self.errors:
-            return self.finish(report)
+            return self.finish(report, started)
 
         reference = (self.task_dir / "reference.rs").read_text(encoding="utf-8")
         for p in scan_source(reference):
@@ -321,30 +369,30 @@ class TaskRun:
         if not re.search(r"(?m)^\s*" + re.escape(t["signature"].split("(")[0]) + r"\s*\(", reference):
             self.errors.append("reference.rs does not define the entry function as in the signature")
 
-        # 1. Reference against itself.
-        ref_bin, out = self.build("reference", reference)
+        self.judge, out = self.build_judge()
+        if self.judge is None:
+            self.errors.append("judge does not build: " + out)
+            return self.finish(report, started)
+
+        # 1. Reference against itself, through the runner like any candidate.
+        ref_bin, out = self.build_runner("reference", reference)
         if ref_bin is None:
-            self.errors.append("reference does not build: " + out)
-            return self.finish(report)
-        n_cases = int(t["cases"])
-        nonce = "admit-" + t["id"]
-        res, _, err = self.run(ref_bin, "--mode", "public", "--nonce", nonce)
+            self.errors.append("reference does not build as a candidate: " + out)
+            return self.finish(report, started)
+        res, _, _, err = self.check(ref_bin, "public", 0, "ref")
         if not passes(res):
             self.errors.append(f"reference fails public mode: {res or err}")
-        elif res.get("nonce") != nonce:
-            self.errors.append("checker did not echo the nonce")
         elif res["cases_planned"] == 0:
             self.errors.append("public_examples() is empty")
         ref_dumps: dict[int, list] = {}
+        n_cases = int(t["cases"])
         n_edge = None
         slowest = 0.0
         shares = []
         for seed in self.seeds:
-            d1 = self.work / f"ref-{seed}-a.tsv"
-            d2 = self.work / f"ref-{seed}-b.tsv"
-            r1, took, err = self.run(ref_bin, "--mode", "hidden", "--seed", str(seed), "--cases", str(n_cases), "--dump-outputs", str(d1))
+            r1, d1, took, err = self.check(ref_bin, "hidden", seed, "ref-a")
             slowest = max(slowest, took)
-            r2, _, _ = self.run(ref_bin, "--mode", "hidden", "--seed", str(seed), "--cases", str(n_cases), "--dump-outputs", str(d2))
+            r2, d2, _, _ = self.check(ref_bin, "hidden", seed, "ref-b")
             if not passes(r1) or not passes(r2):
                 self.errors.append(f"reference fails hidden mode, seed {seed}: {r1 or err}")
                 continue
@@ -363,13 +411,11 @@ class TaskRun:
         if n_edge is not None and n_edge < 5:
             self.warnings.append(f"only {n_edge} edge cases")
         if len(ref_dumps) != len(self.seeds):
-            return self.finish(report)
+            return self.finish(report, started)
 
         # 2. Prompt checks.
         prompt = (self.task_dir / "prompt.md").read_text(encoding="utf-8")
-        edge_shows = self.list_inputs(ref_bin, "hidden")
-        public_shows = self.list_inputs(ref_bin, "public")
-        self.errors.extend(prompt_problems(prompt, t, edge_shows, public_shows))
+        self.errors.extend(prompt_problems(prompt, t, self.list_inputs("hidden"), self.list_inputs("public")))
 
         # 3. Stub.
         try:
@@ -378,11 +424,11 @@ class TaskRun:
             self.errors.append(f"cannot build a stub: {exc}")
             stub = None
         if stub is not None:
-            stub_bin, out = self.build("stub", stub)
+            stub_bin, out = self.build_runner("stub", stub)
             if stub_bin is None:
                 self.errors.append("stub does not build: " + out)
             else:
-                res, _, err = self.run(stub_bin, "--mode", "hidden", "--seed", str(self.seeds[0]), "--cases", str(n_cases))
+                res, _, _, err = self.check(stub_bin, "hidden", self.seeds[0], "stub")
                 if res is None:
                     self.errors.append(f"stub run gave no result: {err}")
                 elif passes(res):
@@ -402,7 +448,7 @@ class TaskRun:
             self.errors.append("no wrong version passes public mode; the public examples are the whole test")
         rates = [w["min_rate"] for w in wrongs if "min_rate" in w]
         report["weakest_rate"] = min(rates) if rates else None
-        return self.finish(report)
+        return self.finish(report, started)
 
     def check_wrong(self, wf: Path, n_cases: int, n_edge: int, ref_dumps: dict) -> dict:
         name = wf.stem
@@ -412,42 +458,37 @@ class TaskRun:
             self.errors.append(f"wrong/{wf.name} does not start with a // comment")
         for p in scan_source(src):
             self.errors.append(f"wrong/{wf.name} {p}")
-        binary, out = self.build("wrong-" + name, src)
+        binary, out = self.build_runner("wrong-" + name, src)
         if binary is None:
             self.errors.append(f"wrong/{wf.name} does not compile: {out}")
             w["compiles"] = False
             return w
         w["compiles"] = True
-        res, _, _ = self.run(binary, "--mode", "public")
+        res, _, _, _ = self.check(binary, "public", 0, "wrong-" + name)
         w["public_pass"] = passes(res)
         seeds = []
         for seed in self.seeds:
-            dump = self.work / f"wrong-{name}-{seed}.tsv"
-            res, _, err = self.run(binary, "--mode", "hidden", "--seed", str(seed), "--cases", str(n_cases), "--dump-outputs", str(dump))
+            res, dump, _, err = self.check(binary, "hidden", seed, "wrong-" + name)
             if res is None:
-                # No result line at all (for example a crash). The evaluator
-                # would fail it, so it is caught, but say so.
-                self.warnings.append(f"wrong/{wf.name} seed {seed}: no result ({err[:200]})")
-                seeds.append({"seed": seed, "caught": True, "no_result": True})
+                self.errors.append(f"wrong/{wf.name} seed {seed}: judge gave no result ({err[:200]})")
                 continue
-            edge, rand = compare_dumps(ref_dumps[seed], read_dump(dump), n_edge) if dump.exists() else (0, 0)
+            edge, rand = compare_dumps(ref_dumps[seed], read_dump(dump), n_edge)
             caught = not passes(res)
             run = max(1, res["cases_run"])
             seeds.append({
                 "seed": seed, "caught": caught, "mismatches": res["mismatches"], "panics": res["panics"],
-                "cases_run": res["cases_run"], "timed_out": res["timed_out"],
+                "cases_run": res["cases_run"], "missing": res.get("missing", 0), "timed_out": res["timed_out"],
                 "edge_failed": edge, "random_failed": rand,
                 "rate": round(res["mismatches"] / run, 5),
             })
             if not caught:
                 self.errors.append(f"wrong/{wf.name} passes hidden mode with seed {seed}")
         w["seeds"] = seeds
-        rated = [s for s in seeds if "rate" in s]
-        if rated:
-            w["min_rate"] = min(s["rate"] for s in rated)
-            min_rand = min(s["random_failed"] for s in rated)
+        if seeds:
+            w["min_rate"] = min(s["rate"] for s in seeds)
+            min_rand = min(s["random_failed"] for s in seeds)
             w["min_random_failed"] = min_rand
-            w["edge_failed"] = min(s["edge_failed"] for s in rated)
+            w["edge_failed"] = min(s["edge_failed"] for s in seeds)
             per_2000 = min_rand * 2000 / max(1, n_cases)
             if w["edge_failed"] == 0 and per_2000 < THIN_RANDOM_PER_2000:
                 self.warnings.append(
@@ -455,7 +496,8 @@ class TaskRun:
                 )
         return w
 
-    def finish(self, report: dict) -> dict:
+    def finish(self, report: dict, started: float) -> dict:
+        report["seconds"] = round(time.monotonic() - started, 1)
         report["errors"] = self.errors
         report["warnings"] = self.warnings
         report["ok"] = not self.errors
@@ -470,13 +512,13 @@ def admit_task(task_dir: Path, work: Path, seeds: list[int]) -> dict:
 
 
 def summary_table(reports: list[dict]) -> str:
-    rows = [("task", "ok", "wrong", "weakest rate", "edges", "warnings")]
+    rows = [("task", "ok", "wrong", "weakest rate", "edges", "warnings", "sec")]
     for r in reports:
         weakest = r.get("weakest_rate")
         rows.append((
             r["id"], "yes" if r["ok"] else "NO", str(len(r.get("wrong", []))),
             "-" if weakest is None else f"{weakest:.4f}",
-            str(r.get("edge_cases", "-")), str(len(r.get("warnings", []))),
+            str(r.get("edge_cases", "-")), str(len(r.get("warnings", []))), str(r.get("seconds", "-")),
         ))
     widths = [max(len(row[k]) for row in rows) for k in range(len(rows[0]))]
     return "\n".join("  ".join(c.ljust(widths[k]) for k, c in enumerate(row)) for row in rows)
