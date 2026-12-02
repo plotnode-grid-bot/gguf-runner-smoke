@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
 # Download one GGUF and drive the workers. Local CPU is not given the weights.
+# The primary joins the same tailnet as the workers and talks to each
+# ggml-rpc-server directly on its tailnet IPv4, port 50052.
 set -euo pipefail
 MODEL_ID="${1:?model id}"
 SHARDS="${2:?shards}"
@@ -13,25 +15,25 @@ if [[ ! "$SHARDS" =~ ^[234]$ ]]; then
 fi
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
-if [[ "${#SPLIT_TOKEN}" -lt 16 || "$SPLIT_TOKEN" == *$'\n'* ]]; then
-  echo "SPLIT_TOKEN missing" >&2
-  exit 1
-fi
-echo "::add-mask::${SPLIT_TOKEN}"
 
 cleanup() {
-  git fetch origin split-live >/dev/null 2>&1 || return 0
-  git checkout -B split-live origin/split-live || return 0
-  mkdir -p .split
-  date -u +%Y-%m-%dT%H:%M:%SZ > .split/done
-  git add .split/done
-  git config user.name "github-actions[bot]"
-  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-  git commit -m "split done" || true
-  git pull --rebase origin split-live || true
-  git push origin HEAD:split-live || true
+  git fetch origin split-live >/dev/null 2>&1 || true
+  if git checkout -B split-live origin/split-live >/dev/null 2>&1; then
+    mkdir -p .split
+    date -u +%Y-%m-%dT%H:%M:%SZ > .split/done
+    git add .split/done
+    git config user.name "github-actions[bot]"
+    git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+    git commit -m "split done" || true
+    git pull --rebase origin split-live || true
+    git push origin HEAD:split-live || true
+  fi
+  # Release the ephemeral node after the workers are told to stop.
+  bash scripts/tailscale_up.sh down || true
 }
 trap cleanup EXIT
+
+bash scripts/tailscale_up.sh up primary
 
 deadline=$((SECONDS + 720))
 while [[ "$SECONDS" -lt "$deadline" ]]; do
@@ -47,83 +49,55 @@ if [[ ! -s /tmp/split-endpoints.txt ]]; then
   exit 1
 fi
 
-python3 - << 'PY'
-import os
-import pathlib
-import socket
-import subprocess
-import time
+LLAMA_RPC="$(tr -d '[:space:]' < /tmp/split-endpoints.txt)"
+IFS=',' read -r -a ENDS <<< "$LLAMA_RPC"
+if [[ "${#ENDS[@]}" != "$SHARDS" ]]; then
+  echo "expected ${SHARDS} endpoints, got ${#ENDS[@]}" >&2
+  exit 1
+fi
+# Every endpoint must be a tailnet address on the RPC port, and must answer
+# before llama.cpp starts. A dead endpoint is a transport failure, not a score.
+for end in "${ENDS[@]}"; do
+  if [[ ! "$end" =~ ^100\.[0-9]+\.[0-9]+\.[0-9]+:50052$ ]]; then
+    echo "endpoint is not a tailnet address on 50052: ${end}" >&2
+    exit 1
+  fi
+done
+for end in "${ENDS[@]}"; do
+  host="${end%:*}"
+  port="${end##*:}"
+  ok=0
+  for _ in $(seq 1 60); do
+    if timeout 3 bash -c "exec 3<>/dev/tcp/${host}/${port}" 2>/dev/null; then
+      ok=1
+      break
+    fi
+    sleep 2
+  done
+  if [[ "$ok" != "1" ]]; then
+    echo "cannot reach rpc worker ${end} over the tailnet" >&2
+    sudo tailscale status 2>&1 | sed 's/^/ts: /' >&2 || true
+    exit 1
+  fi
+  echo "rpc worker reachable: ${end}"
+done
+export LLAMA_RPC
+echo "LLAMA_RPC=${LLAMA_RPC}"
 
-text = open("/tmp/split-endpoints.txt", encoding="utf-8").read().strip()
-ends = [item for item in text.split(",") if item]
-procs = []
-locals_ = []
-for index, remote in enumerate(ends):
-    port = 17000 + index
-    log = open(f"/tmp/rpc-client-{index}.log", "w")
-    env = os.environ.copy()
-    env["PYTHONUNBUFFERED"] = "1"
-    proc = subprocess.Popen(
-        ["python3", "scripts/rpc_gate.py", "client", f"127.0.0.1:{port}", remote],
-        stdout=log,
-        stderr=subprocess.STDOUT,
-        env=env,
-    )
-    procs.append((index, port, proc))
-    locals_.append(f"127.0.0.1:{port}")
-
-
-def wait_ready(index, port, proc):
-    log_path = pathlib.Path(f"/tmp/rpc-client-{index}.log")
-    held = None
-    deadline = time.time() + 90
-    while time.time() < deadline:
-        if proc.poll() is not None:
-            break
-        if log_path.exists() and "gate ready" in log_path.read_text(errors="replace"):
-            if held is not None:
-                held.close()
-            return True
-        if held is not None:
-            held.settimeout(0.2)
-            try:
-                data = held.recv(16)
-            except socket.timeout:
-                data = None
-            except OSError:
-                data = b""
-            if data == b"":
-                held.close()
-                held = None
-                continue
-        if held is None:
-            try:
-                held = socket.create_connection(("127.0.0.1", port), timeout=5)
-            except OSError:
-                time.sleep(0.5)
-                continue
-        time.sleep(0.2)
-    if held is not None:
-        held.close()
-    return False
-
-
-for index, port, proc in procs:
-    if not wait_ready(index, port, proc):
-        print(f"rpc client {index} on 127.0.0.1:{port} never reached the worker", flush=True)
-        log_path = pathlib.Path(f"/tmp/rpc-client-{index}.log")
-        if log_path.exists():
-            print(log_path.read_text()[-2000:], flush=True)
-        raise SystemExit(1)
-pathlib.Path("/tmp/llama.rpc").write_text(",".join(locals_))
-print("local rpc", ",".join(locals_), flush=True)
-PY
-
-export LLAMA_RPC="$(cat /tmp/llama.rpc)"
 export TASK_TIMEOUT="${TASK_TIMEOUT:-20m}"
 export ARENA_SUITE="${ARENA_SUITE:-rung2}"
 bash scripts/arena.sh "$MODEL_ID"
-if grep -nE "Failed to connect|Remote RPC server crashed|send failed" results/${MODEL_ID}/*/stderr.txt; then
+
+# Fail closed. A transport failure is not a model score. Check the live
+# per-task files, not any *.stderr.txt copy. No files at all is also a failure.
+shopt -s nullglob
+STDERR_FILES=("results/${MODEL_ID}"/*/stderr.txt)
+shopt -u nullglob
+if [[ "${#STDERR_FILES[@]}" -eq 0 ]]; then
+  echo "no results/${MODEL_ID}/*/stderr.txt to check. Not a model score." >&2
+  exit 1
+fi
+if grep -nE "Failed to connect|Remote RPC server crashed|send failed" "${STDERR_FILES[@]}"; then
   echo "split transport failed. Not a model score." >&2
   exit 1
 fi
