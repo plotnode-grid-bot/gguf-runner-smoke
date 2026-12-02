@@ -146,12 +146,20 @@ def model_code(completion: str, entry: str, protocol: str) -> str:
     return apply_scaffold(extracted, entry, signature)
 
 
+GUTTER = re.compile(r"^\s*\d+\s*[|+~-]")
+BLOCK_START = re.compile(r"^(error|warning)\b")
+
+
 def sanitize_diagnostics(blob: str, limit: int = DIAG_LIMIT) -> str:
-    """Keep rustc errors from the stub and the model file. Drop hidden tests."""
+    """Keep rustc errors from the stub and the model file. Drop hidden tests.
+
+    Source lines (`12 | code`) and suggestion lines are kept. Error blocks come
+    before warning blocks, so the size limit cuts warnings first.
+    """
     text = blob or ""
     if "check.rs" in text or "tasks/rung2" in text or "test result:" in text:
         return WITHHELD
-    kept = []
+    blocks = []  # [kind, [lines]]
     for raw in text.splitlines():
         line = raw.rstrip()
         stripped = line.lstrip()
@@ -171,18 +179,34 @@ def sanitize_diagnostics(blob: str, limit: int = DIAG_LIMIT) -> str:
             or "-->" in line
             or line.startswith((" ", "\t", "|"))
             or stripped.startswith("|")
+            or bool(GUTTER.match(line))
         )
         if not useful:
             continue
         line = re.sub(r"\S*signature\.rs", "signature.rs", line)
         line = re.sub(r"\S*lib\.rs", "lib.rs", line)
-        kept.append(line)
-    cleaned = "\n".join(kept).strip()
+        start = BLOCK_START.match(line)
+        if start or not blocks:
+            blocks.append([start.group(1) if start else "error", []])
+        blocks[-1][1].append(line)
+    ordered = [b for b in blocks if b[0] == "error"] + [b for b in blocks if b[0] != "error"]
+    cleaned = "\n".join(line for _, lines in ordered for line in lines).strip()
     if not cleaned:
         return "cargo check failed"
     if len(cleaned) > limit:
         return cleaned[:limit] + "\n…"
     return cleaned
+
+
+def check_env(crate: Path) -> dict:
+    """Environment for the signature check. Warnings are allowed so errors show."""
+    return {
+        "PATH": os.environ.get("PATH", "/usr/bin"),
+        "HOME": os.environ.get("HOME", "/tmp"),
+        "CARGO_TERM_COLOR": "never",
+        "CARGO_TARGET_DIR": str(crate / "target"),
+        "RUSTFLAGS": "-A warnings",
+    }
 
 
 def signature_check(code: str, entry: str):
@@ -199,12 +223,7 @@ def signature_check(code: str, entry: str):
         )
         (crate / "src" / "lib.rs").write_text(code if code.strip() else "// empty\n")
         (crate / "tests" / "signature.rs").write_text(stub.read_text())
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin"),
-            "HOME": os.environ.get("HOME", "/tmp"),
-            "CARGO_TERM_COLOR": "never",
-            "CARGO_TARGET_DIR": str(crate / "target"),
-        }
+        env = check_env(crate)
         try:
             proc = subprocess.run(
                 ["cargo", "test", "--test", "signature", "--no-run", "--offline"],
@@ -295,9 +314,13 @@ def _add(a, b, key):
 
 
 def combine_measures(first, second):
+    """Sum two attempts. Per-attempt values stay under `attempts`."""
     if second is None:
-        return dict(first)
+        out = dict(first)
+        out["attempts"] = [dict(first)]
+        return out
     out = dict(second)
+    out["attempts"] = [dict(first), dict(second)]
     out["elapsed_sec"] = _add(first, second, "elapsed_sec")
     out["user_sec"] = _add(first, second, "user_sec")
     out["sys_sec"] = _add(first, second, "sys_sec")
@@ -317,6 +340,12 @@ def combine_measures(first, second):
         out[ms] = round(total_ms, 2)
         if total_ms > 0:
             out[rate] = round(total / (total_ms / 1000.0), 2)
+    for left, right, name in (
+        ("prompt_tokens", "eval_tokens", "total_tokens"),
+        ("prompt_ms", "eval_ms", "total_ms"),
+    ):
+        a, b = out.get(left), out.get(right)
+        out[name] = None if a is None or b is None else (round(a + b, 2) if name == "total_ms" else a + b)
     caps = [first.get("hit_cap"), second.get("hit_cap")]
     if any(flag is True for flag in caps):
         out["hit_cap"] = True
