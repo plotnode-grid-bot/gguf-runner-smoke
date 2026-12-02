@@ -42,6 +42,15 @@ Status as of 2026-12-02. This is what landed on `main` on that day, from the com
 - LOOP, SUITES, SCORING and METRICS kept as written, with a banner that says they describe the frozen baseline.
 - No code, workflow or task was changed by the documentation work.
 
+### Later the same day
+
+- New, parked: `v3/jobs/quorra/` and `v3-quorra.yml`. A model labels requirement scenarios and a plain script counts where it differs from the human answer sets. Hand-started only. One run on corpus E6.
+- Generator: a `quorra:DIR` task source. Sources whose replies are not code use the plain request path.
+- Fix: the behaviour hash was empty on hosted runners because `docker exec` into the outbox holder fails there (exit 128). The evaluator now falls back to a one-shot read-only container and prints the reason. `v3 selftest` is green again.
+- Runner losses: four generate jobs ended with "The runner has received a shutdown signal" (three large models and one 6.7B). Cause not established. They are re-run once their runs finish.
+- Scoping study for a second public project merged under `v3/jobs/scoping/`.
+- Roadmap: order of work stated. Further job types wait for the phase 4 baseline.
+
 ### Outage
 
 - GitHub Actions had a major outage from about 16:26 UTC. It cost one baseline run half of its result files, and one push did not start CI. Both were run again by hand. See [RUNBOOK.md](RUNBOOK.md#during-a-github-outage).

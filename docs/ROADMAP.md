@@ -61,6 +61,17 @@ Status as of 2026-12-02: in the registry, loaded in the lab, and not yet on a pu
 
 ### Further job types
 
+**Order of work.** Phase 4 comes first: the first full board on the 42-task suite, the first set-run and the first sets. Everything in this section waits for that. Scoping studies are paper only. A job that is already built is listed as parked, with no further runs planned.
+
+**Parked**
+
+| Job | State | Note |
+| --- | --- | --- |
+| QUORRA contrarian formaliser (`v3/jobs/quorra/`) | Built. One bounded run on corpus E6 | Experimental and advisory. No adoption decision is being asked for. The question came from the target project as a discussion item |
+| Tuning a small model on things the gate has caught | Not started | A question for later. Nothing is built and no run is planned |
+| Task suite growth from 42 to about 80 tasks, and six log-format tasks | Written and second-read on branches | Merged only after the 42-task baseline board is published, so that the first boards share one suite |
+| Coverage seed and property-test jobs | Scoped on a branch | Held until phase 4 is done |
+
 Grouping as of 2026-12-02. "Mechanical filter" is the check that decides. A model's claim never counts without it.
 
 **Being built**
