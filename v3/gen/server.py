@@ -57,7 +57,7 @@ def _pick(flags, *aliases):
 
 def plan_command(exe, model_path, help_text, port, log_file, slots=DEFAULT_SLOTS,
                  slot_ctx=DEFAULT_SLOT_CTX, threads=DEFAULT_THREADS, reasoning_off=True,
-                 reasoning_budget=0, jinja=False):
+                 reasoning_budget=0, jinja=False, cache_ram_mib=0):
     """Return (argv, info). Raises ServerError when a required flag is missing.
 
     info has "used" (flag -> value), "dropped" (wanted flags the build lacks)
@@ -87,6 +87,11 @@ def plan_command(exe, model_path, help_text, port, log_file, slots=DEFAULT_SLOTS
         wanted.append((("--reasoning-budget",), str(reasoning_budget), None))
     if jinja:
         wanted.append((("--jinja",), None, None))
+    if cache_ram_mib is not None:
+        # The server keeps finished prompts in a RAM cache that grows while it
+        # runs (build default 8,192 MiB). On a 16 GB runner that is memory the
+        # model needs. 0 turns the cache off; None leaves the build's default.
+        wanted.append((("--cache-ram", "-cram"), str(int(cache_ram_mib)), None))
     argv = [str(exe)]
     used, dropped = {}, []
     for aliases, value in required:

@@ -81,6 +81,7 @@ from v3.eval.rustlex import defines_fn, tokenize as rust_tokenize  # noqa: E402
 from v3.gen import memory as M  # noqa: E402
 from v3.gen import prompts as P  # noqa: E402
 from v3.gen import registry as R  # noqa: E402
+from v3.gen.heartbeat import Heartbeat  # noqa: E402
 from v3.gen.server import LlamaServer, ServerError, http_json, install_sigterm_handler  # noqa: E402
 from v3.schema.candidate import MAX_COMPLETION_BYTES, CandidateError, is_id, validate_candidate  # noqa: E402
 
@@ -954,6 +955,11 @@ def main(argv=None):
     ap.add_argument("--deadline-minutes", type=float, default=None,
                     help="requests not started by then are recorded as errors")
     ap.add_argument("--restarts", type=int, default=1, help="server restarts allowed after a crash")
+    ap.add_argument("--cache-ram", default="0",
+                    help="server RAM prompt cache in MiB (0 = off, the default here; "
+                         "'server-default' leaves the build's own default)")
+    ap.add_argument("--heartbeat-seconds", type=float, default=30.0,
+                    help="print a memory line this often while generating (0 = off)")
     ap.add_argument("--no-memory-guard", action="store_true")
     ap.add_argument("--mem-total-kib", type=int, default=None, help="for tests: pretend MemTotal")
     ap.add_argument("--memory-margin-gib", type=float, default=M.DEFAULT_MARGIN_GIB)
@@ -1014,6 +1020,7 @@ def main(argv=None):
     machine = mi.collect(meta=mi.load_meta(str(args.meta)) or {})
     machine["arch"] = platform.machine()
     server = None
+    heartbeat = None
     server_info = {"external_url": args.server_url} if args.server_url else {}
     guard = None
     fatal = None
@@ -1034,9 +1041,11 @@ def main(argv=None):
                 guard = M.choose_slots(size, args.mem_total_kib or M.mem_total_kib(), cfg.slots, cfg.slot_ctx,
                                        mem["overhead_gib"], mem["gib_per_2k_per_slot"], args.memory_margin_gib)
                 cfg.slots = guard["slots"]
+            options = cfg.server_options()
+            options["cache_ram_mib"] = None if args.cache_ram == "server-default" else int(args.cache_ram)
             server = LlamaServer(args.llama_bin / "llama-server", model_path, gen_dir / "logs",
                                  slots=cfg.slots, slot_ctx=cfg.slot_ctx, threads=cfg.threads,
-                                 ready_timeout=args.ready_timeout, options=cfg.server_options())
+                                 ready_timeout=args.ready_timeout, options=options)
             try:
                 server.start()
             except ServerError as exc:
@@ -1048,10 +1057,18 @@ def main(argv=None):
         run = Run(args, cfg, tasks, plan, ctx, Client(url, args.request_timeout), server, source)
         if fatal:
             run.server_dead = True
+        if args.heartbeat_seconds and args.heartbeat_seconds > 0:
+            total = len(tasks) * len(plan)
+            heartbeat = Heartbeat(
+                lambda: server.proc.pid if (server is not None and server.proc is not None) else None,
+                lambda: len(run.per_request), total, every_s=args.heartbeat_seconds,
+                disk_path=str(args.out)).start()
         rows = run.run(cfg.slots)
         if server is not None:
             server_info = dict(server.info, starts=server.starts)
     finally:
+        if heartbeat is not None:
+            heartbeat.stop()
         if server is not None:
             server.stop()
 
@@ -1077,6 +1094,7 @@ def main(argv=None):
         "sampler": dict(cfg.sampler, **NO_PENALTIES),
         "template_kwargs": P.template_kwargs(cfg.reasoning),
         "server": server_info,
+        "telemetry": heartbeat.summary() if heartbeat is not None else None,
         "server_error": fatal,
         "machine": machine,
         "model_meta": machine.get("model_meta"),
