@@ -12,10 +12,12 @@
 //   - a case whose line says PANIC, where the reference did not panic, is a
 //     mismatch (the reference must never panic);
 //   - a line saying TIMEOUT is a mismatch, sets timed_out, and every later
-//     case counts as not run;
+//     case counts as missing;
 //   - when the file ends early, "missing" counts the first case without a
 //     line and every later case; the first one is reported as a mismatch
-//     with got MISSING (and counts as run), the later ones are not run;
+//     with got MISSING;
+//   - cases_run counts cases the runner wrote a line for, so
+//     cases_run + missing always equals cases_planned;
 //   - lines that do not parse, or carry an index that is not the next one
 //     expected, are ignored.
 //
@@ -137,12 +139,17 @@ fn main() {
                 std::process::exit(3);
             }
         };
-        run += 1;
+        // cases_run counts cases the runner wrote a line for (PANIC and TIMEOUT
+        // included). cases_run + missing always equals cases_planned.
+        if got != "MISSING" {
+            run += 1;
+        }
         if got == "PANIC" {
             panics += 1;
         }
         if got == "TIMEOUT" {
             timed_out = true;
+            missing = planned - (pos as u64 + 1);
         }
         if got != want {
             mismatches += 1;

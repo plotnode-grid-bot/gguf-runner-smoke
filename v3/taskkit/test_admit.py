@@ -142,10 +142,11 @@ class JudgeEndToEndTests(unittest.TestCase):
 
     def test_partial_file(self):
         r = self.judge_file("0\tSome(5)\n")
-        self.assertEqual((r["cases_run"], r["missing"], r["mismatches"]), (2, 1, 1))
+        self.assertEqual((r["cases_run"], r["missing"], r["mismatches"]), (1, 1, 1))
+        self.assertEqual(r["cases_run"] + r["missing"], r["cases_planned"])
         self.assertEqual(r["failures"][0]["got"], "MISSING")
         r = self.judge_file("")
-        self.assertEqual((r["cases_run"], r["missing"], r["mismatches"]), (1, 2, 1))
+        self.assertEqual((r["cases_run"], r["missing"], r["mismatches"]), (0, 2, 1))
         self.assertFalse(admit.passes(r))
 
     def test_timeout_stops(self):
