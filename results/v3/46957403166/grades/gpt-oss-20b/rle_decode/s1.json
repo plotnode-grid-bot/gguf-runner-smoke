@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3aa252adf902d4f0eb26d09da50da38a4c93abbd899d3313a7c3636e94a70007",
+  "run_id": "46957403166",
+  "sample_id": "s1",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `is_zero` found for type `usize` in the current scope\n  --> src/lib.rs:30:24\n   |\n30 |             if !repeat.is_zero() && !res.is_empty() {\n   |                        ^^^^^^^ method not found in `usize`\n   |\n  --> <toolchain>/library/compiler-builtins/compiler-builtins/src/math/../../../libm/src/math/support/int_traits.rs:97:7\n   |\n   = note: the method is available for `usize` here",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut count: usize = 0;\n    let mut has_num = false;\n    let mut res = String::new();\n    let mut pos = src.chars().peekable();\n    while let Some(ch) = pos.next() {\n        if ch.is_ascii_digit() {\n            if !has_num && ch == '0' {\n                return None;\n            }\n            has_num = true;\n            // build count safely\n            if count > (max_chars / 10) {\n                return None;\n            }\n            let digit = ch as u8 - b'0';\n            match count.checked_mul(10).and_then(|v| v.checked_add(digit as usize)) {\n                Some(v) => count = v,\n                None => return None,\n            }\n            if count > max_chars {\n                return None;\n            }\n            continue;\n        }\n        // non-digit, so this is the character of the group\n        let repeat = if has_num { count } else { 1 };\n        if res.len() + repeat * ch.len_utf8() > max_chars * 4 {\n            // rough overestimate to avoid overflow when adding many chars\n            if !repeat.is_zero() && !res.is_empty() {\n                // will definitely exceed\n                return None;\n            }\n        }\n        // add repeated characters, checking length in scalar values\n        for _ in 0..repeat {\n            if res.chars().count() >= max_chars {\n                return None;\n            }\n            res.push(ch);\n        }\n        // reset for next group\n        count = 0;\n        has_num = false;\n    }\n    // if input ends with a number only\n    if has_num {\n        return None;\n    }\n    Some(res)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1638,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 544
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "wall_ms": 556
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1118
+ }
+}

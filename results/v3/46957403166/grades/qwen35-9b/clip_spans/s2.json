@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3fea53740203b088c1b8868782d94fe42097b869b4c9fbe06584ed98fcd080b4",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "clip_spans"
+ },
+ "cases": 2000,
+ "detail": "E0502",
+ "diagnostics": "error[E0502]: cannot borrow `result` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:28:24\n   |\n28 |                 result[result.len() - 1].1 = hi.max(last.1);\n   |                 -------^^^^^^-----------\n   |                 |     ||\n   |                 |     |immutable borrow occurs here\n   |                 |     mutable borrow later used here\n   |                 mutable borrow occurs here\n   |\nhelp: try adding a local storing this...\n  --> src/lib.rs:28:24\n   |\n28 |                 result[result.len() - 1].1 = hi.max(last.1);\n   |                        ^^^^^^^^^^^^\nhelp: ...and then using that local here\n  --> src/lib.rs:28:23\n   |\n28 |                 result[result.len() - 1].1 = hi.max(last.1);\n   |                       ^^^^^^^^^^^^^^^^^^",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0502"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut valid: Vec<(u32, u32)> = Vec::new();\n    for (lo, hi) in spans {\n        if lo > hi {\n            continue;\n        }\n        if lo > limit {\n            continue;\n        }\n        let new_hi = hi.min(limit);\n        valid.push((lo, new_hi));\n    }\n    valid.sort_by(|a, b| {\n        if a.0 != b.0 {\n            a.0.cmp(&b.0)\n        } else {\n            a.1.cmp(&b.1)\n        }\n    });\n\n    let mut result: Vec<(u32, u32)> = Vec::new();\n    for (lo, hi) in valid {\n        if result.is_empty() {\n            result.push((lo, hi));\n        } else {\n            let last = *result.last().unwrap();\n            if lo <= last.1 {\n                result[result.len() - 1].1 = hi.max(last.1);\n            } else {\n                result.push((lo, hi));\n            }\n        }\n    }\n    result\n}\n",
+  "fixed": "pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut valid: Vec<(u32, u32)> = Vec::new();\n    for (lo, hi) in spans {\n        if lo > hi {\n            continue;\n        }\n        if *lo > limit {\n            continue;\n        }\n        let new_hi = hi.min(&limit);\n        valid.push((*lo, *new_hi));\n    }\n    valid.sort_by(|a, b| {\n        if a.0 != b.0 {\n            a.0.cmp(&b.0)\n        } else {\n            a.1.cmp(&b.1)\n        }\n    });\n\n    let mut result: Vec<(u32, u32)> = Vec::new();\n    for (lo, hi) in valid {\n        if result.is_empty() {\n            result.push((lo, hi));\n        } else {\n            let last = *result.last().unwrap();\n            if lo <= last.1 {\n                result[result.len() - 1].1 = hi.max(last.1);\n            } else {\n                result.push((lo, hi));\n            }\n        }\n    }\n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 877,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 535
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 530
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0502"
+   ],
+   "diagnostics_after": "error[E0502]: cannot borrow `result` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:28:24\n   |\n28 |                 result[result.len() - 1].1 = hi.max(last.1);\n   |                 -------^^^^^^-----------\n   |                 |     ||\n   |                 |     |immutable borrow occurs here\n   |                 |     mutable borrow later used here\n   |                 mutable borrow occurs here\n   |\nhelp: try adding a local storing this...\n  --> src/lib.rs:28:24\n   |\n28 |                 result[result.len() - 1].1 = hi.max(last.1);\n   |                        ^^^^^^^^^^^^\nhelp: ...and then using that local here\n  --> src/lib.rs:28:23\n   |\n28 |                 result[result.len() - 1].1 = hi.max(last.1);\n   |                       ^^^^^^^^^^^^^^^^^^",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:7:17\n  |\n7 |         if lo > limit {\n  |                 ^^^^^ expected `&u32`, found `u32`\n  |\nhelp: consider dereferencing the borrow\n  |\n7 |         if *lo > limit {\n  |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:10:29\n   |\n10 |         let new_hi = hi.min(limit);\n   |                         --- ^^^^^ expected `&u32`, found `u32`\n   |                         |\n   |                         arguments to this method are incorrect\n   |\nhelp: the return type of this call is `u32` due to the type of the argument passed\n  --> src/lib.rs:10:22\n   |\n10 |         let new_hi = hi.min(limit);\n   |                      ^^^^^^^-----^\n   |                             |\n   |                             this argument influences the return type of `min`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1073:7\nhelp: consider borrowing here\n   |\n10 |         let new_hi = hi.min(&limit);\n   |                             +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:11:21\n   |\n11 |         valid.push((lo, new_hi));\n   |                     ^^ expected `u32`, found `&u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n11 |         valid.push((*lo, new_hi));\n   |                     +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:11:25\n   |\n11 |         valid.push((lo, new_hi));\n   |                         ^^^^^^ expected `u32`, found `&u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n11 |         valid.push((lo, *new_hi));\n   |                         +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 420
+   },
+   "wall_ms": 487
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "0a0e090ddbaea61dfb277faff34f98d6da4f3ca4f9b09d742326d991d7c7576d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1565
+ }
+}

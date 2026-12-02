@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "bae1e264e8e8385fca7c256909d4f8e8895fc16a12aea9569864814fb5775421",
+  "run_id": "46957403166",
+  "sample_id": "s0",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: can't compare `str` with `char`\n  --> src/lib.rs:24:15\n   |\n24 |         if *s == '-' {\n   |               ^^ no implementation for `str == char`\n   |\n   = help: the trait `PartialEq<char>` is not implemented for `str`\n   = help: the following other types implement trait `PartialEq<Rhs>`:\n             `&str` implements `PartialEq<ByteStr>`\n             `&str` implements `PartialEq<ByteString>`\n             `&str` implements `PartialEq<Cow<'_, str>>`\n             `&str` implements `PartialEq<OsString>`\n             `&str` implements `PartialEq<String>`\n             `str` implements `PartialEq<ByteStr>`\n             `str` implements `PartialEq<ByteString>`\n             `str` implements `PartialEq<Cow<'_, str>>`\n           and 6 others\n\nerror[E0277]: can't compare `str` with `char`\n  --> src/lib.rs:27:22\n   |\n27 |         } else if *s == '+' {\n   |                      ^^ no implementation for `str == char`\n   |\n   = help: the trait `PartialEq<char>` is not implemented for `str`\n   = help: the following other types implement trait `PartialEq<Rhs>`:\n             `&str` implements `PartialEq<ByteStr>`\n             `&str` implements `PartialEq<ByteString>`\n             `&str` implements `PartialEq<Cow<'_, str>>`\n             `&str` implements `PartialEq<OsString>`\n             `&str` implements `PartialEq<String>`\n             `str` implements `PartialEq<ByteStr>`\n             `str` implements `PartialEq<ByteString>`\n             `str` implements `PartialEq<Cow<'_, str>>`\n           and 6 others",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total: i64 = 0;\n    for s in items {\n        match parse_cents(s) {\n            Some(cents) => {\n                if total.checked_add(cents).is_none() {\n                    return None;\n                }\n                total += cents;\n            }\n            None => return None,\n        }\n    }\n    Some(format_money(total))\n}\n\nfn parse_cents(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n    let mut chars = s.chars().peekable();\n    let mut sign = 1;\n    if let Some(&'c') = chars.peek() {\n        if *c == '-' {\n            sign = -1;\n            chars.next();\n        } else if *c == '+' {\n            return None;\n        }\n    }\n\n    let mut whole_chars = Vec::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            whole_chars.push(c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if whole_chars.is_empty() {\n        return None;\n    }\n    if whole_chars.len() > 1 && whole_chars[0] == '0' {\n        return None;\n    }\n\n    if chars.next() != Some('.') {\n        return None;\n    }\n\n    let mut cents_chars = Vec::new();\n    for _ in 0..2 {\n        match chars.next() {\n            Some(c) if c.is_ascii_digit() => cents_chars.push(c),\n            _ => return None,\n        }\n    }\n\n    if chars.next().is_some() {\n        return None;\n    }\n\n    let whole_str: String = whole_chars.into_iter().collect();\n    let cents_str: String = cents_chars.into_iter().collect();\n\n    let whole: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let cents: i64 = match cents_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let total_cents = whole * 100 + cents;\n    let result = sign * total_cents;\n\n    if result < i64::MIN || result > i64::MAX {\n        return None;\n    }\n\n    Some(result)\n}\n\nfn format_money(total: i64) -> String {\n    let abs_total = total.abs();\n    let whole = abs_total / 100;\n    let cents = (abs_total % 100) as u32;\n    let whole_str = if whole == 0 {\n        \"0\".to_string()\n    } else {\n        whole.to_string()\n    };\n    let cents_str = format!(\"{:02}\", cents);\n    if total < 0 {\n        format!(\"-{}{}\", whole_str, cents_str)\n    } else {\n        format!(\"{}{}\", whole_str, cents_str)\n    }\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total: i64 = 0;\n    for s in items {\n        match parse_cents(s) {\n            Some(cents) => {\n                if total.checked_add(cents).is_none() {\n                    return None;\n                }\n                total += cents;\n            }\n            None => return None,\n        }\n    }\n    Some(format_money(total))\n}\n\nfn parse_cents(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n    let mut chars = s.chars().peekable();\n    let mut sign = 1;\n    if let Some(&'c') = chars.peek() {\n        if *s == '-' {\n            sign = -1;\n            chars.next();\n        } else if *s == '+' {\n            return None;\n        }\n    }\n\n    let mut whole_chars = Vec::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            whole_chars.push(c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if whole_chars.is_empty() {\n        return None;\n    }\n    if whole_chars.len() > 1 && whole_chars[0] == '0' {\n        return None;\n    }\n\n    if chars.next() != Some('.') {\n        return None;\n    }\n\n    let mut cents_chars = Vec::new();\n    for _ in 0..2 {\n        match chars.next() {\n            Some(c) if c.is_ascii_digit() => cents_chars.push(c),\n            _ => return None,\n        }\n    }\n\n    if chars.next().is_some() {\n        return None;\n    }\n\n    let whole_str: String = whole_chars.into_iter().collect();\n    let cents_str: String = cents_chars.into_iter().collect();\n\n    let whole: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let cents: i64 = match cents_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let total_cents = whole * 100 + cents;\n    let result = sign * total_cents;\n\n    if result < i64::MIN || result > i64::MAX {\n        return None;\n    }\n\n    Some(result)\n}\n\nfn format_money(total: i64) -> String {\n    let abs_total = total.abs();\n    let whole = abs_total / 100;\n    let cents = (abs_total % 100) as u32;\n    let whole_str = if whole == 0 {\n        \"0\".to_string()\n    } else {\n        whole.to_string()\n    };\n    let cents_str = format!(\"{:02}\", cents);\n    if total < 0 {\n        format!(\"-{}{}\", whole_str, cents_str)\n    } else {\n        format!(\"{}{}\", whole_str, cents_str)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2370,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 670
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 618
+   },
+   "wall_ms": 673
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: can't compare `str` with `char`\n  --> src/lib.rs:24:15\n   |\n24 |         if *s == '-' {\n   |               ^^ no implementation for `str == char`\n   |\n   = help: the trait `PartialEq<char>` is not implemented for `str`\n   = help: the following other types implement trait `PartialEq<Rhs>`:\n             `&str` implements `PartialEq<ByteStr>`\n             `&str` implements `PartialEq<ByteString>`\n             `&str` implements `PartialEq<Cow<'_, str>>`\n             `&str` implements `PartialEq<OsString>`\n             `&str` implements `PartialEq<String>`\n             `str` implements `PartialEq<ByteStr>`\n             `str` implements `PartialEq<ByteString>`\n             `str` implements `PartialEq<Cow<'_, str>>`\n           and 6 others\n\nerror[E0277]: can't compare `str` with `char`\n  --> src/lib.rs:27:22\n   |\n27 |         } else if *s == '+' {\n   |                      ^^ no implementation for `str == char`\n   |\n   = help: the trait `PartialEq<char>` is not implemented for `str`\n   = help: the following other types implement trait `PartialEq<Rhs>`:\n             `&str` implements `PartialEq<ByteStr>`\n             `&str` implements `PartialEq<ByteString>`\n             `&str` implements `PartialEq<Cow<'_, str>>`\n             `&str` implements `PartialEq<OsString>`\n             `&str` implements `PartialEq<String>`\n             `str` implements `PartialEq<ByteStr>`\n             `str` implements `PartialEq<ByteString>`\n             `str` implements `PartialEq<Cow<'_, str>>`\n           and 6 others",
+   "diagnostics_before": "error[E0425]: cannot find value `c` in this scope\n  --> src/lib.rs:24:13\n   |\n24 |         if *c == '-' {\n   |             ^\n   |\nhelp: a local variable with a similar name exists\n   |\n24 -         if *c == '-' {\n24 +         if *s == '-' {\n   |\n\nerror[E0425]: cannot find value `c` in this scope\n  --> src/lib.rs:27:20\n   |\n27 |         } else if *c == '+' {\n   |                    ^\n   |\nhelp: a local variable with a similar name exists\n   |\n27 -         } else if *c == '+' {\n27 +         } else if *s == '+' {\n   |",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 497
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1c7cf3c400e1f994b9cb16755b47550e3065d982e8bbc6cda09aca82b66f8cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1858
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "33cb0a5657a3b9e9a74d479e676a6d1036a0ff672153793f31401e94d3bf8c25",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 200.199
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "ae87fed5734fbf470e18aaf559b72e301b56b6dff5f814f20d7f1627d1a99517",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn is_delim(c: char) -> bool {\n        matches!(c, ' ' | '\\t' | '\\n' | '\\r')\n    }\n    fn parse_int(tok: &str) -> Option<i64> {\n        if tok.is_empty() { return None; }\n        let mut chars = tok.chars();\n        let first = chars.next()?;\n        let negative = first == '-';\n        let rest: String = if negative { chars.collect() } else { std::iter::once(first).chain(chars).collect() };\n        if rest.is_empty() { return None; }                    // only \"-\" or empty\n        if rest == \"0\" && !negative { return Some(0); }           // zero allowed\n        if rest.starts_with('0') { return None; }                 // leading zero\n        if negative && rest == \"0\" { return None; }              // \"-0\" not allowed\n        if rest.chars().all(|c| c.is_ascii_digit()) {\n            let s = if negative { format!(\"-{}\", rest) } else { rest };\n            s.parse::<i64>().ok()\n        } else {\n            None\n        }\n    }\n    let mut stack: Vec<i64> = Vec::new();\n    let mut buf = String::new();\n    for c in expr.chars().chain(std::iter::once('\\0')) {\n        if is_delim(c) || c == '\\0' {\n            if !buf.is_empty() {\n                match &buf[..] {\n                    \"+\" | \"-\" | \"*\" | \"/\" => {\n                        if stack.len() < 2 { return None; }\n                        let right = stack.pop().unwrap();\n                        let left  = stack.pop().unwrap();\n                        let res = match buf.as_str() {\n                            \"+\" => left.checked_add(right),\n                            \"-\" => left.checked_sub(right),\n                            \"*\" => left.checked_mul(right),\n                            \"/\" => {\n                                if right == 0 { return None; }\n                                if left == i64::MIN && right == -1 { return None; }\n                                Some(left / right)\n                            },\n                            _ => unreachable!(),\n                        };\n                        if let Some(v) = res { stack.push(v); } else { return None; }\n                    }\n                    _ => {\n                        if let Some(v) = parse_int(&buf) {\n                            stack.push(v);\n                        } else {\n                            return None;\n                        }\n                    }\n                }\n                buf.clear();\n            }\n        } else {\n            buf.push(c);\n        }\n    }\n    if stack.len() == 1 { stack.pop() } else { None }\n}\n```",
+ "reasoning_text": "Need implement parsing and evaluation. Tokenization: split by ASCII whitespace excluding others. Use split_whitespace? Actually split_whitespace includes non-ASCII? But we need only space, tab, newline, carriage return. We can iterate manually: use chars, accumulate when not separator. We'll treat separators: ' ', '\\t', '\\n', '\\r'. Others part of token.\n\nParsing token: if token is \"+-*/\" single char else integer parse: check optional leading '-'. else if startswith other -> bad. Validate leading zero: if token==\"0\" ok. else if startswith '0' -> bad. Also -0 bad. Value parse via i64::from_str_radix? We'll use i64::from_str_radix but need check overflow. Use parse::<i64>() which will error on overflow. Also check token validity: pregenerate errors.\n\nImplementation. Edge cases: empty input -> None. Also maintain stack Vec<i64>.\n\nReturn None on any failure.\n\nLet's code.",
+ "run_id": "46957403166",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "eval_rpn",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 531,
+  "predicted_ms": 199230.322,
+  "predicted_n": 770,
+  "predicted_per_second": 3.859854224398634,
+  "prompt_ms": 727.131,
+  "prompt_n": 5,
+  "prompt_per_second": 6.876340026762716,
+  "wall_s": 200.199
+ },
+ "tokens": {
+  "generated": 770,
+  "prompt": 536
+ },
+ "wrapped_completion": null
+}

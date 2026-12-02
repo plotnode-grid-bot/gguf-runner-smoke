@@ -1,0 +1,121 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7fa8032944e0e775f5c82d93971e341db86b12f5ca6d9588b6930e5ffb008cc3",
+  "run_id": "46957403166",
+  "sample_id": "s2",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "The crate compiles on its own, but the entry function does not match the required signature:\npub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64>",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    if widths[0] == 0 || widths[0] > 64 {\n        return None;\n    }\n\n    let mut total_bits: u64 = 0;\n    for w in widths {\n        if w > 64 {\n            return None;\n        }\n        total_bits = total_bits.checked_add(*w)?;\n        if total_bits > 64 {\n            return None;\n        }\n    }\n\n    let mut result: u64 = 0;\n    let mut offset: u64 = 0;\n\n    for (w, v) in widths.iter().zip(values.iter()) {\n        if *w == 0 {\n            return None;\n        }\n        if *w == 64 {\n            if !(*v == 0 && offset == 0) && !(*v < (1u64 << 64)) {\n                // Since *w is 64, any u64 fits, but we must ensure no overflow in shift logic below.\n                // Actually, if width is 64, we just assign the value directly.\n                if offset != 0 {\n                    return None;\n                }\n                return Some(*v);\n            }\n        }\n\n        let max_val = if *w == 64 {\n            u64::MAX\n        } else {\n            1u64 << *w\n        };\n\n        if *v >= max_val {\n            return None;\n        }\n\n        let shifted = v << offset;\n        result = result.checked_add(shifted)?;\n        offset += *w as u64;\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    if widths[0] == 0 || widths[0] > 64 {\n        return None;\n    }\n\n    let mut total_bits: u64 = 0;\n    for w in widths {\n        if *w > 64 {\n            return None;\n        }\n        total_bits = total_bits.checked_add((*w).into())?;\n        if total_bits > 64 {\n            return None;\n        }\n    }\n\n    let mut result: u64 = 0;\n    let mut offset: u64 = 0;\n\n    for (w, v) in widths.iter().zip(values.iter()) {\n        if *w == 0 {\n            return None;\n        }\n        if *w == 64 {\n            if !(*v == 0 && offset == 0) && !(*v < (1u64 << 64)) {\n                // Since *w is 64, any u64 fits, but we must ensure no overflow in shift logic below.\n                // Actually, if width is 64, we just assign the value directly.\n                if offset != 0 {\n                    return None;\n                }\n                return Some(*v);\n            }\n        }\n\n        let max_val = if *w == 64 {\n            u64::MAX\n        } else {\n            1u64 << *w\n        };\n\n        if *v >= max_val {\n            return None;\n        }\n\n        let shifted = v << offset;\n        result = result.checked_add(shifted)?;\n        offset += *w as u64;\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1381,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 530
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 473
+   },
+   "wall_ms": 540
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:14:16\n   |\n14 |         if w > 64 {\n   |                ^^ expected `&u32`, found integer\n   |\nhelp: consider dereferencing the borrow\n   |\n14 |         if *w > 64 {\n   |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:17:45\n   |\n17 |         total_bits = total_bits.checked_add(*w)?;\n   |                                 ----------- ^^ expected `u64`, found `u32`\n   |                                 |\n   |                                 arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/uint_macros.rs:888:21\n  --> <toolchain>/library/core/src/num/mod.rs:1318:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1342:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u32` to a `u64`\n   |\n17 |         total_bits = total_bits.checked_add((*w).into())?;\n   |                                             +  ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 525
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 493
+  }
+ ],
+ "status": "signature_mismatch",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 2106
+ }
+}

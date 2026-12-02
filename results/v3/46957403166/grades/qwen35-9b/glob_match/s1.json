@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1cc0a4bdb586ae05f51e7032357e6c04beceacc12b0d005093a8c0f8a55abc62",
+  "run_id": "46957403166",
+  "sample_id": "s1",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:20:51\n   |\n20 |         let pc = if p { pattern_chars[i] } else { None }?;\n   |                         ----------------          ^^^^ expected `char`, found `Option<_>`\n   |                         |\n   |                         expected because of this\n   |\n   = note: expected type `char`\n              found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n20 |         let pc = if p { pattern_chars[i] } else { None }??;\n   |                                                         +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pattern_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    if pattern_chars.is_empty() {\n        return Some(text_chars.is_empty());\n    }\n\n    if pattern_chars.len() == 1 && pattern_chars[0] == '\\\\' {\n        return None;\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n    let mut star = None;\n    let mut star_j = 0;\n\n    while i < text_chars.len() {\n        let p = i < pattern_chars.len();\n        let pc = if p { pattern_chars[i] } else { None };\n\n        if p && (pc == '?' || pc == '*' || pc == '\\\\') {\n            if pc == '\\\\' {\n                if i + 1 >= pattern_chars.len() {\n                    return None;\n                }\n                let next_p = pattern_chars[i + 1];\n                if next_p == '\\\\' {\n                    if i + 2 >= pattern_chars.len() {\n                        return None;\n                    }\n                    if pattern_chars[i + 2] == '\\\\' {\n                        i += 2;\n                        continue;\n                    }\n                }\n                i += 2;\n                continue;\n            }\n        }\n\n        if !p || pc != Some(text_chars[j]) && pc != Some('?') {\n            if pc == Some('*') {\n                star = Some(i);\n                star_j = j;\n                i += 1;\n                continue;\n            }\n            if star.is_some() {\n                let s = star.unwrap();\n                let s_j = star_j;\n                let sc = pattern_chars[s];\n                while s_j < text_chars.len() {\n                    let t = text_chars[s_j];\n                    if sc == '?' || sc == t {\n                        star_j += 1;\n                        s_j += 1;\n                        j = s_j;\n                        i = s + 1;\n                        break;\n                    } else {\n                        break;\n                    }\n                }\n                if s_j >= text_chars.len() {\n                    return None;\n                }\n                continue;\n            }\n            return None;\n        }\n\n        i += 1;\n        j += 1;\n    }\n\n    if j < text_chars.len() {\n        return None;\n    }\n\n    while i < pattern_chars.len() {\n        if pattern_chars[i] == '*' {\n            i += 1;\n            continue;\n        }\n        return None;\n    }\n\n    Some(true)\n}\n",
+  "fixed": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pattern_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    if pattern_chars.is_empty() {\n        return Some(text_chars.is_empty());\n    }\n\n    if pattern_chars.len() == 1 && pattern_chars[0] == '\\\\' {\n        return None;\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n    let mut star = None;\n    let mut star_j = 0;\n\n    while i < text_chars.len() {\n        let p = i < pattern_chars.len();\n        let pc = if p { pattern_chars[i] } else { None }?;\n\n        if p && (pc == '?' || pc == '*' || pc == '\\\\') {\n            if pc == '\\\\' {\n                if i + 1 >= pattern_chars.len() {\n                    return None;\n                }\n                let next_p = pattern_chars[i + 1];\n                if next_p == '\\\\' {\n                    if i + 2 >= pattern_chars.len() {\n                        return None;\n                    }\n                    if pattern_chars[i + 2] == '\\\\' {\n                        i += 2;\n                        continue;\n                    }\n                }\n                i += 2;\n                continue;\n            }\n        }\n\n        if !p || pc != Some(text_chars[j]) && pc != Some('?') {\n            if pc == Some('*') {\n                star = Some(i);\n                star_j = j;\n                i += 1;\n                continue;\n            }\n            if star.is_some() {\n                let s = star.unwrap();\n                let s_j = star_j;\n                let sc = pattern_chars[s];\n                while s_j < text_chars.len() {\n                    let t = text_chars[s_j];\n                    if sc == '?' || sc == t {\n                        star_j += 1;\n                        s_j += 1;\n                        j = s_j;\n                        i = s + 1;\n                        break;\n                    } else {\n                        break;\n                    }\n                }\n                if s_j >= text_chars.len() {\n                    return None;\n                }\n                continue;\n            }\n            return None;\n        }\n\n        i += 1;\n        j += 1;\n    }\n\n    if j < text_chars.len() {\n        return None;\n    }\n\n    while i < pattern_chars.len() {\n        if pattern_chars[i] == '*' {\n            i += 1;\n            continue;\n        }\n        return None;\n    }\n\n    Some(true)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2415,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 10
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 518
+   },
+   "wall_ms": 577
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 540
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:20:51\n   |\n20 |         let pc = if p { pattern_chars[i] } else { None }?;\n   |                         ----------------          ^^^^ expected `char`, found `Option<_>`\n   |                         |\n   |                         expected because of this\n   |\n   = note: expected type `char`\n              found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n20 |         let pc = if p { pattern_chars[i] } else { None }??;\n   |                                                         +",
+   "diagnostics_before": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:20:51\n   |\n20 |         let pc = if p { pattern_chars[i] } else { None };\n   |                         ----------------          ^^^^ expected `char`, found `Option<_>`\n   |                         |\n   |                         expected because of this\n   |\n   = note: expected type `char`\n              found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n20 |         let pc = if p { pattern_chars[i] } else { None }?;\n   |                                                         +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 506
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1649
+ }
+}

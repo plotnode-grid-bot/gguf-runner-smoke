@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "7b21097bacf0a8ddb7e2767c130beec624d53f67dc8988628b07eb495798c5b8",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 275.373
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "093c1efe24393069437f1d799ea9841c8fc9d47288c46ac836d69f48796fcaaa",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn ch_is_blank(c: char) -> bool { c == ' ' || c == '\\t' }\n    fn parse_key_piece(s: &str) -> Option<String> {\n        if s.is_empty() { return None; }\n        if s.chars().all(|c| c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' || c == '.' || c == '-') {\n            Some(s.to_string())\n        } else {\n            None\n        }\n    }\n    fn strip_leading_blank(s: &str) -> &str {\n        let idx = s.find(|c: char| !ch_is_blank(c)).unwrap_or(s.len());\n        &s[idx..]\n    }\n    fn strip_trailing_blank(mut s: &str) -> &str {\n        while !s.is_empty() && ch_is_blank(*s.as_bytes().last().unwrap() as char) {\n            s = &s[..s.len() - 1];\n        }\n        s\n    }\n    fn parse_value(src: &str) -> Option<(String, &str)> {\n        let src = strip_leading_blank(src);\n        if src.is_empty() { return Some((\"\".to_string(), \"\")); }\n        if src.starts_with('\"') {\n            let mut i = 1;\n            let mut buf = String::new();\n            let bytes = src.as_bytes();\n            while i < bytes.len() {\n                let c = bytes[i] as char;\n                if c == '\"' {\n                    let rest = &src[i+1..];\n                    let rest = strip_leading_blank(rest);\n                    if rest.is_empty() {\n                        return Some((buf, \"\"));\n                    }\n                    if rest.starts_with('#') {\n                        let after = &rest[1..];\n                        if after.chars().any(|c| !ch_is_blank(c)) { return None; }\n                        return Some((buf, \"\"));\n                    } else {\n                        if rest.chars().any(|c| !ch_is_blank(c)) { return None; }\n                        return Some((buf, \"\"));\n                    }\n                } else if c == '\\\\' {\n                    i += 1;\n                    if i >= bytes.len() { return None; }\n                    let nxt = bytes[i] as char;\n                    if nxt == '\"' || nxt == '\\\\' { buf.push(nxt); }\n                    else { return None; }\n                } else {\n                    buf.push(c);\n                }\n                i += 1;\n            }\n            return None;\n        } else {\n            let mut idx = None;\n            for (k, c) in src.char_indices() {\n                if c == '#' {\n                    idx = Some(k);\n                    break;\n                }\n            }\n            let end = idx.unwrap_or(src.len());\n            let mut val = &src[..end];\n            val = strip_trailing_blank(val);\n            for c in val.chars() {\n                if c == '\"' { return None; }\n            }\n            return Some((val.to_string(), \"\"));\n        }\n    }\n    let mut res: Vec<(String, String)> = Vec::new();\n    let mut keys: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n    for line in text.split('\\n') {\n        let mut line = line;\n        line = strip_leading_blank(line);\n        if line.is_empty() || line.starts_with('#') { continue; }\n        let mut eq_idx = None;\n        for (k, c) in line.char_indices() {\n            if c == '=' {\n                eq_idx = Some(k);\n                break;\n            }\n        }\n        let eq = eq_idx?;\n        let key_raw = strip_trailing_blank(&line[..eq]);\n        let key = parse_key_piece(key_raw)?;\n        let value_raw = &line[eq+1..];\n        let (value, _) = parse_value(value_raw)?;\n        match keys.get(&key) {\n            Some(&pos) => {\n                res[pos].1 = value;\n            }\n            None => {\n                let pos = res.len();\n                res.push((key.clone(), value));\n                keys.insert(key, pos);\n            }\n        }\n    }\n    Some(res)\n}\n```",
+ "reasoning_text": "Need implement parsing. Let's craft helper parse_value etc.",
+ "run_id": "46957403166",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "kv_line",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 719,
+  "predicted_ms": 274330.699,
+  "predicted_n": 902,
+  "predicted_per_second": 3.284357176518549,
+  "prompt_ms": 786.314,
+  "prompt_n": 5,
+  "prompt_per_second": 6.358782878086871,
+  "wall_s": 275.373
+ },
+ "tokens": {
+  "generated": 902,
+  "prompt": 724
+ },
+ "wrapped_completion": null
+}

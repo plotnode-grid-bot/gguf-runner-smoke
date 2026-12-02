@@ -1,0 +1,157 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a832bed07879a4741819201f2b61c212eb79869f43703e55a29c923ce6216ffb",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "hidden: 41 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "use std::cmp::Ordering;\n\npub fn compare_versions(a: &str, b: &str) -> Option<Ordering> {\n    fn parse(s: &str) -> Option<([u16; 4], Option<String>)> {\n        // split optional tag\n        let (num, tag) = match s.find('-') {\n            Some(i) => {\n                if s[i+1..].is_empty() { return None; }\n                (&s[..i], Some(s[i+1..].to_owned()))\n            },\n            None => (s, None),\n        };\n        // check no leading/trailing dot and only one separator\n        if num.starts_with('.') || num.ends_with('.') { return None; }\n        let parts: Vec<&str> = num.split('.').collect();\n        if parts.is_empty() || parts.len() > 4 { return None; }\n        // ensure no empty part\n        if parts.iter().any(|p| p.is_empty()) { return None; }\n        // check each part\n        let mut arr = [0u16; 4];\n        for (i, p) in parts.iter().enumerate() {\n            // leading zero check\n            if p.len() > 1 && p.starts_with('0') { return None; }\n            let val = p.parse::<u16>().ok()?;\n            if val > 65535 { return None; }\n            arr[i] = val;\n        }\n        // ensure tag only lowercase\n        if let Some(t) = &tag {\n            if !t.chars().all(|c| c.is_ascii_lowercase()) { return None; }\n        }\n        Some((arr, tag))\n    }\n    let va = parse(a)?;\n    let vb = parse(b)?;\n    for i in 0..4 {\n        if va.0[i] < vb.0[i] { return Some(Ordering::Less); }\n        if va.0[i] > vb.0[i] { return Some(Ordering::Greater); }\n    }\n    match (va.1, vb.1) {\n        (None, None) => Some(Ordering::Equal),\n        (None, Some(_)) => Some(Ordering::Greater),\n        (Some(_), None) => Some(Ordering::Less),\n        (Some(ta), Some(tb)) => {\n            if ta == tb { Some(Ordering::Equal) }\n            else if ta < tb { Some(Ordering::Less) }\n            else { Some(Ordering::Greater) }\n        }\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1862,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 578
+   },
+   "wall_ms": 654
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2022
+   },
+   "wall_ms": 2084
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "status": "pass",
+   "wall_ms": 801
+  },
+  {
+   "failures": [
+    {
+     "index": 15
+    },
+    {
+     "index": 1056
+    },
+    {
+     "index": 808
+    },
+    {
+     "index": 16
+    },
+    {
+     "index": 1309
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 41,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "wrong_answer",
+   "wall_ms": 800
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4861
+ }
+}

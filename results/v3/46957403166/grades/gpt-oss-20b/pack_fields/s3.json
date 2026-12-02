@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "02a60cf8fa0516d0fbd633f9af5bfa57b6c7e6336e13ad27081ca74c0a8e1479",
+  "run_id": "46957403166",
+  "sample_id": "s3",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "E0384, E0596",
+ "diagnostics": "error[E0384]: cannot assign twice to immutable variable `mut_total`\n  --> src/lib.rs:10:9\n   |\n 5 |     let mut_total: u128 = 0;\n   |         --------- first assignment to `mut_total`\n...\n10 |         mut_total += w as u128;\n   |         ^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n 5 |     let mut mut_total: u128 = 0;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_bits`\n  --> src/lib.rs:25:9\n   |\n15 |     let mut_bits: u128 = 0;\n   |         -------- first assignment to `mut_bits`\n...\n25 |         mut_bits |= (v as u128) << shift;\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n15 |     let mut mut_bits: u128 = 0;\n   |         +++\n\nerror[E0596]: cannot borrow `mut_shift` as mutable, as it is not declared as mutable\n  --> src/lib.rs:26:9\n   |\n26 |         mut_shift += w;\n   |         ^^^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n16 |     let mut mut_shift: u32 = 0;\n   |         +++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0384",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    let mut_total: u128 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        mut_total += w as u128;\n        if mut_total > 64 {\n            return None;\n        }\n    }\n    let mut_bits: u128 = 0;\n    let mut_shift: u32 = 0;\n    for (w, &v) in widths.iter().zip(values.iter()) {\n        if w < 64 {\n            let mask: u64 = (1u64 << w) - 1;\n            if v > mask {\n                return None;\n            }\n        }\n        let shift: u32 = mut_shift;\n        mut_bits |= (v as u128) << shift;\n        mut_shift += w;\n    }\n    Some(mut_bits as u64)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    let mut_total: u128 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        mut_total += w as u128;\n        if mut_total > 64 {\n            return None;\n        }\n    }\n    let mut_bits: u128 = 0;\n    let mut_shift: u32 = 0;\n    for (w, &v) in widths.iter().zip(values.iter()) {\n        if *w < 64 {\n            let mask: u64 = (1u64 << w) - 1;\n            if v > mask {\n                return None;\n            }\n        }\n        let shift: u32 = mut_shift;\n        mut_bits |= (v as u128) << shift;\n        mut_shift += w;\n    }\n    Some(mut_bits as u64)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 741,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 4
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 423
+   },
+   "wall_ms": 503
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 497
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0384",
+    "E0596"
+   ],
+   "diagnostics_after": "error[E0384]: cannot assign twice to immutable variable `mut_total`\n  --> src/lib.rs:10:9\n   |\n 5 |     let mut_total: u128 = 0;\n   |         --------- first assignment to `mut_total`\n...\n10 |         mut_total += w as u128;\n   |         ^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n 5 |     let mut mut_total: u128 = 0;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_bits`\n  --> src/lib.rs:25:9\n   |\n15 |     let mut_bits: u128 = 0;\n   |         -------- first assignment to `mut_bits`\n...\n25 |         mut_bits |= (v as u128) << shift;\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n15 |     let mut mut_bits: u128 = 0;\n   |         +++\n\nerror[E0596]: cannot borrow `mut_shift` as mutable, as it is not declared as mutable\n  --> src/lib.rs:26:9\n   |\n26 |         mut_shift += w;\n   |         ^^^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n16 |     let mut mut_shift: u32 = 0;\n   |         +++",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:18:16\n   |\n18 |         if w < 64 {\n   |                ^^ expected `&u32`, found integer\n   |\nhelp: consider dereferencing the borrow\n   |\n18 |         if *w < 64 {\n   |            +",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 382
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1398
+ }
+}

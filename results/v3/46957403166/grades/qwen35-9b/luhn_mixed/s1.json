@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ca4397284144a162ec25b7942ed0888a6f5fc7b2b73e605fabf61c991c6b4b3c",
+  "run_id": "46957403166",
+  "sample_id": "s1",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0382]: borrow of moved value: `current_group`\n  --> src/lib.rs:54:9\n   |\n10 |     let mut current_group: Vec<char> = Vec::new();\n   |         ----------------- move occurs because `current_group` has type `Vec<char>`, which does not implement the `Copy` trait\n...\n14 |     for c in chars {\n   |     -------------- inside of this loop\n...\n29 |                 groups.push(current_group);\n   |                             ------------- value moved here, in previous iteration of loop\n...\n54 |     if !current_group.is_empty() {\n   |         ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n29 |                 groups.push(current_group.clone());\n   |                                          ++++++++\n\nerror[E0382]: borrow of moved value: `current_group`\n  --> src/lib.rs:60:18\n   |\n10 |     let mut current_group: Vec<char> = Vec::new();\n   |         ----------------- move occurs because `current_group` has type `Vec<char>`, which does not implement the `Copy` trait\n...\n58 |         groups.push(current_group);\n   |                     ------------- value moved here\n59 |         digit_count += 4;\n60 |         for d in &current_group {\n   |                  ^^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n58 |         groups.push(current_group.clone());\n   |                                  ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 6291733278547347870,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut has_sep = false;\n    let mut sep_char: Option<char> = None;\n    let mut groups: Vec<Vec<char>> = Vec::new();\n    let mut current_group: Vec<char> = Vec::new();\n    let mut digit_count = 0;\n    let mut all_zeros = true;\n\n    for c in chars {\n        if c == ' ' || c == '-' {\n            if c == ' ' && sep_char == Some('-') || c == '-' && sep_char == Some(' ') {\n                return false;\n            }\n            if !has_sep {\n                has_sep = true;\n                sep_char = Some(c);\n            } else if c != sep_char.unwrap() {\n                return false;\n            }\n            if !current_group.is_empty() {\n                if current_group.len() != 4 {\n                    return false;\n                }\n                groups.push(current_group);\n                digit_count += 4;\n                for d in &current_group {\n                    if d != &'0' {\n                        all_zeros = false;\n                    }\n                }\n                current_group.clear();\n            }\n        } else if c.is_ascii_digit() {\n            if !has_sep {\n                // First digit seen, no separator yet\n                current_group.push(c);\n            } else {\n                current_group.push(c);\n            }\n            digit_count += 1;\n            if c != '0' {\n                all_zeros = false;\n            }\n        } else {\n            return false;\n        }\n    }\n\n    if !current_group.is_empty() {\n        if current_group.len() != 4 {\n            return false;\n        }\n        groups.push(current_group);\n        digit_count += 4;\n        for d in &current_group {\n            if d != &'0' {\n                all_zeros = false;\n            }\n        }\n    }\n\n    if has_sep && groups.is_empty() {\n        return false;\n    }\n\n    if !has_sep && digit_count == 0 {\n        return false;\n    }\n\n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n\n    if all_zeros {\n        return false;\n    }\n\n    let mut sum = 0;\n    let digits: Vec<char> = groups.into_iter().flatten().collect();\n    let len = digits.len();\n\n    for i in 0..len {\n        let pos = len - 1 - i;\n        let d = digits[i].to_digit(10).unwrap();\n        if pos % 2 == 1 {\n            let doubled = d * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += d;\n        }\n    }\n\n    sum % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut has_sep = false;\n    let mut sep_char: Option<char> = None;\n    let mut groups: Vec<Vec<char>> = Vec::new();\n    let mut current_group: Vec<char> = Vec::new();\n    let mut digit_count = 0;\n    let mut all_zeros = true;\n\n    for c in chars {\n        if c == ' ' || c == '-' {\n            if c == ' ' && sep_char == Some('-') || c == '-' && sep_char == Some(' ') {\n                return false;\n            }\n            if !has_sep {\n                has_sep = true;\n                sep_char = Some(c);\n            } else if c != sep_char.unwrap() {\n                return false;\n            }\n            if !current_group.is_empty() {\n                if current_group.len() != 4 {\n                    return false;\n                }\n                groups.push(current_group.clone());\n                digit_count += 4;\n                for d in &current_group {\n                    if d != &'0' {\n                        all_zeros = false;\n                    }\n                }\n                current_group.clear();\n            }\n        } else if c.is_ascii_digit() {\n            if !has_sep {\n                // First digit seen, no separator yet\n                current_group.push(c);\n            } else {\n                current_group.push(c);\n            }\n            digit_count += 1;\n            if c != '0' {\n                all_zeros = false;\n            }\n        } else {\n            return false;\n        }\n    }\n\n    if !current_group.is_empty() {\n        if current_group.len() != 4 {\n            return false;\n        }\n        groups.push(current_group.clone());\n        digit_count += 4;\n        for d in &current_group {\n            if d != &'0' {\n                all_zeros = false;\n            }\n        }\n    }\n\n    if has_sep && groups.is_empty() {\n        return false;\n    }\n\n    if !has_sep && digit_count == 0 {\n        return false;\n    }\n\n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n\n    if all_zeros {\n        return false;\n    }\n\n    let mut sum = 0;\n    let digits: Vec<char> = groups.into_iter().flatten().collect();\n    let len = digits.len();\n\n    for i in 0..len {\n        let pos = len - 1 - i;\n        let d = digits[i].to_digit(10).unwrap();\n        if pos % 2 == 1 {\n            let doubled = d * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += d;\n        }\n    }\n\n    sum % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2611,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 573
+   },
+   "wall_ms": 676
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 520
+   },
+   "wall_ms": 594
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `current_group`\n  --> src/lib.rs:54:9\n   |\n10 |     let mut current_group: Vec<char> = Vec::new();\n   |         ----------------- move occurs because `current_group` has type `Vec<char>`, which does not implement the `Copy` trait\n...\n14 |     for c in chars {\n   |     -------------- inside of this loop\n...\n29 |                 groups.push(current_group);\n   |                             ------------- value moved here, in previous iteration of loop\n...\n54 |     if !current_group.is_empty() {\n   |         ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n29 |                 groups.push(current_group.clone());\n   |                                          ++++++++\n\nerror[E0382]: borrow of moved value: `current_group`\n  --> src/lib.rs:60:18\n   |\n10 |     let mut current_group: Vec<char> = Vec::new();\n   |         ----------------- move occurs because `current_group` has type `Vec<char>`, which does not implement the `Copy` trait\n...\n58 |         groups.push(current_group);\n   |                     ------------- value moved here\n59 |         digit_count += 4;\n60 |         for d in &current_group {\n   |                  ^^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n58 |         groups.push(current_group.clone());\n   |                                  ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 576
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2037
+   },
+   "wall_ms": 2124
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "false",
+     "index": 0,
+     "input": "luhn_mixed(\"4539148803436467\")",
+     "want": "true"
+    },
+    {
+     "got": "false",
+     "index": 1,
+     "input": "luhn_mixed(\"4539 1488 0343 6467\")",
+     "want": "true"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "wrong_answer",
+   "wall_ms": 913
+  },
+  {
+   "failures": [
+    {
+     "index": 28
+    },
+    {
+     "index": 50
+    },
+    {
+     "index": 274
+    },
+    {
+     "index": 289
+    },
+    {
+     "index": 298
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2076,
+    "cases_run": 2076,
+    "mismatches": 944,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 373
+   },
+   "status": "wrong_answer",
+   "wall_ms": 844
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6216
+ }
+}
