@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "0fd9144c3a781f7523cad008dd6cb22ebfb39b0ace1d9aa25605c122b6cfec6a",
+  "run_id": "46960016221",
+  "sample_id": "s0",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0382, E0609",
+ "diagnostics": "error[E0609]: no field `parts` on type `(Vec<u16>, Option<String>)`\n --> src/lib.rs:4:45\n  |\n4 |     let num_cmp = compare_numeric_parts(&va.parts, &vb.parts);\n  |                                             ^^^^^ unknown field\n  |\n  = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `parts` on type `(Vec<u16>, Option<String>)`\n --> src/lib.rs:4:56\n  |\n4 |     let num_cmp = compare_numeric_parts(&va.parts, &vb.parts);\n  |                                                        ^^^^^ unknown field\n  |\n  = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `tag` on type `(Vec<u16>, Option<String>)`\n --> src/lib.rs:8:16\n  |\n8 |     match (&va.tag, &vb.tag) {\n  |                ^^^ unknown field\n  |\n  = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `tag` on type `(Vec<u16>, Option<String>)`\n --> src/lib.rs:8:25\n  |\n8 |     match (&va.tag, &vb.tag) {\n  |                         ^^^ unknown field\n  |\n  = note: available fields are: `0`, `1`\n\nerror[E0382]: borrow of moved value: `current`\n  --> src/lib.rs:70:9\n   |\n25 |     let mut current = String::new();\n   |         ----------- move occurs because `current` has type `String`, which does not implement the `Copy` trait\n...\n28 |     while i < s.len() {\n   |     ----------------- inside of this loop\n...\n62 |             tag = Some(current);\n   |                        ------- value moved here, in previous iteration of loop\n...\n70 |     if !current.is_empty() {\n   |         ^^^^^^^ value borrowed here after move\n   |\nhelp: consider moving the expression out of the loop so it is only moved once\n   |\n28 ~     let mut value = Some(current);\n29 ~     while i < s.len() {\n30 |         let c = s.as_bytes()[i];\n...\n62 |             if !current.chars().all(|ch| ch.is_ascii_lowercase()) { return None; }\n63 ~             tag = value;\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n62 |             tag = Some(current.clone());\n   |                               ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0382",
+  "E0609"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let va = parse_version(a)?;\n    let vb = parse_version(b)?;\n    let num_cmp = compare_numeric_parts(&va.parts, &vb.parts);\n    if num_cmp != Some(std::cmp::Ordering::Equal) {\n        return num_cmp;\n    }\n    match (&va.tag, &vb.tag) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(ta), Some(tb)) => {\n            if ta < tb { Some(std::cmp::Ordering::Less) }\n            else if ta > tb { Some(std::cmp::Ordering::Greater) }\n            else { Some(std::cmp::Ordering::Equal) }\n        }\n    }\n}\n\nfn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n    if s.is_empty() { return None; }\n    let mut parts: Vec<u16> = Vec::new();\n    let mut tag: Option<String> = None;\n    let mut has_dash = false;\n    let mut current = String::new();\n    let mut i = 0;\n\n    while i < s.len() {\n        let c = s.as_bytes()[i];\n        if c == b'.' {\n            if current.is_empty() { return None; }\n            if !current.chars().all(|ch| ch.is_ascii_digit()) { return None; }\n            if current.len() > 1 && current.starts_with('0') { return None; }\n            let val: u16 = current.parse().ok()?;\n            if val > 65535 { return None; }\n            parts.push(val);\n            current.clear();\n            i += 1;\n            continue;\n        }\n        if c == b'-' {\n            if has_dash { return None; }\n            if current.is_empty() { return None; }\n            if !current.chars().all(|ch| ch.is_ascii_digit()) { return None; }\n            if current.len() > 1 && current.starts_with('0') { return None; }\n            let val: u16 = current.parse().ok()?;\n            if val > 65535 { return None; }\n            parts.push(val);\n            current.clear();\n            has_dash = true;\n            i += 1;\n            continue;\n        }\n        if c.is_ascii_digit() {\n            current.push(c as char);\n            i += 1;\n            continue;\n        }\n        if c.is_ascii_lowercase() && has_dash {\n            if current.is_empty() { return None; }\n            if !current.chars().all(|ch| ch.is_ascii_lowercase()) { return None; }\n            tag = Some(current);\n            current.clear();\n            i += 1;\n            continue;\n        }\n        return None;\n    }\n\n    if !current.is_empty() {\n        if !current.chars().all(|ch| ch.is_ascii_digit()) { return None; }\n        if current.len() > 1 && current.starts_with('0') { return None; }\n        let val: u16 = current.parse().ok()?;\n        if val > 65535 { return None; }\n        parts.push(val);\n    }\n\n    if has_dash && tag.is_none() { return None; }\n    if !has_dash && tag.is_some() { return None; }\n\n    Some((parts, tag))\n}\n\nfn compare_numeric_parts(a: &[u16], b: &[u16]) -> Option<std::cmp::Ordering> {\n    let len = a.len().max(b.len());\n    for i in 0..len {\n        let va = a.get(i).copied().unwrap_or(0);\n        let vb = b.get(i).copied().unwrap_or(0);\n        if va < vb { return Some(std::cmp::Ordering::Less); }\n        if va > vb { return Some(std::cmp::Ordering::Greater); }\n    }\n    Some(std::cmp::Ordering::Equal)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3266,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0382",
+    "E0609"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 520
+   },
+   "wall_ms": 590
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 494
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1111
+ }
+}

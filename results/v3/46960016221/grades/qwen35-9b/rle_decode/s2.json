@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "857798764b4ba7491cd4b138b6c7cd8f95c008a98c25fb2c578f01952254040c",
+  "run_id": "46960016221",
+  "sample_id": "s2",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:37:26\n   |\n37 |             if count_str[0] == b'0' as char {\n   |                          ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:51:49\n   |\n 1 | pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n   | ---------------------------------------------------------------- this function returns an `Option`\n...\n51 |             let count = count_str.parse::<u64>()?;\n   |                                                 ^ use `.ok()?` if you want to discard the `Result<Infallible, ParseIntError>` error information",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut chars: Vec<char> = Vec::with_capacity(max_chars);\n    let mut i = 0;\n    let bytes = src.as_bytes();\n    let len = bytes.len();\n\n    while i < len {\n        let mut count_str_start = i;\n        while i < len {\n            let b = bytes[i];\n            if b >= b'0' && b <= b'9' {\n                i += 1;\n            } else {\n                break;\n            }\n        }\n        let count_str_end = i;\n\n        if count_str_start == count_str_end {\n            // No count, default 1\n            let char_byte = bytes[i];\n            if char_byte == b'\\0' {\n                return None;\n            }\n            let ch = char::from_u32(char_byte as u32)?;\n            if chars.len() + 1 > max_chars {\n                return None;\n            }\n            chars.push(ch);\n            i += 1;\n        } else {\n            // Has count\n            let count_str = &src[count_str_start..count_str_end];\n            if count_str.is_empty() {\n                return None;\n            }\n            if count_str[0] == b'0' as char {\n                return None;\n            }\n            // Check for huge numbers by converting to string and checking length against log10(max_chars)\n            let max_log = max_chars as u32;\n            let mut max_digits = 1;\n            let mut temp = max_chars;\n            while temp >= 10 {\n                temp /= 10;\n                max_digits += 1;\n            }\n            if count_str.len() > max_digits {\n                return None;\n            }\n            let count = count_str.parse::<u64>()?;\n            if count == 0 {\n                return None;\n            }\n\n            // Check if count > max_chars\n            if count > max_chars as u64 {\n                return None;\n            }\n\n            // Get the character\n            if i >= len {\n                return None;\n            }\n            let char_byte = bytes[i];\n            if char_byte == b'\\0' {\n                return None;\n            }\n            let ch = char::from_u32(char_byte as u32)?;\n\n            // Append count characters, checking length at each step to avoid overflow\n            let mut to_add = count as usize;\n            while to_add > 0 {\n                let take = to_add.min(max_chars - chars.len());\n                for _ in 0..take {\n                    chars.push(ch);\n                }\n                to_add -= take;\n                if chars.len() > max_chars {\n                    return None;\n                }\n            }\n            i += 1;\n        }\n    }\n\n    if chars.len() > max_chars {\n        None\n    } else {\n        Some(chars.into_iter().collect())\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2702,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 560
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 476
+   },
+   "wall_ms": 548
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1118
+ }
+}

@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "69c5cbd8ecded1d5e567cb78bbb2fbf379bd883e43ca87f90377d75aa380c845",
+  "run_id": "46960016221",
+  "sample_id": "s1",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: the trait bound `i64: From<&String>` is not satisfied\n   --> src/lib.rs:105:34\n    |\n105 |                 if let Ok(val) = i64::from(&token) {\n    |                                  ^^^ the trait `From<&String>` is not implemented for `i64`\n    |\n    = help: `i64` implements trait `From<T>`:\n              From<bool>\n              From<i16>\n              From<i32>\n              From<i8>\n              From<u16>\n              From<u32>\n              From<u8>\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:105:24\n    |\n105 |                 if let Ok(val) = i64::from(&token) {\n    |                        ^^^^^^^   ----------------- this expression has type `i64`\n    |                        |\n    |                        expected `i64`, found `Result<_, _>`\n    |\n    = note: expected type `i64`\n               found enum `Result<_, _>`\n\nwarning: unused import: `std::str::FromStr`\n --> src/lib.rs:1:5\n  |\n1 | use std::str::FromStr;\n  |     ^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut chars = expr.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c.is_whitespace() {\n            continue;\n        }\n\n        let mut token = String::new();\n        while let Some(ch) = chars.peek() {\n            if ch.is_whitespace() {\n                break;\n            }\n            token.push(*ch);\n            chars.next();\n        }\n\n        if token.is_empty() {\n            continue;\n        }\n\n        if token.len() == 1 {\n            match token.as_bytes()[0] {\n                b'+' => {\n                    if stack.len() < 2 {\n                        return None;\n                    }\n                    let b = stack.pop()?;\n                    let a = stack.pop()?;\n                    let res = a.checked_add(b)?;\n                    stack.push(res);\n                }\n                b'-' => {\n                    if stack.len() < 2 {\n                        return None;\n                    }\n                    let b = stack.pop()?;\n                    let a = stack.pop()?;\n                    let res = a.checked_sub(b)?;\n                    stack.push(res);\n                }\n                b'*' => {\n                    if stack.len() < 2 {\n                        return None;\n                    }\n                    let b = stack.pop()?;\n                    let a = stack.pop()?;\n                    let res = a.checked_mul(b)?;\n                    stack.push(res);\n                }\n                b'/' => {\n                    if stack.len() < 2 {\n                        return None;\n                    }\n                    let b = stack.pop()?;\n                    let a = stack.pop()?;\n                    if b == 0 {\n                        return None;\n                    }\n                    if a == i64::MIN && b == -1 {\n                        return None;\n                    }\n                    let res = a / b;\n                    stack.push(res);\n                }\n                _ => return None,\n            }\n        } else {\n            // Must be an integer\n            if token.starts_with('-') {\n                if token.len() == 1 {\n                    return None; // just \"-\"\n                }\n                let rest = &token[1..];\n                if rest.is_empty() {\n                    return None;\n                }\n                if rest.starts_with('0') {\n                    return None; // leading zero like -00\n                }\n                if !rest.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                if let Ok(val) = i64::from_str_radix(rest, 10) {\n                    if val < 0 {\n                        return None; // overflowed or negative literal\n                    }\n                    let final_val = -val;\n                    if final_val == i64::MIN {\n                        return None; // -(-i64::MIN) overflows\n                    }\n                    stack.push(final_val);\n                } else {\n                    return None;\n                }\n            } else {\n                if token.starts_with('0') {\n                    return None; // leading zero\n                }\n                if !token.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                if let Ok(val) = i64::from_str(&token) {\n                    stack.push(val);\n                } else {\n                    return None;\n                }\n            }\n        }\n    }\n\n    if stack.len() != 1 {\n        return None;\n    }\n    Some(stack.pop()?)\n}\n",
+  "fixed": "use std::str::FromStr;\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut chars = expr.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c.is_whitespace() {\n            continue;\n        }\n\n        let mut token = String::new();\n        while let Some(ch) = chars.peek() {\n            if ch.is_whitespace() {\n                break;\n            }\n            token.push(*ch);\n            chars.next();\n        }\n\n        if token.is_empty() {\n            continue;\n        }\n\n        if token.len() == 1 {\n            match token.as_bytes()[0] {\n                b'+' => {\n                    if stack.len() < 2 {\n                        return None;\n                    }\n                    let b = stack.pop()?;\n                    let a = stack.pop()?;\n                    let res = a.checked_add(b)?;\n                    stack.push(res);\n                }\n                b'-' => {\n                    if stack.len() < 2 {\n                        return None;\n                    }\n                    let b = stack.pop()?;\n                    let a = stack.pop()?;\n                    let res = a.checked_sub(b)?;\n                    stack.push(res);\n                }\n                b'*' => {\n                    if stack.len() < 2 {\n                        return None;\n                    }\n                    let b = stack.pop()?;\n                    let a = stack.pop()?;\n                    let res = a.checked_mul(b)?;\n                    stack.push(res);\n                }\n                b'/' => {\n                    if stack.len() < 2 {\n                        return None;\n                    }\n                    let b = stack.pop()?;\n                    let a = stack.pop()?;\n                    if b == 0 {\n                        return None;\n                    }\n                    if a == i64::MIN && b == -1 {\n                        return None;\n                    }\n                    let res = a / b;\n                    stack.push(res);\n                }\n                _ => return None,\n            }\n        } else {\n            // Must be an integer\n            if token.starts_with('-') {\n                if token.len() == 1 {\n                    return None; // just \"-\"\n                }\n                let rest = &token[1..];\n                if rest.is_empty() {\n                    return None;\n                }\n                if rest.starts_with('0') {\n                    return None; // leading zero like -00\n                }\n                if !rest.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                if let Ok(val) = i64::from_str_radix(rest, 10) {\n                    if val < 0 {\n                        return None; // overflowed or negative literal\n                    }\n                    let final_val = -val;\n                    if final_val == i64::MIN {\n                        return None; // -(-i64::MIN) overflows\n                    }\n                    stack.push(final_val);\n                } else {\n                    return None;\n                }\n            } else {\n                if token.starts_with('0') {\n                    return None; // leading zero\n                }\n                if !token.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                if let Ok(val) = i64::from(&token) {\n                    stack.push(val);\n                } else {\n                    return None;\n                }\n            }\n        }\n    }\n\n    if stack.len() != 1 {\n        return None;\n    }\n    Some(stack.pop()?)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3646,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 533
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 602
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0277]: the trait bound `i64: From<&String>` is not satisfied\n   --> src/lib.rs:105:34\n    |\n105 |                 if let Ok(val) = i64::from(&token) {\n    |                                  ^^^ the trait `From<&String>` is not implemented for `i64`\n    |\n    = help: `i64` implements trait `From<T>`:\n              From<bool>\n              From<i16>\n              From<i32>\n              From<i8>\n              From<u16>\n              From<u32>\n              From<u8>\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:105:24\n    |\n105 |                 if let Ok(val) = i64::from(&token) {\n    |                        ^^^^^^^   ----------------- this expression has type `i64`\n    |                        |\n    |                        expected `i64`, found `Result<_, _>`\n    |\n    = note: expected type `i64`\n               found enum `Result<_, _>`\n\nwarning: unused import: `std::str::FromStr`\n --> src/lib.rs:1:5\n  |\n1 | use std::str::FromStr;\n  |     ^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0599]: no associated function or constant named `from_str` found for type `i64` in the current scope\n   --> src/lib.rs:104:39\n    |\n104 |                 if let Ok(val) = i64::from_str(&token) {\n    |                                       ^^^^^^^^ associated function or constant not found in `i64`\n    |\n    = help: items from traits can only be used if the trait is in scope\nhelp: trait `FromStr` which provides `from_str` is implemented but not in scope; perhaps you want to import it\n    |\n  1 + use std::str::FromStr;\n    |\nhelp: there is an associated function `from` with a similar name\n    |\n104 -                 if let Ok(val) = i64::from_str(&token) {\n104 +                 if let Ok(val) = i64::from(&token) {\n    |",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 523
+   },
+   "wall_ms": 615
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1771
+ }
+}

@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "1bb6f6129e000d7a4921b118c2ca842de0e8badc6a801564b77acabc10bb08da",
+  "run_id": "46960016221",
+  "sample_id": "s1",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:42:18\n   |\n42 |         shift += w;\n   |                  ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:42:15\n   |\n42 |         shift += w;\n   |               ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    let mut total_bits: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        total_bits += w as u64;\n        if total_bits > 64 {\n            return None;\n        }\n    }\n    for (i, (&w, &v)) in widths.iter().zip(values).enumerate() {\n        if w == 64 {\n            continue;\n        }\n        if w < 64 && v >= (1u64 << w) {\n            return None;\n        }\n    }\n    let mut result: u64 = 0;\n    let mut shift: u64 = 0;\n    for (i, (&w, &v)) in widths.iter().zip(values).enumerate() {\n        if w == 64 {\n            return Some(v);\n        }\n        if i > 0 && widths[i] == 0 {\n            // This case is already handled by the w==0 check above, but for safety in logic flow:\n            continue;\n        }\n        // For the first field, we just place it. For subsequent, we shift by the accumulated bits of previous fields.\n        // However, the problem says \"first field takes lowest bits\". So we accumulate from left to right in terms of bit position.\n        // Actually, let's re-read: \"Field i has widths[i] bits... first field takes lowest bits\".\n        // So widths[0] is at bit 0..widths[0], widths[1] at widths[0]..widths[0]+widths[1], etc.\n        // So we need to shift v by the sum of widths of all previous fields.\n        result |= v << shift;\n        shift += w;\n    }\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1562,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 483
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 492
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 988
+ }
+}

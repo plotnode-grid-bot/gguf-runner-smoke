@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "41c1e60f648b9a405f33fb90c503ea99d97386aed14b6772457047679470a65e",
+  "run_id": "46960016221",
+  "sample_id": "s3",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:41:30\n   |\n18 |     let mut star_start = -1isize;\n   |                          ------- expected due to this value\n...\n41 |                 star_start = i;\n   |                              ^ expected `isize`, found `usize`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:36\n   |\n53 |                         while k <= j {\n   |                               -    ^ expected `isize`, found `usize`\n   |                               |\n   |                               expected because this is `isize`\n   |\nhelp: you can convert a `usize` to an `isize` and panic if the converted value doesn't fit\n   |\n53 |                         while k <= j.try_into().unwrap() {\n   |                                     ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:56:41\n   |\n56 | ...                   while k_i < pattern_chars.len() {\n   |                             ---   ^^^^^^^^^^^^^^^^^^^ expected `isize`, found `usize`\n   |                             |\n   |                             expected because this is `isize`\n   |\nhelp: you can convert a `usize` to an `isize` and panic if the converted value doesn't fit\n   |\n56 |                             while k_i < pattern_chars.len().try_into().unwrap() {\n   |                                                            ++++++++++++++++++++\n\nerror[E0277]: the type `[char]` cannot be indexed by `isize`\n  --> src/lib.rs:57:56\n   |\n57 | ...                   let pp = pattern_chars[k_i];\n   |                                              ^^^ slice indices are of type `usize` or ranges of `usize`\n   |\n   = help: the trait `SliceIndex<[char]>` is not implemented for `isize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `Vec<char>` to implement `Index<isize>`\n\nerror[E0277]: the type `[char]` cannot be indexed by `isize`\n  --> src/lib.rs:58:53\n   |\n58 | ...                   let tt = text_chars[k_j];\n   |                                           ^^^ slice indices are of type `usize` or ranges of `usize`\n   |\n   = help: the trait `SliceIndex<[char]>` is not implemented for `isize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `Vec<char>` to implement `Index<isize>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:62:67\n   |\n62 | ...                   } else if pp == '\\\\' && k_i + 1 < pattern_chars.len() {\n   |                                               -------   ^^^^^^^^^^^^^^^^^^^ expected `isize`, found `usize`\n   |                                               |\n   |                                               expected because this is `isize`\n   |\nhelp: you can convert a `usize` to an `isize` and panic if the converted value doesn't fit\n   |\n62 |                                 } else if pp == '\\\\' && k_i + 1 < pattern_chars.len().try_into().unwrap() {\n   |                                                                                      ++++++++++++++++++++\n\nerror[E0277]: the type `[char]` cannot be indexed by `isize`\n  --> src/lib.rs:63:60\n   |\n63 | ...                   let np = pattern_chars[k_i + 1];\n   |                                              ^^^^^^^ slice indices are of type `usize` or ranges of `usize`\n   |\n   = help: the trait `SliceIndex<[char]>` is not implemented for `isize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `Vec<char>` to implement `Index<isize>`\n\nerror[E0308]: mismatched ty\n[... diagnostics cut ...]",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    if pattern.is_empty() {\n        return if text.is_empty() { Some(true) } else { Some(false) };\n    }\n    if text.is_empty() {\n        return Some(pattern.chars().all(|c| c != '?' && c != '*' && !matches!(c, '\\\\' | _ if pattern.ends_with('\\\\'))));\n    }\n\n    let pattern_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    if pattern_chars.last() == Some(&'\\\\') {\n        return None;\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n    let mut star_start = -1;\n    let mut matched_star = false;\n\n    while j < text_chars.len() {\n        let p = pattern_chars[i];\n        let t = text_chars[j];\n\n        if p == t {\n            i += 1;\n            j += 1;\n        } else if p == '\\\\' && i + 1 < pattern_chars.len() {\n            let next_p = pattern_chars[i + 1];\n            if next_p == t {\n                i += 2;\n                j += 1;\n            } else {\n                return Some(false);\n            }\n        } else if p == '?' {\n            j += 1;\n            i += 1;\n        } else if p == '*' {\n            if !matched_star {\n                star_start = i;\n                matched_star = true;\n                i += 1;\n            } else {\n                if i < pattern_chars.len() {\n                    let next_p = pattern_chars[i];\n                    if next_p == t {\n                        i += 1;\n                        j += 1;\n                    } else {\n                        let star_idx = star_start;\n                        let mut k = star_start + 1;\n                        while k <= j {\n                            let mut k_i = star_start + 1;\n                            let mut k_j = k;\n                            while k_i < pattern_chars.len() {\n                                let pp = pattern_chars[k_i];\n                                let tt = text_chars[k_j];\n                                if pp == tt {\n                                    k_i += 1;\n                                    k_j += 1;\n                                } else if pp == '\\\\' && k_i + 1 < pattern_chars.len() {\n                                    let np = pattern_chars[k_i + 1];\n                                    if np == tt {\n                                        k_i += 2;\n                                        k_j += 1;\n                                    } else {\n                                        break;\n                                    }\n                                } else if pp == '?' {\n                                    k_i += 1;\n                                    k_j += 1;\n                                } else if pp == '*' {\n                                    break;\n                                } else {\n                                    break;\n                                }\n                            }\n                            if k_i == pattern_chars.len() {\n                                return Some(true);\n                            }\n                            k += 1;\n                        }\n                        return Some(false);\n                    }\n                } else {\n                    return Some(false);\n                }\n            }\n        } else {\n            return Some(false);\n        }\n    }\n\n    while i < pattern_chars.len() {\n        let p = pattern_chars[i];\n        if p == '*' {\n            i += 1;\n        } else if p == '\\\\' && i + 1 < pattern_chars.len() {\n            if i + 1 == pattern_chars.len() {\n                return None;\n            }\n            let next_p = pattern_chars[i + 1];\n            i += 2;\n        } else {\n            return Some(false);\n        }\n    }\n\n    Some(true)\n}\n",
+  "fixed": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    if pattern.is_empty() {\n        return if text.is_empty() { Some(true) } else { Some(false) };\n    }\n    if text.is_empty() {\n        return Some(pattern.chars().all(|c| c != '?' && c != '*' && !matches!(c, '\\\\' | _ if pattern.ends_with('\\\\'))));\n    }\n\n    let pattern_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    if pattern_chars.last() == Some(&'\\\\') {\n        return None;\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n    let mut star_start = -1isize;\n    let mut matched_star = false;\n\n    while j < text_chars.len() {\n        let p = pattern_chars[i];\n        let t = text_chars[j];\n\n        if p == t {\n            i += 1;\n            j += 1;\n        } else if p == '\\\\' && i + 1 < pattern_chars.len() {\n            let next_p = pattern_chars[i + 1];\n            if next_p == t {\n                i += 2;\n                j += 1;\n            } else {\n                return Some(false);\n            }\n        } else if p == '?' {\n            j += 1;\n            i += 1;\n        } else if p == '*' {\n            if !matched_star {\n                star_start = i;\n                matched_star = true;\n                i += 1;\n            } else {\n                if i < pattern_chars.len() {\n                    let next_p = pattern_chars[i];\n                    if next_p == t {\n                        i += 1;\n                        j += 1;\n                    } else {\n                        let star_idx = star_start;\n                        let mut k = star_start + 1;\n                        while k <= j {\n                            let mut k_i = star_start + 1;\n                            let mut k_j = k;\n                            while k_i < pattern_chars.len() {\n                                let pp = pattern_chars[k_i];\n                                let tt = text_chars[k_j];\n                                if pp == tt {\n                                    k_i += 1;\n                                    k_j += 1;\n                                } else if pp == '\\\\' && k_i + 1 < pattern_chars.len() {\n                                    let np = pattern_chars[k_i + 1];\n                                    if np == tt {\n                                        k_i += 2;\n                                        k_j += 1;\n                                    } else {\n                                        break;\n                                    }\n                                } else if pp == '?' {\n                                    k_i += 1;\n                                    k_j += 1;\n                                } else if pp == '*' {\n                                    break;\n                                } else {\n                                    break;\n                                }\n                            }\n                            if k_i == pattern_chars.len() {\n                                return Some(true);\n                            }\n                            k += 1;\n                        }\n                        return Some(false);\n                    }\n                } else {\n                    return Some(false);\n                }\n            }\n        } else {\n            return Some(false);\n        }\n    }\n\n    while i < pattern_chars.len() {\n        let p = pattern_chars[i];\n        if p == '*' {\n            i += 1;\n        } else if p == '\\\\' && i + 1 < pattern_chars.len() {\n            if i + 1 == pattern_chars.len() {\n                return None;\n            }\n            let next_p = pattern_chars[i + 1];\n            i += 2;\n        } else {\n            return Some(false);\n        }\n    }\n\n    Some(true)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3735,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 8
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 533
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 598
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 6
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:41:30\n   |\n18 |     let mut star_start = -1isize;\n   |                          ------- expected due to this value\n...\n41 |                 star_start = i;\n   |                              ^ expected `isize`, found `usize`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:36\n   |\n53 |                         while k <= j {\n   |                               -    ^ expected `isize`, found `usize`\n   |                               |\n   |                               expected because this is `isize`\n   |\nhelp: you can convert a `usize` to an `isize` and panic if the converted value doesn't fit\n   |\n53 |                         while k <= j.try_into().unwrap() {\n   |                                     ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:56:41\n   |\n56 | ...                   while k_i < pattern_chars.len() {\n   |                             ---   ^^^^^^^^^^^^^^^^^^^ expected `isize`, found `usize`\n   |                             |\n   |                             expected because this is `isize`\n   |\nhelp: you can convert a `usize` to an `isize` and panic if the converted value doesn't fit\n   |\n56 |                             while k_i < pattern_chars.len().try_into().unwrap() {\n   |                                                            ++++++++++++++++++++\n\nerror[E0277]: the type `[char]` cannot be indexed by `isize`\n  --> src/lib.rs:57:56\n   |\n57 | ...                   let pp = pattern_chars[k_i];\n   |                                              ^^^ slice indices are of type `usize` or ranges of `usize`\n   |\n   = help: the trait `SliceIndex<[char]>` is not implemented for `isize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `Vec<char>` to implement `Index<isize>`\n\nerror[E0277]: the type `[char]` cannot be indexed by `isize`\n  --> src/lib.rs:58:53\n   |\n58 | ...                   let tt = text_chars[k_j];\n   |                                           ^^^ slice indices are of type `usize` or ranges of `usize`\n   |\n   = help: the trait `SliceIndex<[char]>` is not implemented for `isize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `Vec<char>` to implement `Index<isize>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:62:67\n   |\n62 | ...                   } else if pp == '\\\\' && k_i + 1 < pattern_chars.len() {\n   |                                               -------   ^^^^^^^^^^^^^^^^^^^ expected `isize`, found `usize`\n   |                                               |\n   |                                               expected because this is `isize`\n   |\nhelp: you can convert a `usize` to an `isize` and panic if the converted value doesn't fit\n   |\n62 |                                 } else if pp == '\\\\' && k_i + 1 < pattern_chars.len().try_into().unwrap() {\n   |                                                                                      ++++++++++++++++++++\n\nerror[E0277]: the type `[char]` cannot be indexed by `isize`\n  --> src/lib.rs:63:60\n   |\n63 | ...                   let np = pattern_chars[k_i + 1];\n   |                                              ^^^^^^^ slice indices are of type `usize` or ranges of `usize`\n   |\n   = help: the trait `SliceIndex<[char]>` is not implemented for `isize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `Vec<char>` to implement `Index<isize>`\n\nerror[E0308]: mismatched ty\n[... diagnostics cut ...]",
+   "diagnostics_before": "error[E0277]: the trait bound `usize: Neg` is not satisfied\n  --> src/lib.rs:18:26\n   |\n18 |     let mut star_start = -1;\n   |                          ^^ the trait `Neg` is not implemented for `usize`\n   |\nhelp: consider specifying an integer type that can be negative\n   |\n18 |     let mut star_start = -1isize;\n   |                            +++++",
+   "errors": 8,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 574
+   },
+   "wall_ms": 688
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1851
+ }
+}

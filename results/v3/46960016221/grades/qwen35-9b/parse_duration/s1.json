@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-body-only-1",
+  "raw_sha256": "6ad0141085c2b7e84917cc0176487a222dcb6f5911d97beb4da5a25f9fb8cb9f",
+  "run_id": "46960016221",
+  "sample_id": "s1",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "wrapped_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2687031352573168957,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut i = 0;\n    let mut hours: Option<u64> = None;\n    let mut minutes: Option<u64> = None;\n    let mut seconds: Option<u64> = None;\n\n    while i < s.len() {\n        if !s.chars().nth(i).unwrap().is_ascii_digit() {\n            return None;\n        }\n\n        let mut num_str = String::new();\n        let mut j = i;\n        while j < s.len() && s.chars().nth(j).unwrap().is_ascii_digit() {\n            num_str.push(s.chars().nth(j).unwrap());\n            j += 1;\n        }\n\n        if num_str.is_empty() || num_str.starts_with('0') && num_str.len() > 1 {\n            return None;\n        }\n\n        let num: u64 = match num_str.parse() {\n            Ok(n) => n,\n            Err(_) => return None,\n        };\n\n        if j == i {\n            return None;\n        }\n\n        let unit_char = s.chars().nth(i).unwrap(); // This is wrong, need to get char at j-1's next\n        // Correction: we need to check the character at position j (which is the unit)\n        if j >= s.len() {\n            return None;\n        }\n        let unit_char = s.chars().nth(j).unwrap();\n\n        if unit_char != 'h' && unit_char != 'm' && unit_char != 's' {\n            return None;\n        }\n\n        i = j + 1;\n\n        match unit_char {\n            'h' => {\n                if hours.is_some() {\n                    return None;\n                }\n                if let Some(h) = hours {\n                    hours = Some(h * 3600 + num);\n                } else {\n                    hours = Some(num);\n                }\n            }\n            'm' => {\n                if minutes.is_some() {\n                    return None;\n                }\n                if let Some(m) = minutes {\n                    minutes = Some(m * 60 + num);\n                } else {\n                    minutes = Some(num);\n                }\n            }\n            's' => {\n                if seconds.is_some() {\n                    return None;\n                }\n                seconds = Some(num);\n            }\n            _ => {}\n        }\n    }\n\n    if hours.is_none() && minutes.is_none() && seconds.is_none() {\n        return None;\n    }\n\n    let h = hours.unwrap_or(0);\n    let m = minutes.unwrap_or(0);\n    let s = seconds.unwrap_or(0);\n\n    let total = h * 3600 + m * 60 + s;\n\n    // Check for overflow before returning, but since we use u64 arithmetic which wraps,\n    // we need to ensure the result is within valid range if it wrapped.\n    // However, the problem says \"If any product or the sum does not fit in a u64, return None.\"\n    // Since we parsed into u64, intermediate multiplications might overflow if the inputs are large enough.\n    // But the input numbers themselves are u64, and we multiply them by constants.\n    // We should check if the individual products overflow or the sum overflows.\n    // Actually, the simplest way is to check if the computed total is less than the maximum possible sum of non-overflowing parts?\n    // No, better: check if the final result is valid. But u64 wraps.\n    // We need to detect overflow.\n    // Since we are summing positive numbers, overflow happens if the true sum > u64::MAX.\n    // We can check this by seeing if the result is \"too small\" after wrapping? No, that's ambiguous.\n    // Better: check each step.\n    // Let's recompute with overflow checks.\n\n    let h_secs = if h.checked_mul(3600).is_none() { return None; } else { h * 3600 };\n    let m_secs = if m.checked_mul(60).is_none() { return None; } else { m * 60 };\n    let total_checked = h_secs.checked_add(m_secs)?;\n    let final_total = total_checked.checked_add(s)?;\n\n    Some(final_total)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3645,
+   "field": "wrapped_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 521
+   },
+   "wall_ms": 580
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2086
+   },
+   "wall_ms": 2160
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(3660)",
+     "index": 2,
+     "input": "parse_duration(\"1m1h\")",
+     "want": "None"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 422
+   },
+   "status": "wrong_answer",
+   "wall_ms": 1081
+  },
+  {
+   "failures": [
+    {
+     "index": 11
+    },
+    {
+     "index": 12
+    },
+    {
+     "index": 317
+    },
+    {
+     "index": 203
+    },
+    {
+     "index": 1176
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 164,
+    "missing": 0,
+    "panics": 151,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 421
+   },
+   "status": "wrong_answer",
+   "wall_ms": 897
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5186
+ }
+}
