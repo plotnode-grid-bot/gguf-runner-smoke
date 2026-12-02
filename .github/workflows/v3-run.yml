@@ -1,0 +1,262 @@
+name: v3 run
+
+# The v3 pipeline in three jobs, plus a plan job and an optional publish job.
+#   generate: one job per model. Runs llama-server and writes raw replies only.
+#   evaluate: no permissions, no secrets. Grades every reply in Docker sandboxes.
+#   publish:  the only job that can write. Commits results/v3/<run id>/.
+# No job trusts model output. See v3/README.md.
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Comma-separated ids from models.json or pool.json
+        required: true
+        type: string
+        default: qwen35-4b
+      tasks:
+        description: Comma-separated task ids from v3/tasks/catalog.json, or all
+        required: true
+        type: string
+        default: all
+      samples:
+        description: Samples per task (sample 0 is temperature 0, the rest temperature 0.7)
+        required: true
+        type: string
+        default: "4"
+      protocol:
+        description: Prompt protocol
+        required: true
+        type: choice
+        options:
+          - v3-whole-fn-1
+          - v3-body-only-1
+        default: v3-whole-fn-1
+      n_predict:
+        description: Token cap per reply
+        required: true
+        type: string
+        default: "1024"
+      publish:
+        description: Commit results/v3/<run id>/ to this branch
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  plan:
+    # ubuntu-latest resolved to ubuntu-26.04 on 2026-12-02.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      models: ${{ steps.check.outputs.models }}
+      tasks: ${{ steps.check.outputs.tasks }}
+      samples: ${{ steps.check.outputs.samples }}
+      protocol: ${{ steps.check.outputs.protocol }}
+      n_predict: ${{ steps.check.outputs.n_predict }}
+      # Hidden seed for the hidden test cases. Only the evaluate job reads it.
+      # It is published with the results after the run.
+      seed: ${{ steps.check.outputs.seed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check inputs and pick the seed
+        id: check
+        env:
+          IN_MODELS: ${{ inputs.models }}
+          IN_TASKS: ${{ inputs.tasks }}
+          IN_SAMPLES: ${{ inputs.samples }}
+          IN_PROTOCOL: ${{ inputs.protocol }}
+          IN_N_PREDICT: ${{ inputs.n_predict }}
+        run: |
+          set -euo pipefail
+          python3 -m v3.gen.plan check --models "$IN_MODELS" --tasks "$IN_TASKS" \
+            --samples "$IN_SAMPLES" --protocol "$IN_PROTOCOL" --n-predict "$IN_N_PREDICT"
+
+  generate:
+    needs: plan
+    runs-on: ubuntu-26.04
+    # prepare_runner.sh downloads up to 11 GiB; generation stops starting new
+    # requests after 280 minutes so the artifact is always uploaded.
+    timeout-minutes: 340
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download llama.cpp and the model
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          bash scripts/prepare_runner.sh "$MODEL"
+          chmod +x llama-bin/llama-server
+      - name: Generate
+        env:
+          MODEL: ${{ matrix.model }}
+          TASKS: ${{ needs.plan.outputs.tasks }}
+          SAMPLES: ${{ needs.plan.outputs.samples }}
+          PROTOCOL: ${{ needs.plan.outputs.protocol }}
+          N_PREDICT: ${{ needs.plan.outputs.n_predict }}
+        run: |
+          set -euo pipefail
+          python3 -m v3.gen.generate --model "$MODEL" --tasks "$TASKS" --samples "$SAMPLES" \
+            --protocol "$PROTOCOL" --n-predict "$N_PREDICT" --out gen-out \
+            --run-id "$GITHUB_RUN_ID" --deadline-minutes 280
+      - name: Generation summary
+        if: always()
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          f="gen-out/gen/${MODEL}/generation.json"
+          if [ -f "$f" ]; then
+            python3 - "$f" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json, sys
+          g = json.load(open(sys.argv[1]))
+          t = g["totals"]
+          print(f"### generation: {g['model']}\n")
+          print(f"- wall: {g['wall_s']} s, requests: {t['requests']}, errors: {t['errors']}")
+          print(f"- stop reasons: {t['by_stop_reason']}")
+          print(f"- generated tokens: {t['generated_tokens']}, prompt tokens evaluated: {t['prompt_tokens_evaluated']}, from cache: {t['cache_n']}")
+          print(f"- server error: {g.get('server_error')}")
+          EOF
+          else
+            echo "### generation: ${MODEL}: no generation.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          # Paths inside start with candidates/<model>/ and gen/<model>/, so
+          # merging all artifacts into one directory keeps models apart.
+          name: cand-${{ matrix.model }}
+          path: gen-out/
+          if-no-files-found: warn
+          retention-days: 30
+
+  evaluate:
+    needs: [plan, generate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 300
+    # Reads candidates as data. No token, no secrets, no write access.
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: cand-*
+          path: incoming
+          # With or without this flag, one artifact unpacks straight into
+          # the path. With it, many do too. Either way the layout is
+          # incoming/candidates/<model>/... because the paths carry the model.
+          merge-multiple: true
+      - name: Evaluate
+        env:
+          SEED: ${{ needs.plan.outputs.seed }}
+          MODELS_JSON: ${{ needs.plan.outputs.models }}
+          TASKS: ${{ needs.plan.outputs.tasks }}
+          SAMPLES: ${{ needs.plan.outputs.samples }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming/candidates incoming/gen eval-out
+          models_csv="$(python3 -c 'import json, os; print(",".join(json.loads(os.environ["MODELS_JSON"])))')"
+          python3 -m v3.gen.plan expected --models "$models_csv" --tasks "$TASKS" \
+            --samples "$SAMPLES" --out eval-out/expected.json
+          python3 -m v3.eval.run_eval --candidates incoming/candidates --tasks v3/tasks --out eval-out \
+            --sandbox docker --seed "$SEED" --jobs 4 --judge-cache "$RUNNER_TEMP/judge-cache"
+      - name: Completeness
+        run: |
+          set -euo pipefail
+          ev_hash="$(python3 -c 'import json; print(json.load(open("eval-out/evaluation.json"))["evaluator_hash"])')"
+          rc=0
+          python3 -m v3.eval.complete --expected eval-out/expected.json --grades eval-out/grades \
+            --tasks v3/tasks --evaluator-hash "$ev_hash" --out eval-out/completeness.json > /dev/null || rc=$?
+          echo "complete.py exit code ${rc} (1 means some model is incomplete; the board lists it)"
+          if [ ! -f eval-out/completeness.json ]; then
+            echo "complete.py wrote no report" >&2
+            exit 1
+          fi
+      - name: Board
+        env:
+          INPUTS_JSON: ${{ toJSON(inputs) }}
+        run: |
+          set -euo pipefail
+          python3 -m v3.board.build_board build --grades eval-out/grades --candidates incoming/candidates \
+            --gen incoming/gen --expected eval-out/expected.json --completeness eval-out/completeness.json \
+            --evaluation eval-out/evaluation.json --out eval-out/board \
+            --run-id "$GITHUB_RUN_ID" --sha "$GITHUB_SHA" --inputs "$INPUTS_JSON"
+          cat eval-out/board/board.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: v3-results
+          path: eval-out/
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish:
+    needs: [plan, evaluate]
+    if: ${{ !cancelled() && inputs.publish && needs.evaluate.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: v3-run-push
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: cand-*
+          path: pub/incoming
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: v3-results
+          path: pub/results
+      - name: Commit results
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          dest="results/v3/${GITHUB_RUN_ID}"
+          rm -rf "$dest"
+          python3 -m v3.board.assemble --incoming pub/incoming --results pub/results --dest "$dest"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "$dest"
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "v3 results for run ${GITHUB_RUN_ID}"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin "$BRANCH" && git push origin "HEAD:${BRANCH}"; then
+              echo "pushed on try $i"
+              exit 0
+            fi
+            echo "push try $i failed"
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          echo "could not push after 5 tries" >&2
+          exit 1
