@@ -150,6 +150,19 @@ class BoardTest(unittest.TestCase):
         self.assertIn("separable from weak", B.render_md(board))
         self.assertNotIn("not separable", B.render_md(board))
 
+    def test_suite_hash_is_checked_against_catalog(self):
+        fx = self.small()
+        repo = Path(__file__).resolve().parents[3]
+        catalog = json.loads((repo / "v3" / "tasks" / "catalog.json").read_text())
+        board = B.build(fx.expected, fx.completeness, fx.evaluation, fx.grades, fx.cands, fx.gen,
+                        catalog=catalog, tasks_dir=repo / "v3" / "tasks")
+        self.assertEqual(board["header"]["catalog_check"], "matches catalog.json")
+        self.assertEqual(board["header"]["suite_hash"], catalog["suite_hash"])
+        stale = dict(catalog, suite_hash="0" * 64)
+        board = B.build(fx.expected, fx.completeness, fx.evaluation, fx.grades, fx.cands, fx.gen,
+                        catalog=stale, tasks_dir=repo / "v3" / "tasks")
+        self.assertEqual(board["header"]["catalog_check"], "differs from catalog.json")
+
     def test_no_completeness_report_ranks_nobody(self):
         fx = self.small()
         board = B.build(fx.expected, None, fx.evaluation, fx.grades, fx.cands, fx.gen)

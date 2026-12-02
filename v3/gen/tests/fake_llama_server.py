@@ -18,7 +18,8 @@ What it replies depends on the entry name found in the prompt
 anything else: a whole function, the closing fence, then chatter.
 
 Environment: FAKE_HELP_FILE (help text), FAKE_LOAD_DELAY (seconds of 503 on
-/health), FAKE_STATE_DIR (crash marker).
+/health), FAKE_STATE_DIR (crash marker), FAKE_TASKS_DIR (reply with the
+task's reference.rs when one exists, for end to end runs).
 """
 import json
 import os
@@ -62,6 +63,9 @@ def detok(toks):
 
 def model_output(entry):
     body = f"pub fn {entry}(x: u32) -> u32 {{\n    x\n}}\n"
+    ref = Path(os.environ.get("FAKE_TASKS_DIR") or "/nonexistent") / entry / "reference.rs"
+    if ref.is_file():
+        body = ref.read_text().rstrip("\n") + "\n"
     if "long" in entry:
         return body + "// more\n" * 500
     if "echo" in entry:

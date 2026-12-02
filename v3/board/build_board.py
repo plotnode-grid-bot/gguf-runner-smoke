@@ -187,7 +187,7 @@ def greedy_order(solved_sets, tie_key):
 # ---------------------------------------------------------------- board
 
 def build(expected, completeness, evaluation, grades_dir, cand_dir, gen_dir, run_id=None, sha=None,
-          catalog=None, pins=None):
+          catalog=None, pins=None, tasks_dir=None):
     models = list(expected["models"])
     tasks = list(expected["tasks"])
     samples = list(expected["samples"])
@@ -241,10 +241,12 @@ def build(expected, completeness, evaluation, grades_dir, cand_dir, gen_dir, run
 
     cat = catalog or {}
     ev = evaluation or {}
+    suite = _suite(cat, tasks_dir)
     header = {
         "run_id": run_id,
         "sha": sha,
-        "suite_hash": cat.get("suite_hash"),
+        "suite_hash": suite["suite_hash"],
+        "catalog_check": suite["check"],
         "evaluator_hash": ev.get("evaluator_hash") or (completeness or {}).get("evaluator_hash"),
         "hidden_seed": ev.get("seed"),
         "cases": ev.get("cases"),
@@ -255,7 +257,6 @@ def build(expected, completeness, evaluation, grades_dir, cand_dir, gen_dir, run
                    for m in models},
         "tasks": tasks,
         "samples": samples,
-        "task_hash_check": _task_hash_check(cat, ev, tasks),
     }
     return {
         "schema": SCHEMA,
@@ -270,13 +271,16 @@ def build(expected, completeness, evaluation, grades_dir, cand_dir, gen_dir, run
     }
 
 
-def _task_hash_check(cat, ev, tasks):
-    want = {t["id"]: t.get("task_hash") for t in cat.get("tasks", []) if isinstance(t, dict)}
-    got = ev.get("task_hashes") or {}
-    if not want or not got:
-        return "not checked"
-    bad = [t for t in tasks if want.get(t) != got.get(t)]
-    return "ok" if not bad else "differs for " + ", ".join(bad)
+def _suite(cat, tasks_dir):
+    """Suite hash of the tasks dir the evaluator used, checked against catalog.json."""
+    if tasks_dir is None:
+        return {"suite_hash": cat.get("suite_hash"), "check": "not checked"}
+    from v3.taskkit.build_catalog import build as build_catalog
+    fresh = build_catalog(Path(tasks_dir))["suite_hash"]
+    if not cat.get("suite_hash"):
+        return {"suite_hash": fresh, "check": "no catalog.json"}
+    return {"suite_hash": fresh, "check": "matches catalog.json" if cat["suite_hash"] == fresh
+            else "differs from catalog.json"}
 
 
 # ---------------------------------------------------------------- markdown
@@ -298,7 +302,7 @@ def render_md(board):
     out = [f"# v3 board, run {h['run_id'] or 'local'}", ""]
     out += [
         f"- sha: `{h['sha']}`",
-        f"- suite hash: `{h['suite_hash']}` (task hashes: {h['task_hash_check']})",
+        f"- suite hash: `{h['suite_hash']}` ({h['catalog_check']})",
         f"- evaluator hash: `{h['evaluator_hash']}`",
         f"- hidden seed: `{h['hidden_seed']}`",
         f"- llama.cpp: {', '.join(str(b) for b in h['llama_build']) or 'unknown'}",
@@ -387,6 +391,7 @@ def main(argv=None):
     b.add_argument("--inputs", default=None, help="JSON object of workflow inputs, kept in manifest.json")
     b.add_argument("--catalog", type=Path, default=ROOT / "v3" / "tasks" / "catalog.json")
     b.add_argument("--pins", type=Path, default=ROOT / "pins.json")
+    b.add_argument("--tasks-dir", type=Path, default=ROOT / "v3" / "tasks")
     c = sub.add_parser("compare", help="exact McNemar on per-task pass@k for two models")
     c.add_argument("--grades", required=True, type=Path)
     c.add_argument("--expected", required=True, type=Path)
@@ -409,7 +414,8 @@ def main(argv=None):
         return 0
 
     board = build(expected, _read_json(args.completeness), _read_json(args.evaluation), args.grades,
-                  args.candidates, args.gen, args.run_id, args.sha, _read_json(args.catalog), _read_json(args.pins))
+                  args.candidates, args.gen, args.run_id, args.sha, _read_json(args.catalog), _read_json(args.pins),
+                  args.tasks_dir)
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "board.json").write_text(json.dumps(board, indent=1, sort_keys=True) + "\n")
     (args.out / "board.md").write_text(render_md(board))
