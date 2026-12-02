@@ -56,7 +56,8 @@ def _pick(flags, *aliases):
 
 
 def plan_command(exe, model_path, help_text, port, log_file, slots=DEFAULT_SLOTS,
-                 slot_ctx=DEFAULT_SLOT_CTX, threads=DEFAULT_THREADS):
+                 slot_ctx=DEFAULT_SLOT_CTX, threads=DEFAULT_THREADS, reasoning_off=True,
+                 reasoning_budget=0, jinja=False):
     """Return (argv, info). Raises ServerError when a required flag is missing.
 
     info has "used" (flag -> value), "dropped" (wanted flags the build lacks)
@@ -76,12 +77,16 @@ def plan_command(exe, model_path, help_text, port, log_file, slots=DEFAULT_SLOTS
         (("--load-mode", "-lm"), "none", "none"),
         (("--threads", "-t"), str(threads), None),
         (("--n-gpu-layers", "--gpu-layers", "-ngl"), "0", None),
-        (("--reasoning", "-rea"), "off", "off"),
-        (("--reasoning-budget",), "0", None),
         (("--no-webui", "--no-ui"), None, None),
         (("--log-file",), str(log_file), None),
         (("--perf",), None, None),
     ]
+    if reasoning_off:
+        wanted.append((("--reasoning", "-rea"), "off", "off"))
+    if reasoning_budget is not None:
+        wanted.append((("--reasoning-budget",), str(reasoning_budget), None))
+    if jinja:
+        wanted.append((("--jinja",), None, None))
     argv = [str(exe)]
     used, dropped = {}, []
     for aliases, value in required:
@@ -147,13 +152,15 @@ class LlamaServer:
     """One llama-server process. Use as a context manager."""
 
     def __init__(self, exe, model_path, log_dir, slots=DEFAULT_SLOTS, slot_ctx=DEFAULT_SLOT_CTX,
-                 threads=DEFAULT_THREADS, ready_timeout=900.0, env=None):
+                 threads=DEFAULT_THREADS, ready_timeout=900.0, env=None, options=None):
         self.exe = Path(exe)
         self.model_path = Path(model_path)
         self.log_dir = Path(log_dir)
         self.slots, self.slot_ctx, self.threads = slots, slot_ctx, threads
         self.ready_timeout = ready_timeout
         self.env = env
+        # reasoning_off, reasoning_budget, jinja: passed to plan_command.
+        self.options = dict(options or {})
         self.proc = None
         self.port = None
         self.info = {}
@@ -187,7 +194,7 @@ class LlamaServer:
         for _ in range(3):
             port = free_port()
             argv, info = plan_command(self.exe, self.model_path, help_text, port, self.log_file,
-                                      self.slots, self.slot_ctx, self.threads)
+                                      self.slots, self.slot_ctx, self.threads, **self.options)
             info["version"] = version_text.strip()[:300]
             info["build"] = parse_build(version_text)
             info["cmd"] = argv

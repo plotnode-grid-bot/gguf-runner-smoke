@@ -9,6 +9,7 @@ A small model proposes a Rust function. A compiler and hidden tests decide if it
 | `tasks/` | One directory per task: prompt, signature, reference, driver, wrong solutions. `catalog.json` lists them with hashes. |
 | `taskkit/` | Builds the runner (candidate side) and the judge (reference side) for a task. |
 | `gen/` | Generation: prompts, one `llama-server` per model, raw candidate records. |
+| `models.json` | The v3 model registry: files, pins, sizes, parameters and per-model settings. |
 | `eval/` | The trusted evaluator. It compiles and runs candidates in sandboxes and writes every grade. |
 | `schema/` | The candidate and grade record shapes. |
 | `board/` | Turns grades into the results board. |
@@ -18,7 +19,7 @@ A small model proposes a Rust function. A compiler and hidden tests decide if it
 Start it by hand. It has a plan job, three main jobs, and an optional publish job.
 
 1. **plan** checks the inputs against `models.json`, `pool.json` and `tasks/catalog.json`. It picks the hidden seed for the hidden test cases from the run id, the run attempt and 16 random bytes. The seed goes only to the evaluate job, and it is published with the results afterwards.
-2. **generate** runs once per model, up to 10 at a time. It downloads llama.cpp and the model (`scripts/prepare_runner.sh`), starts one `llama-server`, and asks for every task and sample. It uploads the raw replies as artifact `cand-<model>`. It can read the repo and nothing else. It never compiles or runs model code, and it never grades.
+2. **generate** runs once per model, up to 10 at a time, on the runner the `runner` input picks: `arm64` (default, `ubuntu-24.04-arm`) or `x64` (`ubuntu-26.04`). It downloads llama.cpp and the model (`scripts/prepare_runner.sh`), starts one `llama-server`, and asks for every task and sample. It uploads the raw replies as artifact `cand-<model>`. It can read the repo and nothing else. It never compiles or runs model code, and it never grades.
 3. **evaluate** has no permissions and no secrets. It downloads all candidate artifacts as data, then runs `eval/run_eval.py` in Docker sandboxes with the hidden seed, then `eval/complete.py` to find models with missing or broken grades, then builds the board. It uploads everything as artifact `v3-results` and writes the board to the job summary.
 4. **publish** runs only when `publish` is true. It is the only job that can write. It copies a fixed set of files into `results/v3/<run id>/` and commits them to the branch the workflow ran on.
 
@@ -41,7 +42,46 @@ gh workflow run v3-run.yml --ref <branch> \
   -f samples=2 -f protocol=v3-whole-fn-1 -f n_predict=1024 -f publish=false
 ```
 
-`tasks=all` runs every task in the catalog. With `publish=true` the results land in `results/v3/<run id>/`.
+`tasks=all` runs every task in the catalog. With `publish=true` the results land in `results/v3/<run id>/`. `n_predict=model` (the default) uses each model's registry value. `-f runner=x64` runs generation on x64. `-f n_cmpl=true` turns on the n_cmpl experiment.
+
+## Runners and architectures
+
+arm64 hosted runners batch far better than x64 (a 9B model goes from 5.76 to 14.95 generated tokens per second with 4 sequences; x64 from 3.75 to 7.0), and they are the same CPU every time. `scripts/prepare_runner.sh` picks the llama.cpp tarball for `uname -m` from `pins.json` (`llama_cpp_by_arch`; the old `llama_cpp` entry is the x64 one and the old workflows still use it). The architecture is recorded in `generation.json` and shown on the board. Evaluate and publish stay on x64, because the sandbox images are x64.
+
+## The model registry (`models.json`)
+
+`v3/models.json` is separate from the frozen `models.json` and `pool.json`. The plan job accepts ids from the registry first, then from the old files (those get the registry defaults). Each row has the repo, file, commit, sha256, size, licence, family, and total and active parameters. `settings` (laid over `defaults`) holds:
+
+| Setting | Meaning |
+| --- | --- |
+| `reasoning` | How thinking is switched off: `template_kwarg` (`enable_thinking: false`), `server_flag` (`--reasoning off`), `effort` (a per-request `reasoning_effort`, for models that always reason), `system_line` (a line added to the system prompt), or `none`. Every mode but `effort` also passes `--reasoning off`. |
+| `reasoning_budget` | `--reasoning-budget` value, or null to leave it out. |
+| `sampler` | temperature, top_p, top_k, min_p for samples 1 and up (vendor advice where there is any). Sample 0 is always temperature 0. Repetition, presence, frequency and DRY penalties are always off. |
+| `extra_stop` | The model's own end markers. |
+| `slots`, `slot_ctx` | Server slots and context per slot. |
+| `n_predict` | Token cap. |
+| `jinja` | Pass `--jinja`. |
+| `prompt_path` | `prefill`, `plain`, `chat` or `raw` (below). |
+| `memory` | Overhead and per-slot context cost for the memory guard. |
+
+## Request paths
+
+| Path | How | Stop rule | `raw_completion` |
+| --- | --- | --- | --- |
+| `prefill` (default) | `/apply-template`, then "```rust" and a newline appended, then `/completion` with tokens | "\n```" plus end markers | prefill + reply + closing fence |
+| `plain` | `/apply-template` without the prefill | "\n```\n" plus end markers (cannot match "```rust") | reply + closing fence |
+| `chat` | `/v1/chat/completions`. For harmony models (gpt-oss), where a prefill is not possible | only the model's own end markers, because stops also act on the reasoning text | the final answer; the reasoning goes to `reasoning_text` |
+| `raw` | no chat template: system and user text, then the prefill | as `prefill` | as `prefill` |
+
+A `prefill` request switches to `chat` when the rendered template is harmony, and to `raw` when `/apply-template` fails. The path used and any fallback are recorded in each record under `generation`. `--dry-run` writes every request for one model, or for every registry model with `--model all`, without generating; with `--server-url` it also renders the template through that server.
+
+## Memory guard
+
+Before the server starts, the generator estimates peak memory as file size + overhead (0.5 GiB) + slots x (per-slot context / 2048) x 0.05 GiB, with per-model values from the registry. It drops slots from 4 to 2 to 1 until the estimate fits under MemTotal minus 1.2 GiB. The decision is in `generation.json` under `memory_guard`.
+
+## n_cmpl experiment
+
+`--n-cmpl` sends samples 1 and up of a task as one `/completion` request with `n_cmpl`: one prompt evaluation, several completions. b12904 gives completion i the seed + i, so the seeds match the normal sample plan. It is off by default, and the chat path always sends samples one by one.
 
 ## Generation in detail (`gen/`)
 
@@ -58,10 +98,11 @@ gh workflow run v3-run.yml --ref <branch> \
 
 ## Reading the board (`board/board.md`)
 
-- **Header**: run id, commit, suite hash (checked against `catalog.json`), evaluator hash, hidden seed, llama.cpp build, and per model the GGUF sha256 and the CPU.
+- **Header**: run id, commit, suite hash (checked against `catalog.json`), evaluator hash, hidden seed, llama.cpp build, and per model the GGUF sha256, the architecture and the CPU.
 - **pass@1** is the temperature 0 sample. **pass@k** means any of the first k samples passed. **Mean pass rate** is passes over all samples. Each rate shows the count and a Wilson 95% interval.
 - **Ranking**: by pass@K (all samples), then pass@1, then mean pass rate. The "vs next" column runs an exact McNemar test on per-task pass@K against the next model. "not separable" means p > 0.05: the data does not show which of the two is better, whatever their order in the table.
-- **Cost**: tasks solved per generation hour, and generated tokens per solved task. "hit token cap" is the share of replies that ran out of tokens.
+- **Configuration**: model, protocol, request path and sampler. The column list under "Columns" names the configuration of each column, because one model can run in several configurations.
+- **Cost**: tasks solved per generation hour, generated tokens per solved task, and generated tokens per second of generation wall time (load included). "hit token cap" is the share of replies that ran out of tokens.
 - **Model x task**: samples passed over samples run.
 - **What each model adds**: for each pair, how many tasks the row model solves that the column model does not. The greedy order shows which models to keep if each one must add new solved tasks.
 - **Incomplete models** are listed with reasons and never ranked. A model is incomplete when a grade is missing or invalid, when a grade is `infra`, or when any of its requests ended with a generation error.

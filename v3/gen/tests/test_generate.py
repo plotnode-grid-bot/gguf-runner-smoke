@@ -199,7 +199,7 @@ class SchedulerTest(unittest.TestCase):
         jobs, deps = G.job_order(["a"], G.sample_plan(2), 4)
         sched = G.Scheduler(jobs, deps)
         first = sched.next()
-        self.assertEqual(first, ("a", 0))
+        self.assertEqual(first, ("a", 0, 1))
         import threading
         got = []
         th = threading.Thread(target=lambda: got.append(sched.next()))
@@ -208,7 +208,7 @@ class SchedulerTest(unittest.TestCase):
         self.assertEqual(got, [])
         sched.finish(first)
         th.join(5)
-        self.assertEqual(got, [("a", 1)])
+        self.assertEqual(got, [("a", 1, 1)])
         self.assertIsNone(sched.next())
 
 
