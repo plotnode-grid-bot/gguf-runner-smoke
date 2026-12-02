@@ -1,0 +1,274 @@
+name: v3 mutants
+
+# The mutant-killer job: small models write one Rust #[test] per surviving
+# mutant of a public target project; a trusted evaluator decides.
+#   plan:     checks inputs, picks the mutants from v3/realwork/data/triage.json.
+#   generate: one job per model. Runs llama-server and writes raw replies only.
+#             It never compiles or runs model code, and never grades.
+#   evaluate: no permissions, no secrets, no token. Downloads the target's
+#             dependencies first (trusted, network, nothing built), then builds
+#             and runs every test only in Docker sandboxes with no network.
+#   publish:  the only job that can write. Commits results/v3-mutants/<run id>/.
+# Accepted tests are stored as files. Nothing is ever pushed to the target repo.
+# See v3/realwork/README.md, "The mutant-killer job".
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Comma-separated ids from v3/models.json (or models.json, pool.json)
+        required: true
+        type: string
+        default: qwen35-4b
+      count:
+        description: How many mutants to pick from the triage kept list (ignored when ids is set)
+        required: true
+        type: string
+        default: "16"
+      ids:
+        description: Explicit task ids, comma-separated (empty means pick count)
+        required: false
+        type: string
+        default: ""
+      samples:
+        description: Samples per mutant (s0 is temperature 0, the rest use the model's sampler)
+        required: true
+        type: string
+        default: "4"
+      runner:
+        description: Runner for the generate jobs (evaluate and publish always run on x64)
+        required: true
+        type: choice
+        options:
+          - arm64
+          - x64
+        default: arm64
+      commit:
+        description: Target commit (empty means the pinned commit in v3/realwork/data/target.json)
+        required: false
+        type: string
+        default: ""
+      publish:
+        description: Commit results/v3-mutants/<run id>/ to this branch
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      models: ${{ steps.check.outputs.models }}
+      ids: ${{ steps.check.outputs.ids }}
+      samples: ${{ steps.check.outputs.samples }}
+      runner_label: ${{ steps.check.outputs.runner_label }}
+      commit: ${{ steps.check.outputs.commit }}
+      repo: ${{ steps.check.outputs.repo }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check inputs and pick the mutants
+        id: check
+        env:
+          IN_MODELS: ${{ inputs.models }}
+          IN_COUNT: ${{ inputs.count }}
+          IN_IDS: ${{ inputs.ids }}
+          IN_SAMPLES: ${{ inputs.samples }}
+          IN_RUNNER: ${{ inputs.runner }}
+          IN_COMMIT: ${{ inputs.commit }}
+        run: |
+          set -euo pipefail
+          python3 -m v3.realwork.plan_mutants check --models "$IN_MODELS" --count "$IN_COUNT" --ids "$IN_IDS" \
+            --samples "$IN_SAMPLES" --runner "$IN_RUNNER" --commit "$IN_COMMIT"
+
+  generate:
+    needs: plan
+    runs-on: ${{ needs.plan.outputs.runner_label }}
+    timeout-minutes: 340
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download llama.cpp and the model
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          bash scripts/prepare_runner.sh "$MODEL"
+          chmod +x llama-bin/llama-server
+      - name: Generate
+        env:
+          MODEL: ${{ matrix.model }}
+          IDS: ${{ needs.plan.outputs.ids }}
+          SAMPLES: ${{ needs.plan.outputs.samples }}
+        run: |
+          set -euo pipefail
+          python3 -m v3.gen.generate --model "$MODEL" --task-source mutants:v3/realwork/data/tasks.jsonl \
+            --tasks "$IDS" --samples "$SAMPLES" --protocol v3-kill-mutant-1 --out gen-out \
+            --run-id "$GITHUB_RUN_ID" --deadline-minutes 280
+      - name: Generation summary
+        if: always()
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          f="gen-out/gen/${MODEL}/generation.json"
+          if [ -f "$f" ]; then
+            python3 - "$f" >> "$GITHUB_STEP_SUMMARY" <<'EOF'
+          import json, sys
+          g = json.load(open(sys.argv[1]))
+          t = g["totals"]
+          print(f"### generation: {g['model']} on {g.get('arch')}\n")
+          print(f"- configuration: {g.get('configuration')}")
+          print(f"- wall: {g['wall_s']} s, requests: {t['requests']}, errors: {t['errors']}")
+          print(f"- stop reasons: {t['by_stop_reason']}")
+          print(f"- generated tokens: {t['generated_tokens']}, prompt tokens evaluated: {t['prompt_tokens_evaluated']}")
+          print(f"- server error: {g.get('server_error')}")
+          EOF
+          else
+            echo "### generation: ${MODEL}: no generation.json" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mk-cand-${{ matrix.model }}
+          path: gen-out/
+          if-no-files-found: warn
+          retention-days: 30
+
+  evaluate:
+    needs: [plan, generate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 300
+    # No token, no secrets, no write access. Model tests run only in Docker
+    # sandboxes with --network none.
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the target project at the pinned commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ needs.plan.outputs.repo }}
+          ref: ${{ needs.plan.outputs.commit }}
+          path: target-src
+          persist-credentials: false
+      - name: Pull the pinned sandbox images
+        run: |
+          set -euo pipefail
+          python3 -c 'from v3.realwork.evaluate_mutant import make_docker_sandbox as m; s = m(); print("skipped:", s.ensure_images()); print(s.describe())'
+      - name: Vendor the target's dependencies (trusted, network, nothing is built)
+        # Runs only `cargo vendor --locked` from the pinned toolchain image: it
+        # downloads the crates in Cargo.lock and checks their sha256. No build
+        # script, proc macro or test runs. No candidate data is on disk yet.
+        run: |
+          set -euo pipefail
+          python3 -m v3.realwork.evaluate_mutant vendor --src target-src --out "$RUNNER_TEMP/vendor"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: mk-cand-*
+          path: incoming
+          merge-multiple: true
+      - name: Evaluate (no network from here on, sandboxes only)
+        env:
+          MODELS_JSON: ${{ needs.plan.outputs.models }}
+          IDS: ${{ needs.plan.outputs.ids }}
+          SAMPLES: ${{ needs.plan.outputs.samples }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming/candidates incoming/gen eval-out
+          models_csv="$(python3 -c 'import json, os; print(",".join(json.loads(os.environ["MODELS_JSON"])))')"
+          python3 -m v3.realwork.plan_mutants expected --models "$models_csv" --ids "$IDS" \
+            --samples "$SAMPLES" --out eval-out/expected.json
+          python3 -m v3.realwork.evaluate_mutant run --candidates incoming/candidates --src target-src \
+            --vendor "$RUNNER_TEMP/vendor" --work "$RUNNER_TEMP/mk-work" --out eval-out \
+            --ids "$IDS" --commit "$COMMIT" --jobs 2
+      - name: Board
+        run: |
+          set -euo pipefail
+          python3 -m v3.realwork.mutboard build --grades eval-out/grades --candidates incoming/candidates \
+            --gen incoming/gen --expected eval-out/expected.json --evaluation eval-out/evaluation.json \
+            --out eval-out/board --run-id "$GITHUB_RUN_ID" --sha "$GITHUB_SHA"
+          cat eval-out/board/board.md >> "$GITHUB_STEP_SUMMARY"
+      - name: No sandbox container or volume left behind
+        if: always()
+        run: |
+          set -euo pipefail
+          left="$(docker ps -aq --filter name=v3eval-)$(docker volume ls -q --filter name=v3eval-)"
+          if [ -n "$left" ]; then docker ps -a --filter name=v3eval-; exit 1; fi
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: mk-results
+          path: eval-out/
+          if-no-files-found: warn
+          retention-days: 30
+
+  publish:
+    needs: [plan, evaluate]
+    if: ${{ !cancelled() && inputs.publish && needs.evaluate.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: v3-mutants-push
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: mk-cand-*
+          path: pub/incoming
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: mk-results
+          path: pub/results
+      - name: Commit results (to this repository only)
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          dest="results/v3-mutants/${GITHUB_RUN_ID}"
+          rm -rf "$dest"
+          python3 -m v3.realwork.mutboard assemble --incoming pub/incoming --results pub/results --dest "$dest"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A "$dest"
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "v3 mutant-killer results for run ${GITHUB_RUN_ID}"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin "$BRANCH" && git push origin "HEAD:${BRANCH}"; then
+              echo "pushed on try $i"
+              exit 0
+            fi
+            echo "push try $i failed"
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          echo "could not push after 5 tries" >&2
+          exit 1
