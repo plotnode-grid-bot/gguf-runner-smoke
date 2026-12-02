@@ -1,0 +1,65 @@
+name: v3 selftest
+
+# Unit tests for the v3 evaluator, then the Docker containment test with
+# hostile candidates. No secrets, no write access, no model downloads.
+
+on:
+  push:
+    paths:
+      - "v3/**"
+      - ".github/workflows/v3-selftest.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: v3-selftest-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selftest:
+    # ubuntu-latest resolved to ubuntu-26.04 (image 20261129.15.1) on 2026-12-02.
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+
+      - name: Tool versions
+        run: |
+          set -euo pipefail
+          python3 --version
+          command -v cargo >/dev/null || { echo "cargo is not on this runner image"; exit 1; }
+          cargo --version
+          rustc --version
+          docker version --format 'docker {{.Server.Version}}'
+
+      - name: Unit tests (local sandbox)
+        env:
+          V3_REQUIRE_CARGO: "1"
+        run: |
+          set -euo pipefail
+          python3 -m unittest discover -v
+
+      - name: Pull pinned sandbox images
+        run: |
+          set -euo pipefail
+          python3 -c 'from v3.eval.sandbox import DockerSandbox; s = DockerSandbox(); s.ensure_images(); print(s.describe())'
+
+      - name: Containment test (Docker sandbox)
+        env:
+          V3_DOCKER_TESTS: "1"
+        run: |
+          set -euo pipefail
+          python3 -m unittest -v v3.eval.tests.test_containment_docker
+
+      - name: No sandbox container left behind
+        if: always()
+        run: |
+          set -euo pipefail
+          left="$(docker ps -aq --filter name=v3eval-)"
+          if [ -n "$left" ]; then
+            docker ps -a --filter name=v3eval-
+            exit 1
+          fi
