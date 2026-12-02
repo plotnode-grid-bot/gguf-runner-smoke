@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import glob
 import json
+import os
 import re
 import shutil
 import subprocess
@@ -75,16 +76,19 @@ CALLS = {
 }
 
 
-def run_reference(task: str, inputs: list[str], work: Path) -> list[str]:
-    d = work / task
+def run_reference(task: str, inputs: list[str], work: Path, source: Path | None = None) -> list[str]:
+    """Build `source` (default: the task's reference.rs) and run it on inputs."""
+    source = source or TASKS / task / "reference.rs"
+    d = work / (task + ("" if source.name == "reference.rs" else "__" + source.stem))
     if d.exists():
         shutil.rmtree(d)
     (d / "src").mkdir(parents=True)
     (d / "Cargo.toml").write_text(f'[package]\nname = "x_{task}"\nversion = "0.0.0"\nedition = "2021"\n')
-    shutil.copy(TASKS / task / "reference.rs", d / "src" / "reference.rs")
+    shutil.copy(source, d / "src" / "reference.rs")
     call = CALLS.get(task, f'format!("{{:?}}", reference::{task}(&parts[0]))')
     (d / "src" / "main.rs").write_text(MAIN.replace("CALL", call))
-    subprocess.run(["cargo", "build", "--offline", "--release", "-q"], cwd=d, check=True)
+    env = dict(os.environ, RUSTFLAGS="-A warnings")
+    subprocess.run(["cargo", "build", "--offline", "--release", "-q"], cwd=d, check=True, env=env)
     exe = d / "target" / "release" / f"x_{task}"
     res = subprocess.run([str(exe)], input="\n".join(inputs) + "\n", capture_output=True, text=True, check=True)
     return res.stdout.splitlines()
@@ -228,6 +232,8 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--work", type=Path)
     ap.add_argument("--show", type=int, default=3)
+    ap.add_argument("--wrong", action="store_true",
+                    help="also run every wrong version on the real inputs and count how many real data alone catches")
     args = ap.parse_args(argv)
     work = args.work or Path(tempfile.mkdtemp(prefix="crosscheck-"))
     bad_total = 0
@@ -245,6 +251,14 @@ def main(argv=None) -> int:
         print(f"{task:20} real inputs {len(cases):5}  disagree {len(bad):3}  against: {source}")
         for inp, want, g in bad[: args.show]:
             print(f"    input {inp[:120]}\n    want  {want}\n    got   {g}")
+        if args.wrong:
+            for w in sorted((TASKS / task / "wrong").glob("*.rs")):
+                wg = run_reference(task, [c[0] for c in cases], work, w)
+                differ = sum(1 for a, b in zip(got, wg) if a != b)
+                # Real lines are valid by construction: a wrong version that
+                # rejects one is caught with no reference at all.
+                rejects = sum(1 for a, b in zip(got, wg) if a != b and (b == "None" or b.startswith("Err")))
+                print(f"    wrong {w.stem:26} differs on {differ:4} real inputs, rejects {rejects:4} the reference accepts")
     return 1 if bad_total else 0
 
 

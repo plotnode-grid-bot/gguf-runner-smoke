@@ -11,7 +11,7 @@ Every other line is one of these:
   - Elapsed (wall clock) time (h:mm:ss or m:ss):
   - Exit status:
   After the colon there must be exactly one space and then the value, which runs to the end of the line. Every other data line is ignored, whatever it holds.
-- A header line: it does not start with a tab. It is allowed only as the very first line of the text (before the first newline). It must be exactly "Command terminated by signal N", where N is from 1 to 64, or "Command exited with non-zero status N", where N is from 1 to 255. Any other line that does not start with a tab, and a header line anywhere but the first line, makes the result None.
+- A header line: it does not start with a tab. It is allowed only as the very first line of the text (before the first newline). It must be exactly "Command terminated by signal N", where N is a number (as defined below) from 1 to 64, or "Command exited with non-zero status N", where N is a number from 1 to 255. Nothing may follow N. Any other line that does not start with a tab, and a header line anywhere but the first line, makes the result None.
 
 Each of the three labels must appear in exactly one data line. Missing or repeated, the result is None.
 
