@@ -1,5 +1,5 @@
-// Breaks: rotation is clockwise. This version moves values the other way.
-pub fn rotate_layers(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
+// Breaks: k wraps around the ring. This version reduces k by the number of cells in the grid.
+pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
     if rows.checked_mul(cols)? != grid.len() {
         return None;
     }
@@ -19,9 +19,9 @@ pub fn rotate_layers(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<
     let mut out = grid.to_vec();
     let m = ring.len();
     if m > 0 {
-        let shift = k % m;
+        let shift = k % grid.len() % m;
         for i in 0..m {
-            out[ring[i]] = grid[ring[(i + shift) % m]];
+            out[ring[(i + shift) % m]] = grid[ring[i]];
         }
     }
     Some(out)

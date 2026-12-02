@@ -1,12 +1,14 @@
-// Breaks: a single row or column still rotates. This version returns it unchanged.
-pub fn rotate_layers(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
+pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
     if rows.checked_mul(cols)? != grid.len() {
         return None;
     }
     let mut ring: Vec<usize> = Vec::new();
     if rows == 0 || cols == 0 {
         // empty grid
-    } else if rows == 1 || cols == 1 {
+    } else if rows == 1 {
+        ring.extend(0..cols);
+    } else if cols == 1 {
+        ring.extend(0..rows);
     } else {
         ring.extend(0..cols);
         ring.extend((1..rows).map(|r| r * cols + cols - 1));

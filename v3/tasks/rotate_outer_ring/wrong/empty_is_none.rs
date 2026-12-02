@@ -1,5 +1,5 @@
 // Breaks: an empty grid gives Some of an empty vector. This version gives None.
-pub fn rotate_layers(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
+pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
     if rows.checked_mul(cols)? != grid.len() {
         return None;
     }

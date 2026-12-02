@@ -1,5 +1,8 @@
-// Breaks: a wrong grid length gives None. This version does not check it.
-pub fn rotate_layers(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
+// Breaks: a product that does not fit in usize gives None. This version multiplies without a check.
+pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
+    if rows * cols != grid.len() {
+        return None;
+    }
     let mut ring: Vec<usize> = Vec::new();
     if rows == 0 || cols == 0 {
         // empty grid

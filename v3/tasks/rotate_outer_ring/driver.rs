@@ -2,16 +2,16 @@ pub type Input = (Vec<u8>, usize, usize, usize);
 
 #[cfg(feature = "runner")]
 pub fn call_candidate(i: &Input) -> String {
-    format!("{:?}", candidate::rotate_layers(&i.0, i.1, i.2, i.3))
+    format!("{:?}", candidate::rotate_outer_ring(&i.0, i.1, i.2, i.3))
 }
 
 #[cfg(feature = "judge")]
 pub fn call_reference(i: &Input) -> String {
-    format!("{:?}", reference::rotate_layers(&i.0, i.1, i.2, i.3))
+    format!("{:?}", reference::rotate_outer_ring(&i.0, i.1, i.2, i.3))
 }
 
 pub fn show(i: &Input) -> String {
-    format!("rotate_layers({:?}, {}, {}, {})", i.0, i.1, i.2, i.3)
+    format!("rotate_outer_ring({:?}, {}, {}, {})", i.0, i.1, i.2, i.3)
 }
 
 pub fn public_examples() -> Vec<Input> {

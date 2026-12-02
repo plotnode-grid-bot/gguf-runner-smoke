@@ -1,13 +1,13 @@
-// Breaks: a product that does not fit in usize gives None. This version multiplies without a check.
-pub fn rotate_layers(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
-    if rows * cols != grid.len() {
+// Breaks: a one-row grid rotates clockwise, to the right. This version rotates it to the left.
+pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {
+    if rows.checked_mul(cols)? != grid.len() {
         return None;
     }
     let mut ring: Vec<usize> = Vec::new();
     if rows == 0 || cols == 0 {
         // empty grid
     } else if rows == 1 {
-        ring.extend(0..cols);
+        ring.extend((0..cols).rev());
     } else if cols == 1 {
         ring.extend(0..rows);
     } else {

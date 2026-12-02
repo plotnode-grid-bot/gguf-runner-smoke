@@ -1,4 +1,4 @@
-Write rotate_layers.
+Write rotate_outer_ring.
 
 It rotates the outer ring of a grid and returns the new grid. grid is a flat slice in row-major order: the cell in row r and column c (both counted from 0) is at index r * cols + c.
 
