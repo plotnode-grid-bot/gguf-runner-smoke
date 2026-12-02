@@ -1,5 +1,7 @@
 # Arena leaderboard
 
+> Transport failure, not a model score. The runners did connect, then each task died uploading one ~35MB tensor (`send failed`, then `Remote RPC server crashed or returned malformed response`). No tokens were generated. The same break happened on the Pinggy fallback after bore.pub did not allocate a listening port. Do not read 0/3 as the 14B failing the rung.
+
 **qwen25-coder-14b** is the winner on this suite (0/3 tasks, 0/0 tests).
 
 Quality is hidden unit tests only. A model vote is not used here.

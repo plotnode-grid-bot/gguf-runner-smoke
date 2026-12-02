@@ -123,7 +123,7 @@ export LLAMA_RPC="$(cat /tmp/llama.rpc)"
 export TASK_TIMEOUT="${TASK_TIMEOUT:-20m}"
 export ARENA_SUITE="${ARENA_SUITE:-rung2}"
 bash scripts/arena.sh "$MODEL_ID"
-if grep -nE "Failed to connect|Remote RPC server crashed|send failed" results/${MODEL_ID}/*/*.stderr.txt; then
+if grep -nE "Failed to connect|Remote RPC server crashed|send failed" results/${MODEL_ID}/*/stderr.txt; then
   echo "split transport failed. Not a model score." >&2
   exit 1
 fi
