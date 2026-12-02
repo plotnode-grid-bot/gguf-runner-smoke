@@ -1,0 +1,55 @@
+name: v3 admit
+
+# Admission test for every v3 task: the reference agrees with itself, the
+# do-nothing stub fails, and every known-wrong version fails on five seeds.
+# Runs only trusted code from this repo. No secrets, no write access.
+
+on:
+  push:
+    paths:
+      - "v3/tasks/**"
+      - "v3/taskkit/**"
+      - ".github/workflows/v3-admit.yml"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: v3-admit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  admit:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+      - name: Tool versions
+        run: |
+          set -euo pipefail
+          python3 --version
+          cargo --version
+      - name: Catalog is up to date
+        run: python3 v3/taskkit/build_catalog.py --check
+      - name: Task kit unit tests
+        run: python3 -m unittest discover -s v3/taskkit -p 'test_*.py'
+      - name: Admission
+        run: |
+          set -euo pipefail
+          python3 v3/taskkit/admit.py --jobs 4 --report admit-report.json
+      - name: Summary
+        if: always()
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import json, os
+          if not os.path.exists("admit-report.json"):
+              print("no admission report"); raise SystemExit
+          r = json.load(open("admit-report.json"))
+          tasks = r.get("tasks", r if isinstance(r, list) else [])
+          print("| task | admitted |"); print("|---|---|")
+          for t in tasks:
+              if isinstance(t, dict):
+                  print("| %s | %s |" % (t.get("task") or t.get("id"), t.get("admitted", t.get("ok"))))
+          PY
