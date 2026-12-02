@@ -1,0 +1,192 @@
+name: v3 quorra
+
+# The contrarian formaliser experiment. A model labels each scenario of a QUORRA
+# corpus from the requirement text alone. A plain script then scores the labels
+# against the human answer sets. Advisory and experimental.
+#   generate: one job per model. Writes raw replies only. Runs no model output.
+#   score:    no permissions, no secrets. Parses replies as data and counts.
+#   publish:  the only job that can write. Commits results/v3-quorra/<run id>/.
+# Started by hand only. No schedule and no chaining.
+
+on:
+  workflow_dispatch:
+    inputs:
+      models:
+        description: Comma-separated ids from v3/models.json
+        required: true
+        type: string
+        default: gpt-oss-20b
+      corpus:
+        description: Corpus directory name under v3/jobs/quorra/corpora
+        required: true
+        type: string
+        default: E6
+      samples:
+        description: Samples per scenario (sample 0 is temperature 0, the rest use the model's sampler with recorded seeds)
+        required: true
+        type: string
+        default: "3"
+      runner:
+        description: Runner for the generate jobs
+        required: true
+        type: choice
+        options:
+          - arm64
+          - x64
+        default: arm64
+      publish:
+        description: Commit results/v3-quorra/<run id>/ to this branch
+        required: true
+        type: boolean
+        default: false
+
+permissions: {}
+
+jobs:
+  plan:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      models: ${{ steps.check.outputs.models }}
+      corpus: ${{ steps.check.outputs.corpus }}
+      samples: ${{ steps.check.outputs.samples }}
+      runner_label: ${{ steps.check.outputs.runner_label }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check inputs
+        id: check
+        env:
+          IN_MODELS: ${{ inputs.models }}
+          IN_CORPUS: ${{ inputs.corpus }}
+          IN_SAMPLES: ${{ inputs.samples }}
+          IN_RUNNER: ${{ inputs.runner }}
+        run: |
+          set -euo pipefail
+          python3 v3/jobs/quorra/plan.py --models "$IN_MODELS" --corpus "$IN_CORPUS" \
+            --samples "$IN_SAMPLES" --runner "$IN_RUNNER"
+
+  generate:
+    needs: plan
+    runs-on: ${{ needs.plan.outputs.runner_label }}
+    timeout-minutes: 200
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        model: ${{ fromJSON(needs.plan.outputs.models) }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Download llama.cpp and the model
+        env:
+          MODEL: ${{ matrix.model }}
+        run: |
+          set -euo pipefail
+          bash scripts/prepare_runner.sh "$MODEL"
+          chmod +x llama-bin/llama-server
+      - name: Generate
+        env:
+          MODEL: ${{ matrix.model }}
+          CORPUS: ${{ needs.plan.outputs.corpus }}
+          SAMPLES: ${{ needs.plan.outputs.samples }}
+        run: |
+          set -euo pipefail
+          python3 -m v3.gen.generate --model "$MODEL" \
+            --task-source "quorra:v3/jobs/quorra/corpora/${CORPUS}" --tasks all \
+            --samples "$SAMPLES" --out gen-out \
+            --run-id "$GITHUB_RUN_ID" --deadline-minutes 170
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: quorra-${{ matrix.model }}
+          path: gen-out/
+          if-no-files-found: warn
+          retention-days: 30
+
+  score:
+    needs: [plan, generate]
+    if: ${{ !cancelled() && needs.plan.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    # Reads replies as data. No token, no secrets, no write access. Nothing a
+    # model wrote is executed, so no sandbox is needed here.
+    permissions: {}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        continue-on-error: true
+        with:
+          pattern: quorra-*
+          path: incoming
+          merge-multiple: true
+      - name: Score
+        env:
+          CORPUS: ${{ needs.plan.outputs.corpus }}
+        run: |
+          set -euo pipefail
+          mkdir -p incoming/candidates incoming/gen
+          python3 v3/jobs/quorra/collect.py --corpus "v3/jobs/quorra/corpora/${CORPUS}" \
+            --candidates incoming/candidates --gen incoming/gen --out quorra-out | tee table.txt
+          cat quorra-out/table.md >> "$GITHUB_STEP_SUMMARY"
+          mkdir -p quorra-out/raw && cp -r incoming/candidates incoming/gen quorra-out/raw/
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: quorra-results
+          path: quorra-out/
+          retention-days: 30
+
+  publish:
+    needs: [plan, score]
+    if: ${{ !cancelled() && inputs.publish && needs.score.result == 'success' }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    concurrency:
+      group: v3-run-push
+      cancel-in-progress: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: quorra-results
+          path: pub
+      - name: Commit results
+        env:
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          dest="results/v3-quorra/${GITHUB_RUN_ID}"
+          rm -rf "$dest" && mkdir -p "$dest"
+          cp -r pub/. "$dest/"
+          find "$dest/raw/gen" -name "*.log" -delete 2>/dev/null || true
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -f "$dest"
+          if git diff --cached --quiet; then
+            echo "nothing new to publish"
+            exit 0
+          fi
+          git commit -m "QUORRA formaliser results for run ${GITHUB_RUN_ID}"
+          for i in 1 2 3 4 5; do
+            if git pull --rebase origin "$BRANCH" && git push origin "HEAD:${BRANCH}"; then
+              echo "pushed on try $i"
+              exit 0
+            fi
+            git rebase --abort 2>/dev/null || true
+            sleep $((i * 5))
+          done
+          echo "could not push after 5 tries" >&2
+          exit 1

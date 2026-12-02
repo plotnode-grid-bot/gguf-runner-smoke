@@ -156,7 +156,10 @@ def load_task_source(spec, tasks_dir):
     if kind == "mutants" and arg:
         from v3.realwork.prompts import MutantTaskSource
         return MutantTaskSource(arg)
-    raise SystemExit(f"unknown task source {spec!r} (use dir or mutants:FILE.jsonl)")
+    if kind == "quorra" and arg:
+        from v3.jobs.quorra.source import QuorraTaskSource
+        return QuorraTaskSource(arg)
+    raise SystemExit(f"unknown task source {spec!r} (use dir, mutants:FILE.jsonl or quorra:DIR)")
 
 
 def job_order(task_ids, plan, parallel, group=1):
@@ -875,8 +878,11 @@ def make_config(args, reg, model):
     if getattr(args, "sampler_json", None) or getattr(args, "reasoning_json", None):
         settings = apply_overrides(settings, args.sampler_json, args.reasoning_json)
         source += "+configuration"
-    return Config(model, args.protocol, settings, source, n_predict=args.n_predict, slots=args.slots,
-                  slot_ctx=args.slot_ctx, prompt_path=args.prompt_path, n_cmpl=args.n_cmpl, threads=args.threads)
+    cfg = Config(model, args.protocol, settings, source, n_predict=args.n_predict, slots=args.slots,
+                 slot_ctx=args.slot_ctx, prompt_path=args.prompt_path, n_cmpl=args.n_cmpl, threads=args.threads)
+    if getattr(args, "no_prefill", False) and cfg.path == "prefill":
+        cfg.path = "plain"      # the task source's replies are not code: no code-fence prefill
+    return cfg
 
 
 # ---------------------------------------------------------------- dry run
@@ -968,6 +974,7 @@ def main(argv=None):
     if args.samples < 1:
         ap.error("samples must be positive")
     source = load_task_source(args.task_source, args.tasks_dir)
+    args.no_prefill = bool(getattr(source, "no_prefill", False))
     args.protocol = args.protocol or source.default_protocol
     if args.protocol not in source.protocols and args.protocol not in P.EXTERNAL_MESSAGES:
         ap.error(f"protocol {args.protocol} is not one of {', '.join(source.protocols)} for this task source")
