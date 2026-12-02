@@ -1,4 +1,4 @@
-// Breaks: a non-letter first character stays as it is and the character after it is NOT capitalised.
+// Breaks: a non-letter first character stays as it is and the character after it is not capitalised (this version capitalises it).
 const SMALL: &[&str] = &["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to"];
 
 fn cap(w: &str) -> String {
