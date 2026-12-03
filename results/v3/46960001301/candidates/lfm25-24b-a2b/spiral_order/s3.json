@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "fdc8e2ce94cc18c55a449b4b27a34f8ca5c5142bdf6c9a347477bb85e7f294f3",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 424.49
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "007005d0d275942de8cf214a25399b7e7c394f86c5d033d561fc6b07b7ab0bf2",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn spiral_order(grid: &[i32], rows: usize, cols: usize) -> Option<Vec<i32>> {\n    if rows == 0 || cols == 0 {\n        return None;\n    }\n\n    let total = match rows.checked_mul(cols) {\n        Some(p) => p,\n        None => return None,\n    };\n    if total != grid.len() {\n        return None;\n    }\n\n    let mut result: Vec<i32> = Vec::with_capacity(total as usize);\n    // visited array: rows * cols bools\n    let mut visited: Vec<bool> = vec![false; total as usize];\n\n    // start at bottom-left: row = rows - 1, col = 0\n    let mut r = rows as i32 - 1;\n    let mut c = 0;\n\n    // directions: up, right, down, left\n    let dirs = [(-1, 0i32), (0, 1), (1, 0), (0, -1)];\n    let mut dir_idx = 0; // start with up\n\n    for _ in 0..total {\n        // push current cell\n        result.push(grid[(r as usize) * cols + c as usize]);\n        visited[(r as usize) * cols + c as usize] = true;\n\n        // try to move in current direction\n        let next_r = r + dirs[dir_idx].0;\n        let next_c = c + dirs[dir_idx].1;\n\n        // check bounds and not visited\n        if next_r < 0 || next_r >= rows as i32 || next_c < 0 || next_c >= cols as i32 {\n            // hit boundary: turn clockwise\n            dir_idx = (dir_idx + 1) % 4;\n            continue;\n        }\n        let next_idx = (next_r as usize) * cols + (next_c as usize);\n        if visited[next_idx] {\n            // already visited: turn clockwise\n            dir_idx = (dir_idx + 1) % 4;\n            continue;\n        }\n\n        // move to next cell\n        r = next_r;\n        c = next_c;\n    }\n\n    Some(result)\n}\n```",
+ "reasoning_text": "We need to produce Rust code implementing spiral_order function.\n\nGiven description: Input: grid: &[i32], rows: usize, cols: usize. Output: Option<Vec<i32>>. Return None if rows==0 or cols==0 or rows*cols != grid.len(). Also, rows*cols can be too large for usize? It says rows*cols can be too large for a usize. That also returns None, and must not panic. So we need to check if rows or cols are huge? In Rust, usize is the size of pointer, and rows and cols are also usize. If rows*cols > usize::MAX, the multiplication would overflow, causing panic in debug or wrap in release. But we need to return None without panicking. So we need to check if rows > 0 && cols > 0 && rows.checked_mul(cols).is_some()? Actually, we need to check if rows * cols is equal to grid.len(). But grid is &[i32], its length is usize. If rows or cols is too large, their product might overflow. However, grid.len() is at most usize::MAX? The grid slice length can be huge? The problem says \"rows * cols can be too large for a usize. That also returns None, and must not panic.\" So we need to check if rows * cols > grid.len()? But if rows*cols overflow, we can't compute directly. We can detect overflow: if rows.checked_mul(cols).is_none() -> return None. Then compare the product to grid.len(). But grid.len() is also usize. So if rows.checked_mul(cols) == Some(product) and product == grid.len()? Actually, we need to return None if rows*cols != grid.len() or rows==0 or cols==0. If rows or cols are huge such that product overflows, we return None.\n\nThus algorithm:\n\nIf rows == 0 || cols == 0 -> return None.\nLet total = match rows.checked_mul(cols) { Some(p) => p, None => return None }.\nIf total != grid.len() -> return None.\n\nNow, we need to traverse grid in clockwise spiral starting from bottom-left corner (row rows-1, col 0). We'll generate visited cells order.\n\nWe need to output each cell exactly once: a spiral that goes up first along left column, then right along top row? Wait: The example: rows=2, cols=3, grid rows: [1,2,3] top row, [4,5,6] bottom row. Starting at bottom-left: that is row 1 (index 1), col 0 -> value 4. Then it goes up along left column: up from 4 to 1 (row0, col0). Then it turns clockwise: after reaching top-left (row0,col0), next direction is right along top row: to 2 (row0,col1), 3 (row0,col2). Then down along right column: to row1,col2 = 6. Then left along bottom row: to row1,col1 = 5. Then up? That would go out of bounds, so stop. The result: 4,1,2,3,6,5. That matches.\n\nThus the traversal: start at (bottom-left) (rows-1, 0). Direction order: up (0,-1? Actually coordinate: row index increasing downward, column increasing right. So up means row decreasing: dr = -1, dc = 0. Right: dr=0, dc=+1. Down: dr=+1, dc=0. Left: dr=0, dc=-1. Starting direction: up.\n\nWe need to simulate. Use visited matrix? But rows*cols may be huge, but we only need to store visited boolean? The problem says rows*cols can be too large for usize, but if that happens we return None. So when rows*cols <= grid.len() and fits in usize, we can allocate a visited array of size rows*cols? Actually rows and cols are usize, and we need to allocate visited as Vec<bool> of length rows*cols? But if rows*cols is huge, we already returned None. So it's okay to allocate visited for the case when product fits. However, rows and cols themselves might be huge but product small? For example rows=usize::MAX, cols=1? That product = usize::MAX which fits? Actually usize::MAX * 1 = usize::MAX fits. But rows=usize::MAX, cols=2 -> overflow. So we need to handle overflow.\n\nBut for allocation, we need rows*cols elements. In the valid case product <= usize::MAX (since grid.len() <= isize? Actually grid.len() is usize, and if product == grid.len(), then product <= max",
+ "run_id": "46960001301",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "spiral_order",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 402749.754,
+  "predicted_n": 1502,
+  "predicted_per_second": 3.7268799920856064,
+  "prompt_ms": 21478.07,
+  "prompt_n": 432,
+  "prompt_per_second": 20.11353906566093,
+  "wall_s": 424.49
+ },
+ "tokens": {
+  "generated": 1502,
+  "prompt": 463
+ },
+ "wrapped_completion": null
+}

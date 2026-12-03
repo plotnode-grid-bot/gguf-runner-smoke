@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "fe7acc98894e613464e4eb69bf0d444903c0489445e67f2667692261204790ca",
+  "run_id": "46960001301",
+  "sample_id": "s2",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:65:40\n   |\n65 |             tokens.push(Token::Literal(*next));\n   |                         -------------- ^^^^^ expected `char`, found `u8`\n   |                         |\n   |                         arguments to this enum variant are incorrect\n   |\nnote: tuple variant defined here\n  --> src/lib.rs:53:9\n   |\n53 |         Literal(char),\n   |         ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:74:40\n   |\n74 |             tokens.push(Token::Literal(c));\n   |                         -------------- ^ expected `char`, found `u8`\n   |                         |\n   |                         arguments to this enum variant are incorrect\n   |\nnote: tuple variant defined here\n  --> src/lib.rs:53:9\n   |\n53 |         Literal(char),\n   |         ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:91:60\n   |\n91 |                     if j > 0 && dp[i - 1][j - 1] && *ch == t[j - 1] {\n   |                                                     ---    ^^^^^^^^ expected `char`, found `u8`\n   |                                                     |\n   |                                                     expected because this is `char`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    // Helper to check if pattern is valid: no dangling backslash.\n    fn is_valid(p: &str) -> bool {\n        let len = p.len();\n        if len % 2 == 1 && p.chars().last().map_or(false, |c| c == '\\\\') {\n            return false;\n        }\n        true\n    }\n\n    if !is_valid(pattern) {\n        return None;\n    }\n\n    let p = pattern.as_bytes();\n    let t = text.as_bytes();\n    let n = p.len();\n    let m = t.len();\n\n    // dp[i][j] = true if first i chars of pattern (processed up to some point) match first j chars of text.\n    // We'll use a 1D DP for space efficiency.\n    let mut dp = vec![false; m + 1];\n    // For empty pattern: matches only empty text.\n    dp[0] = true;\n\n    // Initialize for each i (pattern prefix) and j (text length).\n    // We'll iterate over pattern characters using a new vector for each row.\n    // Classic DP: for each pattern position i (0..=n) and text position j (0..=m).\n    // But we need to handle escape sequences: the pattern is processed in terms of tokens? \n    // Actually we can process the pattern as a sequence of characters/escapes.\n    // Simpler: convert pattern into a list of tokens: each token is either a literal char, '?' or '*'.\n    // Then run DP over tokens vs text.\n    // But tokens: escaped backslash: e.g., backslash+any char -> literal char.\n    // So we can parse the pattern into a Vec<char> of tokens, where each token is either:\n    //   - a literal char (including escaped backslash)\n    //   - '?' \n    //   - '*'\n    // The pattern is invalid if dangling backslash.\n    \n    // Let's parse pattern into tokens.\n    let mut tokens: Vec<fn(char) -> Option<char>> = Vec::new(); // not needed\n    \n    // Instead, do DP directly on the pattern string with escape handling.\n    // We can treat the pattern as an array of items: each item is either:\n    //   - a single character (literal or escaped)\n    //   - '?' \n    //   - '*'\n    // But '*' can be multiple characters? No.\n    \n    // Let's build a Vec<Token> where Token is an enum:\n    #[derive(Clone, Copy)]\n    enum Token {\n        Literal(char),\n        Question,\n        Star,\n    }\n    \n    let mut tokens = Vec::new();\n    let mut i = 0;\n    while i < n {\n        let c = p[i];\n        if c == '\\\\' {\n            // Must be followed by a character (validity already checked).\n            let next = p.get(i + 1).unwrap();\n            tokens.push(Token::Literal(*next));\n            i += 2;\n        } else if c == '*' {\n            tokens.push(Token::Star);\n            i += 1;\n        } else if c == '?' {\n            tokens.push(Token::Question);\n            i += 1;\n        } else {\n            tokens.push(Token::Literal(c));\n            i += 1;\n        }\n    }\n    \n    let num_tokens = tokens.len();\n    let mut dp = vec![vec![false; m + 1]; num_tokens + 1];\n    dp[0][0] = true;\n    // If tokens can be empty (pattern empty), it matches empty text.\n    // For j from 1..=m, dp[0][j] = false (empty pattern can't match non-empty text).\n    \n    for i in 1..=num_tokens {\n        let token = &tokens[i - 1];\n        for j in 0..=m {\n            let mut val = false;\n            match token {\n                Token::Literal(ref ch) => {\n                    if j > 0 && dp[i - 1][j - 1] && *ch == t[j - 1] {\n                        val = true;\n                    }\n                }\n                Token::Question => {\n                    if j > 0 && dp[i - 1][j - 1] {\n                        val = true;\n                    }\n                }\n                Token::Star => {\n                    // Star can match zero or more characters.\n                    // Zero: dp[i-1][j]\n                    // Or match at least one: dp[i][j-1] (if we consume one char and stay at same token)\n                    // Standard way: dp[i][j] = dp[i-1][j] || (j > 0 && dp[i][j-1])\n                    // Note: dp[i][j] depends on dp[i-1][j] (star matches empty) and dp[i][j-1] (star consumes one char and stays).\n                    if dp[i - 1][j] {\n                        val = true;\n                    } else if j > 0 {\n                        val = val || dp[i][j - 1];\n                    }\n                }\n            }\n            dp[i][j] = val;\n        }\n    }\n    \n    let result = dp[num_tokens][m];\n    Some(result)\n}\n",
+  "fixed": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    // Helper to check if pattern is valid: no dangling backslash.\n    fn is_valid(p: &str) -> bool {\n        let len = p.len();\n        if len % 2 == 1 && p.chars().last().map_or(false, |c| c == '\\\\') {\n            return false;\n        }\n        true\n    }\n\n    if !is_valid(pattern) {\n        return None;\n    }\n\n    let p = pattern.as_bytes();\n    let t = text.as_bytes();\n    let n = p.len();\n    let m = t.len();\n\n    // dp[i][j] = true if first i chars of pattern (processed up to some point) match first j chars of text.\n    // We'll use a 1D DP for space efficiency.\n    let mut dp = vec![false; m + 1];\n    // For empty pattern: matches only empty text.\n    dp[0] = true;\n\n    // Initialize for each i (pattern prefix) and j (text length).\n    // We'll iterate over pattern characters using a new vector for each row.\n    // Classic DP: for each pattern position i (0..=n) and text position j (0..=m).\n    // But we need to handle escape sequences: the pattern is processed in terms of tokens? \n    // Actually we can process the pattern as a sequence of characters/escapes.\n    // Simpler: convert pattern into a list of tokens: each token is either a literal char, '?' or '*'.\n    // Then run DP over tokens vs text.\n    // But tokens: escaped backslash: e.g., backslash+any char -> literal char.\n    // So we can parse the pattern into a Vec<char> of tokens, where each token is either:\n    //   - a literal char (including escaped backslash)\n    //   - '?' \n    //   - '*'\n    // The pattern is invalid if dangling backslash.\n    \n    // Let's parse pattern into tokens.\n    let mut tokens: Vec<fn(char) -> Option<char>> = Vec::new(); // not needed\n    \n    // Instead, do DP directly on the pattern string with escape handling.\n    // We can treat the pattern as an array of items: each item is either:\n    //   - a single character (literal or escaped)\n    //   - '?' \n    //   - '*'\n    // But '*' can be multiple characters? No.\n    \n    // Let's build a Vec<Token> where Token is an enum:\n    #[derive(Clone, Copy)]\n    enum Token {\n        Literal(char),\n        Question,\n        Star,\n    }\n    \n    let mut tokens = Vec::new();\n    let mut i = 0;\n    while i < n {\n        let c = p[i];\n        if c == b'\\\\' {\n            // Must be followed by a character (validity already checked).\n            let next = p.get(i + 1).unwrap();\n            tokens.push(Token::Literal(*next));\n            i += 2;\n        } else if c == b'*' {\n            tokens.push(Token::Star);\n            i += 1;\n        } else if c == b'?' {\n            tokens.push(Token::Question);\n            i += 1;\n        } else {\n            tokens.push(Token::Literal(c));\n            i += 1;\n        }\n    }\n    \n    let num_tokens = tokens.len();\n    let mut dp = vec![vec![false; m + 1]; num_tokens + 1];\n    dp[0][0] = true;\n    // If tokens can be empty (pattern empty), it matches empty text.\n    // For j from 1..=m, dp[0][j] = false (empty pattern can't match non-empty text).\n    \n    for i in 1..=num_tokens {\n        let token = &tokens[i - 1];\n        for j in 0..=m {\n            let mut val = false;\n            match token {\n                Token::Literal(ref ch) => {\n                    if j > 0 && dp[i - 1][j - 1] && *ch == t[j - 1] {\n                        val = true;\n                    }\n                }\n                Token::Question => {\n                    if j > 0 && dp[i - 1][j - 1] {\n                        val = true;\n                    }\n                }\n                Token::Star => {\n                    // Star can match zero or more characters.\n                    // Zero: dp[i-1][j]\n                    // Or match at least one: dp[i][j-1] (if we consume one char and stay at same token)\n                    // Standard way: dp[i][j] = dp[i-1][j] || (j > 0 && dp[i][j-1])\n                    // Note: dp[i][j] depends on dp[i-1][j] (star matches empty) and dp[i][j-1] (star consumes one char and stays).\n                    if dp[i - 1][j] {\n                        val = true;\n                    } else if j > 0 {\n                        val = val || dp[i][j - 1];\n                    }\n                }\n            }\n            dp[i][j] = val;\n        }\n    }\n    \n    let result = dp[num_tokens][m];\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4323,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 6,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 423
+   },
+   "wall_ms": 493
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 648
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:65:40\n   |\n65 |             tokens.push(Token::Literal(*next));\n   |                         -------------- ^^^^^ expected `char`, found `u8`\n   |                         |\n   |                         arguments to this enum variant are incorrect\n   |\nnote: tuple variant defined here\n  --> src/lib.rs:53:9\n   |\n53 |         Literal(char),\n   |         ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:74:40\n   |\n74 |             tokens.push(Token::Literal(c));\n   |                         -------------- ^ expected `char`, found `u8`\n   |                         |\n   |                         arguments to this enum variant are incorrect\n   |\nnote: tuple variant defined here\n  --> src/lib.rs:53:9\n   |\n53 |         Literal(char),\n   |         ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:91:60\n   |\n91 |                     if j > 0 && dp[i - 1][j - 1] && *ch == t[j - 1] {\n   |                                                     ---    ^^^^^^^^ expected `char`, found `u8`\n   |                                                     |\n   |                                                     expected because this is `char`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:62:17\n   |\n62 |         if c == '\\\\' {\n   |            -    ^^^^ expected `u8`, found `char`\n   |            |\n   |            expected because this is `u8`\n   |\nhelp: if you meant to write a byte literal, prefix with `b`\n   |\n62 |         if c == b'\\\\' {\n   |                 +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:65:40\n   |\n65 |             tokens.push(Token::Literal(*next));\n   |                         -------------- ^^^^^ expected `char`, found `u8`\n   |                         |\n   |                         arguments to this enum variant are incorrect\n   |\nnote: tuple variant defined here\n  --> src/lib.rs:53:9\n   |\n53 |         Literal(char),\n   |         ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:67:24\n   |\n67 |         } else if c == '*' {\n   |                   -    ^^^ expected `u8`, found `char`\n   |                   |\n   |                   expected because this is `u8`\n   |\nhelp: if you meant to write a byte literal, prefix with `b`\n   |\n67 |         } else if c == b'*' {\n   |                        +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:70:24\n   |\n70 |         } else if c == '?' {\n   |                   -    ^^^ expected `u8`, found `char`\n   |                   |\n   |                   expected because this is `u8`\n   |\nhelp: if you meant to write a byte literal, prefix with `b`\n   |\n70 |         } else if c == b'?' {\n   |                        +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:74:40\n   |\n74 |             tokens.push(Token::Literal(c));\n   |                         -------------- ^ expected `char`, found `u8`\n   |                         |\n   |                         arguments to this enum variant are incorrect\n   |\nnote: tuple variant defined here\n  --> src/lib.rs:53:9\n   |\n53 |         Literal(char),\n   |         ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:91:60\n   |\n91 |                     if j > 0 && dp[i - 1][j - 1] && *ch == t[j - 1] {\n   |                                                     ---    ^^^^^^^^ expected `char`, found `u8`\n   |                                                     |\n   |                                                     expected because this is `char`",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 551
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1719
+ }
+}

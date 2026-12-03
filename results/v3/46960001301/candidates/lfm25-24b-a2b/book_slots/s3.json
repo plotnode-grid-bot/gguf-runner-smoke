@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "2e51e516d80c0e7564f2f51c8c7db0dc802c0ecd08beb564bf2ea26603a57dd7",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 329.376
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "d1e8f54eef41abfe86dd619ca7b441c9191c8fe8e0043c22744bfa9636b71129",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    // Collect valid booked intervals\n    let booked_valid: Vec<(u32, u32)> = booked\n        .iter()\n        .filter(|&&(s, e)| s < e)\n        .copied()\n        .collect();\n\n    // Helper to test overlap between two half-open intervals\n    let overlaps = |a: (u32, u32), b: (u32, u32)| -> bool {\n        a.0 < b.1 && b.0 < a.1\n    };\n\n    let mut accepted: Vec<(usize, (u32, u32))> = Vec::new();\n\n    for (i, &(req_s, req_e)) in requests.iter().enumerate() {\n        if req_s >= req_e {\n            continue; // invalid request\n        }\n\n        // Check against valid booked intervals\n        let overlaps_booked = booked_valid.iter().any(|&(b_s, b_e)| overlaps((req_s, req_e), (b_s, b_e)));\n        if overlaps_booked {\n            continue;\n        }\n\n        // Check against accepted intervals\n        let overlaps_accepted = accepted.iter().any(|&(_, (a_s, a_e))| overlaps((req_s, req_e), (a_s, a_e)));\n        if overlaps_accepted {\n            continue;\n        }\n\n        // Accept this request\n        accepted.push((i, (req_s, req_e)));\n    }\n\n    accepted.into_iter().map(|(idx, _)| idx).collect()\n}\n```",
+ "reasoning_text": "We need to produce Rust code implementing book_slots function per signature. We need to return Vec<usize> of accepted request indices, sorted increasing (since we process in order, they will be in increasing order if we accept in order; but if we skip some, indices are naturally increasing).\n\nWe need to handle booked: a slice of existing bookings (u32, u32). Invalid intervals: start >= end. Those are invalid, ignore them (i.e., treat as not booked). Also intervals where start >= end are invalid and cover nothing, so they should not be considered when checking overlap. Also \"Do not swap its ends\" - just ignore invalid ones.\n\nRequests: list of requests (u32, u32). Process in order. For each request:\n- If it's invalid (start >= end): reject (do nothing).\n- Else valid: check if it overlaps any valid interval in booked (valid intervals only). Also check if it overlaps any already accepted request (i.e., accepted earlier). Overlap definition: intervals share at least one integer. Since half-open [start, end) covering integers x with start <= x < end. Two intervals overlap if they share at least one integer: i.e., max(start1, start2) < min(end1, end2). Since half-open intervals, touching (end == start) does not overlap. So condition: start1 < end2 && start2 < end1. That is standard. So if overlap exists with any booked valid interval or any accepted request interval, reject.\n\n- Otherwise accept: add to accepted list (store its interval and index). Continue.\n\nReturn the indices (usize) of accepted requests, in increasing order. Since we process in order, we can push index onto result in order; that will be sorted.\n\nConstraints: standard library only.\n\nEdge cases:\n- Overlap with invalid booked intervals: ignore them (they don't count as booked). So booked valid intervals only matter.\n- Overlap with invalid requests: they are rejected, so they are not counted as booked, so they don't block later requests. So only accepted intervals count as booked.\n\n- Booked may contain duplicate intervals (overlap each other). That's fine.\n\n- requests may contain duplicates. If a request is valid and not overlapping accepted or booked, it gets accepted; later duplicates can be rejected if overlapping.\n\n- The example: booked (0,4) and requests (4,6),(5,8),(6,8),(3,5) returns 0 and 2. Let's verify: accepted request 0: (4,6). Then request 1 (5,8) overlaps accepted at integer 5? Actually (5,8) overlaps (4,6) at 5 (since 5 <6) yes. So reject. Request 2 (6,8): does it overlap accepted (4,6)? Overlap condition: max(6,4)=6, min(8,6)=6 => 6 < 6? No, because min(end,end)=6, and max(start)=6. Since half-open, does (6,8) overlap (4,6)? Interval (4,6) covers integers 4,5. (6,8) covers 6,7. They don't share integers. Touching at 6: (4,6) doesn't cover 6, (6,8) starts at 6. So no overlap. Also request 3 (3,5) overlaps booked at integer 3? (0,4) covers 0,1,2,3. So yes. So accepted indices: 0 (request0) and 2 (request2). That matches.\n\n- Another example: no bookings, requests (3,3) and (7,2) returns empty. Both invalid: (3,3) start>=end (invalid), (7,2) invalid. So no accepted.\n\nImplementation plan:\n\nWe need helper functions:\n- is_valid(interval: (u32,u32)) -> bool: start < end.\n- overlaps(a,b) -> bool: a.start < b.end && b.start < a.end. (for half-open intervals).\n\nAlgorithm:\nInitialize accepted: Vec<(usize, (u32,u32))> maybe storing intervals and indices. Since we need to check overlap with accepted intervals, we can store them in a Vec of (start,end). Since number of accepted intervals may be up to number of requests (could be large). Complexity: O(N^2) worst-case, but OK.\n\nFor each request i in 0..requests.len():\n    let (s,e) = requests[i];\n    if s >= e: continue (invalid).\n    // check overlap with booked valid intervals:\n    let mut overlaps_booked = false;\n    for &(bs,be) in booked",
+ "run_id": "46960001301",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "book_slots",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 461,
+  "predicted_ms": 328699.974,
+  "predicted_n": 1391,
+  "predicted_per_second": 4.22878037708637,
+  "prompt_ms": 456.707,
+  "prompt_n": 4,
+  "prompt_per_second": 8.758350539842832,
+  "wall_s": 329.376
+ },
+ "tokens": {
+  "generated": 1391,
+  "prompt": 465
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "24e690f5b6bcc88013c2f291d5bb0e09148b12fddaec6e43a9879f7e661ec440",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 283.326
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "590c00df53d34d47e5c76b59ec47ac1839edf0359c438e7cc046f0cc665ef927",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()> {\n    if attempt == 0 {\n        return Err(());\n    }\n    let shift = attempt - 1;\n    if shift >= 32 {\n        return Ok(cap_ms);\n    }\n    let pow = 1u32 << shift;\n    let delay = base_ms.saturating_mul(pow);\n    if base_ms == 0 {\n        return Ok(0);\n    }\n    let result = delay.min(cap_ms);\n    Ok(result)\n}\n```",
+ "reasoning_text": "We need to implement retry_delay_ms in Rust, with the specified semantics.\n\nFunction signature: pub fn retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()>\n\nGoal: \n- If attempt == 0, return Err(())\n- Otherwise, shift = attempt - 1\n- If shift >= 32: return Ok(cap_ms)\n- Else (shift < 32):\n    - Compute delay = base_ms * 2^shift\n    - The multiplication may overflow u32. If overflow occurs, the product becomes u32::MAX. (i.e., saturate at u32::MAX). Actually, the spec: \"When shift is below 32, the multiplication saturates: a product that does not fit in a u32 becomes u32::MAX, and the cap still applies after that.\"\n    - Then result = min(delay, cap_ms) (the smaller of the delay and cap_ms)\n- If base_ms is 0: returns 0 unless shift >= 32, in which case the cap is returned. Let's parse: \"A base of 0 gives 0 unless shift is 32 or more, in which case the cap is returned.\" Means: if base_ms == 0:\n    - If shift >= 32: return Ok(cap_ms)\n    - Else: delay = 0 * 2^shift = 0, so result = min(0, cap_ms) = 0. So Err? No, Result<u32, ()>. So return Ok(0) normally, unless shift >= 32 then Ok(cap_ms).\n- Also, if shift >= 32, we return Ok(cap_ms) regardless of base? Yes: \"If shift is 32 or more, return Ok(cap_ms) instead of shifting, whatever base_ms is.\" So base is ignored when shift >= 32.\n\nEdge cases:\n- attempt is u32, could be huge. shift = attempt - 1. If attempt > 33 (i.e., shift >= 32), return cap_ms. Note: attempt is 1-based. So attempt 1 -> shift 0; attempt 33 -> shift 32 -> cap_ms. attempt 0 -> error.\n- cap_ms is u32, could be 0 or any value.\n\nImplementation steps:\n1. If attempt == 0: return Err(())\n2. let shift = (attempt - 1) as u32 (since attempt is u32, but subtraction underflows? If attempt=0, we already returned. So attempt >=1, so attempt - 1 is safe.)\n3. If shift >= 32: return Ok(cap_ms)\n4. Compute delay = base_ms * 2^shift. Need to handle overflow. Since base_ms and shift are within u32. 2^shift can be huge: 2^31 is about 2.147e9, 2^32 is 4.29e9, but shift max 31 (since shift<32). 2^31 = 2,147,483,648 which fits in u32? u32 max is 4,294,967,295. So 2^31 fits. But base_ms up to u32 max. Multiplying base_ms * 2^shift could overflow. For example, base_ms = u32::MAX, shift = 31: product = u32::MAX * 2^31, which far exceeds u32. We need to saturate at u32::MAX. So we need to compute multiplication with overflow detection. Since we want the product saturate at u32::MAX if it doesn't fit. In Rust, we can use checked_mul: base_ms.checked_mul(2u32.pow(shift as u32))? But 2^shift might overflow u32? Actually, 2^shift for shift up to 31 is within u32 (2^31 = 2,147,483,648 < 4,294,967,295). So 2^shift fits in u32. So we can compute pow = 1u32 << shift. Since shift < 32, shift is valid for bit shift. Then multiply: let product = base_ms.saturating_mul(pow)?? But saturating_mul saturates at u32::MAX if overflow occurs, which matches \"product that does not fit in a u32 becomes u32::MAX\". However, saturating_mul saturates at u32::MAX exactly. That matches the requirement: \"a product that does not fit in a u32 becomes u32::MAX\". So we can use base_ms.saturating_mul(pow). This yields u",
+ "run_id": "46960001301",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "retry_delay_ms",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 334,
+  "predicted_ms": 282655.244,
+  "predicted_n": 1167,
+  "predicted_per_second": 4.125166699542995,
+  "prompt_ms": 418.802,
+  "prompt_n": 4,
+  "prompt_per_second": 9.551052764790999,
+  "wall_s": 283.326
+ },
+ "tokens": {
+  "generated": 1167,
+  "prompt": 338
+ },
+ "wrapped_completion": null
+}

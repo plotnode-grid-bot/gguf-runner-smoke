@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5382c238fb27709cd91c079ad7a29268526897e87470d6a8071909078725715f",
+  "run_id": "46960001301",
+  "sample_id": "s3",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0317",
+ "diagnostics": "error[E0308]: mismatched types\n --> src/lib.rs:6:53\n  |\n6 |     if pat_chars.last().map(|c| *c == '\\\\') == Some(&'\\\\') {\n  |                                                ---- ^^^^^ expected `bool`, found `&char`\n  |                                                |\n  |                                                arguments to this enum variant are incorrect\n  |\nhelp: the type constructed contains `&char` due to the type of the argument passed\n --> src/lib.rs:6:48\n  |\n6 |     if pat_chars.last().map(|c| *c == '\\\\') == Some(&'\\\\') {\n  |                                                ^^^^^-----^\n  |                                                     |\n  |                                                     this argument influences the type of `Some`\nnote: tuple variant defined here\n --> <toolchain>/library/core/src/option.rs:605:4\n\nerror[E0317]: `if` may be missing an `else` clause\n  --> src/lib.rs:29:9\n   |\n18 |       ) -> bool {\n   |            ---- expected `bool` because of this return type\n...\n29 | /         if p == '*' {\n30 | |             // Try matching zero characters first\n31 | |             if match_from(pat, txt, p_idx + 1, t_idx) {\n32 | |                 return true;\n...  |\n47 | |             return false;\n48 | |         }\n   | |_________^ expected `bool`, found `()`\n   |\n   = note: `if` expressions without `else` evaluate to `()`\n   = help: consider adding an `else` block that evaluates to the expected type",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0317"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pat_chars: Vec<char> = pattern.chars().collect();\n    let txt_chars: Vec<char> = text.chars().collect();\n\n    // Validate pattern: no dangling backslash\n    if pat_chars.last().map(|c| *c == '\\\\') == Some(&'\\\\') {\n        return None;\n    }\n\n    // Helper to match pattern to text from a given index.\n    // Returns true if the whole text is matched starting at pat_idx,\n    // and we must also ensure that the entire text is consumed.\n    fn match_from(\n        pat: &[char],\n        txt: &[char],\n        p_idx: usize,\n        t_idx: usize,\n    ) -> bool {\n        if p_idx == pat.len() && t_idx == txt.len() {\n            return true;\n        }\n        if p_idx == pat.len() || t_idx == txt.len() {\n            return false;\n        }\n\n        let p = pat[p_idx];\n\n        // If current pattern token is '*', it can match zero or more characters.\n        if p == '*' {\n            // Try matching zero characters first\n            if match_from(pat, txt, p_idx + 1, t_idx) {\n                return true;\n            }\n            // Otherwise, consume one character from text and keep '*' at the same position\n            // (since '*' can match multiple characters).\n            // But need to ensure we don't loop infinitely: if we consume a character, we recurse with same p_idx.\n            // However, we must be careful about empty matches: we already tried zero.\n            // To avoid exponential, we can iterate by consuming characters until failure.\n            let mut i = t_idx;\n            while i < txt.len() {\n                // Try matching from current p_idx with text starting at i\n                if match_from(pat, txt, p_idx, i) {\n                    return true;\n                }\n                break;\n            }\n            return false;\n        }\n\n        // For '?' or ordinary character or escaped character\n        // Determine if pattern character is an escape: if p == '\\\\', then it's an escape for the next character.\n        // But since we already validated no dangling backslash, any backslash must be followed by some char.\n        // So we treat backslash specially: if p == '\\\\', then the escape sequence is the next char in pattern (which we haven't consumed yet).\n        // Actually in our pattern representation, backslash is a literal character in pattern, so we need to handle it.\n        // We'll process the pattern by consuming tokens: if pattern char is '\\\\', then it's an escape for the following pattern char.\n        // But our pattern is a Vec<char>; we need to treat backslash as a token that escapes the next token.\n        // Simpler: convert pattern into a list of tokens (each token is either a literal character or '*' or '?').\n        // Let's redo: build tokens.\n\n        // Actually the above approach is messy. Let's implement a proper tokenizer.\n    }\n\n    // Let's rewrite with token-based matching.\n    // Token: ('*', None), ('?', None), or (literal char).\n    // We'll parse pattern into tokens.\n    let mut tokens: Vec<(char, Option<char>)> = Vec::new();\n    let mut i = 0;\n    while i < pat_chars.len() {\n        let c = pat_chars[i];\n        if c == '*' {\n            tokens.push(('*', None));\n            i += 1;\n        } else if c == '?' {\n            tokens.push(('?', None));\n            i += 1;\n        } else if c == '\\\\' {\n            // Escape sequence: next character is literal\n            if i + 1 >= pat_chars.len() {\n                // Should not happen because dangling backslash already caught\n                return None;\n            }\n            let esc = pat_chars[i + 1];\n            tokens.push((esc, None));\n            i += 2;\n        } else {\n            tokens.push((c, None));\n            i += 1;\n        }\n    }\n\n    // Now tokens is list of (literal, None) or ('*', None) or ('?', None)\n    // The empty pattern: tokens empty. Then matches only if text is empty.\n    let empty_pattern = tokens.is_empty();\n\n    // Recursive matching with memoization to avoid exponential time.\n    // Use a helper function that takes pattern index and text index and returns bool.\n    // Since pattern can have many stars, we need DP to be efficient.\n    // We'll implement a DP table: dp[i][j] = true if tokens[i:] matches txt[j:].\n    let n = tokens.len();\n    let m = txt_chars.len();\n    // We'll use a 2D boolean array, but m can be large; but we only need boolean.\n    // However, to avoid exponential, we need to implement standard glob matching DP.\n    // Since '*' matches any sequence including empty, we can do standard DP: dp[i][j] = true if tokens[i..] matches txt[j..].\n    // Base: dp[n][m] = true. For i from n down to 0, j from m down to 0:\n    // If tokens[i] is '*':\n    //   dp[i][j] = dp[i+1][j] (match empty) OR (j < m && dp[i][j+1]) (match one more char, keep '*')\n    // Else if '?': dp[i][j] = (j < m) && dp[i+1][j+1]\n    // Else literal: dp[i][j] = (j < m) && tokens[i].0 == txt_chars[j] && dp[i+1][j+1]\n    // This is standard and runs in O(n*m) time.\n\n    // But note: pattern must match the whole text, so we need dp[0][0].\n    // If tokens empty: dp[0][j] is true only if m == 0 (empty text). Actually if pattern empty, it matches only empty text.\n    // So if n == 0: return Some(true) if m == 0 else Some(false).\n    // But we need to return Option<bool>, so Some(true) or Some(false) or None (invalid pattern).\n\n    // Since we already validated no dangling backslash, and no other invalid patterns.\n\n    if n == 0 {\n        return Some(m == 0);\n    }\n\n    // Build dp table: (n+1) x (m+1)\n    let mut dp = vec![vec![false; m + 1]; n + 1];\n    dp[n][m] = true;\n    // Fill base for i = n: already filled false except dp[n][m] = true.\n    // For i from n-1 down to 0:\n    for i in (0..n).rev() {\n        let token = &tokens[i];\n        if token.0 == '*' {\n            // dp[i][j] = dp[i+1][j] || (j < m && dp[i][j+1])\n            for j in 0..=m {\n                let val = dp[i + 1][j];\n                if j < m && dp[i][j + 1] {\n                    dp[i][j] = true;\n                } else {\n                    dp[i][j] = val;\n                }\n            }\n        } else if token.0 == '?' {\n            for j in 0..=m {\n                if j < m {\n                    dp[i][j] = dp[i + 1][j + 1];\n                } else {\n                    dp[i][j] = false;\n                }\n            }\n        } else {\n            // literal\n            let lit = token.0;\n            for j in 0..=m {\n                if j < m && lit == txt_chars[j] {\n                    dp[i][j] = dp[i + 1][j + 1];\n                } else {\n                    dp[i][j] = false;\n                }\n            }\n        }\n    }\n\n    let result = dp[0][0];\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 6744,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0317"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 472
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 464
+   },
+   "wall_ms": 547
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1035
+ }
+}

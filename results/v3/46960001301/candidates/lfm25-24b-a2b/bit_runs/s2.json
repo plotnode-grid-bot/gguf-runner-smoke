@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "d17e20ab0cb3fb171507f5f99d11c911e4328682098a79af28144bfaa45a4a92",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 297.237
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "53c3664668a6c761b59471c7fac93f92d92405985554e64904bce7648c9edad5",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn bit_runs(x: u32, min_len: u32) -> Vec<(u32, u32)> {\n    if min_len > 32 {\n        return Vec::new();\n    }\n    let mut result: Vec<(u32, u32)> = Vec::new();\n    let mut run_start: Option<u32> = None;\n    let mut run_len: u32 = 0;\n\n    for bit in 0..32 {\n        let is_set = ((x >> bit) & 1) == 1;\n        if is_set {\n            if run_start.is_none() {\n                run_start = Some(bit);\n                run_len = 1;\n            } else {\n                run_len += 1;\n            }\n        } else {\n            if let Some(start) = run_start {\n                if run_len >= min_len {\n                    result.push((start, run_len));\n                }\n                run_start = None;\n                run_len = 0;\n            }\n        }\n    }\n    if let Some(start) = run_start {\n        if run_len >= min_len {\n            result.push((start, run_len));\n        }\n    }\n\n    result.reverse();\n    result\n}\n```",
+ "reasoning_text": "We need to produce Rust function bit_runs. Let's parse the problem.\n\nWe have to return a Vec of pairs (start_bit, length) for runs of consecutive set bits in x (a u32). Bits numbered 0..31, LSB is bit 0, MSB is bit 31. Runs: maximal groups of set bits. A run is maximal meaning no clear bit between them; runs separated by at least one clear bit. No wrap-around. We need to output runs with length >= min_len. min_len = 0 means keep all runs.\n\nIf min_len > 32 => nothing returned (empty). Actually if min_len>32, no run can be >= min_len (since max run length is at most 32). So return empty.\n\nResult order: pairs are in order of start_bit from highest to lowest. So run nearest the MSB first. That is descending start_bit.\n\nIf x=0 or no run long enough => empty.\n\nExample: x = 0b1101_1100 (220). Let's compute binary: 0b11011100. Actually 0b1101_1100. Write bits: bit7? Let's compute: 0b11011100 = 0xDC? Let's confirm: 0b11011100 = 0xDC = 220. Bits: positions: 7 6 5 4 3 2 1 0? Actually 8 bits. 0b11011100: bits from MSB (bit7) down: 1 1 0 1 1 1 0 0. Let's number bits 7..0. Bits set: 7,6,4,3,2. So runs: consecutive set bits: bits 7-6 (positions 7 and 6) => run: start_bit 6? Wait start_bit is the lowest bit in the run. For run of bits 7 and 6: lowest bit is bit6 (since bit6 is less than bit7). So start_bit = 6, length = 2. Next run: bits 4,3,2 => start_bit = 2, length = 3. So runs: (6,2) and (2,3). Order: highest start_bit first => (6,2) then (2,3). That matches example: [(6,2), (2,3)].\n\nWith min_len 3: only run length >=3: (2,3) => returns [(2,3)]. Good.\n\nOur job: implement bit_runs.\n\nConstraints: standard library only. Not many specifics about complexity. We'll need to iterate bits 0..31 (or 31 down to 0). Determine runs.\n\nApproach: We can iterate from bit 31 down to 0, tracking runs. Since we need runs in order of start_bit descending, easiest might be to collect runs in order of start_bit descending: scanning from high to low, collect runs when we see a run. But careful: if we scan from high to low, we encounter runs in descending order naturally? Let's think: Suppose we scan from bit 31 downwards. When encountering a set bit, we need to find its run: start at current bit (the highest set bit of the run) and continue downwards while bits are set. The start_bit is the lowest bit of the run (the last set bit when scanning downwards). If we scan from high to low, we could detect runs when we encounter a set bit after a clear bit (or at start). But the start_bit is the lowest bit of the run, which is the last bit we see in the run when scanning downwards. So we need to scan downwards, and when we find a set bit after a clear, we note the end bit (the current bit) as the highest bit of the run; then continue scanning downwards while bits are set; when we hit a clear bit, we have a run: start_bit = the lowest set bit encountered (the last set bit before the clear). But we need to know where the run ends (the highest bit). We can just continue scanning downwards: record start = current bit (the high bit of run), then while bits are 1, decrement. Actually simpler: iterate from LSB upwards (bit0 to bit31) and detect runs; then at the end reverse the order. Let's think.\n\nOption 1: Scan from LSB (0) upwards. Keep track of current run: if bit is 1, if not in a run, start a new run with start=current_bit (lowest bit) and length=1, else continue. If bit is 0: if we were in a run, end it: record (start, length). Then reset. At the end, if in a run, record it.\n\nThis yields runs in ascending order of start_bit (since we encounter runs in order from LSB to",
+ "run_id": "46960001301",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "bit_runs",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 410,
+  "predicted_ms": 296624.629,
+  "predicted_n": 1277,
+  "predicted_per_second": 4.301733151093128,
+  "prompt_ms": 419.9,
+  "prompt_n": 4,
+  "prompt_per_second": 9.526077637532746,
+  "wall_s": 297.237
+ },
+ "tokens": {
+  "generated": 1277,
+  "prompt": 414
+ },
+ "wrapped_completion": null
+}

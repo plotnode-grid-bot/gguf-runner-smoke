@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3c9eea27610341cc35759bc1a0a433374390a7ed78981e0c5e33fd838ae5802f",
+  "run_id": "46960001301",
+  "sample_id": "s2",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result = String::with_capacity(max_chars);\n    let mut chars = src.chars();\n    let mut remaining = max_chars;\n    let mut iter = chars.peekable();\n\n    // Helper to get next character if available\n    while let Some(c) = iter.next() {\n        // If we are at a count (digits) before a character, we need to parse the count.\n        // However, the algorithm: we need to detect whether the current position is start of a count.\n        // Since the pattern is: optional digits (count) followed by exactly one non-digit character.\n        // The count is optional: if the next characters are digits, we parse them; otherwise count=1.\n        // So we need to look ahead: if the current char is a digit, we parse the full count.\n        // But the character after the digits must not be a digit (must be a non-digit).\n        // We'll implement as:\n    }\n\n    // Actually, a simpler approach: use index over bytes? But we need Unicode scalar values for output.\n    // We'll use a while loop with index (byte position) and a chars iterator for the actual character.\n    let mut i = 0usize;\n    let len = src.len();\n    while i < len {\n        // Parse optional count\n        let mut count = 0usize; // We don't actually need to store count if it's huge, but we need to know the character.\n        // Check if src starting at i is a digit\n        let mut count_str = String::new();\n        let mut j = i;\n        while j < len && src.as_bytes()[j].is_ascii_digit() {\n            count_str.push(src.as_bytes()[j] as char);\n            j += 1;\n        }\n        // If count_str is not empty, check the first digit\n        if !count_str.is_empty() {\n            if count_str.chars().next().unwrap() == '0' {\n                return None;\n            }\n            // Parse count as u64 if possible? But counts can be huge beyond u64. Instead, we can check if the length of count_str exceeds max_chars_needed.\n            // The repeated character count cannot exceed max_chars_remaining, but we need to know if it exceeds.\n            // Since max_chars < 1_000_000, any count longer than 6 digits (or more) will exceed max_chars.\n            // Actually, if count_str.len() > 6, then count >= 10^6 > max_chars (max_chars <= 1e6). But careful: max_chars could be 1e6, and count could be exactly 1,000,000? That's 7 digits? 1000000 is 7 digits. So any count with more than 6 digits is > 999,999, which is > max_chars if max_chars <= 999,999. But if max_chars is 1,000,000, a count of 1,000,000 (7 digits) would exceed max_chars if we try to repeat that many characters, because it would be exactly max_chars? Actually 1,000,000 == max_chars, so it's allowed (exactly max_chars). But the count is the number of repetitions; if count = 1,000,000 and max_chars = 1,000,000, it's allowed. So we need to handle counts up to max_chars.\n            // However, we can't parse u64 for huge numbers. But we can check: if count_str.len() > 7 (or 6?) then it's huge. But we need to be precise:\n            // max_chars is at most 999,999? Actually < 1,000,000, so max_chars <= 999,999? The problem says max_chars is below 1000000, so max_chars <= 999,999. So any count that would produce more than max_chars characters is invalid. Since max_chars <= 999,999, the maximum count that is safe is max_chars. If count_str.len() > 6, then count >= 10^6 > max_chars (since max_chars <= 999,999). Wait: 10^6 = 1,000,000 > 999,999. So any count with 7 or more digits is >= 1,000,000 > max_chars. So we can reject immediately.\n            // But what if max_chars = 1,000,000? The problem says \"below 1000000\", so it's strictly less than 1,000,000. So max_chars <= 999,999. Thus any count with 7 or more digits is > max_chars. So we can return None for counts with more than 6 digits (or if length >= 7).\n            // However, if the count_str is something like \"1000000\" (7 digits) and max_chars = 1,000,000? But max_chars is below 1,000,000, so it can't be 1,000,000. So safe.\n            // But we should still implement a safe check: if count_str.len() > 6, return None (since even if the number is small, e.g., \"000001\"? That's invalid because starts with 0. So any valid count with 7+ digits is at least 1,000,000 > max_chars).\n            // Actually, what about leading zeros? They are invalid anyway. So we only consider valid counts that start with non-zero digit.\n            // So:\n            if count_str.len() > 6 {\n                return None;\n            }\n            // Now parse count as u64 (it will fit in u64, since max 6 digits <= 999,999)\n            let count: u64 = count_str.parse().unwrap();\n            // Check if count exceeds remaining capacity\n            if count > remaining as u64 {\n                return None;\n            }\n        }\n        // After digits, the next character must exist and must be a non-digit (or at least not a digit). The problem says the character after count is not an ASCII digit. So we need to ensure that the character at position j (if j < len) is not a digit. If j == len, then it's a trailing count without character => invalid.\n        if j >= len {\n            return None;\n        }\n        let char = src.chars().nth(j).unwrap(); // Get the character at byte position j\n        // Ensure it's not an ASCII digit\n        if char.is_ascii_digit() {\n            return None;\n        }\n        // Append the character count times\n        // Since count is small (<=6 digits, and <= max_chars <= 999,999), we can repeat safely.\n        // But we can also use repeat(count) which will allocate.\n        result.extend(std::iter::repeat(char).take(count as usize));\n        // Update remaining and index\n        remaining -= count as usize;\n        i = j + 1; // Move past the character\n    }\n    // After loop, we've processed all characters. The loop condition ensures we don't stop mid-group.\n    // However, we need to handle the case where the input ends with a count without a character: that would be caught when j == len.\n    // Also, if the input is empty, the loop doesn't run, and we return Some(String::new()).\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 6158,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 491
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1774
+   },
+   "wall_ms": 1828
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1526
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(\"\")",
+     "index": 0,
+     "input": "rle_decode(\"3ab2c\", 10)",
+     "want": "Some(\"aaabcc\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 325
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 320
+   },
+   "status": "wrong_answer",
+   "wall_ms": 790
+  },
+  {
+   "failures": [
+    {
+     "index": 2
+    },
+    {
+     "index": 3
+    },
+    {
+     "index": 65
+    },
+    {
+     "index": 79
+    },
+    {
+     "index": 118
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 479
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2033,
+    "cases_run": 2033,
+    "mismatches": 1083,
+    "missing": 0,
+    "panics": 465,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "status": "wrong_answer",
+   "wall_ms": 1122
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6223
+ }
+}

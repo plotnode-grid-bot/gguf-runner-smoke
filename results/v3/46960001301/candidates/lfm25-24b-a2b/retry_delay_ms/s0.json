@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "24e690f5b6bcc88013c2f291d5bb0e09148b12fddaec6e43a9879f7e661ec440",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 316.646
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "86638a9064eebcc7877e848ecbbcb2a18abec76f4a346a6dad53958ef79c459c",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()> {\n    if attempt == 0 {\n        return Err(());\n    }\n    let shift = (attempt - 1) as u32;\n    if shift >= 32 {\n        return Ok(cap_ms);\n    }\n    let pow2 = 1u32 << shift;\n    let product = base_ms.saturating_mul(pow2);\n    Ok(product.min(cap_ms))\n}\n```",
+ "reasoning_text": "We need to implement retry_delay_ms in Rust. Let's parse the spec.\n\nFunction signature: pub fn retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()>\n\n- attempt is 1-based. If attempt == 0, return Err(()).\n\n- Otherwise, shift = attempt - 1.\n\n- The delay is base_ms * 2^shift, then capped at cap_ms (the result is the smaller of the delay and cap_ms).\n\n- If shift >= 32, return Ok(cap_ms) instead of shifting, regardless of base_ms.\n\n- When shift < 32, the multiplication saturates: a product that does not fit in a u32 becomes u32::MAX, and the cap still applies after that.\n\n- A base of 0 gives 0 unless shift >= 32, in which case the cap is returned.\n\nSo base 0: if shift < 32, delay = 0 * 2^shift = 0. So result = min(0, cap_ms) = 0. If shift >= 32, return cap_ms.\n\nEdge cases: shift >= 32: return Ok(cap_ms). Note: attempt can be huge, shift = attempt - 1. If attempt is 33 or more, shift >= 32 => return cap_ms.\n\nNow, the multiplication saturates: base_ms * 2^shift may overflow u32. In Rust, u32 multiplication overflow in debug mode panics, but we need to implement saturating multiplication. Since we can't use saturating arithmetic? We can use u32::MAX / (2^shift) etc. But simpler: compute 2^shift as u32, but if shift >= 32, we already return cap_ms. For shift < 32, 2^shift fits in u32 (2^31 = 2147483648 > u32::MAX? Actually u32::MAX = 4294967295. 2^31 = 2147483648 fits in u32. 2^32 = 4294967296 > u32::MAX. So for shift up to 31, 2^shift fits in u32. So we can compute pow2 = 1u32 << shift (since shift < 32). That's safe.\n\nThen compute product = base_ms * pow2. But if base_ms is large, product may overflow u32. We need to saturate to u32::MAX. In Rust, we can use saturating_mul: base_ms.saturating_mul(pow2). That returns u32, saturating at u32::MAX. That matches \"a product that does not fit in a u32 becomes u32::MAX\". So use saturating_mul.\n\nThen result = if product > cap_ms { cap_ms } else { product }. But if product is u32::MAX, cap_ms may be less, so min(cap_ms, product) = cap_ms. That's fine.\n\nBut note: if base_ms is 0, product = 0, min(0, cap_ms) = 0.\n\nEdge: shift >= 32: return Ok(cap_ms). This includes attempt 33 (shift 32) etc.\n\nAlso, attempt 0: Err(()).\n\nNow, what about attempt being 1? shift = 0. 2^0 = 1. product = base_ms. Then min(base_ms, cap_ms). Example: attempt 1, base 100, cap 1000 => Ok(100). Good.\n\nAttempt 5: shift = 4. base 100 => 100 * 16 = 1600, cap 1000 => min = 1000. Example says Ok(1000). Good.\n\nNow, what about base 0? shift < 32: product = 0, min(0, cap) = 0. shift >= 32: return cap. Good.\n\nNow, need to implement.\n\nPseudo:\n\npub fn retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()> {\n    if attempt == 0 {\n        return Err(());\n    }\n    let shift = (attempt - 1) as u32; // attempt is u32, shift fits in u32.\n    if shift >= 32 {\n        return Ok(cap_ms);\n    }\n    let pow2 = 1u32 << shift; // shift < 32, safe.\n    let product = base_ms.saturating_mul(pow2);\n    let result = product.min(cap_ms);\n    Ok(result)\n}\n\nBut wait: satur",
+ "run_id": "46960001301",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "retry_delay_ms",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 300601.491,
+  "predicted_n": 1152,
+  "predicted_per_second": 3.828989657273523,
+  "prompt_ms": 15769.715,
+  "prompt_n": 307,
+  "prompt_per_second": 19.467694882247397,
+  "wall_s": 316.646
+ },
+ "tokens": {
+  "generated": 1152,
+  "prompt": 338
+ },
+ "wrapped_completion": null
+}

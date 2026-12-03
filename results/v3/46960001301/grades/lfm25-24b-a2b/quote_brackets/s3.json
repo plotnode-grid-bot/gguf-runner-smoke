@@ -1,0 +1,113 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "01f86231083e2c63edb04bec7011cc9fe05ee14397f2d9651b447fd6a50ba77f",
+  "run_id": "46960001301",
+  "sample_id": "s3",
+  "task": "quote_brackets"
+ },
+ "cases": 2000,
+ "detail": "E0271, E0308",
+ "diagnostics": "error[E0271]: expected `&mut Peekable<Chars<'_>>` to be an iterator that yields `&_`, but it yields `char`\n  --> src/lib.rs:13:55\n   |\n13 |                     if let Some(next) = iter.by_ref().copied() {\n   |                                                       ^^^^^^ expected `&_`, found `char`\n   |\n   = note: expected reference `&_`\n                   found type `char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:4:23\n   |\n 4 |     let mut chars = s.chars();\n   |                     - ^^^^^^^ `Iterator::Item` is `char` here\n   |                     |\n   |                     this expression has type `&str`\n 5 |\n 6 |     let mut iter = chars.peekable();\n   |                          ---------- `Iterator::Item` remains `char` here\n...\n13 |                     if let Some(next) = iter.by_ref().copied() {\n   |                                              -------- `Iterator::Item` remains `char` here\nnote: required by a bound in `copied`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:3511:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:13:28\n   |\n13 |                     if let Some(next) = iter.by_ref().copied() {\n   |                            ^^^^^^^^^^   ---------------------- this expression has type `Copied<&mut Peekable<Chars<'_>>>`\n   |                            |\n   |                            expected `Copied<&mut Peekable<Chars<'_>>>`, found `Option<_>`\n   |\n   = note: expected struct `Copied<&mut Peekable<Chars<'_>>>`\n                found enum `Option<_>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0271",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn quote_brackets(s: &str) -> bool {\n    let mut stack: Vec<char> = Vec::new();\n    let mut in_quote = false;\n    let mut chars = s.chars();\n\n    let mut iter = chars.peekable();\n    loop {\n        match iter.next() {\n            Some(c) => {\n                // Handle escapes: backslash escapes the next character\n                if c == '\\\\' {\n                    // Skip the next character (if any)\n                    if let Some(next) = iter.as_ref().copied() {\n                        // The next character is ignored; but we must also consider that if it's a double quote,\n                        // it should not start/end a quote. Since we're skipping it, it's fine.\n                    }\n                    continue;\n                }\n\n                if in_quote {\n                    // Inside quotes, quotes are ignored unless escaped.\n                    if c == '\"' {\n                        // Check if this quote is escaped? It's not escaped because backslash handled above.\n                        // Since we are inside a quote, a double quote ends the quote.\n                        in_quote = false;\n                    }\n                    // All other characters inside quotes are ignored for bracket purposes.\n                    continue;\n                }\n\n                // Not inside a quote\n                if c == '\"' {\n                    in_quote = true;\n                    continue;\n                }\n\n                // Process brackets\n                match c {\n                    '(' | '[' | '{' => {\n                        stack.push(c);\n                    }\n                    ')' => {\n                        if stack.is_empty() || stack.pop() != '(' {\n                            return false;\n                        }\n                    }\n                    ']' => {\n                        if stack.is_empty() || stack.pop() != '[' {\n                            return false;\n                        }\n                    }\n                    '}' => {\n                        if stack.is_empty() || stack.pop() != '{' {\n                            return false;\n                        }\n                    }\n                    _ => {\n                        // Ignore all other characters\n                    }\n                }\n            }\n            None => {\n                // End of string\n                if stack.is_empty() {\n                    return true;\n                } else {\n                    return false;\n                }\n            }\n        }\n    }\n}\n",
+  "fixed": "pub fn quote_brackets(s: &str) -> bool {\n    let mut stack: Vec<char> = Vec::new();\n    let mut in_quote = false;\n    let mut chars = s.chars();\n\n    let mut iter = chars.peekable();\n    loop {\n        match iter.next() {\n            Some(c) => {\n                // Handle escapes: backslash escapes the next character\n                if c == '\\\\' {\n                    // Skip the next character (if any)\n                    if let Some(next) = iter.by_ref().copied() {\n                        // The next character is ignored; but we must also consider that if it's a double quote,\n                        // it should not start/end a quote. Since we're skipping it, it's fine.\n                    }\n                    continue;\n                }\n\n                if in_quote {\n                    // Inside quotes, quotes are ignored unless escaped.\n                    if c == '\"' {\n                        // Check if this quote is escaped? It's not escaped because backslash handled above.\n                        // Since we are inside a quote, a double quote ends the quote.\n                        in_quote = false;\n                    }\n                    // All other characters inside quotes are ignored for bracket purposes.\n                    continue;\n                }\n\n                // Not inside a quote\n                if c == '\"' {\n                    in_quote = true;\n                    continue;\n                }\n\n                // Process brackets\n                match c {\n                    '(' | '[' | '{' => {\n                        stack.push(c);\n                    }\n                    ')' => {\n                        if stack.is_empty() || stack.pop() != Some('(') {\n                            return false;\n                        }\n                    }\n                    ']' => {\n                        if stack.is_empty() || stack.pop() != Some('[') {\n                            return false;\n                        }\n                    }\n                    '}' => {\n                        if stack.is_empty() || stack.pop() != Some('{') {\n                            return false;\n                        }\n                    }\n                    _ => {\n                        // Ignore all other characters\n                    }\n                }\n            }\n            None => {\n                // End of string\n                if stack.is_empty() {\n                    return true;\n                } else {\n                    return false;\n                }\n            }\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2539,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 520
+   },
+   "wall_ms": 619
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "wall_ms": 543
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0271",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0271]: expected `&mut Peekable<Chars<'_>>` to be an iterator that yields `&_`, but it yields `char`\n  --> src/lib.rs:13:55\n   |\n13 |                     if let Some(next) = iter.by_ref().copied() {\n   |                                                       ^^^^^^ expected `&_`, found `char`\n   |\n   = note: expected reference `&_`\n                   found type `char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:4:23\n   |\n 4 |     let mut chars = s.chars();\n   |                     - ^^^^^^^ `Iterator::Item` is `char` here\n   |                     |\n   |                     this expression has type `&str`\n 5 |\n 6 |     let mut iter = chars.peekable();\n   |                          ---------- `Iterator::Item` remains `char` here\n...\n13 |                     if let Some(next) = iter.by_ref().copied() {\n   |                                              -------- `Iterator::Item` remains `char` here\nnote: required by a bound in `copied`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:3511:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:13:28\n   |\n13 |                     if let Some(next) = iter.by_ref().copied() {\n   |                            ^^^^^^^^^^   ---------------------- this expression has type `Copied<&mut Peekable<Chars<'_>>>`\n   |                            |\n   |                            expected `Copied<&mut Peekable<Chars<'_>>>`, found `Option<_>`\n   |\n   = note: expected struct `Copied<&mut Peekable<Chars<'_>>>`\n                found enum `Option<_>`",
+   "diagnostics_before": "error[E0599]: no method named `as_ref` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:13:46\n   |\n13 |                     if let Some(next) = iter.as_ref().copied() {\n   |                                              ^^^^^^\n   |\nhelp: there is a method `by_ref` with a similar name\n   |\n13 -                     if let Some(next) = iter.as_ref().copied() {\n13 +                     if let Some(next) = iter.by_ref().copied() {\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:43:63\n   |\n43 |                         if stack.is_empty() || stack.pop() != '(' {\n   |                                                -----------    ^^^ expected `Option<char>`, found `char`\n   |                                                |\n   |                                                expected because this is `Option<char>`\n   |\n   = note: expected enum `Option<char>`\n              found type `char`\nhelp: try wrapping the expression in `Some`\n   |\n43 |                         if stack.is_empty() || stack.pop() != Some('(') {\n   |                                                               +++++   +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:48:63\n   |\n48 |                         if stack.is_empty() || stack.pop() != '[' {\n   |                                                -----------    ^^^ expected `Option<char>`, found `char`\n   |                                                |\n   |                                                expected because this is `Option<char>`\n   |\n   = note: expected enum `Option<char>`\n              found type `char`\nhelp: try wrapping the expression in `Some`\n   |\n48 |                         if stack.is_empty() || stack.pop() != Some('[') {\n   |                                                               +++++   +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:63\n   |\n53 |                         if stack.is_empty() || stack.pop() != '{' {\n   |                                                -----------    ^^^ expected `Option<char>`, found `char`\n   |                                                |\n   |                                                expected because this is `Option<char>`\n   |\n   = note: expected enum `Option<char>`\n              found type `char`\nhelp: try wrapping the expression in `Some`\n   |\n53 |                         if stack.is_empty() || stack.pop() != Some('{') {\n   |                                                               +++++   +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 469
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "11678f7353bc5eedec35f5ac8341aba891e71d0f1b157fc20800461ddb6c8c47",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1645
+ }
+}

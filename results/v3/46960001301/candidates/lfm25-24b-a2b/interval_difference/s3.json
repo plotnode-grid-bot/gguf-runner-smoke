@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "3f7ac7591d7f1caa1eb2c8f27b0b4ab40b8282ee0e87caa7e1bc623f63e6d2c5",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 400.279
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "e97742d5ccc42947383bdf3501c87e62a7332a64429dbc44e8aa2a6b38d4a712",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    fn merge(ranges: &[(i32, i32)]) -> Vec<(i32, i32)> {\n        let mut merged = Vec::new();\n        let mut sorted: Vec<(i32, i32)> = ranges.iter().filter(|&(s, e)| s < e).cloned().collect();\n        sorted.sort_by_key(|&(s, _)| s);\n        for &(s, e) in &sorted {\n            if merged.is_empty() || s > merged.last().map(|&(a, _)| a).unwrap() {\n                merged.push((s, e));\n            } else {\n                let last = merged.last_mut().unwrap();\n                last.1 = last.1.max(e);\n            }\n        }\n        merged\n    }\n\n    let mut keep_merged = merge(keep);\n    let mut remove_merged = merge(remove);\n\n    let mut result = Vec::new();\n    let mut ri = 0;\n    let mut n_remove = remove_merged.len();\n\n    for (ks, ke) in keep_merged {\n        let mut cur_start = ks;\n        let mut cur_end = ke;\n        while ri < n_remove && remove_merged[ri].1 <= cur_start {\n            ri += 1;\n        }\n        while ri < n_remove && remove_merged[ri].1 > cur_start {\n            let (rs, re) = remove_merged[ri];\n            if rs >= cur_end {\n                break;\n            }\n            if rs < cur_end {\n                if rs > cur_start {\n                    result.push((cur_start, rs));\n                }\n                cur_start = re.max(cur_start);\n            }\n            ri += 1;\n        }\n        if cur_start < ke {\n            result.push((cur_start, ke));\n        }\n    }\n\n    result\n}\n```",
+ "reasoning_text": "We need to produce Rust code implementing interval_difference. The signature is:\n\npub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)>\n\nWe need to compute the set difference: all integers that are in at least one keep range, and not in any remove range. Ranges are half-open: [start, end) (start <= x < end). Empty ranges (start >= end) contribute nothing. Do not swap ends.\n\nWe need to output intervals covering the resulting set, with minimal representation: no overlapping or touching intervals (i.e., they must be separated by at least 1 unit gap). If empty, return empty vec.\n\nConstraints: both lists can have arbitrary order, overlapping, touching, repeated. Values can be any i32.\n\nGoal: implement efficiently using standard library only.\n\nApproach:\n\nWe can treat intervals as half-open. The result is the union of keep intervals, minus the remove intervals. This is like set difference of interval sets. The straightforward way:\n\n- Merge keep intervals into a set of disjoint, sorted intervals (non-overlapping, non-touching? Actually merging overlapping/touching will produce intervals that are disjoint but may touch? If we merge overlapping or contiguous intervals, we get intervals that are either disjoint or adjacent? For half-open intervals: if we have [0,2] and [2,4] they touch at x=2 (end=2 is not included in first; start=2 is included in second). The union of these two is [0,4) (since 2 is included in second). These intervals are touching, but as half-open they are adjacent and can be merged into [0,4). The result should be merged to avoid overlapping/touching? Actually final intervals must be disjoint and non-touching: \"no two ranges overlap or touch\". So we need to merge any intervals that touch (i.e., end == next start) into a single interval. That's typical for minimal representation.\n\nThus steps:\n\n1. Process keep intervals: filter out empty ones (start >= end) and maybe also empty due to overflow? No.\n\n2. Merge overlapping/touching keep intervals: sort by start, then iterate merging if next.start <= current.end (overlap or touch). Since half-open, touching => next.start == current.end: they are adjacent, can merge (since union is continuous). So condition: if next.start <= current.end, then extend current.end = max(current.end, next.end). Else push current onto merged_keep.\n\n3. Similarly process remove intervals: but we need to subtract them from keep union. However, remove intervals might be overlapping, etc. Approach: we can compute the final intervals as the keep union minus remove. Since both can overlap, we can treat the keep union as a set of disjoint intervals (merged_keep). Then we can subtract each remove interval from these intervals. But we need to consider remove intervals that may intersect multiple keep intervals. Since keep intervals are disjoint and sorted, we can walk through each keep interval and subtract any overlapping remove intervals.\n\nSimpler: compute difference as union of keep intervals minus union of remove intervals. The union of remove intervals also needs to be merged into non-overlapping disjoint intervals (sorted). Then subtract: For each merged_keep interval [k_start, k_end), we iterate through merged_remove intervals that intersect it (or just process in order). We'll produce sub-intervals of keep that are not covered by any remove.\n\nAlgorithm:\n\n- Merge keep: keep_merged = merge_intervals(keep).\n- Merge remove: remove_merged = merge_intervals(remove).\n- Then compute result: iterate over keep_merged intervals. For each keep interval, we need to subtract remove intervals that intersect it. Since both sorted and non-overlapping, we can use two pointers.\n\nPseudo:\n\nlet mut result = Vec::new();\nlet mut keep_idx = 0;\nlet mut remove_idx = 0;\nwhile keep_idx < keep_merged.len() {\n    let (ks, ke) = keep_merged[keep_idx];\n    // Determine the remainder of this keep interval after subtracting all remove intervals that intersect it.\n    let mut cur_start = ks;\n    let mut cur_end = ke;\n    // Process remove intervals while they intersect or are before cur_end?\n    // Actually remove intervals can be before cur_start (no effect), or overlapping/containing.\n    while remove_idx < remove_merged.len() && remove_merged[remove_idx].1 <= ks {\n        // remove interval ends before or at start of keep - no effect\n        remove_idx += 1;\n    }\n    // Now remove intervals that start before cur_end: while remove_idx < len and remove_merged[remove_idx].start < cur_end\n    // But careful: remove intervals may start before cur_start but end after cur_start? Since we already advanced",
+ "run_id": "46960001301",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "interval_difference",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 381183.157,
+  "predicted_n": 1450,
+  "predicted_per_second": 3.801322207948448,
+  "prompt_ms": 18885.098,
+  "prompt_n": 380,
+  "prompt_per_second": 20.12168536271297,
+  "wall_s": 400.279
+ },
+ "tokens": {
+  "generated": 1450,
+  "prompt": 411
+ },
+ "wrapped_completion": null
+}

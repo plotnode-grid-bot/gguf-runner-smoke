@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "24e690f5b6bcc88013c2f291d5bb0e09148b12fddaec6e43a9879f7e661ec440",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 291.165
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "245d20a20f310f73ee20ddc209b1422be87d1ea18163bf2cdb0f9c13cb9efadb",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()> {\n    if attempt == 0 {\n        return Err(());\n    }\n    let shift = attempt - 1;\n    if shift >= 32 {\n        return Ok(cap_ms);\n    }\n    // shift < 32\n    let power = 2u32.pow(shift);\n    let delay = base_ms.saturating_mul(power);\n    if delay > cap_ms {\n        Ok(cap_ms)\n    } else {\n        Ok(delay)\n    }\n}\n```",
+ "reasoning_text": "We need to produce a Rust function `retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()>` according to the specification.\n\nLet's parse the spec carefully.\n\nFunction: retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()>\n\n- If attempt == 0, return Err(()).\n\n- Otherwise, let shift = attempt - 1. Compute delay = base_ms * 2^shift.\n\n- Then cap at cap_ms: result is min(delay, cap_ms). But there are special cases:\n\n  - If shift >= 32 (i.e., 32 or more), return Ok(cap_ms) instead of shifting, regardless of base_ms. So if attempt >= 33 (since shift = attempt - 1 >= 32 => attempt >= 33), return Ok(cap_ms). (Note: attempt is 1-based.)\n\n  - If shift is below 32, the multiplication saturates: a product that does not fit in u32 becomes u32::MAX, and the cap still applies after that. So compute delay = base_ms * 2^shift, but if overflow, it becomes u32::MAX.\n\n  - Also, \"A base of 0 gives 0 unless shift is 32 or more, in which case the cap is returned.\" Hmm, base 0: if shift < 32, then base_ms * 2^shift = 0, so delay = 0, then capped at cap_ms -> 0. So result is 0. If shift >= 32, return cap_ms (instead of shifting). The spec says: \"If shift is 32 or more, return Ok(cap_ms) instead of shifting, whatever base_ms is.\" So base zero with shift >= 32 => cap_ms.\n\n  - Also, when shift is below 32, the multiplication saturates: a product that does not fit in u32 becomes u32::MAX, and the cap still applies after that. So compute `let delay = base_ms.saturating_mul(2u32.pow(shift));`? Actually saturating multiplication isn't exactly u32::MAX when overflow; saturating_mul clamps at u32::MAX. But if base_ms * 2^shift > u32::MAX, the product becomes u32::MAX. That is exactly what saturating_mul does: if overflow, result is u32::MAX. However, note that `2u32.pow(shift)` for shift up to 31 is at most 2^31 = 2147483648 > u32::MAX? Actually u32::MAX = 4294967295. 2^31 = 2147483648 < u32::MAX, so overflow only occurs if shift >= 32? Wait, base_ms * 2^shift overflows u32 if base_ms > u32::MAX / 2^shift. For shift up to 31, 2^shift <= 2^31 = 2147483648. So base_ms up to u32::MAX can overflow when shift >= 1. For example, base_ms = u32::MAX, shift = 1: u32::MAX * 2 = 8589934592 which exceeds u32::MAX, so overflow. In that case, the spec says the product that does not fit in u32 becomes u32::MAX. So we need to saturate at u32::MAX. So we can compute using u64 intermediate or use saturating_mul. `u32::saturating_mul(base_ms, 2u32.pow(shift))` would clamp at u32::MAX. That's exactly the desired behavior.\n\n- After computing delay (which may be u32::MAX or smaller), then apply cap: result = min(delay, cap_ms). But if shift >= 32, skip the shift and just return cap_ms. Also if attempt == 0, Err.\n\nBut what about the cap: \"the result is the smaller of the delay and cap_ms (the result is the smaller of the delay and cap_ms).\" So after computing delay (with saturation), if delay > cap_ms, return cap_ms; else return delay.\n\nSpecial case: base 0: shift < 32: delay = 0 * 2^shift = 0, so min(0, cap_ms) = 0. So returns Ok(0). That matches \"A base of 0 gives 0 unless shift is 32 or more, in which case the cap is returned.\"\n\nEdge cases: attempt = 0 => Err(()).\n\nattempt",
+ "run_id": "46960001301",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "retry_delay_ms",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 275607.29,
+  "predicted_n": 1169,
+  "predicted_per_second": 4.2379140261493085,
+  "prompt_ms": 15361.439,
+  "prompt_n": 307,
+  "prompt_per_second": 19.985106864011893,
+  "wall_s": 291.165
+ },
+ "tokens": {
+  "generated": 1169,
+  "prompt": 338
+ },
+ "wrapped_completion": null
+}

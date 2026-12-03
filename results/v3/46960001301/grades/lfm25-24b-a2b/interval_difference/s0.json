@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b09dbafe0c1611afe0744667a9f680f7d99f0d75ff3d88c53c97be75dd4d28d4",
+  "run_id": "46960001301",
+  "sample_id": "s0",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // Helper to merge intervals\n    fn merge_intervals(ranges: &[(i32, i32)]) -> Vec<(i32, i32)> {\n        if ranges.is_empty() {\n            return Vec::new();\n        }\n        let mut sorted = ranges.to_vec();\n        sorted.sort_by_key(|&(s, e)| s);\n        let mut merged = Vec::new();\n        let mut cur_start = sorted[0].0;\n        let mut cur_end = sorted[0].1;\n        for &(s, e) in &sorted[1..] {\n            if s <= cur_end {\n                if e > cur_end {\n                    cur_end = e;\n                }\n            } else {\n                merged.push((cur_start, cur_end));\n                cur_start = s;\n                cur_end = e;\n            }\n        }\n        merged.push((cur_start, cur_end));\n        merged\n    }\n\n    // Filter empty ranges (start >= end)\n    let keep: Vec<(i32, i32)> = keep.iter().filter(|&&(s, e)| s < e).cloned().collect();\n    let remove: Vec<(i32, i32)> = remove.iter().filter(|&&(s, e)| s < e).cloned().collect();\n\n    let mut keep_merged = merge_intervals(&keep);\n    let remove_merged = merge_intervals(&remove);\n\n    let mut result = Vec::new();\n    let mut r_idx = 0;\n    let r_len = remove_merged.len();\n\n    for &(k_start, k_end) in &keep_merged {\n        let mut cur_start = k_start;\n        let mut i = r_idx;\n        // Advance remove pointer to those that could intersect\n        while i < r_len && remove_merged[i].1 <= cur_start {\n            i += 1;\n        }\n        let mut j = i;\n        while j < r_len && remove_merged[j].0 < k_end {\n            // Overlap with remove interval\n            let r_start = remove_merged[j].0;\n            let r_end = remove_merged[j].1;\n            if r_start < cur_start {\n                // Remove starts before keep, so cut off the start of keep\n                cur_start = r_end.max(cur_start);\n            }\n            if r_end > cur_start {\n                // There is a gap from cur_start to r_end\n                result.push((cur_start, r_end));\n                cur_start = r_end;\n            }\n            // Move past this remove interval\n            j += 1;\n        }\n        // After processing all overlapping removes, if cur_start < k_end, add the remainder\n        if cur_start < k_end {\n            result.push((cur_start, k_end));\n        }\n        // Update r_idx to j (all removes up to j have been processed)\n        r_idx = j;\n    }\n\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2465,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 421
+   },
+   "wall_ms": 498
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1879
+   },
+   "wall_ms": 1966
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1730
+  },
+  {
+   "failures": [
+    {
+     "got": "[(0, 5), (5, 10)]",
+     "index": 0,
+     "input": "interval_difference([(0, 10)], [(3, 5)])",
+     "want": "[(0, 3), (5, 10)]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "wrong_answer",
+   "wall_ms": 711
+  },
+  {
+   "failures": [
+    {
+     "index": 6
+    },
+    {
+     "index": 10
+    },
+    {
+     "index": 11
+    },
+    {
+     "index": 325
+    },
+    {
+     "index": 358
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2031,
+    "cases_run": 2031,
+    "mismatches": 647,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "status": "wrong_answer",
+   "wall_ms": 741
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6048
+ }
+}

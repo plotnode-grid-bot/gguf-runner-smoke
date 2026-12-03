@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7cf046fd5da135f333dc89ba9f872ae4bf5d0d210623d8fd4a917ee073acc204",
+  "run_id": "46960001301",
+  "sample_id": "s2",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:6:5\n   |\n 1 |   pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n   |                                         ---------------- expected `Option<Vec<u64>>` because of return type\n...\n 6 | /     while i < len {\n 7 | |         // Read continuation bits to know the length of this integer.\n 8 | |         let mut value: u64 = 0;\n 9 | |         let mut shift: u32 = 0;\n...  |\n64 | |         result.push(value);\n65 | |     }\n   | |_____^ expected `Option<Vec<u64>>`, found `()`\n   |\n   = note:   expected enum `Option<Vec<u64>>`\n           found unit type `()`\n   = note: `while` loops evaluate to unit type `()`\nhelp: try adding an expression at the end of the block\n   |\n65 ~     }\n66 +     None\n   |\n65 ~     }\n66 +     Some(())\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result: Vec<u64> = Vec::new();\n    let mut i = 0;\n    let len = bytes.len();\n\n    while i < len {\n        // Read continuation bits to know the length of this integer.\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        loop {\n            if i >= len {\n                // Truncated: input ends before a complete integer.\n                return None;\n            }\n            let byte = bytes[i];\n            i += 1;\n            let cont = ((byte & 0x80) != 0) as u32;\n            let payload = (byte & 0x7F) as u64;\n            value |= payload << shift;\n            shift += 7;\n            if cont == 0 {\n                break;\n            }\n            // If we've already emitted 10 bytes, invalid.\n            if shift >= 10 {\n                return None;\n            }\n        }\n\n        // After the loop, if we hit the end of input, the last byte had the\n        // continuation bit set (cont == 1) \u2013 truncated.\n        // Actually if i == len, then the last byte had continuation bit set,\n        // meaning the integer is incomplete -> None.\n        if i > len {\n            // This can't happen because we check before incrementing, but guard.\n            return None;\n        }\n\n        // Overlong check: if more than one byte was used, the final byte must\n        // not be zero (0x00). Also a single byte 0x00 is allowed as the value 0.\n        // Since shift == 1 means a single byte integer.\n        if shift > 1 {\n            // The final byte is the byte that had cont == 0.\n            // It's at index i - 1 - (shift - 1) ??? Actually we need to check the\n            // last byte read for this integer.\n            // The last byte is the one where cont == 0, located at index i - 1.\n            let last_byte = bytes[i - 1];\n            if last_byte == 0x00 {\n                return None;\n            }\n        }\n\n        // Too big check: value must fit in u64.\n        // If shift >= 10, invalid (we already checked shift >= 10 => None).\n        // Additionally, if the value exceeds u64::MAX, but for shift <= 10,\n        // the max value for 10 bytes is 2^70-1, but we need to ensure bits\n        // above 64 are zero. Since we only shift up to 10 bytes, the top bits\n        // of the final 7 bits (if shift == 10) must be zero. The condition:\n        // if shift == 10 and (value >> 63) != 0 => overflow.\n        if shift == 10 && (value >> 63) != 0 {\n            return None;\n        }\n\n        result.push(value);\n    }\n\n    // If we exited because i == len, but the final integer ended with a\n    // continuation bit set (i.e., the last byte had high bit set), that is\n    // truncated. However, our loop breaks when cont == 0. If the input ends\n    // exactly when i == len but the last byte had high bit set, the loop\n    // would have returned None because i >= len at start of iteration.\n    // But need to check: if the input ends with a byte having continuation bit\n    // set, the while condition i < len passes, we read that byte, i == len,\n    // and then cont == 1, so we would not break; we'd go into infinite loop?\n    // Actually our loop: we read the byte, increment i, then check cont.\n    // If cont == 1 (continuation set), the loop continues without breaking,\n    // but then at the top of the loop, i == len so condition i < len fails,\n    // and we exit the while loop. However, we didn't handle the fact that\n    // the integer is incomplete. So we need to detect this after the loop:\n    // If the last processed byte had cont == 1 and i == len, then it's truncated.\n    // Let's handle after loop: if the last byte read had continuation bit set\n    // (i.e., the last byte read was the final byte of the input but its high bit\n    // was set), then None.\n\n    // However, our loop structure: inside loop, we always read a byte.\n    // The loop ends when cont == 0. If the input ends with a continuation\n    // byte, the loop will read that final byte, i becomes len, cont == 1,\n    // then loop condition fails, exit. We need to detect that the final byte\n    // had continuation set. We can track a flag: last_byte_continues.\n    // Let's restructure: We'll use a while loop that reads bytes until cont==0\n    // or truncated, and after reading each integer, check the above.\n\n    // Since the code above is already written, we need to adjust.\n    // Let's rewrite the function cleanly.\n\n    // We'll redo the implementation with proper checks.\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4492,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 564
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 473
+   },
+   "wall_ms": 537
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c99e852e8e841e04c65243e9b30581a8f09a58b7de38fa51220a693128cd8190",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1113
+ }
+}

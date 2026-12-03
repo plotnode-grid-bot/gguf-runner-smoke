@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8940425d4bc1bad10e03a7a5dcab763cbec0d843e771bebfc90ac651aab7b5ee",
+  "run_id": "46960001301",
+  "sample_id": "s0",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error: argument never used\n  --> src/lib.rs:62:81\n   |\n62 |     let result = format!(\"{}.{}\", if sign == -1 { \"-\" } else { \"\" }, whole_str, cents_str);\n   |                          ------- formatting specifier missing                   ^^^^^^^^^ argument never used\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:45:31\n   |\n 1 | pub fn sum_money(items: &[&str]) -> Option<String> {\n   | -------------------------------------------------- this function returns an `Option`\n...\n45 |             .map_err(|_| None)?;\n   |                               ^ use `.ok()?` if you want to discard the `Result<Infallible, Option<_>>` error information",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n    for item in items {\n        let mut sign = 1i64;\n        let mut s = item.to_string();\n        let mut i = 0;\n        if s.starts_with('-') {\n            sign = -1;\n            i += 1;\n        } else if s.starts_with('+') {\n            return None;\n        }\n        // parse whole part\n        let mut whole_start = i;\n        while i < s.len() && s.as_bytes()[i].is_ascii_digit() {\n            i += 1;\n        }\n        if whole_start == i {\n            return None;\n        }\n        let whole_str = &s[whole_start..i];\n        // check leading zeros\n        if whole_str.len() > 1 && whole_str.starts_with('0') {\n            return None;\n        }\n        // parse cents\n        if i >= s.len() || s.as_bytes()[i] != b'.' {\n            return None;\n        }\n        i += 1;\n        if i + 2 > s.len() {\n            return None;\n        }\n        let cents_str = &s[i..i+2];\n        if !cents_str.chars().all(|c| c.is_ascii_digit()) {\n            return None;\n        }\n        let cents: i64 = cents_str\n            .parse::<i64>()\n            .map_err(|_| None)\n            .ok()?;\n        // parse whole part as u64\n        let whole: u64 = whole_str\n            .parse::<u64>()\n            .map_err(|_| None)?;\n        let amount_cents = sign * (whole as i64 * 100 + cents);\n        // check overflow for running total\n        if total_cents > i64::MAX / 100 || total_cents < i64::MIN / 100 {\n            return None;\n        }\n        total_cents += amount_cents;\n    }\n    if total_cents == 0 {\n        return Some(\"0.00\".to_string());\n    }\n    let sign = if total_cents < 0 { -1 } else { 1 };\n    let abs_total = total_cents.abs();\n    let whole = abs_total / 100;\n    let cents = (abs_total % 100) as i64;\n    let whole_str = if whole == 0 { \"0\" } else { &whole.to_string() };\n    let cents_str = format!(\"{:02}\", cents);\n    let result = format!(\"{}.{}\", if sign == -1 { \"-\" } else { \"\" }, whole_str, cents_str);\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2037,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 5
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 625
+   },
+   "wall_ms": 710
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 421
+   },
+   "wall_ms": 489
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1c7cf3c400e1f994b9cb16755b47550e3065d982e8bbc6cda09aca82b66f8cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1218
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "93a734a4890f7fd2276884f4be85087a9df03224a633fbc276383473673fb8e7",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 301.779
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "844826c0fb080d90182a0c9ad1180feda63b17b8f57f3f4229a9d93164d041a9",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut filtered = Vec::new();\n    for &(lo, hi) in spans {\n        if lo > hi {\n            continue;\n        }\n        if lo > limit {\n            continue;\n        }\n        let hi = hi.min(limit);\n        filtered.push((lo, hi));\n    }\n\n    if filtered.is_empty() {\n        return Vec::new();\n    }\n\n    filtered.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));\n\n    let mut merged = Vec::new();\n    let mut cur_lo = filtered[0].0;\n    let mut cur_hi = filtered[0].1;\n    for &(lo, hi) in &filtered[1..] {\n        if lo <= cur_hi {\n            cur_hi = cur_hi.max(hi);\n        } else {\n            merged.push((cur_lo, cur_hi));\n            cur_lo = lo;\n            cur_hi = hi;\n        }\n    }\n    merged.push((cur_lo, cur_hi));\n    merged\n}\n```",
+ "reasoning_text": "We need to implement clip_spans in Rust. Let's restate the problem.\n\nInput: spans: &[(u32, u32)], limit: u32. Output: Vec<(u32, u32)>.\n\nAlgorithm:\n\n1. For each input range (lo, hi):\n   - If lo > hi: drop it (i.e., exclude). Do not swap ends.\n   - If lo > limit: drop it.\n   - Otherwise, if hi > limit: set hi = limit.\n   - Keep range; lo remains same. Note: \"A range with lo equal to the limit is kept.\" This is covered by lo <= limit condition.\n\nSo we keep a list of (lo, hi') where hi' = min(hi, limit), and lo <= limit, lo <= hi (since if lo > hi it's dropped). Actually the condition is: drop if lo > hi. Also drop if lo > limit. So after dropping and clipping hi, we have valid range.\n\n2. Sort remaining ranges by lo ascending, then hi ascending.\n\n3. Merge overlapping ranges:\n   - Walk sorted ranges.\n   - Start with current range = first.\n   - For each subsequent range:\n        - If next.lo <= current.hi (overlap includes when next.lo == current.hi), then merge: current.hi = max(current.hi, next.hi) (larger hi). Since we sorted by lo, current.hi is at least as large as next.lo? Not necessarily: after sorting by lo ascending, current.hi could be less than next.lo? Actually if lo <= current.hi, they overlap. The merged hi should be max(current.hi, next.hi). Since we might have next.hi > current.hi (if next extends beyond current). If next.hi <= current.hi, then the current range already covers it, but the next range is inside current, and we should merge and keep larger hi (which is current.hi). So we set current.hi = max(current.hi, next.hi). Then continue.\n        - If they don't overlap (next.lo > current.hi): push current to result, set current = next.\n   - Continue.\n\nEdge cases:\n- \"Do not merge ranges that only touch on the outside. (1, 3) and (4, 5) stay two ranges.\" So if next.lo > current.hi, no merge. If next.lo == current.hi, they overlap (share endpoint) and should merge. Indeed (1,3) and (3,5) -> (1,5). So merge when next.lo <= current.hi.\n\n- \"Keep merging into the same range as long as the next range overlaps it.\" So we keep merging while overlapping.\n\n- \"A range inside another one disappears into it.\" This is handled by merging with larger hi: if a range is fully contained, its hi <= current.hi, so max(current.hi, next.hi) = current.hi, and we just discard next (since it's inside). That's fine.\n\n- Identical ranges become one: merging identical (lo, hi) results in same range.\n\n- Empty input returns empty list.\n\nImplementation details:\n\nWe can write a function clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)>.\n\nSteps:\n\n- Filter and clip: let mut filtered = Vec::new(); for &(lo, hi) in spans { if lo > hi { continue; } if lo > limit { continue; } let hi = hi.min(limit); filtered.push((lo, hi)); }\n\nNote: hi might be less than lo? Already handled. If hi > limit, we set hi = limit. If hi <= limit, keep as is.\n\n- Sort: filtered.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));\n\n- Merge: let mut merged = Vec::new(); if filtered.is_empty() { return merged; } let mut cur_lo = filtered[0].0; let mut cur_hi = filtered[0].1; for &(lo, hi) in &filtered[1..] { if lo <= cur_hi { cur_hi = cur_hi.max(hi); } else { merged.push((cur_lo, cur_hi)); cur_lo = lo; cur_hi = hi; } } merged.push((cur_lo, cur_hi)); return merged;\n\nWait: need to be careful: after merging, if next range's lo <= cur_hi, we merge; but if next.hi > cur_hi, we update cur_hi to max. If next.hi <= cur_hi, we just keep cur_hi. That's fine.\n\nBut there's a subtle issue:",
+ "run_id": "46960001301",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "clip_spans",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 452,
+  "predicted_ms": 301156.519,
+  "predicted_n": 1296,
+  "predicted_per_second": 4.300089549115821,
+  "prompt_ms": 426.829,
+  "prompt_n": 4,
+  "prompt_per_second": 9.371434462044519,
+  "wall_s": 301.779
+ },
+ "tokens": {
+  "generated": 1296,
+  "prompt": 456
+ },
+ "wrapped_completion": null
+}

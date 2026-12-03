@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "14ee5df7e464151b7625080494d05e92153e2fee15b1a79be8666fe9bfd69755",
+  "run_id": "46960001301",
+  "sample_id": "s1",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n --> src/lib.rs:9:91\n  |\n9 |         while count_end < len && src.as_bytes()[count_end].is_ascii_digit() as u8 == 48..=57 {\n  |               ----------------------------------------------------------------------------^^\n  |               |                                                                           |\n  |               |                                                                           expected `bool`, found integer\n  |               arguments to this function are incorrect\n  |\nnote: associated function defined here\n --> <toolchain>/library/core/src/ops/range.rs:390:17\n\nerror[E0308]: mismatched types\n --> src/lib.rs:9:15\n  |\n9 |         while count_end < len && src.as_bytes()[count_end].is_ascii_digit() as u8 == 48..=57 {\n  |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `RangeInclusive<bool>`\n  |\n  = note: expected type `bool`\n           found struct `std::ops::RangeInclusive<bool>`\n\nerror[E0277]: `&str` is not an iterator\n  --> src/lib.rs:24:23\n   |\n24 |             for &c in &src[i..count_end] {\n   |                       ^^^^^^^^^^^^^^^^^^ `&str` is not an iterator; try calling `.chars()` or `.bytes()`\n   |\n   = help: the trait `Iterator` is not implemented for `&str`\n   = note: required for `&str` to implement `IntoIterator`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:25\n   |\n54 |             result.push(ch);\n   |                    ---- ^^ expected `char`, found `u8`\n   |                    |\n   |                    arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/string.rs:1425:11",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result = String::with_capacity(max_chars);\n    let mut i = 0;\n    let len = src.len();\n\n    while i < len {\n        // Parse optional count: run of ASCII digits\n        let mut count_end = i;\n        while count_end < len && src.as_bytes()[count_end].is_ascii_digit() as u8 == 48..=57 {\n            count_end += 1\n        }\n\n        // Determine count value and validate\n        let count = if count_end == i {\n            // No digits -> implicit count 1\n            1u64\n        } else {\n            // Leading zero check: first digit must not be '0'\n            if src.as_bytes()[i] == b'0' {\n                return None;\n            }\n            // Parse digits as u64 (safe because max_chars < 1_000_000, and digits length is limited)\n            let mut val: u64 = 0;\n            for &c in &src[i..count_end] {\n                val = val * 10 + ((c as u8 - b'0') as u64);\n                // If value exceeds max_chars, we can early abort\n                if val > max_chars as u64 {\n                    return None;\n                }\n            }\n            val\n        };\n\n        // After digits, there must be exactly one non-digit character\n        if count_end >= len {\n            return None;\n        }\n        let ch = src.as_bytes()[count_end];\n        if ch.is_ascii_digit() {\n            return None;\n        }\n\n        // Ensure the group does not exceed max_chars when repeated\n        let group_len = (count as usize).min(max_chars);\n        if result.len() + group_len > max_chars {\n            return None;\n        }\n\n        // Append the repeated character\n        for _ in 0..count {\n            if result.len() >= max_chars {\n                break;\n            }\n            result.push(ch);\n        }\n\n        // Move index past the character\n        i = count_end + 1;\n    }\n\n    // If we exited loop without error, result length <= max_chars\n    if result.len() <= max_chars {\n        Some(result)\n    } else {\n        None\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2041,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 534
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 371
+   },
+   "wall_ms": 420
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 966
+ }
+}

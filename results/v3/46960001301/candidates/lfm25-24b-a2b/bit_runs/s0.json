@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "d17e20ab0cb3fb171507f5f99d11c911e4328682098a79af28144bfaa45a4a92",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 390.424
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "1d017e5f81436a90cf4213db25f0d5eda8c42dac2198f8c789dd4cac4654b010",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn bit_runs(x: u32, min_len: u32) -> Vec<(u32, u32)> {\n    if min_len > 32 {\n        return Vec::new();\n    }\n    let mut runs: Vec<(u32, u32)> = Vec::new();\n    let mut i: u32 = 0;\n    let mut current_start: Option<u32> = None;\n    let mut current_len: u32 = 0;\n\n    while i <= 31 {\n        let bit = ((x >> i) & 1) as u32;\n        if bit == 1 {\n            if current_len == 0 {\n                current_start = Some(i);\n            }\n            current_len += 1;\n        } else {\n            if let Some(start) = current_start {\n                if current_len >= min_len {\n                    runs.push((start, current_len));\n                }\n                current_start = None;\n                current_len = 0;\n            }\n        }\n        i += 1;\n    }\n    if let Some(start) = current_start {\n        if current_len >= min_len {\n            runs.push((start, current_len));\n        }\n    }\n\n    runs.sort_by(|a, b| b.0.cmp(&a.0));\n    runs\n}\n```",
+ "reasoning_text": "We need to write a Rust function bit_runs(x: u32, min_len: u32) -> Vec<(u32, u32)>.\n\nWe need to find runs of consecutive set bits in x (32-bit). Bits numbered from 0 (LSB) to 31 (MSB). A run is a maximal group of set bits with no clear bit between them. So we need to find contiguous blocks of 1s in the binary representation of x. For each run, we need start_bit = index of the lowest set bit in the run (i.e., the position of the least significant 1 in that block). length = number of bits in the run (i.e., number of consecutive 1s). Then we filter runs with length >= min_len. If min_len > 32, return empty. If x == 0, return empty.\n\nThe output order: pairs are in order of start_bit from highest to lowest. So the run nearest the most significant bit (highest start_bit) comes first. So we need to collect runs, then sort by start_bit descending.\n\nEdge cases: min_len = 0: keep all runs (including length 0? But runs have length >=1 because a run is a group of set bits; if x=0, no runs). So min_len=0 means include all runs.\n\nIf min_len > 32: return empty. Actually, if min_len > 32, no run can have length >= min_len because max length is 32. So empty.\n\nImplementation: We can iterate over bits from 31 down to 0 (or 0 to 31) to find runs. Since we need start_bit as the index of the lowest set bit, it's easier to scan from LSB to MSB to find runs, but then we need to reverse order for output. Or we can scan from MSB to LSB and record runs with start_bit and length, but careful: if scanning from MSB to LSB, we might detect runs in reverse order. Let's think.\n\nWe need runs in order of start_bit descending (highest start_bit first). So if we scan from MSB (31) down to 0, we can detect runs as we encounter them: when we see a 1 after a 0 (or at start), we start a run; continue until we see a 0 or end; then record the run: start_bit = index of the first 1 in the run (which is the highest index in that block? Wait, if scanning from MSB to LSB, the first 1 we encounter is the most significant bit of the run. But start_bit is defined as the number of the lowest bit in the run (i.e., the least significant bit). So if we scan from MSB to LSB, we need to know the end of the run (the lowest bit). Actually, if we scan from MSB to LSB, we can detect runs by looking for transitions: when we see a 1 after a 0 (or at the start of the scan), that's the start of a run (in terms of MSB-first). But the start_bit is the index of the lowest bit, which is the last bit of the run in the MSB-to-LSB order. So we could record the run's end_bit (the lowest bit) and then later compute start_bit = end_bit? No, start_bit is the index of the lowest set bit, which is the least significant bit of the run. So if we scan from MSB to LSB, we can detect runs by noting the position of the first 1 (most significant) and the position of the last 1 (least significant). But we need to know the length.\n\nSimpler: scan from LSB (bit 0) to MSB (bit 31). Keep track of current run: when we see a 1, if we are not in a run, start a new run with start_bit = current bit index (the lowest bit of the run). Continue while bits are 1. When we hit a 0 or end, the run ends at the previous bit. The length is the number of consecutive 1s. The start_bit is the index of the first 1 (the lowest bit). So for a run from bits i to j (inclusive) where bits i..j are 1 and bits i-1 is 0 (or i=0) and bits j+1 is 0 (or j=31), start_bit = i, length = j - i + 1. Since we scan from LSB to MSB, we can record runs as we finish them: when we encounter a 0 after a run, we know the run's start_bit (the first bit of the run) and length. But we need to know the end bit to compute length. We can keep a counter of length as we go: increment length for each 1. When we hit a 0 or end, we finalize the run: start_bit is the",
+ "run_id": "46960001301",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "bit_runs",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 0,
+  "predicted_ms": 369777.523,
+  "predicted_n": 1295,
+  "predicted_per_second": 3.499401449557549,
+  "prompt_ms": 20452.915,
+  "prompt_n": 414,
+  "prompt_per_second": 20.24161348150129,
+  "wall_s": 390.424
+ },
+ "tokens": {
+  "generated": 1295,
+  "prompt": 414
+ },
+ "wrapped_completion": null
+}

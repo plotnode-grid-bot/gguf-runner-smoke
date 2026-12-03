@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "08f69bf7c03aa05e0a318306694db00680f20194dace698a74156c9a153c63b2",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 305.874
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "555556a71490776c0893c801327697e5f2349c83e2db393e1f8c36898a9c6a1e",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return vec![];\n    }\n    let mut items: Vec<(usize, i64)> = values\n        .iter()\n        .enumerate()\n        .map(|(i, &v)| (i, v))\n        .collect();\n    items.sort_by(|a, b| {\n        b.1.cmp(&a.1).then(a.0.cmp(&b.0))\n    });\n    let k = k.min(items.len());\n    let mut result: Vec<(usize, i64)> = items\n        .iter()\n        .take(k)\n        .cloned()\n        .collect();\n    result.sort_by(|a, b| a.0.cmp(&b.0));\n    result\n}\n```",
+ "reasoning_text": "We need to implement top_k_stable in Rust. The function signature: pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)>.\n\nWe need to pick the k largest values from the slice, with tie-breaking: larger value ranks higher; if equal values, smaller index ranks higher. So we need to sort by value descending, then by index ascending. Then pick the first k elements. Then return them sorted by index ascending (not by rank). If k > len, return all elements. If k == 0 or empty slice, return empty.\n\nWe need to use standard library only. No external crates.\n\nWe can implement using sorting with a custom comparator. Since Rust's sort_by is stable? Actually, we need to implement ranking: we need to sort by value descending, then index ascending. Since we need stable tie-breaking by index ascending, we can sort with a comparator that compares (value, index) in a specific order: we want descending value, ascending index. So we can sort by (value, index) with a custom ordering: if a.value > b.value => a before b; if a.value < b.value => b before a; if equal, then a.index < b.index => a before b.\n\nBut we need to be careful: we need to keep original indices. So we can create a vector of (index, value) pairs. Then sort with comparator: if a.1 != b.1 { b.1.cmp(&a.1) } else { a.0.cmp(&b.0) }. That sorts by value descending, then index ascending.\n\nThen take the first k elements (or all if k > len). Then sort the selected pairs by index ascending. Since we need to return sorted by index. We can either sort the selected pairs by index ascending. Or we could collect into a Vec and then sort_by index.\n\nEdge cases: k=0 => empty. Empty slice => empty.\n\nImplementation:\n\npub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return vec![];\n    }\n    let mut items: Vec<(usize, i64)> = values.iter().enumerate().map(|(i, &v)| (i, v)).collect();\n    // sort by value descending, then index ascending\n    items.sort_by(|a, b| {\n        b.1.cmp(&a.1) // descending value\n            .then(a.0.cmp(&b.0)) // ascending index\n    });\n    let k = k.min(items.len());\n    let mut result: Vec<(usize, i64)> = items.iter().take(k).cloned().collect();\n    // sort by index ascending\n    result.sort_by(|a, b| a.0.cmp(&b.0));\n    result\n}\n\nBut careful: The comparator for sort_by: we need to return Ordering. The chain: b.1.cmp(&a.1) returns Ordering; then .then(a.0.cmp(&b.0)). That works.\n\nAlternatively, we could use sort_by_key with a tuple: sort_by_key(|&(i, v)| (-v, i))? But i64::MIN? Actually, we can't negate i64? We can use (v, i) with custom ordering. Simpler to use sort_by.\n\nPotential issue: The tie-breaking: \"When two values are equal, the one with the smaller index ranks higher.\" So smaller index is better (higher rank). In sorting for ranking, we want descending value, and for equal values, ascending index. That's what we did.\n\nNow, after selecting k items, we sort by index ascending. That's correct.\n\nEdge cases: k > len: we take all items. Then sort by index.\n\nIf values is empty, return empty.\n\nIf k=0, return empty.\n\nNow, the function returns Vec<(usize, i64)>.\n\nWe need to ensure that we don't use any external crates. Standard library only.\n\nWe can also use stable sort? Not needed.\n\nPotential improvements: Use sort_by_key with a tuple (value, index) but with reversed value? Since we want descending value, we could use sort_by_key with (value, index) but with value negated? But i64::MIN? Actually, we can use sort_by_key(|&(i, v)| (v, i)) but that would sort ascending value. Not good.\n\nSimpler: Use sort_by as above.\n\nNow, we need to output exactly one fenced code block with the function. No main, no tests, no comments.\n\nBut the instructions say: \"Reply with one fenced rust code block and nothing else.\" So we need to output:\n\n```",
+ "run_id": "46960001301",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "top_k_stable",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 287645.011,
+  "predicted_n": 1220,
+  "predicted_per_second": 4.237862481126085,
+  "prompt_ms": 17978.539,
+  "prompt_n": 358,
+  "prompt_per_second": 19.912630275463428,
+  "wall_s": 305.874
+ },
+ "tokens": {
+  "generated": 1220,
+  "prompt": 389
+ },
+ "wrapped_completion": null
+}

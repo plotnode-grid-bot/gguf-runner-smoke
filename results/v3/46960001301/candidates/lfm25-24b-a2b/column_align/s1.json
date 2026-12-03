@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "b1f34826e4ca8d5876b38f62e194c48bc304190d2c3ba6d7d7676f2963ce3702",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 361.614
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "16348c8320b28e16d1a919512483de82cbe829962f42c655fff201b972db6fd4",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return Vec::new();\n    }\n    // Determine column counts: max length of rows (number of columns).\n    let num_cols = rows.iter().map(|r| r.len()).max().unwrap_or(0);\n    // Compute column widths: for each column j, find max chars among rows that have a cell at j.\n    let mut col_widths: Vec<usize> = vec![0; num_cols];\n    for row in rows {\n        for (j, cell) in row.iter().enumerate() {\n            let len = cell.chars().count();\n            if len > col_widths[j] {\n                col_widths[j] = len;\n            }\n        }\n    }\n    // Build output lines.\n    let mut result: Vec<String> = Vec::with_capacity(rows.len());\n    for row in rows {\n        let mut line_parts: Vec<String> = Vec::new();\n        for (j, cell) in row.iter().enumerate() {\n            let cell_len = cell.chars().count();\n            let width = col_widths[j];\n            let mut padded = String::new();\n            if right {\n                // pad left to width\n                if cell_len < width {\n                    padded.extend(std::iter::repeat(' ').take(width - cell_len));\n                }\n                padded.push_str(cell);\n            } else {\n                // pad right, except last cell of row\n                if cell_len < width {\n                    // pad right\n                    padded.extend(std::iter::repeat(' ').take(width - cell_len));\n                }\n                padded.push_str(cell);\n            }\n            line_parts.push(padded);\n        }\n        // join with exactly two spaces.\n        let joined = if line_parts.is_empty() {\n            String::new()\n        } else {\n            let mut s = String::new();\n            for (i, part) in line_parts.iter().enumerate() {\n                if i > 0 {\n                    s.push_str(\"  \");\n                }\n                s.push_str(part);\n            }\n            s\n        };\n        result.push(joined);\n    }\n    result\n}\n```",
+ "reasoning_text": "We need to implement column_align in Rust. The function takes rows: &[Vec<String>], right: bool -> Vec<String>.\n\nGoal: produce output lines for each row, in same order.\n\nRules:\n\n- Rows can have different lengths. Column j: cell j of every row that has one. If a row is too short, it has no cell in later columns.\n- Column width: max number of characters (Unicode scalar values) of any cell in that column. If all cells in a column are empty (i.e., empty string?), width 0. Cells never trimmed or changed. A newline or tab inside a cell counts as one character.\n- A row line is made from its own cells only, in order, joined with exactly two spaces between neighbors. Missing cells add nothing: no padding, no separator.\n- If right true: each cell padded on the left with spaces up to its column width, so text sits at right edge of column. Every cell of row is padded, including last cell.\n- If right false: each cell padded on the right with spaces up to its column width, except that the last cell of a row is not padded at all. So in left mode a line never gets padding spaces after its last cell. The last cell of a row means the last cell that row has, which may not be the last column of the table.\n- A row with no cells gives an empty line. An empty table gives an empty vector.\n\nExamples:\n\nrows = [[\"a\", \"bcd\"], [\"ef\", \"g\"]] with right false -> [\"a   bcd\", \"ef  g\"]\nLet's verify: column widths: column 0 cells: \"a\" (len1), \"ef\" (len2) -> width 2. column1 cells: \"bcd\" (len3), \"g\" (len1) -> width3. So each row: row0: cells: \"a\",\"bcd\". Join with two spaces: \"a\" + \"  \" + \"bcd\" = \"a  bcd\"? Wait exactly two spaces between neighbors: so \"a\" + \"  \" + \"bcd\" = \"a  bcd\". That matches example. Row1: \"ef\" + \"  \" + \"g\" = \"ef  g\". Yes.\n\nWith right true: each cell padded on left to column width, so text at right edge. Row0: cells: \"a\",\"bcd\". Width of col0=2, col1=3. Row0: first cell \"a\" padded left to width2 => \" a\". second cell \"bcd\" padded left to width3 => \"bcd\". So row: \" a\" + \"  \" + \"bcd\" = \" a  bcd\"? Wait two spaces between: \" a\" + \"  \" + \"bcd\" = \" a  bcd\". Example says \" a  bcd\". Yes. Row1: \"ef\" padded left to width2 => \"ef\". \"g\" padded left to width3 => \" g\". So \"ef\" + \"  \" + \" g\" = \"ef    g\"? Actually \"ef\" + \"  \" + \" g\" = \"ef   g\"? Let's compute: \"ef\" + \"  \" = \"ef  \", then + \" g\" = \"ef   g\"? No, \"ef  \" + \" g\" = \"ef  g\"? Wait string concatenation: \"ef\" + \"  \" + \" g\" => \"ef\" + \"  \" = \"ef  \", then + \" g\" = \"ef  g\"? No, \"ef  \" ends with two spaces, then plus \" g\" yields \"ef   g\"? Let's write: \"ef  \" + \" g\" => \"ef  g\"? Actually \"ef  \" has characters: e f space space. Then adding \" g\": space g. So result: e f space space g? That's \"ef  g\"? Let's do: \"ef\" + \"  \" = \"ef  \". Then + \" g\" = \"ef   g\"? Let's count: \"ef  \" = e f space space. Then \" g\" = space g. So final: e f space space space g? Wait there are 3 spaces between e and g? Let's write: \"ef\" then two spaces then a space then g? The string \"ef  \" is e f (space) (space). Then adding \" g\" yields e f space space space g -> \"ef   g\". But example says \"ef    g\". Hmm. Let's double-check example: It says: \"With right true it gives [\" a  bcd\", \"ef    g\"].\" Let's analyze. For row1: cells \"ef\", \"g\". Column widths: col0 width 2 (max of \"a\",\"ef\"",
+ "run_id": "46960001301",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "column_align",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 543,
+  "predicted_ms": 360959.316,
+  "predicted_n": 1502,
+  "predicted_per_second": 4.15836337633131,
+  "prompt_ms": 415.93,
+  "prompt_n": 4,
+  "prompt_per_second": 9.617002861058351,
+  "wall_s": 361.614
+ },
+ "tokens": {
+  "generated": 1502,
+  "prompt": 547
+ },
+ "wrapped_completion": null
+}

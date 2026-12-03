@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "fdc8e2ce94cc18c55a449b4b27a34f8ca5c5142bdf6c9a347477bb85e7f294f3",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 391.973
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "d57bec30a94f0bdc518e3f1a3c2f730f0937833cdce94761aa7bb7d10bd5f4ee",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn spiral_order(grid: &[i32], rows: usize, cols: usize) -> Option<Vec<i32>> {\n    if rows == 0 || cols == 0 {\n        return None;\n    }\n    let total = match rows.checked_mul(cols) {\n        Some(n) => n,\n        None => return None,\n    };\n    if total != grid.len() {\n        return None;\n    }\n\n    let mut visited = vec![vec![false; cols]; rows];\n    let mut result = Vec::with_capacity(total as i32);\n    result.reserve(total as i32);\n\n    let mut r = rows as i32 - 1;\n    let mut c = 0;\n    let mut dir_idx = 0; // 0: up, 1: right, 2: down, 3: left\n    let dirs = [( -1, 0), (0, 1), (1, 0), (0, -1)];\n\n    while result.len() < total as i32 {\n        if r >= 0 && r < rows as i32 && c >= 0 && c < cols as i32 && !visited[r as usize][c as usize] {\n            visited[r as usize][c as usize] = true;\n            result.push(grid[(r as usize) * cols as usize + c as usize]);\n        } else {\n            // turn clockwise\n            dir_idx = (dir_idx + 1) % 4;\n        }\n        // attempt next step\n        let nr = r + dirs[dir_idx].0 as i32;\n        let nc = c + dirs[dir_idx].1 as i32;\n        if nr >= 0 && nr < rows as i32 && nc >= 0 && nc < cols as i32 && !visited[nr as usize][nc as usize] {\n            r = nr;\n            c = nc;\n        } else {\n            // if we cannot move, break (should not happen if all visited)\n            break;\n        }\n    }\n\n    Some(result)\n}\n```",
+ "reasoning_text": "We need to implement a function in Rust: pub fn spiral_order(grid: &[i32], rows: usize, cols: usize) -> Option<Vec<i32>>.\n\nWe need to read a grid in a flat slice in row-major order. The grid is given as a flat slice: first cols values are row 0, next cols are row 1, etc. The value at row r and column c is grid[r * cols + c].\n\nWe need to return the values in clockwise spiral order starting from bottom-left corner (row rows-1, column 0). The walk starts at bottom-left, moves up along the left column. It keeps going in that direction until the next step would leave the grid or reach a cell already visited. Then it turns clockwise (up, right, down, left, up...). Actually the description: \"It first moves up along the left column. It keeps going in that direction until the next step would leave the grid or reach a cell it has already visited. Then it turns clockwise (up, then right, then down, then left, then up again) and goes on.\" Wait, the initial direction is up. Then after hitting boundary or visited cell, turn clockwise: from up, clockwise turn is right. Then continue up? Actually typical spiral order: start at bottom-left, go up to top-left, then right to top-right, then down to bottom-right, then left to bottom-left+1? But here they say \"It first moves up along the left column.\" So start at bottom-left (row rows-1, col 0). Move up: row decreases. So first step: from (rows-1,0) to (rows-2,0), etc. Continue up until row 0? But if we go up all the way to top-left (row 0, col 0), then next step would be out of grid (row -1) or visited? Actually top-left is visited at the end of up movement. Then turn clockwise: from up direction, clockwise is right. So then move right along row 0: from (0,0) to (0,1), (0,2), ... until column cols-1. Then turn clockwise: from right direction, clockwise is down. So go down along column cols-1: from (0, cols-1) to (1, cols-1), ... until bottom-right (rows-1, cols-1). Then turn clockwise: from down to left. So go left along row rows-1: from (rows-1, cols-1) to (rows-1, cols-2), ... until (rows-1, 1)? Actually we need to avoid revisiting cells. The typical spiral order starting from bottom-left and going up, then right, then down, then left, etc. But the description says \"It keeps going in that direction until the next step would leave the grid or reach a cell it has already visited.\" So we need to simulate the walk: maintain visited set (or boolean grid). At each step, try to move in current direction; if next cell is out of bounds or already visited, turn clockwise (i.e., change direction to next in order up->right->down->left->up). Continue until all cells visited.\n\nWe need to return None if rows == 0 or cols == 0 or rows * cols != grid.len(). Also rows * cols can be too large for usize? Actually rows and cols are usize, so rows * cols is usize multiplication. But they say rows * cols can be too large for a usize. That also returns None, and it must not panic. So we need to check if rows * cols > usize::MAX? But rows and cols are usize, so rows * cols is computed as usize multiplication. If rows and cols are large such that product overflows usize, it will panic in debug? Actually in Rust, overflow in debug mode panics. In release mode, it wraps. But we need to avoid panic. The problem says \"rows * cols can be too large for a usize. That also returns None, and it must not panic.\" So we need to check if rows * cols > usize::MAX? But rows and cols are usize, so rows * cols is computed as usize multiplication. If rows and cols are large enough that product exceeds usize::MAX, then the multiplication will overflow. In Rust, if we use checked_mul? Actually we can check if rows > 0 && cols > 0 and rows.checked_mul(cols).is_none()? But rows and cols are usize, so we can use checked_mul on rows? Actually we can do: if rows == 0 || cols == 0 { return None; } if rows.checked_mul(cols).is_none() { return None; } But rows.checked_mul(cols) returns Option<usize>. If it's None, then product is too large. However",
+ "run_id": "46960001301",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "spiral_order",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 370273.176,
+  "predicted_n": 1471,
+  "predicted_per_second": 3.9700418374351805,
+  "prompt_ms": 21441.047,
+  "prompt_n": 432,
+  "prompt_per_second": 20.148269811637466,
+  "wall_s": 391.973
+ },
+ "tokens": {
+  "generated": 1471,
+  "prompt": 463
+ },
+ "wrapped_completion": null
+}

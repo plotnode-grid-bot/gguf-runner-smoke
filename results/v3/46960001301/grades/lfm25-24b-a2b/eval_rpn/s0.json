@@ -1,0 +1,82 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d00b00ddd60f464df8184f6f0f76a7fa251f39eddc5d58cfd96f461faaf042bc",
+  "run_id": "46960001301",
+  "sample_id": "s0",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: no rules expected `\"-\"`\n  --> src/lib.rs:28:53\n   |\n28 |         if token.len() == 1 && matches!(token, \"+\", \"-\", \"*\", \"/\") {\n   |                                                     ^^^ no rules expected this token in macro call\n   |\n   = note: while trying to match sequence end",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    // Split into tokens separated by whitespace characters: space, tab, newline, carriage return\n    let mut tokens: Vec<&str> = Vec::new();\n    let mut current: String = String::new();\n    let mut in_token = false;\n\n    for c in expr.chars() {\n        let is_sep = c == ' ' || c == '\\t' || c == '\\n' || c == '\\r';\n        if is_sep {\n            if in_token {\n                tokens.push(&current);\n                current.clear();\n                in_token = false;\n            }\n        } else {\n            current.push(c);\n            in_token = true;\n        }\n    }\n    if in_token {\n        tokens.push(&current);\n    }\n\n    let mut stack: Vec<i64> = Vec::new();\n\n    for token in tokens {\n        // Check if token is an operator\n        if token.len() == 1 && matches!(token, \"+\", \"-\", \"*\", \"/\") {\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n            let result = match token {\n                \"+\" => left + right,\n                \"-\" => left - right,\n                \"*\" => left * right,\n                \"/\" => {\n                    if right == 0 {\n                        return None;\n                    }\n                    // Truncate toward zero\n                    if (left >= 0 && right > 0) || (left < 0 && right < 0) {\n                        left / right\n                    } else {\n                        - ( (-left) / right )\n                    }\n                }\n                _ => unreachable!(),\n            };\n            // Check overflow for + - *\n                // Use checked arithmetic\n            let checked = match token {\n                \"+\" => left.checked_add(right),\n                \"-\" => left.checked_sub(right),\n                \"*\" => left.checked_mul(right),\n                _ => unreachable!(),\n            };\n            if let Some(val) = checked {\n                stack.push(val);\n            } else {\n                return None;\n            }\n        } else {\n            // Must be an integer token\n            // Validate integer format: optional single '-', then digits, no leading zeros except single 0\n            let mut digits_start = 0;\n            if token.starts_with('-') {\n                if token.len() == 1 {\n                    return None;\n                }\n                digits_start = 1;\n            }\n            let digits = &token[digits_start..];\n            if digits.is_empty() {\n                return None;\n            }\n            // Check leading zero: if length > 1 and first char is '0' -> invalid\n            if digits.len() > 1 && digits[0] == '0' {\n                return None;\n            }\n            // Check all characters are ASCII digits\n            for c in digits.chars() {\n                if !c.is_ascii_digit() {\n                    return None;\n                }\n            }\n            // Parse to i64\n            let value: i64;\n            // Use i64::from_str_radix? But we already validated digits.\n            // Use parse with i64\n            match token.parse::<i64>() {\n                Ok(v) => value = v,\n                Err(_) => return None,\n            }\n            // Check overflow: the value must fit in i64 (parse already ensures that)\n            stack.push(value);\n        }\n    }\n\n    if stack.len() == 1 {\n        Some(stack.pop())\n    } else {\n        None\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3466,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 446
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 320
+   },
+   "wall_ms": 386
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 841
+ }
+}

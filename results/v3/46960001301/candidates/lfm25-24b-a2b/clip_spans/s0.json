@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "93a734a4890f7fd2276884f4be85087a9df03224a633fbc276383473673fb8e7",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 318.421
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "0347bd27cd5b5ec03c07193ea40edf5dfde1aeaf268671f86ca934674fbfbca4",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut ranges: Vec<(u32, u32)> = spans\n        .iter()\n        .filter(|&&(lo, hi)| lo <= hi && lo <= limit)\n        .cloned()\n        .map(|range| {\n            let (lo, hi) = range;\n            let hi = if hi > limit { limit } else { hi };\n            (lo, hi)\n        })\n        .collect();\n\n    ranges.sort_by_key(|&(lo, hi)| (lo, hi));\n\n    let mut merged: Vec<(u32, u32)> = Vec::new();\n    for (lo, hi) in ranges {\n        if merged.is_empty() {\n            merged.push((lo, hi));\n        } else {\n            let last = merged.last_mut().unwrap();\n            if lo <= last.1 {\n                if hi > last.1 {\n                    last.1 = hi;\n                }\n            } else {\n                merged.push((lo, hi));\n            }\n        }\n    }\n\n    merged\n}\n```",
+ "reasoning_text": "We need to implement clip_spans in Rust. Let's understand the problem.\n\nWe have a list of inclusive ranges (lo, hi) as u32 pairs. We have a limit (u32). We need to return a new list of inclusive ranges.\n\nSteps:\n\n1. For each input range (lo, hi):\n   - If lo > hi: drop the range (do not swap ends).\n   - If lo > limit: drop the range.\n   - Otherwise (lo <= limit):\n     - If hi > limit: set hi = limit.\n     - Keep the range (lo, hi) (including lo == limit case).\n\n2. After filtering, sort the remaining ranges by lo ascending, then by hi ascending.\n\n3. Merge overlapping ranges. Overlap condition: next lo <= current hi (the hi of the merged range so far). Note: \"A merged range keeps the larger hi, so a range inside another one disappears into it.\" So when merging, we take the max hi of the merged range and the new range. Also, \"Keep merging into the same range as long as the next range overlaps it.\" So we continue merging while the next range's lo <= current merged hi. If the next range's lo > current hi, we stop merging and start a new merged range.\n\n   Important: \"Do not merge ranges that only touch on the outside. (1, 3) and (4, 5) stay two ranges.\" So touching at a single point? Actually (1,3) and (4,5) have lo=4 > hi=3, so no overlap. But what about (1,3) and (3,5)? They share endpoint 3. The problem says: \"(1, 3) and (3, 5) become (1, 5).\" So sharing an endpoint counts as overlap (overlap means next lo <= hi of the range built so far). Since 3 <= 3, they overlap. So (1,3) and (3,5) merge into (1,5). Good.\n\n   What about (1,3) and (4,5)? 4 <= 3? No, so no merge.\n\n   Also, what about (1,5) and (2,3)? The inner one is completely inside the outer one. Since next lo=2 <= current hi=5, they overlap. Merging: keep larger hi = 5. So the inner range disappears. That's consistent.\n\n4. Return the merged ranges in sorted order.\n\n5. Empty input returns empty list.\n\nEdge cases: limit may be less than some ranges. Ranges with lo > limit are dropped. Ranges with lo > hi are dropped. Ranges with hi > limit get hi clamped to limit.\n\nSorting: by lo ascending, then by hi ascending. Since we merge, the order of output should be sorted by lo (and hi). The merging process preserves sorted order.\n\nImplementation details:\n\n- We'll filter and transform the input spans into a Vec<(u32, u32)>.\n\nPseudo:\n\nfn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut filtered: Vec<(u32, u32)> = spans\n        .iter()\n        .filter(|&(lo, hi)| {\n            if lo > hi {\n                false\n            } else if lo > limit {\n                false\n            } else {\n                true\n            }\n        })\n        .cloned()\n        .collect();\n\n    // Now apply hi clamping: if hi > limit, set hi = limit.\n    // But careful: if lo > limit we already dropped. So for remaining, lo <= limit.\n    // We need to modify hi: if hi > limit, hi = limit.\n    // However, if hi > limit, we set hi = limit. But what if limit < lo? That can't happen because lo <= limit (since we kept only lo <= limit). Actually if lo <= limit and hi > limit, then hi clamped to limit >= lo? Since limit >= lo (because lo <= limit). So hi becomes limit, which is >= lo. Good.\n\n    // So:\n    filtered.sort_by_key(|&(lo, hi)| (lo, hi)); // sort by lo then hi\n\n    // Actually we need to sort after filtering. But we can sort before clamping? The hi clamping doesn't affect lo ordering. But if we clamp hi, it doesn't affect sorting by lo. So we can do filtering, then clamp, then sort. Or sort then clamp. Either way.\n\n    // Let's do: filter, then for each (lo, hi) in filtered: if hi > limit { hi = limit }. Then sort.\n\n    // Actually, we need to be careful: if hi > limit, we set hi = limit. But if limit",
+ "run_id": "46960001301",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "clip_spans",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 0,
+  "predicted_ms": 295767.071,
+  "predicted_n": 1270,
+  "predicted_per_second": 4.290538482561502,
+  "prompt_ms": 22454.676,
+  "prompt_n": 456,
+  "prompt_per_second": 20.307574244224234,
+  "wall_s": 318.421
+ },
+ "tokens": {
+  "generated": 1270,
+  "prompt": 456
+ },
+ "wrapped_completion": null
+}

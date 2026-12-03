@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a8525452aae356892fd947c8a9b630c76ac9978fe54a887bcc561eeb6ac317ee",
+  "run_id": "46960001301",
+  "sample_id": "s1",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n   --> src/lib.rs:105:5\n    |\n  1 | pub fn parse_duration(s: &str) -> Option<u64> {\n    |                                   ----------- expected `Option<u64>` because of return type\n...\n105 |     total\n    |     ^^^^^ expected `Option<u64>`, found `u64`\n    |\n    = note: expected enum `Option<u64>`\n               found type `u64`\nhelp: try wrapping the expression in `Some`\n    |\n105 |     Some(total)\n    |     +++++     +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    const MAX: u64 = u64::MAX;\n    let mut chars = s.chars();\n    let mut total: u64 = 0;\n    let mut order_index: usize = 0; // 0: expect h, 1: expect m, 2: expect s\n    let mut prev_unit: Option<char> = None;\n\n    let mut iter = chars;\n    while let Some(c) = iter.next() {\n        // Must be part of a number+unit pair\n        // First, parse digits\n        let mut num_str = String::new();\n        while let Some(d) = iter.next() {\n            if d.is_ascii_digit() {\n                num_str.push(d);\n            } else {\n                iter.next(); // put back the non-digit\n                break;\n            }\n        }\n        // Now num_str must be non-empty and must be a valid number\n        if num_str.is_empty() {\n            return None;\n        }\n        // Validate number: no leading zeros unless it's \"0\"\n        if num_str.len() > 1 && num_str.starts_with('0') {\n            return None;\n        }\n        // Parse number as u64 (but we need to ensure it fits; if too large, return None)\n        let num: u64 = match num_str.parse::<u64>() {\n            Ok(n) => n,\n            Err(_) => return None,\n        };\n        // Must have a unit character next\n        if let Some(unit_char) = iter.next() {\n            // unit must be h, m, or s\n            let unit = match unit_char {\n                'h' => 'h',\n                'm' => 'm',\n                's' => 's',\n                _ => return None,\n            };\n            // Check ordering: units must appear in order h,m,s and each at most once\n            if order_index == 0 {\n                if unit != 'h' {\n                    return None;\n                }\n                // h is valid\n                prev_unit = Some('h');\n            } else if order_index == 1 {\n                if unit != 'm' && unit != 's' {\n                    return None;\n                }\n                // If unit is m, next expected is s; if s, done\n                if unit == 'm' {\n                    order_index = 2; // next allowed is s\n                } else {\n                    order_index = 2; // skip m, go to s\n                }\n            } else if order_index == 2 {\n                // Only s allowed\n                if unit != 's' {\n                    return None;\n                }\n                // after s, end; but we can still accept more s? No, each unit at most once, so invalid\n                return None;\n            }\n            // Check duplicate unit: if prev_unit is Some and same as current, invalid\n            if let Some(prev) = prev_unit {\n                if prev == unit {\n                    return None;\n                }\n            }\n\n            // Compute seconds for this part\n            let secs: u64 = match unit {\n                'h' => num * 3600,\n                'm' => num * 60,\n                's' => num,\n                _ => return None,\n            };\n            // Check overflow: if secs > MAX or total + secs > MAX\n            if secs > MAX {\n                return None;\n            }\n            total = match total.checked_add(secs) {\n                Some(v) => v,\n                None => return None,\n            };\n        } else {\n            // No unit after number\n            return None;\n        }\n    }\n\n    // After loop, ensure we've consumed all characters (already ensured by consuming)\n    // Also ensure at least one part (order_index progression ensures if we parsed something)\n    // If no parts (total remains 0 and no units), return None\n    if total == 0 && prev_unit.is_none() {\n        return None;\n    }\n    // Also, if we parsed something but order_index may have advanced; but we need to ensure no trailing characters.\n    // The loop consumes all characters, so that's fine.\n\n    total\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    const MAX: u64 = u64::MAX;\n    let mut chars = s.chars();\n    let mut total: u64 = 0;\n    let mut order_index: usize = 0; // 0: expect h, 1: expect m, 2: expect s\n    let mut prev_unit: Option<char> = None;\n\n    let mut iter = chars;\n    while let Some(c) = iter.next() {\n        // Must be part of a number+unit pair\n        // First, parse digits\n        let mut num_str = String::new();\n        while let Some(d) = iter.next() {\n            if d.is_ascii_digit() {\n                num_str.push(d);\n            } else {\n                iter.next(); // put back the non-digit\n                break;\n            }\n        }\n        // Now num_str must be non-empty and must be a valid number\n        if num_str.is_empty() {\n            return None;\n        }\n        // Validate number: no leading zeros unless it's \"0\"\n        if num_str.len() > 1 && num_str.starts_with('0') {\n            return None;\n        }\n        // Parse number as u64 (but we need to ensure it fits; if too large, return None)\n        let num: u64 = match num_str.parse::<u64>() {\n            Ok(n) => n,\n            Err(_) => return None,\n        };\n        // Must have a unit character next\n        if let Some(unit_char) = iter.next() {\n            // unit must be h, m, or s\n            let unit = match unit_char {\n                'h' => 'h',\n                'm' => 'm',\n                's' => 's',\n                _ => return None,\n            };\n            // Check ordering: units must appear in order h,m,s and each at most once\n            if order_index == 0 {\n                if unit != 'h' {\n                    return None;\n                }\n                // h is valid\n                prev_unit = Some('h');\n            } else if order_index == 1 {\n                if unit != 'm' && unit != 's' {\n                    return None;\n                }\n                // If unit is m, next expected is s; if s, done\n                if unit == 'm' {\n                    order_index = 2; // next allowed is s\n                } else {\n                    order_index = 2; // skip m, go to s\n                }\n            } else if order_index == 2 {\n                // Only s allowed\n                if unit != 's' {\n                    return None;\n                }\n                // after s, end; but we can still accept more s? No, each unit at most once, so invalid\n                return None;\n            }\n            // Check duplicate unit: if prev_unit is Some and same as current, invalid\n            if let Some(prev) = prev_unit {\n                if prev == unit {\n                    return None;\n                }\n            }\n\n            // Compute seconds for this part\n            let secs: u64 = match unit {\n                'h' => num * 3600,\n                'm' => num * 60,\n                's' => num,\n                _ => return None,\n            };\n            // Check overflow: if secs > MAX or total + secs > MAX\n            if secs > MAX {\n                return None;\n            }\n            total = match total.checked_add(secs) {\n                Some(v) => v,\n                None => return None,\n            };\n        } else {\n            // No unit after number\n            return None;\n        }\n    }\n\n    // After loop, ensure we've consumed all characters (already ensured by consuming)\n    // Also ensure at least one part (order_index progression ensures if we parsed something)\n    // If no parts (total remains 0 and no units), return None\n    if total == 0 && prev_unit.is_none() {\n        return None;\n    }\n    // Also, if we parsed something but order_index may have advanced; but we need to ensure no trailing characters.\n    // The loop consumes all characters, so that's fine.\n\n    Some(total)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3786,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 473
+   },
+   "wall_ms": 535
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 493
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n --> src/lib.rs:3:9\n  |\n3 |     let mut chars = s.chars();\n  |         ----^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `c`\n --> src/lib.rs:9:20\n  |\n9 |     while let Some(c) = iter.next() {\n  |                    ^ help: if this is intentional, prefix it with an underscore: `_c`\n  |\n  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n   --> src/lib.rs:105:5\n    |\n  1 | pub fn parse_duration(s: &str) -> Option<u64> {\n    |                                   ----------- expected `Option<u64>` because of return type\n...\n105 |     total\n    |     ^^^^^ expected `Option<u64>`, found `u64`\n    |\n    = note: expected enum `Option<u64>`\n               found type `u64`\nhelp: try wrapping the expression in `Some`\n    |\n105 |     Some(total)\n    |     +++++     +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 446
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1528
+   },
+   "wall_ms": 1598
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 2045
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "parse_duration(\"90m\")",
+     "want": "Some(5400)"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "parse_duration(\"1h30m5s\")",
+     "want": "Some(5405)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "wrong_answer",
+   "wall_ms": 581
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 7
+    },
+    {
+     "index": 8
+    },
+    {
+     "index": 9
+    },
+    {
+     "index": 68
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 752,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 772
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6826
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "dd503dbb43dbf3fa6ba8081e5380ee273fdb7d3b5a0c26be136ee63a5454844e",
+  "run_id": "46960001301",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find value `numeric` in this scope\n  --> src/lib.rs:64:15\n   |\n64 |         Some((numeric, tag_part))\n   |               ^^^^^^^\n   |\nhelp: the binding `numeric` is available in a different scope in the same function\n  --> src/lib.rs:44:21\n   |\n44 |             let mut numeric: Vec<u32> = Vec::new();\n   |                     ^^^^^^^",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn is_valid_version(s: &str) -> Option<(Vec<u32>, Option<String>)> {\n        // Check for multiple dashes\n        let dash_count = s.matches('-').count();\n        if dash_count > 1 {\n            return None;\n        }\n        let (num_part, tag_part) = if dash_count == 1 {\n            let (num, tag) = s.split_once('-').unwrap();\n            // Validate numeric part\n            let nums: Vec<&str> = num.split('.');\n            if nums.len() == 0 || nums.len() > 4 {\n                return None;\n            }\n            let mut numeric: Vec<u32> = Vec::new();\n            for part in nums {\n                if part.is_empty() {\n                    return None;\n                }\n                // Leading zeros not allowed unless part is exactly \"0\"\n                if part.len() > 1 && part.starts_with('0') {\n                    return None;\n                }\n                // All digits?\n                if !part.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                let val: u32 = part.parse().ok()?;\n                if val > 65535 {\n                    return None;\n                }\n                numeric.push(val);\n            }\n            // Tag must be non-empty and only lowercase letters\n            if tag.is_empty() || !tag.chars().all(|c| c.is_ascii_lowercase()) {\n                return None;\n            }\n            (numeric, Some(tag.to_string()))\n        } else {\n            let nums: Vec<&str> = s.split('.');\n            if nums.len() == 0 || nums.len() > 4 {\n                return None;\n            }\n            let mut numeric: Vec<u32> = Vec::new();\n            for part in nums {\n                if part.is_empty() {\n                    return None;\n                }\n                if part.len() > 1 && part.starts_with('0') {\n                    return None;\n                }\n                if !part.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                let val: u32 = part.parse().ok()?;\n                if val > 65535 {\n                    return None;\n                }\n                numeric.push(val);\n            }\n            (numeric, None)\n        };\n        // Validate numeric parts (already done) and tag (already done)\n        Some((numeric, tag_part))\n    }\n\n    let a_info = is_valid_version(a)?;\n    let b_info = is_valid_version(b)?;\n\n    let (a_num, a_tag) = a_info;\n    let (b_num, b_tag) = b_info;\n\n    // Compare numeric parts with padding zeros\n    let max_len = a_num.len().max(b_num.len());\n    let mut ordering = std::cmp::Ordering::Equal;\n    for i in 0..max_len {\n        let a_val = a_num.get(i).copied().unwrap_or(0);\n        let b_val = b_num.get(i).copied().unwrap_or(0);\n        if a_val < b_val {\n            ordering = std::cmp::Ordering::Less;\n            break;\n        } else if a_val > b_val {\n            ordering = std::cmp::Ordering::Greater;\n            break;\n        }\n    }\n\n    if ordering != std::cmp::Ordering::Equal {\n        return Some(ordering);\n    }\n\n    // Numeric parts are equal, compare tags\n    match (a_tag.as_ref(), b_tag.as_ref()) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater), // no tag is newer\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(a_tag_str), Some(b_tag_str)) => {\n            // Compare lexicographically, shorter prefix is older\n            let cmp = a_tag_str.cmp(b_tag_str);\n            if cmp == std::cmp::Ordering::Equal {\n                Some(std::cmp::Ordering::Equal)\n            } else {\n                cmp\n            }\n        }\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn is_valid_version(s: &str) -> Option<(Vec<u32>, Option<String>)> {\n        // Check for multiple dashes\n        let dash_count = s.matches('-').count();\n        if dash_count > 1 {\n            return None;\n        }\n        let (num_part, tag_part) = if dash_count == 1 {\n            let (num, tag) = s.split_once('-').unwrap();\n            // Validate numeric part\n            let nums: Vec<&str> = num.split('.').collect();\n            if nums.len() == 0 || nums.len() > 4 {\n                return None;\n            }\n            let mut numeric: Vec<u32> = Vec::new();\n            for part in nums {\n                if part.is_empty() {\n                    return None;\n                }\n                // Leading zeros not allowed unless part is exactly \"0\"\n                if part.len() > 1 && part.starts_with('0') {\n                    return None;\n                }\n                // All digits?\n                if !part.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                let val: u32 = part.parse().ok()?;\n                if val > 65535 {\n                    return None;\n                }\n                numeric.push(val);\n            }\n            // Tag must be non-empty and only lowercase letters\n            if tag.is_empty() || !tag.chars().all(|c| c.is_ascii_lowercase()) {\n                return None;\n            }\n            (numeric, Some(tag.to_string()))\n        } else {\n            let nums: Vec<&str> = s.split('.').collect();\n            if nums.len() == 0 || nums.len() > 4 {\n                return None;\n            }\n            let mut numeric: Vec<u32> = Vec::new();\n            for part in nums {\n                if part.is_empty() {\n                    return None;\n                }\n                if part.len() > 1 && part.starts_with('0') {\n                    return None;\n                }\n                if !part.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                let val: u32 = part.parse().ok()?;\n                if val > 65535 {\n                    return None;\n                }\n                numeric.push(val);\n            }\n            (numeric, None)\n        };\n        // Validate numeric parts (already done) and tag (already done)\n        Some((numeric, tag_part))\n    }\n\n    let a_info = is_valid_version(a)?;\n    let b_info = is_valid_version(b)?;\n\n    let (a_num, a_tag) = a_info;\n    let (b_num, b_tag) = b_info;\n\n    // Compare numeric parts with padding zeros\n    let max_len = a_num.len().max(b_num.len());\n    let mut ordering = std::cmp::Ordering::Equal;\n    for i in 0..max_len {\n        let a_val = a_num.get(i).copied().unwrap_or(0);\n        let b_val = b_num.get(i).copied().unwrap_or(0);\n        if a_val < b_val {\n            ordering = std::cmp::Ordering::Less;\n            break;\n        } else if a_val > b_val {\n            ordering = std::cmp::Ordering::Greater;\n            break;\n        }\n    }\n\n    if ordering != std::cmp::Ordering::Equal {\n        return Some(ordering);\n    }\n\n    // Numeric parts are equal, compare tags\n    match (a_tag.as_ref(), b_tag.as_ref()) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater), // no tag is newer\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(a_tag_str), Some(b_tag_str)) => {\n            // Compare lexicographically, shorter prefix is older\n            let cmp = a_tag_str.cmp(b_tag_str);\n            if cmp == std::cmp::Ordering::Equal {\n                Some(std::cmp::Ordering::Equal)\n            } else {\n                Some(cmp)\n            }\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3750,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0425"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 519
+   },
+   "wall_ms": 603
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 583
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find value `numeric` in this scope\n  --> src/lib.rs:64:15\n   |\n64 |         Some((numeric, tag_part))\n   |               ^^^^^^^\n   |\nhelp: the binding `numeric` is available in a different scope in the same function\n  --> src/lib.rs:44:21\n   |\n44 |             let mut numeric: Vec<u32> = Vec::new();\n   |                     ^^^^^^^",
+   "diagnostics_before": "error[E0425]: cannot find value `numeric` in this scope\n  --> src/lib.rs:64:15\n   |\n64 |         Some((numeric, tag_part))\n   |               ^^^^^^^\n   |\nhelp: the binding `numeric` is available in a different scope in the same function\n  --> src/lib.rs:44:21\n   |\n44 |             let mut numeric: Vec<u32> = Vec::new();\n   |                     ^^^^^^^\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:103:17\n    |\n  1 | pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    |                                              -------------------------- expected `Option<std::cmp::Ordering>` because of return type\n...\n103 |                 cmp\n    |                 ^^^ expected `Option<Ordering>`, found `Ordering`\n    |\n    = note: expected enum `Option<std::cmp::Ordering>`\n               found enum `std::cmp::Ordering`\nhelp: try wrapping the expression in `Some`\n    |\n103 |                 Some(cmp)\n    |                 +++++   +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:11:35\n   |\n11 |             let nums: Vec<&str> = num.split('.');\n   |                       ---------   ^^^^^^^^^^^^^^ expected `Vec<&str>`, found `Split<'_, char>`\n   |                       |\n   |                       expected due to this\n   |\n   = note: expected struct `Vec<&str>`\n              found struct `std::str::Split<'_, char>`\nhelp: consider using `.collect()` to convert the `Iterator` into a `Vec<&str>`\n   |\n11 |             let nums: Vec<&str> = num.split('.').collect();\n   |                                                 ++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:40:35\n   |\n40 |             let nums: Vec<&str> = s.split('.');\n   |                       ---------   ^^^^^^^^^^^^ expected `Vec<&str>`, found `Split<'_, char>`\n   |                       |\n   |                       expected due to this\n   |\n   = note: expected struct `Vec<&str>`\n              found struct `std::str::Split<'_, char>`\nhelp: consider using `.collect()` to convert the `Iterator` into a `Vec<&str>`\n   |\n40 |             let nums: Vec<&str> = s.split('.').collect();\n   |                                               ++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 433
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1642
+ }
+}

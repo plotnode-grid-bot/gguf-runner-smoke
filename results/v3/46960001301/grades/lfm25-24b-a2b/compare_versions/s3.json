@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f2be2f0f0c90e4fc3037fadfad87496721ea616eb4aab93c0898ef341f92e5c0",
+  "run_id": "46960001301",
+  "sample_id": "s3",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:80:12\n   |\n78 |       let cmp_tag = if let (Some(ta), Some(tb)) = (&a_tag, &b_tag) {\n   |                     ---------------------------------------------- `if` and `else` have incompatible types\n79 |           ta.cmp(tb)\n   |           ---------- expected because of this\n80 |       } else if a_tag.is_some() && b_tag.is_none() {\n   |  ____________^\n81 | |         Some(std::cmp::Ordering::Greater)\n82 | |     } else if a_tag.is_none() && b_tag.is_some() {\n83 | |         Some(std::cmp::Ordering::Less)\n...  |\n89 | |         })\n90 | |     };\n   | |_____^ expected `Ordering`, found `Option<Ordering>`\n   |\n   = note: expected enum `std::cmp::Ordering`\n              found enum `Option<std::cmp::Ordering>`\nhelp: use the `?` operator to extract the `Option<std::cmp::Ordering>` value, propagating an `Option::None` value to the caller\n   |\n90 |     }?;\n   |      +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    // Helper to parse a single version string\n    fn parse_version(s: &str) -> Option<(Vec<u32>, Option<String>)> {\n        let has_dash = s.contains('-');\n        let (numeric_str, tag_str) = if has_dash {\n            let dash_pos = s.find('-')?;\n            if dash_pos == 0 || dash_pos + 1 == s.len() {\n                return None;\n            }\n            let numeric_str = &s[..dash_pos];\n            let tag_str = &s[dash_pos + 1..];\n            // Validate tag: only lowercase letters, at least one\n            if tag_str.is_empty() {\n                return None;\n            }\n            if !tag_str.chars().all(|c| c.is_ascii_lowercase()) {\n                return None;\n            }\n            (numeric_str, Some(tag_str.to_string()))\n        } else {\n            (s, None)\n        };\n\n        // Split numeric parts\n        let parts: Vec<&str> = numeric_str.split('.').collect();\n        if parts.len() == 0 || parts.len() > 4 {\n            return None;\n        }\n\n        let mut numeric: Vec<u32> = Vec::with_capacity(4);\n        for part in parts {\n            if part.is_empty() {\n                return None;\n            }\n            // No letters allowed, only digits\n            if !part.chars().all(|c| c.is_ascii_digit()) {\n                return None;\n            }\n            // Check leading zero\n            if part.len() > 1 && part.starts_with('0') {\n                return None;\n            }\n            let val: u32 = part.parse().ok()?;\n            if val > 65535 {\n                return None;\n            }\n            numeric.push(val);\n        }\n\n        // Pad numeric to length 4 for easier comparison (0 for missing)\n        while numeric.len() < 4 {\n            numeric.push(0);\n        }\n\n        (numeric, tag_str)\n    }\n\n    let a_parsed = parse_version(a)?;\n    let b_parsed = parse_version(b)?;\n\n    let (a_num, a_tag) = a_parsed;\n    let (b_num, b_tag) = b_parsed;\n\n    // Compare numeric parts element-wise\n    for i in 0..4 {\n        let av = a_num.get(i).copied().unwrap_or(0);\n        let bv = b_num.get(i).copied().unwrap_or(0);\n        if av < bv {\n            return Some(std::cmp::Ordering::Less);\n        } else if av > bv {\n            return Some(std::cmp::Ordering::Greater);\n        }\n    }\n\n    // Numeric parts equal; compare tags\n    // If both have tags, compare lexicographically\n    // Tag without tag is newer than with a tag\n    let cmp_tag = if let (Some(ta), Some(tb)) = (&a_tag, &b_tag) {\n        ta.cmp(tb)\n    } else if a_tag.is_some() && b_tag.is_none() {\n        Some(std::cmp::Ordering::Greater)\n    } else if a_tag.is_none() && b_tag.is_some() {\n        Some(std::cmp::Ordering::Less)\n    } else {\n        // Both None or both Some and equal (cmp gives Equal)\n        match a_tag.as_ref().cmp(b_tag.as_ref()) {\n            std::cmp::Ordering::Equal => std::cmp::Ordering::Equal,\n            other => other,\n        }\n    };\n\n    // If tags are equal or both None, they are equal\n    match cmp_tag {\n        std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n        other => Some(other),\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    // Helper to parse a single version string\n    fn parse_version(s: &str) -> Option<(Vec<u32>, Option<String>)> {\n        let has_dash = s.contains('-');\n        let (numeric_str, tag_str) = if has_dash {\n            let dash_pos = s.find('-')?;\n            if dash_pos == 0 || dash_pos + 1 == s.len() {\n                return None;\n            }\n            let numeric_str = &s[..dash_pos];\n            let tag_str = &s[dash_pos + 1..];\n            // Validate tag: only lowercase letters, at least one\n            if tag_str.is_empty() {\n                return None;\n            }\n            if !tag_str.chars().all(|c| c.is_ascii_lowercase()) {\n                return None;\n            }\n            (numeric_str, Some(tag_str.to_string()))\n        } else {\n            (s, None)\n        };\n\n        // Split numeric parts\n        let parts: Vec<&str> = numeric_str.split('.').collect();\n        if parts.len() == 0 || parts.len() > 4 {\n            return None;\n        }\n\n        let mut numeric: Vec<u32> = Vec::with_capacity(4);\n        for part in parts {\n            if part.is_empty() {\n                return None;\n            }\n            // No letters allowed, only digits\n            if !part.chars().all(|c| c.is_ascii_digit()) {\n                return None;\n            }\n            // Check leading zero\n            if part.len() > 1 && part.starts_with('0') {\n                return None;\n            }\n            let val: u32 = part.parse().ok()?;\n            if val > 65535 {\n                return None;\n            }\n            numeric.push(val);\n        }\n\n        // Pad numeric to length 4 for easier comparison (0 for missing)\n        while numeric.len() < 4 {\n            numeric.push(0);\n        }\n\n        Some((numeric, tag_str))\n    }\n\n    let a_parsed = parse_version(a)?;\n    let b_parsed = parse_version(b)?;\n\n    let (a_num, a_tag) = a_parsed;\n    let (b_num, b_tag) = b_parsed;\n\n    // Compare numeric parts element-wise\n    for i in 0..4 {\n        let av = a_num.get(i).copied().unwrap_or(0);\n        let bv = b_num.get(i).copied().unwrap_or(0);\n        if av < bv {\n            return Some(std::cmp::Ordering::Less);\n        } else if av > bv {\n            return Some(std::cmp::Ordering::Greater);\n        }\n    }\n\n    // Numeric parts equal; compare tags\n    // If both have tags, compare lexicographically\n    // Tag without tag is newer than with a tag\n    let cmp_tag = if let (Some(ta), Some(tb)) = (&a_tag, &b_tag) {\n        ta.cmp(tb)\n    } else if a_tag.is_some() && b_tag.is_none() {\n        Some(std::cmp::Ordering::Greater)\n    } else if a_tag.is_none() && b_tag.is_some() {\n        Some(std::cmp::Ordering::Less)\n    } else {\n        // Both None or both Some and equal (cmp gives Equal)\n        Some(match a_tag.as_ref().cmp(&b_tag.as_ref()) {\n            std::cmp::Ordering::Equal => std::cmp::Ordering::Equal,\n            other => other,\n        })\n    };\n\n    // If tags are equal or both None, they are equal\n    match cmp_tag {\n        std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n        other => Some(other),\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3162,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 498
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 565
+   },
+   "wall_ms": 648
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:80:12\n   |\n78 |       let cmp_tag = if let (Some(ta), Some(tb)) = (&a_tag, &b_tag) {\n   |                     ---------------------------------------------- `if` and `else` have incompatible types\n79 |           ta.cmp(tb)\n   |           ---------- expected because of this\n80 |       } else if a_tag.is_some() && b_tag.is_none() {\n   |  ____________^\n81 | |         Some(std::cmp::Ordering::Greater)\n82 | |     } else if a_tag.is_none() && b_tag.is_some() {\n83 | |         Some(std::cmp::Ordering::Less)\n...  |\n89 | |         })\n90 | |     };\n   | |_____^ expected `Ordering`, found `Option<Ordering>`\n   |\n   = note: expected enum `std::cmp::Ordering`\n              found enum `Option<std::cmp::Ordering>`\nhelp: use the `?` operator to extract the `Option<std::cmp::Ordering>` value, propagating an `Option::None` value to the caller\n   |\n90 |     }?;\n   |      +",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:86:34\n   |\n86 |         match a_tag.as_ref().cmp(b_tag.as_ref()) {\n   |                              --- ^^^^^^^^^^^^^^ expected `&Option<&String>`, found `Option<&String>`\n   |                              |\n   |                              arguments to this method are incorrect\n   |\n   = note: expected reference `&Option<&String>`\n                   found enum `Option<&String>`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1000:7\nhelp: consider borrowing here\n   |\n86 |         match a_tag.as_ref().cmp(&b_tag.as_ref()) {\n   |                                  +\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:86:9\n   |\n82 |        } else if a_tag.is_none() && b_tag.is_some() {\n   |  _____________-\n83 | |          Some(std::cmp::Ordering::Less)\n   | |          ------------------------------ expected because of this\n84 | |      } else {\n85 | |          // Both None or both Some and equal (cmp gives Equal)\n86 | |/         match a_tag.as_ref().cmp(b_tag.as_ref()) {\n87 | ||             std::cmp::Ordering::Equal => std::cmp::Ordering::Equal,\n88 | ||             other => other,\n89 | ||         }\n   | ||_________^ expected `Option<Ordering>`, found `Ordering`\n90 | |      };\n   | |______- `if` and `else` have incompatible types\n   |\n   = note: expected enum `Option<std::cmp::Ordering>`\n              found enum `std::cmp::Ordering`\nhelp: try wrapping the expression in `Some`\n   |\n86 ~         Some(match a_tag.as_ref().cmp(b_tag.as_ref()) {\n87 |             std::cmp::Ordering::Equal => std::cmp::Ordering::Equal,\n88 |             other => other,\n89 ~         })\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:9\n   |\n 3 |     fn parse_version(s: &str) -> Option<(Vec<u32>, Option<String>)> {\n   |                                  ---------------------------------- expected `Option<(Vec<u32>, Option<String>)>` because of return type\n...\n55 |         (numeric, tag_str)\n   |         ^^^^^^^^^^^^^^^^^^ expected `Option<(Vec<u32>, Option<String>)>`, found `(Vec<u32>, Option<String>)`\n   |\n   = note: expected enum `Option<(Vec<u32>, Option<String>)>`\n             found tuple `(Vec<u32>, Option<String>)`\nhelp: try wrapping the expression in `Some`\n   |\n55 |         Some((numeric, tag_str))\n   |         +++++                  +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 420
+   },
+   "wall_ms": 495
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1659
+ }
+}

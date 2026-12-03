@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3ba42fffa102add78598b11529a4cfca75dff594199113c37f62f657afb75c71",
+  "run_id": "46960001301",
+  "sample_id": "s3",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the trait bound `&u8: Pattern` is not satisfied\n  --> src/lib.rs:22:40\n   |\n22 |             if count_bytes.starts_with(&b'0') {\n   |                            ----------- ^^^^^ the trait `Fn(char)` is not implemented for `u8`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the following other types implement trait `Pattern`:\n             &'b String\n             &'b [char; N]\n             &'b [char]\n             &'b str\n             &'c &'b str\n             [char; N]\n             char\n   = note: required for `&u8` to implement `FnOnce(char)`\n   = note: required for `&u8` to implement `Pattern`\nnote: required by a bound in `core::str::<impl str>::starts_with`\n  --> <toolchain>/library/core/src/str/mod.rs:1405:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result = String::new();\n    let mut i = 0;\n    let len = src.len();\n\n    while i < len {\n        // parse optional count: run of ASCII digits\n        let mut count_start = i;\n        while i < len {\n            let c = src.as_bytes()[i];\n            if (b'0'..=b'9').contains(&c) {\n                i += 1;\n            } else {\n                break;\n            }\n        }\n        // Determine count\n        let count = if count_start < i {\n            // there are digits\n            let count_bytes = &src[count_start..i];\n            // check leading zero\n            if count_bytes.starts_with(&b'0') {\n                return None;\n            }\n            // parse count as usize; if it overflows, treat as too large -> None\n            // We need to detect overflow: try parsing with u64 or usize, but digits may exceed max range.\n            // Since max_chars < 1e6, any count > max_chars effectively makes the decoded text exceed max_chars (unless count is zero? but count zero is invalid anyway).\n            // However count could be huge, but we don't want to allocate huge string.\n            // We'll try to parse as u64; if parse fails or exceeds max_chars, return None.\n            // But digits may be longer than usize::MAX digits, which would overflow.\n            // We'll attempt parse_u64; if it fails, return None.\n            let count_u64: u64 = count_bytes.parse().ok()?;\n            // If count_u64 > max_chars, then decoding would exceed max_chars, so return None.\n            if count_u64 > max_chars as u64 {\n                return None;\n            }\n            count_u64 as usize\n        } else {\n            // no count => count = 1\n            1usize\n        };\n\n        // Now i points to the character after the digits; must exist\n        if i >= len {\n            return None;\n        }\n        let ch = src.as_bytes()[i] as char;\n        // character must not be an ASCII digit (by spec it's guaranteed, but we can ignore)\n        // Append `count` copies of the character, but stop if exceeding max_chars\n        let remaining = max_chars - result.len();\n        if count > remaining {\n            return None;\n        }\n        // Append count copies\n        // We can use expand, but careful about performance; it's okay.\n        for _ in 0..count {\n            result.push(ch);\n        }\n        i += 1;\n    }\n\n    // If we finished parsing, result.len() <= max_chars\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2511,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 422
+   },
+   "wall_ms": 480
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 484
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 972
+ }
+}

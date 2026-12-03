@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f2834ea2632f51658cc6cd64a694d9d358ac45d09fd8f3beca1af477009808e1",
+  "run_id": "46960001301",
+  "sample_id": "s0",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:31:5\n   |\n 1 |   pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n   |                                                   ------------ expected `Option<bool>` because of return type\n...\n31 | /     for i in 1..=p_len {\n32 | |         for j in 1..=t_len {\n33 | |             let pc = p_chars[i - 1];\n34 | |             let tc = t_chars[j - 1];\n...  |\n72 | |     }\n   | |_____^ expected `Option<bool>`, found `()`\n   |\n   = note:   expected enum `Option<bool>`\n           found unit type `()`\n   = note: `for` loops evaluate to unit type `()`\nhelp: try adding an expression at the end of the block\n   |\n72 ~     }\n73 +     None\n   |\n72 ~     }\n73 +     Some(())\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let p_chars: Vec<char> = pattern.chars().collect();\n    let t_chars: Vec<char> = text.chars().collect();\n\n    // Check for dangling backslash: a backslash at the end of the pattern is invalid.\n    if p_chars.last().is_some() {\n        let last = p_chars.last().unwrap();\n        if last == '\\\\' {\n            return None;\n        }\n    }\n\n    // Recursive matching with memoization to avoid exponential time.\n    // We'll implement a DP table: dp[i][j] = true if pattern[0..i] matches text[0..j].\n    let p_len = p_chars.len();\n    let t_len = t_chars.len();\n\n    // dp[i][j] = true if first i pattern chars match first j text chars.\n    let mut dp = vec![vec![false; t_len + 1]; p_len + 1];\n    dp[0][0] = true;\n\n    // Handle leading stars in pattern matching empty text.\n    for i in 1..=p_len {\n        if p_chars[i - 1] == '*' {\n            dp[i][0] = dp[i - 1][0];\n        } else {\n            break;\n        }\n    }\n\n    for i in 1..=p_len {\n        for j in 1..=t_len {\n            let pc = p_chars[i - 1];\n            let tc = t_chars[j - 1];\n            if pc == '*' {\n                // * matches zero or more characters.\n                dp[i][j] = dp[i - 1][j] || dp[i][j - 1];\n            } else if pc == '?' {\n                // ? matches exactly one character.\n                dp[i][j] = dp[i - 1][j - 1];\n            } else if pc == '\\\\' {\n                // Backslash escape: next character is literal.\n                // Since we already validated dangling backslash, pc must be followed by a char.\n                // In the pattern, a backslash is always followed by a character (not at end).\n                // So we need to match the next text character with the escaped char.\n                // We'll handle this by looking ahead: if pc == '\\\\', then we need to match tc with the escaped char.\n                // But the escaped char is the next character in the pattern, which we haven't consumed yet.\n                // Actually, in the pattern, \\\\ means a literal backslash. So when we see a backslash,\n                // we should match the next text character with the character after the backslash in the pattern.\n                // However, in our DP, we process one pattern character at a time. So we need to treat \\\\ as a single unit.\n                // Since we already validated that a backslash is never at the end, we can assume that if pc == '\\\\',\n                // the next character in the pattern is the escaped char, and we should match it with the next text char.\n                // But in the DP, we are at pattern index i (0-based) and text index j.\n                // If pattern[i] == '\\\\', then pattern[i+1] is the escaped char, and we need to match text[j] with that escaped char.\n                // So we need to skip two pattern characters and one text character.\n                // However, the DP loops over i and j one by one. We can handle this by checking if pc == '\\\\' and i+1 < p_len,\n                // then we need to match tc with p_chars[i+1] (the escaped char), and then move to i+2, j+1.\n                // But this complicates the DP. Alternatively, we can preprocess the pattern to collapse escape sequences.\n                // Let's preprocess: convert the pattern into a sequence of tokens: either a normal char, '?', '*', or an escaped char (which is a char literal).\n                // Actually, the pattern can contain \\ followed by any char, so we can treat each escape as a single unit.\n                // Let's do that: create a new pattern representation where we collapse \\\\ into a single token representing a literal backslash.\n                // But the problem says: \"A backslash followed by any character matches that following character literally.\"\n                // So \\a matches 'a', \\* matches '*', etc. So we can treat the escape as a single unit that matches exactly one specific character.\n                // So we can preprocess the pattern into a list of units: each unit is either a char (ordinary), '?', '*', or an escaped char (a char literal).\n                // Then we can run the DP on this unit list.\n                // Let's do that.\n            } else {\n                // Ordinary character.\n                dp[i][j] = dp[i - 1][j - 1] && pc == tc;\n            }\n        }\n    }\n\n    // Actually, let's restructure: preprocess pattern into units.\n    // But the above DP is incomplete. Let's rewrite properly.\n    // We'll create a helper to preprocess the pattern.\n    // Since the problem says \"no main, no tests\", we can write a private helper.\n    // Let's implement the preprocessing.\n}\n",
+  "fixed": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let p_chars: Vec<char> = pattern.chars().collect();\n    let t_chars: Vec<char> = text.chars().collect();\n\n    // Check for dangling backslash: a backslash at the end of the pattern is invalid.\n    if p_chars.last().is_some() {\n        let last = p_chars.last().unwrap();\n        if *last == '\\\\' {\n            return None;\n        }\n    }\n\n    // Recursive matching with memoization to avoid exponential time.\n    // We'll implement a DP table: dp[i][j] = true if pattern[0..i] matches text[0..j].\n    let p_len = p_chars.len();\n    let t_len = t_chars.len();\n\n    // dp[i][j] = true if first i pattern chars match first j text chars.\n    let mut dp = vec![vec![false; t_len + 1]; p_len + 1];\n    dp[0][0] = true;\n\n    // Handle leading stars in pattern matching empty text.\n    for i in 1..=p_len {\n        if p_chars[i - 1] == '*' {\n            dp[i][0] = dp[i - 1][0];\n        } else {\n            break;\n        }\n    }\n\n    for i in 1..=p_len {\n        for j in 1..=t_len {\n            let pc = p_chars[i - 1];\n            let tc = t_chars[j - 1];\n            if pc == '*' {\n                // * matches zero or more characters.\n                dp[i][j] = dp[i - 1][j] || dp[i][j - 1];\n            } else if pc == '?' {\n                // ? matches exactly one character.\n                dp[i][j] = dp[i - 1][j - 1];\n            } else if pc == '\\\\' {\n                // Backslash escape: next character is literal.\n                // Since we already validated dangling backslash, pc must be followed by a char.\n                // In the pattern, a backslash is always followed by a character (not at end).\n                // So we need to match the next text character with the escaped char.\n                // We'll handle this by looking ahead: if pc == '\\\\', then we need to match tc with the escaped char.\n                // But the escaped char is the next character in the pattern, which we haven't consumed yet.\n                // Actually, in the pattern, \\\\ means a literal backslash. So when we see a backslash,\n                // we should match the next text character with the character after the backslash in the pattern.\n                // However, in our DP, we process one pattern character at a time. So we need to treat \\\\ as a single unit.\n                // Since we already validated that a backslash is never at the end, we can assume that if pc == '\\\\',\n                // the next character in the pattern is the escaped char, and we should match it with the next text char.\n                // But in the DP, we are at pattern index i (0-based) and text index j.\n                // If pattern[i] == '\\\\', then pattern[i+1] is the escaped char, and we need to match text[j] with that escaped char.\n                // So we need to skip two pattern characters and one text character.\n                // However, the DP loops over i and j one by one. We can handle this by checking if pc == '\\\\' and i+1 < p_len,\n                // then we need to match tc with p_chars[i+1] (the escaped char), and then move to i+2, j+1.\n                // But this complicates the DP. Alternatively, we can preprocess the pattern to collapse escape sequences.\n                // Let's preprocess: convert the pattern into a sequence of tokens: either a normal char, '?', '*', or an escaped char (which is a char literal).\n                // Actually, the pattern can contain \\ followed by any char, so we can treat each escape as a single unit.\n                // Let's do that: create a new pattern representation where we collapse \\\\ into a single token representing a literal backslash.\n                // But the problem says: \"A backslash followed by any character matches that following character literally.\"\n                // So \\a matches 'a', \\* matches '*', etc. So we can treat the escape as a single unit that matches exactly one specific character.\n                // So we can preprocess the pattern into a list of units: each unit is either a char (ordinary), '?', '*', or an escaped char (a char literal).\n                // Then we can run the DP on this unit list.\n                // Let's do that.\n            } else {\n                // Ordinary character.\n                dp[i][j] = dp[i - 1][j - 1] && pc == tc;\n            }\n        }\n    }\n\n    // Actually, let's restructure: preprocess pattern into units.\n    // But the above DP is incomplete. Let's rewrite properly.\n    // We'll create a helper to preprocess the pattern.\n    // Since the problem says \"no main, no tests\", we can write a private helper.\n    // Let's implement the preprocessing.\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4658,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 662
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 778
+   },
+   "wall_ms": 847
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:31:5\n   |\n 1 |   pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n   |                                                   ------------ expected `Option<bool>` because of return type\n...\n31 | /     for i in 1..=p_len {\n32 | |         for j in 1..=t_len {\n33 | |             let pc = p_chars[i - 1];\n34 | |             let tc = t_chars[j - 1];\n...  |\n72 | |     }\n   | |_____^ expected `Option<bool>`, found `()`\n   |\n   = note:   expected enum `Option<bool>`\n           found unit type `()`\n   = note: `for` loops evaluate to unit type `()`\nhelp: try adding an expression at the end of the block\n   |\n72 ~     }\n73 +     None\n   |\n72 ~     }\n73 +     Some(())\n   |",
+   "diagnostics_before": "error[E0277]: can't compare `&char` with `char`\n --> src/lib.rs:8:17\n  |\n8 |         if last == '\\\\' {\n  |                 ^^ no implementation for `&char == char`\n  |\n  = help: the trait `PartialEq<char>` is not implemented for `&char`\nhelp: consider dereferencing here\n  |\n8 |         if *last == '\\\\' {\n  |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:31:5\n   |\n 1 |   pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n   |                                                   ------------ expected `Option<bool>` because of return type\n...\n31 | /     for i in 1..=p_len {\n32 | |         for j in 1..=t_len {\n33 | |             let pc = p_chars[i - 1];\n34 | |             let tc = t_chars[j - 1];\n...  |\n72 | |     }\n   | |_____^ expected `Option<bool>`, found `()`\n   |\n   = note:   expected enum `Option<bool>`\n           found unit type `()`\n   = note: `for` loops evaluate to unit type `()`\nhelp: try adding an expression at the end of the block\n   |\n72 ~     }\n73 +     None\n   |\n72 ~     }\n73 +     Some(())\n   |",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 360
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1881
+ }
+}

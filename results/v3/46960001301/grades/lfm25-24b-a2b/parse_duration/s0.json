@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6e1e659a7f181d8e0e470db3f8ce7ca840306c2d8307ca693242b7328c22d1a2",
+  "run_id": "46960001301",
+  "sample_id": "s0",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the trait bound `u64: TryFrom<&str>` is not satisfied\n  --> src/lib.rs:21:32\n   |\n21 | ...   let num: u64 = num_str.try_into().ok()?; // may overflow? but digits can be long, but u64 max is huge; if number too long, try...\n   |                              ^^^^^^^^ the trait `From<&str>` is not implemented for `u64`\n   |\n   = help: `u64` implements trait `From<T>`:\n             From<bool>\n             From<char>\n             From<std::ascii::Char>\n             From<u16>\n             From<u32>\n             From<u8>\n   = note: required for `&str` to implement `Into<u64>`\n   = note: required for `u64` to implement `TryFrom<&str>`\n   = note: required for `&str` to implement `TryInto<u64>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut pos = 0;\n    let mut total: u64 = 0;\n    let mut last_unit_index: Option<usize> = None; // h=0, m=1, s=2\n\n    let mut len = s.len();\n    while pos < len {\n        // parse number: run of digits\n        let start = pos;\n        while pos < len && s.as_bytes()[pos].is_ascii_digit() {\n            pos += 1;\n        }\n        let num_str = &s[start..pos];\n        if num_str.is_empty() {\n            return None;\n        }\n        // Check number format: no leading zero unless exactly \"0\"\n        if num_str.len() > 1 && num_str.starts_with('0') {\n            return None;\n        }\n        let num: u64 = num_str.try_into().ok()?; // may overflow? but digits can be long, but u64 max is huge; if number too long, try_into fails -> None\n\n        // parse unit letter\n        if pos >= len {\n            return None; // number without unit\n        }\n        let unit_byte = s.as_bytes()[pos];\n        let unit_char = match unit_byte {\n            b'h' => 'h',\n            b'm' => 'm',\n            b's' => 's',\n            _ => return None,\n        };\n        pos += 1;\n\n        // Determine unit index\n        let unit_index = match unit_char {\n            'h' => 0,\n            'm' => 1,\n            's' => 2,\n            _ => return None,\n        };\n\n        // Check order: unit_index must be >= last_unit_index (if any)\n        match last_unit_index {\n            Some(prev) if unit_index < prev => return None,\n            _ => {}\n        }\n        last_unit_index = Some(unit_index);\n\n        // Compute seconds for this part\n        let seconds_per_unit = match unit_index {\n            0 => 3600,\n            1 => 60,\n            _ => 1,\n        };\n        // Check overflow: num * seconds_per_unit may exceed u64\n        let part_seconds: u64;\n        if seconds_per_unit == 1 {\n            part_seconds = num;\n        } else {\n            // Check if num > u64::MAX / seconds_per_unit\n            if num > u64::MAX / seconds_per_unit {\n                return None;\n            }\n            part_seconds = num * seconds_per_unit;\n        }\n\n        // Check total overflow\n        if total > u64::MAX - part_seconds {\n            return None;\n        }\n        total += part_seconds;\n    }\n\n    // After loop, ensure we consumed all characters (pos == len)\n    if pos != len {\n        return None;\n    }\n\n    // Ensure at least one part was parsed\n    if last_unit_index.is_none() {\n        return None;\n    }\n\n    Some(total)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2496,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 529
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 426
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 968
+ }
+}

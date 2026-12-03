@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "93a734a4890f7fd2276884f4be85087a9df03224a633fbc276383473673fb8e7",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 298.559
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "1514b101db0e8a59c329d0237d60838ff2c96211f0fd167aea8db7e34088c357",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut filtered: Vec<(u32, u32)> = spans.iter()\n        .filter_map(|&(lo, hi)| {\n            if lo > hi {\n                return None;\n            }\n            if lo > limit {\n                return None;\n            }\n            let hi = if hi > limit { limit } else { hi };\n            Some((lo, hi))\n        })\n        .collect();\n\n    filtered.sort_by(|a, b| a.0.cmp(&b.0).then(a.1.cmp(&b.1)));\n\n    let mut merged: Vec<(u32, u32)> = Vec::new();\n    for (lo, hi) in filtered {\n        if merged.is_empty() {\n            merged.push((lo, hi));\n        } else {\n            let last = merged.last_mut().unwrap();\n            if lo <= last.1 {\n                if hi > last.1 {\n                    last.1 = hi;\n                }\n            } else {\n                merged.push((lo, hi));\n            }\n        }\n    }\n    merged\n}\n```",
+ "reasoning_text": "We need to write Rust function clip_spans, which takes a slice of inclusive ranges (u32, u32) and a u32 limit, returns Vec<(u32, u32)>.\n\nWe need to implement the algorithm:\n\n- Input: list of inclusive ranges, each (lo, hi). Both ends inside range.\n- Steps:\n  1. For each input range:\n    - If lo > hi: drop the range (don't swap ends).\n    - If lo > limit: drop the range.\n    - Otherwise (lo <= limit):\n      - If hi > limit: set hi = limit.\n      - Otherwise keep hi as is.\n   So after this, we have a set of valid ranges: lo <= hi (by construction? Actually if lo > limit, we drop; if lo <= limit but hi > limit, we set hi to limit, possibly hi could become less than lo? Since lo <= limit and hi > limit, hi >= limit+1 > limit >= lo? Actually lo <= limit <= hi, so hi >= limit >= lo, so hi >= lo. So after limiting hi, still lo <= hi. Good).\n  2. Sort the remaining ranges by lo ascending, then hi ascending.\n  3. Merge overlapping ranges: while walking sorted list, maintain current merged range. For each next range (lo2, hi2):\n     - If lo2 <= current_hi (i.e., overlapping or touching at endpoint): merge. The new merged range: lo = current_lo, hi = max(current_hi, hi2). Since we want the larger hi.\n     - Else (lo2 > current_hi): start a new merged range.\n  4. Overlap includes when the next lo is less than or equal to the hi of the range built so far. So if next lo == current_hi, they merge (touching endpoint). But they said \"Do not merge ranges that only touch on the outside. (1, 3) and (4, 5) stay two ranges.\" Wait, (1,3) and (4,5) have lo2=4 > current_hi=3, so they don't overlap. If they were (1,3) and (3,5), lo2=3 <= current_hi=3 -> merge into (1,5). That's correct.\n  5. If the next range is fully inside current range (hi2 <= current_hi), merging yields same hi (current_hi). That's fine.\n  6. Identical ranges become one.\n  7. Return the merged ranges in sorted order (which naturally is after merging we have sorted order).\n  8. Empty input => empty output.\n\nEdge Cases:\n- Input may be empty => return empty Vec.\n- Ranges with lo > hi: drop.\n- Ranges with lo > limit: drop.\n- Ranges with lo <= limit after clipping: keep.\n\nAfter clipping: if hi > limit, set hi = limit.\n\nImplementation:\n\nPseudo:\n\npub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    // Step 1: filter and clip\n    let mut filtered: Vec<(u32, u32)> = spans.iter()\n        .filter(|&(lo, hi)| {\n            if lo > hi { false } else if lo > limit { false } else {\n                true\n            }\n        })\n        .cloned()\n        .collect();\n    // But need to clip hi if hi > limit\n    // Actually we need to process each range:\n    // For each (lo, hi):\n    // if lo > hi => skip (drop)\n    // if lo > limit => skip\n    // else:\n    //    let hi = if hi > limit { limit } else { hi };\n    //    push (lo, hi)\n    // So filter with closure that returns bool, but need to produce modified hi.\n\n    let mut filtered: Vec<(u32, u32)> = spans.iter()\n        .filter_map(|&(lo, hi)| {\n            if lo > hi {\n                None\n            } else if lo > limit {\n                None\n            } else {\n                let hi = if hi > limit { limit } else { hi };\n                Some((lo, hi))\n            }\n        })\n        .collect();\n\n    // Step 2: sort by lo then hi\n    filtered.sort_by(|a, b| {\n        a.0.cmp(&b.0).then(a.1.cmp(&b.1))\n    });\n\n    // Step 3: merge\n    let mut merged: Vec<(u32, u32)> = Vec::new();\n    for (lo, hi) in filtered {\n        if merged.is_empty() {\n            merged.push((lo, hi));\n        } else {\n            let last = merged.last_mut",
+ "run_id": "46960001301",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "clip_spans",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 452,
+  "predicted_ms": 297964.155,
+  "predicted_n": 1278,
+  "predicted_per_second": 4.285750411823865,
+  "prompt_ms": 394.64,
+  "prompt_n": 4,
+  "prompt_per_second": 10.135819987837017,
+  "wall_s": 298.559
+ },
+ "tokens": {
+  "generated": 1278,
+  "prompt": 456
+ },
+ "wrapped_completion": null
+}

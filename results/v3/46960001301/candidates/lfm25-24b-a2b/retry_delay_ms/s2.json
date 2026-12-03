@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "24e690f5b6bcc88013c2f291d5bb0e09148b12fddaec6e43a9879f7e661ec440",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 341.972
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "d9d8f2dad083bace72c784d0ce9468ee12183b017a7b8597e8affe0cd4540765",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "<|tool_call_start|>[write_code(code='pub fn retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()> {\\n    if attempt == 0 {\\n        return Err(());\\n    }\\n    let shift = attempt - 1;\\n    if shift >= 32 {\\n        return Ok(cap_ms);\\n    }\\n    // Compute base_ms * 2^shift with saturation.\\n    let power = 1u32 << shift; // 2^shift, safe for shift < 32\\n    let mut delay: u32 = match base_ms.checked_mul(power) {\\n        Some(val) => val,\\n        None => u32::MAX,\\n    };\\n    if delay > cap_ms {\\n        delay = cap_ms;\\n    }\\n    Ok(delay)\\n}\\n')]<|tool_call_end|>",
+ "reasoning_text": "We need to write a Rust function retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()>.\n\nWe need to follow the specification:\n\n- attempt is 1-based.\n- If attempt == 0, return Err(()).\n- Otherwise, let shift = attempt - 1.\n- If shift >= 32: return Ok(cap_ms). Actually spec: \"If shift is 32 or more, return Ok(cap_ms) instead of shifting, whatever base_ms is.\" So if shift >= 32, return Ok(cap_ms). That includes attempt >= 33.\n- If shift < 32:\n    - Compute base_ms * 2^shift. But we need to consider overflow: \"When shift is below 32, the multiplication saturates: a product that does not fit in a u32 becomes u32::MAX, and the cap still applies after that.\" So we need to compute product = base_ms * (2^shift) but if it exceeds u32::MAX, saturate to u32::MAX. Then cap = min(product, cap_ms). However spec says: \"the result is the smaller of the delay and cap_ms\". So we do delay = min(product, cap_ms). But also if base_ms is 0, then product is 0 (unless shift >= 32, but we've handled that case). So 0 * 2^shift = 0.\n\n- If shift >= 32, we ignore base_ms entirely and return cap_ms.\n\nEdge Cases:\n- attempt 1: shift = 0. base_ms * 2^0 = base_ms. If base_ms >= cap_ms, then capped to cap_ms. Example attempt 1, base 100, cap 1000 -> Ok(100). Good.\n- attempt 5: shift = 4. base_ms 100 * 2^4 = 1600. Cap 1000 -> Ok(1000). Good.\n\n- base_ms = 0: shift < 32: product = 0. Cap applies: min(0, cap_ms) = 0. So returns Ok(0). That's \"A base of 0 gives 0 unless shift is 32 or more, in which case the cap is returned.\" Actually spec: \"A base of 0 gives 0 unless shift is 32 or more, in which case the cap is returned.\" So if shift >= 32, return Ok(cap_ms). base 0, shift >= 32 -> cap_ms. Our logic: shift >= 32 -> return Ok(cap_ms). That matches.\n\n- For shift >= 32, base_ms is ignored. Even if base_ms is huge, we return cap_ms, not overflow.\n\n- Overflow: base_ms * 2^shift may overflow. Need to compute safely. Since both are u32, we can compute using u32 arithmetic. Approach: compute 2^shift as u32. Since shift < 32, 2^shift can be up to 2^31 (since shift max 31). 2^31 = 2147483648, which exceeds u32::MAX (4294967295). Actually u32::MAX is 4294967295. 2^31 = 2147483648, which is less than u32::MAX. So 2^shift for shift <= 31 fits in u32. But product base_ms * 2^shift may overflow if base_ms is large. For example base_ms = 2^32? No, base_ms is u32, max 4294967295. Multiply by 2^31 gives up to about 2^31 * 2^31 = 2^62 huge overflow. So we need to detect overflow. Since both are u32, we can use checked_mul: base_ms.checked_mul(2u32.pow(shift)). But 2^shift is a power of two, so we can also left shift: base_ms << shift. In Rust, shifting left by shift where shift < 32 is safe because it's just a bitwise shift, but it's not overflow per se; it may produce a value > u32::MAX? Actually left shifting a u32 by shift (where shift < 32) yields a u32, but if base_ms has bits set such that shifting left by shift causes overflow beyond 32 bits, the result wraps modulo 2^32 (in Rust, it's defined as overflow will panic in debug, but in release it's modulo? Actually Rust's shift operators on unsigned integers are defined to be modulo 2^bits? For u32, left shift by shift where shift >= 32 is U",
+ "run_id": "46960001301",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "retry_delay_ms",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 311919.823,
+  "predicted_n": 1230,
+  "predicted_per_second": 3.9401150852794635,
+  "prompt_ms": 29894.861,
+  "prompt_n": 307,
+  "prompt_per_second": 10.269323546946747,
+  "wall_s": 341.972
+ },
+ "tokens": {
+  "generated": 1230,
+  "prompt": 338
+ },
+ "wrapped_completion": null
+}

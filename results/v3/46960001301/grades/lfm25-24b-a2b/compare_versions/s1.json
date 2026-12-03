@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "86dd0f2de6bbd34ffcab00313f0ac8982cdafd3ac23cc8d259cc65663ba7ae81",
+  "run_id": "46960001301",
+  "sample_id": "s1",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n --> src/lib.rs:1:46\n  |\n1 | pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n  |        ----------------                      ^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<Ordering>`, found `()`\n  |        |\n  |        implicitly returns `()` as its body has no tail or `return` expression\n  |\n  = note:   expected enum `Option<std::cmp::Ordering>`\n          found unit type `()`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse(v: &str) -> Option<Version> {\n        // split into numeric and optional tag parts\n        let dash_pos = v.find('-');\n        let numeric_str = if let Some(pos) = dash_pos {\n            // The part after dash must be a tag only, and the dash must be at the end\n            // The numeric part is everything before the dash\n            // But we need to ensure that the dash is not preceded by empty part etc.\n            // Actually numeric parts are separated by dots; the dash is after the last numeric part.\n            // So we can take substring up to dash\n            &v[..pos]\n        } else {\n            v\n        };\n        // Now numeric_str must be non-empty and consist of 1-4 dot-separated numeric parts\n        let dot_parts: Vec<&str> = numeric_str.split('.').collect();\n        if dot_parts.len() == 0 || dot_parts.len() > 4 {\n            return None;\n        }\n        // Validate each numeric part\n        let mut parts = Vec::new();\n        for part in dot_parts {\n            // no empty part, no leading zeros unless \"0\"\n            if part.is_empty() {\n                return None;\n            }\n            if !part.chars().all(|c| c.is_ascii_digit()) {\n                return None;\n            }\n            let len = part.len();\n            if len > 1 && part.as_bytes()[0] == b'0' {\n                return None;\n            }\n            let num: u32 = part.parse().ok()?;\n            if num > 65535 {\n                return None;\n            }\n            parts.push(num);\n        }\n        // Tag: if dash present, the remaining part after dash must be 1+ lowercase letters\n        let tag = if let Some(pos) = dash_pos {\n            let t = &v[pos + 1..];\n            if t.is_empty() {\n                return None;\n            }\n            if !t.chars().all(|c| c.is_ascii_lowercase()) {\n                return None;\n            }\n            // tag must be at least one char, and only letters\n            Some(t.to_string())\n        } else {\n            None\n        };\n        Some(Version { parts, tag })\n    }\n\n    #[derive(Debug)]\n    struct Version {\n        parts: Vec<u32>,\n        tag: Option<String>,\n    }\n\n    // But Version must be defined before parse, so reorder.\n\n    // Actually in Rust we need to define the struct before use. Let's restructure.\n\n    // We'll define struct inside function, but it's fine.\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2445,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 521
+   },
+   "wall_ms": 605
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 422
+   },
+   "wall_ms": 492
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1114
+ }
+}

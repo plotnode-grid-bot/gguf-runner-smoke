@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "71c7f49b73f25e7617efc79cfc102a44a71ef59bd33304612b457abff8edcaf5",
+  "run_id": "46960001301",
+  "sample_id": "s1",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0502",
+ "diagnostics": "error[E0502]: cannot borrow `current` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:69:17\n   |\n68 |                 groups.push(&current);\n   |                             -------- immutable borrow occurs here\n69 |                 current.clear();\n   |                 ^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n77 |         groups.push(&current);\n   |         ------ immutable borrow later used here\n\nerror[E0502]: cannot borrow `current` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:73:13\n   |\n68 |                 groups.push(&current);\n   |                             -------- immutable borrow occurs here\n...\n73 |             current.push(c);\n   |             ^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n77 |         groups.push(&current);\n   |         ------ immutable borrow later used here",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0502"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Validate characters: digits, spaces, hyphens only.\n    let mut sep_char: Option<char> = None;\n    for c in s.chars() {\n        if c == ' ' || c == '-' {\n            if let Some(s) = sep_char {\n                if c != s {\n                    return false;\n                }\n            } else {\n                sep_char = Some(c);\n            }\n        } else if !c.is_ascii_digit() {\n            return false;\n        }\n    }\n\n    // No separators: plain run of digits.\n    if sep_char.is_none() {\n        // Must be all digits (already ensured) and length 13-19.\n        let len = s.len();\n        if len < 13 || len > 19 {\n            return false;\n        }\n        // All zeros invalid.\n        if s.chars().all(|c| c == '0') {\n            return false;\n        }\n\n        // Luhn check on the full digit sequence.\n        let mut total: i32 = 0;\n        let mut is_even = true; // position from right: even positions unchanged\n        for c in s.chars().rev() {\n            let d = c.to_digit(10).unwrap() as i32;\n            if is_even {\n                total += d;\n            } else {\n                let d2 = d * 2;\n                if d2 > 9 {\n                    total += d2 - 9;\n                } else {\n                    total += d2;\n                }\n            }\n            is_even = !is_even;\n        }\n        return total % 10 == 0;\n    }\n\n    // Has separators.\n    // Ensure no empty groups: separators cannot be at start or end, and no two consecutive separators.\n    // We'll split into groups.\n    let sep = sep_char.unwrap();\n    let mut groups: Vec<&str> = Vec::new();\n    let mut current = String::new();\n    let mut in_sep = false;\n    for c in s.chars() {\n        if c == sep {\n            if in_sep {\n                // two separators in a row -> empty group => invalid\n                return false;\n            }\n            if !current.is_empty() {\n                groups.push(&current);\n                current.clear();\n            }\n            in_sep = true;\n        } else {\n            current.push(c);\n        }\n    }\n    if !current.is_empty() {\n        groups.push(&current);\n    } else {\n        // trailing separator -> invalid\n        return false;\n    }\n\n    // Validate group sizes: all but last must be exactly 4 digits; last must be 1-4 digits.\n    let group_len = groups.len();\n    if group_len < 1 {\n        return false;\n    }\n    for i in 0..group_len {\n        let len = groups[i].len();\n        if i != group_len - 1 {\n            if len != 4 {\n                return false;\n            }\n        } else {\n            if len < 1 || len > 4 {\n                return false;\n            }\n        }\n    }\n\n    // Count total digits must be 13-19 inclusive.\n    let total_digits: usize = groups.iter().map(|g| g.len()).sum();\n    if total_digits < 13 || total_digits > 19 {\n        return false;\n    }\n\n    // All-zero check: if all digits zero -> invalid.\n    let all_zero = s.chars().all(|c| c == '0');\n    if all_zero {\n        return false;\n    }\n\n    // Luhn check on digits in order (without separators).\n    let mut total: i32 = 0;\n    let mut is_even = true;\n    for c in s.chars().rev() {\n        if c == ' ' || c == '-' {\n            continue;\n        }\n        let d = c.to_digit(10).unwrap() as i32;\n        if is_even {\n            total += d;\n        } else {\n            let d2 = d * 2;\n            if d2 > 9 {\n                total += d2 - 9;\n            } else {\n                total += d2;\n            }\n        }\n        is_even = !is_even;\n    }\n\n    total % 10 == 0\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3636,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0502"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 446
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 441
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 903
+ }
+}

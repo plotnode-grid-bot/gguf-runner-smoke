@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "76969ad4c6365388981f2cfe76238ff87cb8eec6aafd59ad929241014e22b1a4",
+  "run_id": "46960001301",
+  "sample_id": "s0",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error: unexpected token: `,`\n  --> src/lib.rs:28:51\n   |\n28 |         let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n   |                                                   ^\n\nerror: unexpected token: `,`\n  --> src/lib.rs:30:51\n   |\n30 |         let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n   |                                                   ^\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:77:46\n   |\n77 |                 content_chars.push(value_raw[i]);\n   |                                              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n   --> src/lib.rs:114:41\n    |\n114 |         if let Some(&pos) = key_map.get(&key) {\n    |                                     --- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n    |                                     |\n    |                                     required by a bound introduced by this call\n    |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n   --> <toolchain>/library/alloc/src/str.rs:229:0\n    = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get`\n   --> <toolchain>/library/std/src/collections/hash/map.rs:1035:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut keys_order: Vec<String> = Vec::new();\n    let mut key_map: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n\n    let lines: Vec<&str> = text.split('\\n').collect();\n\n    for line in lines {\n        // Step 1: strip leading blanks (space or tab)\n        let mut line = line.to_string();\n        while line.starts_with(' ') || line.starts_with('\\t') {\n            line.remove(0);\n        }\n\n        // If empty or starts with '#', skip\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        // Step 2: must contain '='\n        let eq_pos = match line.find('=') {\n            Some(pos) => pos,\n            None => return None,\n        };\n\n        let key_part = &line[..eq_pos];\n        // Remove trailing blanks from key\n        let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n        // Actually trim_end_matches expects a pattern; we can use .trim_end_matches([' ', '\\t'].iter().collect::<String>())? But that's not correct. Simpler: manually trim.\n        let key = key_part.trim_end_matches([' '., '\\t'].iter().collect::<String>());\n        // Wait: trim_end_matches expects a pattern that matches a suffix. We can pass a string slice: key_part.trim_end_matches(\" \\t\")? Actually trim_end_matches takes a pattern of type &str. So we can do key_part.trim_end_matches(\" \\t\")? But that will treat \" \\t\" as a string literal containing space and tab. That's fine.\n\n        // Let's do: let key = key_part.trim_end_matches(\" \\t\");\n        // But need to ensure it's trimmed only spaces/tabs, not other characters. That's fine.\n\n        // However, we need to ensure key is not empty.\n        if key.is_empty() {\n            return None;\n        }\n\n        // Validate key characters: only ASCII letters, digits, underscore, dot, hyphen.\n        let valid_key = key.chars().all(|c| {\n            c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-'\n        });\n        if !valid_key {\n            return None;\n        }\n\n        // Determine if quoted or plain\n        let value_start = eq_pos + 1;\n        let value_raw = &line[value_start..];\n\n        let (value, comment) = if value_raw.starts_with('\"') {\n            // Quoted value\n            // Find closing quote\n            let mut i = 1; // after opening quote\n            let mut content_chars = Vec::new();\n            while i < value_raw.len() {\n                if value_raw.as_bytes()[i] == b'\"' {\n                    // Closing quote found\n                    break;\n                }\n                // Check backslash escape\n                if value_raw.as_bytes()[i] == '\\\\' {\n                    // Must be followed by \" or \\\n                    if i + 1 >= value_raw.len() {\n                        return None;\n                    }\n                    let next = value_raw.as_bytes()[i + 1];\n                    if next != b'\"' && next != b'\\\\' {\n                        return None;\n                    }\n                    // consume both\n                    i += 2;\n                    continue;\n                }\n                content_chars.push(value_raw[i]);\n                i += 1;\n            }\n            if i >= value_raw.len() {\n                // No closing quote\n                return None;\n            }\n            // After closing quote, only blanks, optionally # and rest\n            let after_quote = &value_raw[i + 1..];\n            // Trim blanks\n            let after_quote = after_quote.trim_end_matches(\" \\t\");\n            // If after blanks, must start with # or nothing\n            if !after_quote.is_empty() {\n                if !after_quote.starts_with('#') {\n                    return None;\n                }\n                // After #, rest is comment, ignore\n            }\n            let value: String = content_chars.iter().collect();\n            (value, after_quote)\n        } else {\n            // Plain value: ends at first # or end of line\n            let mut plain_end = value_raw.len();\n            if let Some(hash_pos) = value_raw.find('#') {\n                plain_end = hash_pos;\n            }\n            let plain = &value_raw[..plain_end];\n            // Trim trailing blanks\n            let plain = plain.trim_end_matches(\" \\t\");\n            // Check for double quote inside plain value\n            if plain.contains('\"') {\n                return None;\n            }\n            (plain.to_string(), plain)\n        };\n\n        // If key already exists, record position\n        if let Some(&pos) = key_map.get(&key) {\n            // Update value at existing position\n            result[pos] = (key.to_string(), value.clone());\n        } else {\n            // Insert new key at end\n            let idx = result.len();\n            key_map.insert(key.clone(), idx);\n            result.push((key.to_string(), value));\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut keys_order: Vec<String> = Vec::new();\n    let mut key_map: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n\n    let lines: Vec<&str> = text.split('\\n').collect();\n\n    for line in lines {\n        // Step 1: strip leading blanks (space or tab)\n        let mut line = line.to_string();\n        while line.starts_with(' ') || line.starts_with('\\t') {\n            line.remove(0);\n        }\n\n        // If empty or starts with '#', skip\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        // Step 2: must contain '='\n        let eq_pos = match line.find('=') {\n            Some(pos) => pos,\n            None => return None,\n        };\n\n        let key_part = &line[..eq_pos];\n        // Remove trailing blanks from key\n        let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n        // Actually trim_end_matches expects a pattern; we can use .trim_end_matches([' ', '\\t'].iter().collect::<String>())? But that's not correct. Simpler: manually trim.\n        let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n        // Wait: trim_end_matches expects a pattern that matches a suffix. We can pass a string slice: key_part.trim_end_matches(\" \\t\")? Actually trim_end_matches takes a pattern of type &str. So we can do key_part.trim_end_matches(\" \\t\")? But that will treat \" \\t\" as a string literal containing space and tab. That's fine.\n\n        // Let's do: let key = key_part.trim_end_matches(\" \\t\");\n        // But need to ensure it's trimmed only spaces/tabs, not other characters. That's fine.\n\n        // However, we need to ensure key is not empty.\n        if key.is_empty() {\n            return None;\n        }\n\n        // Validate key characters: only ASCII letters, digits, underscore, dot, hyphen.\n        let valid_key = key.chars().all(|c| {\n            c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-'\n        });\n        if !valid_key {\n            return None;\n        }\n\n        // Determine if quoted or plain\n        let value_start = eq_pos + 1;\n        let value_raw = &line[value_start..];\n\n        let (value, comment) = if value_raw.starts_with('\"') {\n            // Quoted value\n            // Find closing quote\n            let mut i = 1; // after opening quote\n            let mut content_chars = Vec::new();\n            while i < value_raw.len() {\n                if value_raw.as_bytes()[i] == b'\"' {\n                    // Closing quote found\n                    break;\n                }\n                // Check backslash escape\n                if value_raw.as_bytes()[i] == b'\\\\' {\n                    // Must be followed by \" or \\\n                    if i + 1 >= value_raw.len() {\n                        return None;\n                    }\n                    let next = value_raw.as_bytes()[i + 1];\n                    if next != b'\"' && next != b'\\\\' {\n                        return None;\n                    }\n                    // consume both\n                    i += 2;\n                    continue;\n                }\n                content_chars.push(value_raw[i]);\n                i += 1;\n            }\n            if i >= value_raw.len() {\n                // No closing quote\n                return None;\n            }\n            // After closing quote, only blanks, optionally # and rest\n            let after_quote = &value_raw[i + 1..];\n            // Trim blanks\n            let after_quote = after_quote.trim_end_matches(\" \\t\");\n            // If after blanks, must start with # or nothing\n            if !after_quote.is_empty() {\n                if !after_quote.starts_with('#') {\n                    return None;\n                }\n                // After #, rest is comment, ignore\n            }\n            let value: String = content_chars.iter().collect();\n            (value, after_quote)\n        } else {\n            // Plain value: ends at first # or end of line\n            let mut plain_end = value_raw.len();\n            if let Some(hash_pos) = value_raw.find('#') {\n                plain_end = hash_pos;\n            }\n            let plain = &value_raw[..plain_end];\n            // Trim trailing blanks\n            let plain = plain.trim_end_matches(\" \\t\");\n            // Check for double quote inside plain value\n            if plain.contains('\"') {\n                return None;\n            }\n            (plain.to_string(), plain)\n        };\n\n        // If key already exists, record position\n        if let Some(&pos) = key_map.get(&key) {\n            // Update value at existing position\n            result[pos] = (key.to_string(), value.clone());\n        } else {\n            // Insert new key at end\n            let idx = result.len();\n            key_map.insert(key.to_string(), idx);\n            result.push((key.to_string(), value));\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 5002,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 535
+   },
+   "wall_ms": 621
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 630
+   },
+   "wall_ms": 736
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 6
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error: unexpected token: `,`\n  --> src/lib.rs:28:51\n   |\n28 |         let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n   |                                                   ^\n\nerror: unexpected token: `,`\n  --> src/lib.rs:30:51\n   |\n30 |         let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n   |                                                   ^\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:77:46\n   |\n77 |                 content_chars.push(value_raw[i]);\n   |                                              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n   --> src/lib.rs:114:41\n    |\n114 |         if let Some(&pos) = key_map.get(&key) {\n    |                                     --- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n    |                                     |\n    |                                     required by a bound introduced by this call\n    |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n   --> <toolchain>/library/alloc/src/str.rs:229:0\n    = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get`\n   --> <toolchain>/library/std/src/collections/hash/map.rs:1035:4",
+   "diagnostics_before": "error: unexpected token: `,`\n  --> src/lib.rs:28:51\n   |\n28 |         let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n   |                                                   ^\n\nerror: unexpected token: `,`\n  --> src/lib.rs:30:50\n   |\n30 |         let key = key_part.trim_end_matches([' '., '\\t'].iter().collect::<String>());\n   |                                                  ^\n\nerror[E0277]: the trait bound `String: Pattern` is not satisfied\n  --> src/lib.rs:30:45\n   |\n30 |         let key = key_part.trim_end_matches([' '., '\\t'].iter().collect::<String>());\n   |                            ---------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `Pattern` is not implemented for `String`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = note: required for `String` to implement `Pattern`\nnote: required by a bound in `core::str::<impl str>::trim_end_matches`\n  --> <toolchain>/library/core/src/str/mod.rs:2627:4\nhelp: consider borrowing here\n   |\n30 |         let key = key_part.trim_end_matches(&[' '., '\\t'].iter().collect::<String>());\n   |                                             +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:64:47\n   |\n64 |                 if value_raw.as_bytes()[i] == '\\\\' {\n   |                    -----------------------    ^^^^ expected `u8`, found `char`\n   |                    |\n   |                    expected because this is `u8`\n   |\nhelp: if you meant to write a byte literal, prefix with `b`\n   |\n64 |                 if value_raw.as_bytes()[i] == b'\\\\' {\n   |                                               +\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:77:46\n   |\n77 |                 content_chars.push(value_raw[i]);\n   |                                              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the trait bound `String: Borrow<&str>` is not satisfied\n   --> src/lib.rs:114:41\n    |\n114 |         if let Some(&pos) = key_map.get(&key) {\n    |                                     --- ^^^^ the trait `Borrow<&str>` is not implemented for `String`\n    |                                     |\n    |                                     required by a bound introduced by this call\n    |\nhelp: the trait `Borrow<&_>` is not implemented for `String`\n      but trait `Borrow<_>` is implemented for it\n   --> <toolchain>/library/alloc/src/str.rs:229:0\n    = help: for that trait implementation, expected `str`, found `&str`\nnote: required by a bound in `HashMap::<K, V, S, A>::get`\n   --> <toolchain>/library/std/src/collections/hash/map.rs:1035:4\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:120:28\n    |\n120 |             key_map.insert(key.clone(), idx);\n    |                     ------ ^^^^^^^^^^^ expected `String`, found `&str`\n    |                     |\n    |                     arguments to this method are incorrect\n    |\nnote: method defined here\n   --> <toolchain>/library/std/src/collections/hash/map.rs:1333:11\nhelp: try using a conversion method\n    |\n120 -             key_map.insert(key.clone(), idx);\n120 +             key_map.insert(key.to_string(), idx);\n    |",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 519
+   },
+   "wall_ms": 571
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1953
+ }
+}

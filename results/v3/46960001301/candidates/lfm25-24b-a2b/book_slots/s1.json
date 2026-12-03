@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "2e51e516d80c0e7564f2f51c8c7db0dc802c0ecd08beb564bf2ea26603a57dd7",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 293.666
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "addd77b4904d719a10a8efe25ebb64deda0abe3aee9da9b490c9deae9f1f4282",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    let valid_booked: Vec<(u32, u32)> = booked\n        .iter()\n        .filter(|&&(s, e)| s < e)\n        .copied()\n        .collect();\n\n    let mut accepted: Vec<(u32, u32)> = Vec::new();\n    let mut result: Vec<usize> = Vec::new();\n\n    for (idx, &(start, end)) in requests.iter().enumerate() {\n        if start >= end {\n            continue;\n        }\n\n        let overlaps_booked = valid_booked.iter().any(|(s, e)| start < e && s < end);\n        let overlaps_accepted = accepted.iter().any(|(s, e)| start < e && s < end);\n\n        if !overlaps_booked && !overlaps_accepted {\n            accepted.push((start, end));\n            result.push(idx);\n        }\n    }\n\n    result\n}\n```",
+ "reasoning_text": "We need to implement book_slots function in Rust. The problem: We have list of existing bookings (booked), each is a tuple (start, end) of u32. Invalid intervals: start >= end. These are invalid and should be ignored. Also intervals with start >= end are invalid, and we must not swap ends (i.e., treat them as invalid). The booked list may contain overlapping intervals, duplicates, etc. We ignore invalid intervals in booked.\n\nRequests: list of intervals (start, end) of u32. Process them in order. For each request:\n\n- If request invalid (start >= end): reject.\n- Else if it overlaps any valid interval in booked (consider only valid ones, ignoring invalid ones). Also overlaps any request that was already accepted (i.e., previously accepted requests, not including invalid ones, and not including rejected ones). Overlap defined as sharing at least one integer. Touching is not overlap: intervals (a,b) and (c,d) overlap if they share at least one integer x such that start <= x < end for both. That is, they intersect as half-open intervals. So intervals (2,5) and (5,9) touch: first covers 2,3,4; second covers 5,6,7,8; they don't overlap. So overlap condition: max(start1, start2) < min(end1, end2). Since they are half-open, overlapping if the intersection has at least one integer. That is condition: start1 < end2 && start2 < end1 (since half-open). Actually typical: intervals [start, end) overlap if start1 < end2 && start2 < end1. Let's verify: (2,5) and (5,9): start1=2, end1=5; start2=5, end2=9. Condition: 2<9 true, 5<5 false => no overlap. Good. (2,5) and (3,6): 2<6 true, 3<5 true -> overlap. (2,5) and (5,6): 2<6 true, 5<5 false => no overlap. Works.\n\n- If overlaps any accepted request: reject.\n- Else accept and add to accepted list (so that future requests can be rejected if they overlap with it). Note that rejected requests never block later requests. So only accepted intervals affect overlap checks.\n\n- Return indexes of accepted requests, in increasing order. Since we process in order, indices of accepted requests will be in increasing order naturally. But need to return sorted.\n\nEdge cases: The booked intervals may be invalid. We must ignore them. So we need to filter booked to valid intervals (start < end). Also note that invalid intervals are not considered as bookings; they don't block anything.\n\nImplementation approach:\n\nWe can maintain a vector of accepted intervals (start, end) as u32. For each request, check:\n\n- If request invalid: continue (reject). No effect on accepted.\n- Else if request overlaps any interval in booked (valid ones) OR overlaps any interval in accepted: reject.\n- Else: accept: push request interval to accepted list, and push its index to result.\n\nBut careful: The problem says \"rejected if it overlaps any valid interval in booked, or overlaps any request that was already accepted.\" So the overlap check with accepted intervals includes only accepted ones. Since we process sequentially, accepted ones are exactly previous accepted requests.\n\nComplexity: naive O(N*M) where N = number of requests, M = number of valid booked intervals + accepted. Since constraints are not given, but it's fine.\n\nBut we need to handle large u32 values, but that's fine.\n\nPotential tricky: The booked intervals may overlap each other, but that doesn't matter. We just treat them as a set of intervals.\n\nImplementation details:\n\n- Helper function: overlap(a, b) -> bool: let a = (s1, e1), b = (s2, e2). Overlap if s1 < e2 && s2 < e1. Since intervals are half-open.\n\n- For each request at index i:\n  - if start >= end: reject.\n  - else if any valid booked interval overlaps request: reject. But careful: If booked contains invalid intervals, we ignore them. So we can pre-filter booked_valid: let booked_valid: Vec<(u32, u32)> = booked.iter().filter(|&&(s, e)| s < e).collect().\n  - Also for accepted: iterate over accepted intervals.\n  - If neither overlap: accept: accepted.push((s, e)); result.push(i);\n\n- Return result (Vec<usize>).\n\nExample: booked (0,4) and requests (4,6), (5,8), (6,8",
+ "run_id": "46960001301",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "book_slots",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 461,
+  "predicted_ms": 292998.881,
+  "predicted_n": 1263,
+  "predicted_per_second": 4.307183685114484,
+  "prompt_ms": 460.731,
+  "prompt_n": 4,
+  "prompt_per_second": 8.681855572991616,
+  "wall_s": 293.666
+ },
+ "tokens": {
+  "generated": 1263,
+  "prompt": 465
+ },
+ "wrapped_completion": null
+}

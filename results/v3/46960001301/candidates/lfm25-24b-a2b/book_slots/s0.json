@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "2e51e516d80c0e7564f2f51c8c7db0dc802c0ecd08beb564bf2ea26603a57dd7",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 391.928
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "d9c22be784bfad140b514884da6ca12d43af620ba0283502dae0012fcd73f2c2",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    // Filter out invalid intervals from booked (start >= end)\n    let booked_valid: Vec<&(u32, u32)> = booked.iter().filter(|&&(s, e)| s < e).collect();\n\n    let mut accepted: Vec<(u32, u32)> = Vec::new();\n    let mut result: Vec<usize> = Vec::new();\n\n    for (idx, &(s, e)) in requests.iter().enumerate() {\n        // Invalid request: start >= end => reject\n        if s >= e {\n            continue;\n        }\n\n        // Check overlap with any valid booked interval\n        let overlaps_booked = booked_valid.iter().any(|&(bs, be)| {\n            max(s, bs) < min(e, be)\n        });\n\n        if overlaps_booked {\n            continue;\n        }\n\n        // Check overlap with already accepted intervals\n        let overlaps_accepted = accepted.iter().any(|&(as_, ae)| {\n            max(s, as_) < min(e, ae)\n        });\n\n        if overlaps_accepted {\n            continue;\n        }\n\n        // Accept the request\n        accepted.push((s, e));\n        result.push(idx);\n    }\n\n    result\n}\n\nfn max(a: u32, b: u32) -> u32 {\n    if a > b { a } else { b }\n}\n\nfn min(a: u32, b: u32) -> u32 {\n    if a < b { a } else { b }\n}\n```",
+ "reasoning_text": "We need to implement book_slots in Rust. The function signature: pub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize>.\n\nWe need to process requests in order. For each request:\n\n- If request is invalid: start >= end => invalid. Do not swap ends. So invalid intervals are ignored (i.e., they are not added to booked). Also, they are rejected (i.e., not accepted). They also don't block later requests.\n\n- If request is valid (start < end): check if it overlaps any valid interval in booked (booked list). Also check if it overlaps any accepted request (i.e., previously accepted intervals). Overlap definition: intervals share at least one integer x such that start <= x < end. Since intervals are half-open [start, end). Two intervals overlap if they share at least one integer. Touching is not overlap: e.g., (2,5) and (5,9) touch at 5? Actually (2,5) covers integers 2,3,4. (5,9) covers 5,6,7,8. They don't share any integer. So they don't overlap. So overlap condition: max(start1, start2) < min(end1, end2). Because if max start < min end, then there exists integer x satisfying start <= x < end for both. Since integers are discrete, that's correct. If max start == min end, then no integer is shared (touching). So condition: if max(start1, start2) < min(end1, end2) then overlap.\n\n- If request overlaps any valid interval in booked (valid intervals only, i.e., booked intervals that are valid? The problem says \"booked is a list of existing bookings. Ignore any invalid interval in it.\" So booked may contain invalid intervals; we ignore them (i.e., treat as not existing). So we should filter booked to only valid intervals (start < end). Also, booked intervals are considered \"valid intervals in booked\" for overlap checks. Since invalid ones are ignored, they don't block anything.\n\n- Also check overlap with accepted requests (previously accepted intervals). These are also valid intervals (since accepted ones are valid). So we need to maintain a list of accepted intervals (the ones we accepted). Overlap check includes both booked valid intervals and accepted intervals.\n\n- If no overlap, accept the request: add its index to result, and add its interval to the accepted list.\n\n- If overlaps, reject (do not add to accepted list). Rejected requests never block later requests.\n\n- Return indices of accepted requests in increasing order. Since we process in order, the indices will be in increasing order naturally. But if we skip some, the accepted indices are in order of processing, which is increasing order. So just collect them.\n\nEdge cases: duplicate intervals, overlapping among themselves. Since we process in order, earlier accepted intervals block later overlapping ones.\n\nImplementation details:\n\nWe need to write a function that takes slices of tuples (u32, u32). We'll need to iterate over requests with index. For each request, check validity: if start >= end => invalid => continue (reject). Else valid.\n\nWe need to check overlap with booked valid intervals. Since booked is a slice, we can pre-filter to valid intervals: let booked_valid: Vec<&(u32,u32)> = booked.iter().filter(|&&(s,e)) if s < e. But we need to check overlap with each. Since booked size may be large, but we can just loop.\n\nSimilarly, accepted intervals: we maintain a Vec<(u32,u32)> of accepted intervals.\n\nOverlap condition: for intervals a = (s1, e1), b = (s2, e2), they overlap if max(s1, s2) < min(e1, e2). Since intervals are half-open, this is correct.\n\nThus for each request (s, e):\n- if s >= e: invalid => reject.\n- else:\n   - check if any booked_valid interval overlaps: for each (bs, be) in booked_valid: if max(s, bs) < min(e, be) => overlap => reject.\n   - else check accepted intervals: for each (as_, ae) in accepted: if max(s, as_) < min(e, ae) => overlap => reject.\n   - If no overlap: accept: push index to result, push (s,e) to accepted.\n\nReturn result.\n\nComplexities: O(N*M) where N = number of requests, M = number of booked + accepted. That's fine.\n\nBut we need to be careful: \"booked is a list of existing bookings. Ignore any invalid interval in it.\" So we ignore invalid intervals in",
+ "run_id": "46960001301",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "book_slots",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 0,
+  "predicted_ms": 368617.422,
+  "predicted_n": 1387,
+  "predicted_per_second": 3.7599959125100715,
+  "prompt_ms": 23059.69,
+  "prompt_n": 465,
+  "prompt_per_second": 20.165058593589077,
+  "wall_s": 391.928
+ },
+ "tokens": {
+  "generated": 1387,
+  "prompt": 465
+ },
+ "wrapped_completion": null
+}

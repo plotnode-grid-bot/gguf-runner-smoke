@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "058e346b465337386e874d4c8dc9c83fde8c5918c9d7ce5f829d566ed34ef02c",
+  "run_id": "46960001301",
+  "sample_id": "s3",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:79:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n79 |             b'h' => 3600,\n   |             ^^^^ expected `char`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:80:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n79 |             b'h' => 3600,\n80 |             b'm' => 60,\n   |             ^^^^ expected `char`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:81:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n...\n81 |             b's' => 1,\n   |             ^^^^ expected `char`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:85:16\n   |\n85 |         if n > u64::MAX / secs {\n   |                ^^^^^^^^^^^^^^^ expected `&u64`, found `u64`\n   |\nhelp: consider dereferencing the borrow\n   |\n85 |         if *n > u64::MAX / secs {\n   |            +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let len = s.len();\n    let mut i = 0;\n    let mut parts: Vec<(char, u64)> = Vec::new();\n    // track which units have been seen: h, m, s\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    while i < len {\n        // parse digits\n        let start = i;\n        while i < len && s.as_bytes()[i].is_ascii_digit() {\n            i += 1;\n        }\n        let num_end = i;\n        if num_end == start {\n            // no digits\n            return None;\n        }\n        let num_str = &s[start..num_end];\n        // check number format: no leading zero unless length 1 and \"0\"\n        if num_str.len() > 1 && num_str.as_bytes()[0] == b'0' {\n            return None;\n        }\n        // parse number to u64 (may be huge, but we need to check overflow later)\n        let num: u64 = match num_str.parse::<u64>() {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n        if num > u64::MAX {\n            return None;\n        }\n        // after digits, expect a unit\n        if i >= len {\n            return None;\n        }\n        let unit = s.as_bytes()[i];\n        if unit != b'h' && unit != b'm' && unit != b's' {\n            return None;\n        }\n        // check order / uniqueness\n        match unit {\n            b'h' => {\n                if seen_h || seen_m || seen_s {\n                    // if m or s already seen, order violated\n                    return None;\n                }\n                seen_h = true;\n            }\n            b'm' => {\n                if seen_m || seen_s {\n                    return None;\n                }\n                // m can only follow h if h was seen; if no h, it's okay? The spec says parts must appear in order h, then m, then s. Each unit may appear at most once. So \"1m\" is invalid? The spec: \"The parts must appear in the order h, then m, then s. Each unit may appear at most once. Any part may be left out, but there must be at least one part.\" So \"1m\" is allowed? It says any part may be left out, but order must be h then m then s. If h is omitted, m can appear? The example \"1h30m5s\" includes all. \"7s2h\" is not allowed. They didn't explicitly say \"1m\" is invalid. However, typical reading: the order constraint means that in the sequence, the unit letters must be non-decreasing in the order h<m<s. So \"1m\" alone would be considered valid? But the phrase \"Any part may be left out\" suggests you can omit h, but then m can appear? Actually, if you omit h, then the order of the remaining parts must still be correct: m after h? Since h is missing, m can be first? The spec ambiguous. But typical interpretation: the order of units must be h then m then s; if a unit is omitted, the ones that appear must appear in that order. So \"1m\" is allowed? Let's think: The string \"1m\" - parts: \"m\". According to rule \"The parts must appear in the order h, then m, then s. Each unit may appear at most once.\" If h is omitted, then the order constraint reduces to m must appear after h? But h is not present, so it's ambiguous. However, the example \"7s2h\" is invalid because order wrong. \"1m1h\" invalid because order wrong. \"3m4m\" invalid due to duplicate. The empty string is invalid. The spec does not explicitly say \"1m\" is invalid. Some similar problems (like the \"parse_duration\" kata) require the parts to be in order h, then m, then s, and each unit may appear at most once, but you can omit any unit. So \"1m\" is valid. But I've seen other versions where they require that the order is h then m then s, and you cannot have m before h. If h is omitted, m can be first. Let's adopt that interpretation: The sequence of unit letters must be non-decreasing according to the order h < m < s. So \"1m\" is okay (since no h before it, and m is after h? Actually m is not after h, but the sequence is just m. Since there's no h, the condition \"order is h then m then s\" is trivially satisfied? The phrase \"must appear in the order h, then m, then s\" means that if both h and m appear, h must come before m. If only m appears, it's okay. I'll assume that's allowed.\n\n                // To be safe, we only enforce that if we've already seen a later unit, earlier ones can't appear. But since we are processing in order, if we see h then later m, that's fine. If we see m before h, that's invalid. So implement: if unit is 'm' and we haven't seen h, but we have seen s? Actually if we see 'm' and seen_h is false, that's okay as long as we haven't seen s after? For \"1m\", seen_h false, seen_m false, seen_s false. We'll set seen_m = true. That's okay.\n                seen_m = true;\n                // m can only appear after h? Not required by the strict reading. But we can keep as is.\n            }\n            b's' => {\n                if seen_s || seen_m {\n                    return None;\n                }\n                seen_s = true;\n            }\n            _ => unreachable!(),\n        }\n        i += 1;\n    }\n    // Must have at least one part\n    if parts.is_empty() {\n        return None;\n    }\n    // Compute total seconds\n    let mut total: u64 = 0;\n    for (unit, &n) in &parts {\n        let secs: u64 = match unit {\n            b'h' => 3600,\n            b'm' => 60,\n            b's' => 1,\n            _ => return None,\n        };\n        // Check overflow for product\n        if n > u64::MAX / secs {\n            return None;\n        }\n        let prod = n * secs;\n        // Check overflow for sum\n        if total > u64::MAX - prod {\n            return None;\n        }\n        total += prod;\n    }\n    Some(total)\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let len = s.len();\n    let mut i = 0;\n    let mut parts: Vec<(char, u64)> = Vec::new();\n    // track which units have been seen: h, m, s\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    while i < len {\n        // parse digits\n        let start = i;\n        while i < len && s.as_bytes()[i].is_ascii_digit() {\n            i += 1;\n        }\n        let num_end = i;\n        if num_end == start {\n            // no digits\n            return None;\n        }\n        let num_str = &s[start..num_end];\n        // check number format: no leading zero unless length 1 and \"0\"\n        if num_str.len() > 1 && num_str.as_bytes()[0] == b'0' {\n            return None;\n        }\n        // parse number to u64 (may be huge, but we need to check overflow later)\n        let num: u64 = match num_str.parse::<u64>() {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n        if num > u64::MAX {\n            return None;\n        }\n        // after digits, expect a unit\n        if i >= len {\n            return None;\n        }\n        let unit = s.as_bytes()[i];\n        if unit != b'h' && unit != b'm' && unit != b's' {\n            return None;\n        }\n        // check order / uniqueness\n        match unit {\n            b'h' => {\n                if seen_h || seen_m || seen_s {\n                    // if m or s already seen, order violated\n                    return None;\n                }\n                seen_h = true;\n            }\n            b'm' => {\n                if seen_m || seen_s {\n                    return None;\n                }\n                // m can only follow h if h was seen; if no h, it's okay? The spec says parts must appear in order h, then m, then s. Each unit may appear at most once. So \"1m\" is invalid? The spec: \"The parts must appear in the order h, then m, then s. Each unit may appear at most once. Any part may be left out, but there must be at least one part.\" So \"1m\" is allowed? It says any part may be left out, but order must be h then m then s. If h is omitted, m can appear? The example \"1h30m5s\" includes all. \"7s2h\" is not allowed. They didn't explicitly say \"1m\" is invalid. However, typical reading: the order constraint means that in the sequence, the unit letters must be non-decreasing in the order h<m<s. So \"1m\" alone would be considered valid? But the phrase \"Any part may be left out\" suggests you can omit h, but then m can appear? Actually, if you omit h, then the order of the remaining parts must still be correct: m after h? Since h is missing, m can be first? The spec ambiguous. But typical interpretation: the order of units must be h then m then s; if a unit is omitted, the ones that appear must appear in that order. So \"1m\" is allowed? Let's think: The string \"1m\" - parts: \"m\". According to rule \"The parts must appear in the order h, then m, then s. Each unit may appear at most once.\" If h is omitted, then the order constraint reduces to m must appear after h? But h is not present, so it's ambiguous. However, the example \"7s2h\" is invalid because order wrong. \"1m1h\" invalid because order wrong. \"3m4m\" invalid due to duplicate. The empty string is invalid. The spec does not explicitly say \"1m\" is invalid. Some similar problems (like the \"parse_duration\" kata) require the parts to be in order h, then m, then s, and each unit may appear at most once, but you can omit any unit. So \"1m\" is valid. But I've seen other versions where they require that the order is h then m then s, and you cannot have m before h. If h is omitted, m can be first. Let's adopt that interpretation: The sequence of unit letters must be non-decreasing according to the order h < m < s. So \"1m\" is okay (since no h before it, and m is after h? Actually m is not after h, but the sequence is just m. Since there's no h, the condition \"order is h then m then s\" is trivially satisfied? The phrase \"must appear in the order h, then m, then s\" means that if both h and m appear, h must come before m. If only m appears, it's okay. I'll assume that's allowed.\n\n                // To be safe, we only enforce that if we've already seen a later unit, earlier ones can't appear. But since we are processing in order, if we see h then later m, that's fine. If we see m before h, that's invalid. So implement: if unit is 'm' and we haven't seen h, but we have seen s? Actually if we see 'm' and seen_h is false, that's okay as long as we haven't seen s after? For \"1m\", seen_h false, seen_m false, seen_s false. We'll set seen_m = true. That's okay.\n                seen_m = true;\n                // m can only appear after h? Not required by the strict reading. But we can keep as is.\n            }\n            b's' => {\n                if seen_s || seen_m {\n                    return None;\n                }\n                seen_s = true;\n            }\n            _ => unreachable!(),\n        }\n        i += 1;\n    }\n    // Must have at least one part\n    if parts.is_empty() {\n        return None;\n    }\n    // Compute total seconds\n    let mut total: u64 = 0;\n    for (unit, n) in &parts {\n        let secs: u64 = match unit {\n            b'h' => 3600,\n            b'm' => 60,\n            b's' => 1,\n            _ => return None,\n        };\n        // Check overflow for product\n        if n > u64::MAX / secs {\n            return None;\n        }\n        let prod = n * secs;\n        // Check overflow for sum\n        if total > u64::MAX - prod {\n            return None;\n        }\n        total += prod;\n    }\n    Some(total)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 5581,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 482
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 476
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 5
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:79:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n79 |             b'h' => 3600,\n   |             ^^^^ expected `char`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:80:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n79 |             b'h' => 3600,\n80 |             b'm' => 60,\n   |             ^^^^ expected `char`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:81:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n...\n81 |             b's' => 1,\n   |             ^^^^ expected `char`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:85:16\n   |\n85 |         if n > u64::MAX / secs {\n   |                ^^^^^^^^^^^^^^^ expected `&u64`, found `u64`\n   |\nhelp: consider dereferencing the borrow\n   |\n85 |         if *n > u64::MAX / secs {\n   |            +",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:77:16\n   |\n77 |     for (unit, &n) in &parts {\n   |                ^^     ------ this is an iterator with items of type `&(char, u64)`\n   |                |\n   |                expected `u64`, found `&_`\n   |\n   = note:   expected type `u64`\n           found reference `&_`\nhelp: consider removing `&` from the pattern\n   |\n77 -     for (unit, &n) in &parts {\n77 +     for (unit, n) in &parts {\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:79:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n79 |             b'h' => 3600,\n   |             ^^^^ expected `char`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:80:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n79 |             b'h' => 3600,\n80 |             b'm' => 60,\n   |             ^^^^ expected `char`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:81:13\n   |\n78 |         let secs: u64 = match unit {\n   |                               ---- this expression has type `&char`\n...\n81 |             b's' => 1,\n   |             ^^^^ expected `char`, found `u8`",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 501
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1483
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "d17e20ab0cb3fb171507f5f99d11c911e4328682098a79af28144bfaa45a4a92",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 318.034
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "1b8adb30eb398dff187981076a5ac83245271a470a726f546e63a9a4819528fc",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn bit_runs(x: u32, min_len: u32) -> Vec<(u32, u32)> {\n    if min_len > 32 {\n        return vec![];\n    }\n    let mut runs: Vec<(u32, u32)> = Vec::new();\n    let mut current_start: Option<u32> = None;\n    let mut current_len: u32 = 0;\n\n    // Iterate bits from LSB (0) upwards.\n    for i in 0..32 {\n        let bit = ((x >> i) & 1) as u32;\n        if bit == 1 {\n            if current_start.is_none() {\n                // Start a new run at this bit (i is the lowest bit of the run).\n                current_start = Some(i);\n                current_len = 1;\n            } else {\n                // Continue the run.\n                current_len += 1;\n            }\n        } else {\n            // Bit is 0; close any ongoing run.\n            if let Some(start) = current_start {\n                if current_len >= min_len {\n                    runs.push((start, current_len));\n                }\n                current_start = None;\n                current_len = 0;\n            }\n        }\n    }\n    // Close a run that ends at bit 31.\n    if let Some(start) = current_start {\n        if current_len >= min_len {\n            runs.push((start, current_len));\n        }\n    }\n\n    // Sort by start_bit descending (highest to lowest).\n    runs.sort_by(|a, b| b.0.cmp(&a.0));\n    runs\n}\n```",
+ "reasoning_text": "We need to write a Rust function bit_runs(x: u32, min_len: u32) -> Vec<(u32, u32)>.\n\nWe need to compute runs of consecutive set bits (1) in x, where bits are numbered from 0 (LSB) to 31 (MSB). A run is maximal group of set bits with no clear bit between them. Runs are separated by at least one clear bit. Bits are not circular, so no wrap-around.\n\nWe need to return runs where length >= min_len. min_len can be 0: keep every run (i.e., no filtering). If min_len > 32: nothing returned. Actually if min_len > 32, then no run can be that long (max run length <= 32), so empty.\n\nIf x=0: no runs: empty vector.\n\nResult order: pairs in order of start_bit from highest to lowest (most significant to least). So the run nearest the MSB comes first.\n\nExample: x = 0b1101_1100 (binary: 11011100). Let's compute: bits 7..0: 1 1 0 1 1 1 0 0? Actually 0b11011100 = 0xDC? Let's parse: 0b11011100 = bits: 7:1,6:1,5:0,4:1,3:1,2:1,1:0,0:0. So runs: There's a run of 2 ones at bits 6-7? Wait bits: Let's list from MSB (bit7) to LSB (bit0): bit7=1, bit6=1, bit5=0, bit4=1, bit3=1, bit2=1, bit1=0, bit0=0. So runs: first run: bits 6 and 7? Actually bits 7 and 6 are both 1, so run length 2, start_bit = 6 (lowest bit of run). Next run: bits 4,3,2 are 1,1,1 (three consecutive ones). That's length 3, start_bit = 2. Then bits 1 and 0 are 0. So runs: (6,2) and (2,3). Order: highest start_bit first => (6,2) then (2,3). Example given: x = 0b1101_1100 (220) with min_len 1 returns [(6,2), (2,3)]. That matches. With min_len 3, only (2,3) remains => [(2,3)].\n\nSo algorithm: iterate over bits from 31 down to 0 (or 0 to 31). But we need runs sorted by start_bit descending. We could collect runs as (start, length) and then sort by start descending. But we can also compute in reverse order: scanning from most significant bit downwards, we can detect runs. However, runs are defined by start_bit = lowest set bit of the run. So scanning from high to low, we might identify runs: when we see a 1, we need to find the run's end (lowest bit? Actually start is the lowest set bit). Since scanning from high to low, we can detect runs when we encounter a 1 that is preceded by a 0 or start of bit range. But scanning from high to low: bits descending: bit31 ... bit0. For each bit position i, if bit i is 1 and (i+1 is out of range or bit i+1 is 0) then this is a start of a run? Not exactly: Because start_bit is the lowest bit of the run. The run is a contiguous block of 1s. The lowest bit of the block is the position of the least significant 1 in that block. If we scan from high to low, we will encounter the high bit of the run first. For example, run (6,2) occupies bits 6 and 7 (bits 7 and 6 are 1). The lowest bit is 6. If we scan from 31 down to 0, we will see bit7=1, bit6=1, bit5=0. The transition from 1 at bit7 to 0 at bit5? Actually we need to detect runs: when we see a 1 that is followed by a 0 (or end of bits) at a higher position? Let's think.\n\nBetter to scan from LSB (0) upwards, collecting runs in order of start_bit ascending, then reverse the vector before returning (or sort). Since max bits is small (32), sorting overhead is trivial. But the spec says \"order of start_bit from highest to lowest.\" So we can collect runs in ascending order (lowest start first) and then reverse at the",
+ "run_id": "46960001301",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "bit_runs",
+ "temperature": 0.6,
+ "timings": {
+  "cache_n": 410,
+  "predicted_ms": 317443.406,
+  "predicted_n": 1364,
+  "predicted_per_second": 4.29367872898894,
+  "prompt_ms": 398.001,
+  "prompt_n": 4,
+  "prompt_per_second": 10.050226004457276,
+  "wall_s": 318.034
+ },
+ "tokens": {
+  "generated": 1364,
+  "prompt": 414
+ },
+ "wrapped_completion": null
+}

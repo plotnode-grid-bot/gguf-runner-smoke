@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6a59053ee231f449c500a2be444d26e578af1dde15b6127ec64577921e0e75c1",
+  "run_id": "46960001301",
+  "sample_id": "s0",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let va = parse_version(a)?;\n    let vb = parse_version(b)?;\n    Some(compare_versions_inner(va, vb))\n}\n\nstruct ParsedVersion {\n    parts: Vec<u32>,\n    tag: Option<String>,\n}\n\nfn parse_version(s: &str) -> Option<ParsedVersion> {\n    // Check for dash\n    let (num_str, tag_str) = if let Some(dash_pos) = s.find('-') {\n        let (n, t) = s.split_at(dash_pos);\n        (n, Some(t.to_string()))\n    } else {\n        (s, None)\n    };\n\n    // Split numeric parts\n    let parts: Vec<&str> = num_str.split('.').collect();\n    if parts.len() > 4 || parts.len() == 0 {\n        return None;\n    }\n    // Check for empty parts (e.g., leading/trailing dot or consecutive dots)\n    if parts.iter().any(|p| p.is_empty()) {\n        return None;\n    }\n\n    // Validate each part\n    let mut parsed_parts: Vec<u32> = Vec::with_capacity(4);\n    for part in &parts {\n        // Must be digits only\n        if !part.chars().all(|c| c.is_ascii_digit()) {\n            return None;\n        }\n        // No leading zeros unless the part is exactly \"0\"\n        if part.len() > 1 && part.starts_with('0') {\n            return None;\n        }\n        let val: u32 = part.parse().ok()?;\n        if val > 65535 {\n            return None;\n        }\n        parsed_parts.push(val);\n    }\n\n    // Tag validation\n    let tag = if let Some(t) = tag_str {\n        if t.is_empty() {\n            return None;\n        }\n        if !t.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n        Some(t.to_string())\n    } else {\n        None\n    };\n\n    Some(ParsedVersion {\n        parts: parsed_parts,\n        tag,\n    })\n}\n\nfn compare_versions_inner(va: ParsedVersion, vb: ParsedVersion) -> std::cmp::Ordering {\n    // Compare numeric parts\n    let max_len = va.parts.len().max(vb.parts.len());\n    for i in 0..max_len {\n        let a_val = va.parts.get(i).copied().unwrap_or(0);\n        let b_val = vb.parts.get(i).copied().unwrap_or(0);\n        if a_val < b_val {\n            return std::cmp::Ordering::Less;\n        } else if a_val > b_val {\n            return std::cmp::Ordering::Greater;\n        }\n    }\n\n    // Numeric parts equal, compare tags\n    match (va.tag, vb.tag) {\n        (None, None) => std::cmp::Ordering::Equal,\n        (Some(t1), Some(t2)) => {\n            // Both have tags: compare lexicographically, shorter prefix is older\n            let cmp = t1.cmp(&t2);\n            if cmp == std::cmp::Ordering::Equal {\n                std::cmp::Ordering::Equal\n            } else {\n                cmp\n            }\n        }\n        (None, Some(_)) => std::cmp::Ordering::Greater, // no tag is newer\n        (Some(_), None) => std::cmp::Ordering::Less,\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2743,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 29
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 523
+   },
+   "wall_ms": 592
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1781
+   },
+   "wall_ms": 1848
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1669
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "compare_versions(\"2.0-rc\", \"2\")",
+     "want": "Some(Less)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 271
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "status": "wrong_answer",
+   "wall_ms": 715
+  },
+  {
+   "failures": [
+    {
+     "index": 183
+    },
+    {
+     "index": 359
+    },
+    {
+     "index": 478
+    },
+    {
+     "index": 663
+    },
+    {
+     "index": 690
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 805,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "status": "wrong_answer",
+   "wall_ms": 660
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5935
+ }
+}

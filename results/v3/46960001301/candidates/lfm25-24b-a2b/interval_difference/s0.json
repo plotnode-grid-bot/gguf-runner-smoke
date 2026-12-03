@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "3f7ac7591d7f1caa1eb2c8f27b0b4ab40b8282ee0e87caa7e1bc623f63e6d2c5",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 491.584
+ },
+ "gguf_sha256": "d54834c785c7e265f1cb7375e47aa6f55a0b7cfab75816254c4d2e0c82fd5efc",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "lfm25-24b-a2b",
+ "prompt_sha256": "0b7143de2648d5047b0594eb00474df8a8c92471711d56d35e1378cbd2d57f87",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // Helper to merge intervals\n    fn merge_intervals(ranges: &[(i32, i32)]) -> Vec<(i32, i32)> {\n        if ranges.is_empty() {\n            return Vec::new();\n        }\n        let mut sorted = ranges.to_vec();\n        sorted.sort_by_key(|&(s, e)| s);\n        let mut merged = Vec::new();\n        let mut cur_start = sorted[0].0;\n        let mut cur_end = sorted[0].1;\n        for &(s, e) in &sorted[1..] {\n            if s <= cur_end {\n                if e > cur_end {\n                    cur_end = e;\n                }\n            } else {\n                merged.push((cur_start, cur_end));\n                cur_start = s;\n                cur_end = e;\n            }\n        }\n        merged.push((cur_start, cur_end));\n        merged\n    }\n\n    // Filter empty ranges (start >= end)\n    let keep: Vec<(i32, i32)> = keep.iter().filter(|&&(s, e)| s < e).cloned().collect();\n    let remove: Vec<(i32, i32)> = remove.iter().filter(|&&(s, e)| s < e).cloned().collect();\n\n    let mut keep_merged = merge_intervals(&keep);\n    let remove_merged = merge_intervals(&remove);\n\n    let mut result = Vec::new();\n    let mut r_idx = 0;\n    let r_len = remove_merged.len();\n\n    for &(k_start, k_end) in &keep_merged {\n        let mut cur_start = k_start;\n        let mut i = r_idx;\n        // Advance remove pointer to those that could intersect\n        while i < r_len && remove_merged[i].1 <= cur_start {\n            i += 1;\n        }\n        let mut j = i;\n        while j < r_len && remove_merged[j].0 < k_end {\n            // Overlap with remove interval\n            let r_start = remove_merged[j].0;\n            let r_end = remove_merged[j].1;\n            if r_start < cur_start {\n                // Remove starts before keep, so cut off the start of keep\n                cur_start = r_end.max(cur_start);\n            }\n            if r_end > cur_start {\n                // There is a gap from cur_start to r_end\n                result.push((cur_start, r_end));\n                cur_start = r_end;\n            }\n            // Move past this remove interval\n            j += 1;\n        }\n        // After processing all overlapping removes, if cur_start < k_end, add the remainder\n        if cur_start < k_end {\n            result.push((cur_start, k_end));\n        }\n        // Update r_idx to j (all removes up to j have been processed)\n        r_idx = j;\n    }\n\n    result\n}\n```",
+ "reasoning_text": "We need to implement interval_difference in Rust. The function takes two slices of half-open ranges (start, end) as &[(i32, i32)], returns Vec<(i32, i32)>.\n\nGoal: compute set difference: keep \\ remove. Keep ranges are those that are in at least one keep range and not in any remove range. The result should be a list of disjoint, non-touching half-open ranges covering all integers that are in keep but not in remove.\n\nWe need to handle empty ranges (start >= end) as empty, and not swap ends.\n\nRanges can be in any order, may overlap, may touch, may repeat.\n\nWe need to produce the shortest possible list of ranges: sorted by start, no overlaps or touches, and touching ranges must be merged.\n\nEssentially compute the set difference of intervals.\n\nApproach: We can treat intervals as half-open [start, end). The difference operation: keep intervals minus remove intervals.\n\nWe can do this by first merging overlapping/adjacent intervals within keep and within remove, then compute difference.\n\nStandard approach: Merge keep intervals into a list of disjoint, sorted intervals. Same for remove. Then iterate through keep intervals and subtract remove intervals.\n\nSince we need to handle overlapping and touching, we can merge intervals: sort by start, then combine if next.start <= current.end (for overlapping or touching). But careful: For half-open intervals, touching means end == start of next: they don't overlap, but they are adjacent. For merging, if next.start <= current.end, they can be merged into [current.start, max(current.end, next.end)]. Since they are half-open, if current.end == next.start, they are adjacent and can be merged into a single interval [current.start, next.end] (since the integer at current.end is not included in current, but is included in next? Actually half-open: [a,b) and [b,c) are disjoint, but they touch at b. The union is [a,c) which is contiguous. Since we want the result to have no touching ranges, we should merge adjacent intervals into one. So merging condition: next.start <= current.end (i.e., overlapping or touching) -> merge.\n\nBut careful: For difference, if we have keep intervals merged, and remove intervals merged, then we can compute difference.\n\nAlgorithm:\n\n1. Merge keep intervals:\n   - Filter out empty intervals (start >= end).\n   - Sort by start.\n   - Iterate: if current interval's start <= last merged interval's end (or if start <= last.end), then merge: last.end = max(last.end, interval.end). Else push new.\n   - Result: keep_merged: Vec<(i32, i32)>.\n\n2. Merge remove intervals similarly.\n\n3. Compute difference:\n   - Iterate over keep_merged intervals. For each keep interval [k_start, k_end), we need to subtract all remove intervals that intersect it.\n   - Since both are sorted and non-overlapping, we can use two pointers.\n   - For each keep interval, maintain a pointer to remove intervals that start before or at k_end (or overlapping). Actually, we need to subtract remove intervals that overlap with the keep interval.\n   - Since remove intervals are sorted and non-overlapping, we can for each keep interval, iterate through remove intervals that intersect it, and produce sub-intervals of keep that are not covered by remove.\n\n   Let's think: For a keep interval [k_start, k_end), we want to produce sub-intervals that are not in any remove interval. Since remove intervals are disjoint and sorted, we can find the first remove interval that could intersect: remove.start < k_end (and remove.start <= k_end? Actually if remove.start >= k_end, it doesn't intersect). Also remove.end > k_start? Since remove intervals are half-open, if remove.end <= k_start, it's before the keep interval, no intersection. So intersection condition: remove.start < k_end && remove.end > k_start.\n\n   But since both are sorted, we can do a linear scan: For each keep interval, we maintain an index into remove_merged. While remove.start < k_end (and remove.start < k_end), if remove.end <= k_start, skip (remove is before keep). If remove.start >= k_end, break. If remove.start < k_end:\n      - If remove.start < k_start: then remove starts before keep, so the part of keep from k_start to min(remove.end, k_end) is covered? Actually if remove.start < k_start and remove.end > k_start, then the keep interval starts inside remove. So the first part of keep from k_start to min(remove.end, k_end) is removed. Then we need to advance remove pointer? Actually if remove.start < k_start, then the remove interval starts before keep. Since remove is sorted, the next remove intervals may also start before k_end. But after we handle this",
+ "run_id": "46960001301",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "interval_difference",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 472634.541,
+  "predicted_n": 1672,
+  "predicted_per_second": 3.535501227786904,
+  "prompt_ms": 18736.922,
+  "prompt_n": 380,
+  "prompt_per_second": 20.28081239810893,
+  "wall_s": 491.584
+ },
+ "tokens": {
+  "generated": 1672,
+  "prompt": 411
+ },
+ "wrapped_completion": null
+}

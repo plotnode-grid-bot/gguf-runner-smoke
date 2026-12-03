@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "lfm25-24b-a2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "046d117f556fdb91e75016e4d85e29d7b4efb605634715d3ec75a1408b87f01f",
+  "run_id": "46960001301",
+  "sample_id": "s3",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: `&str` is not an iterator\n  --> src/lib.rs:32:19\n   |\n32 |         for &c in &offset_str[0..4] {\n   |                   ^^^^^^^^^^^^^^^^^ `&str` is not an iterator; try calling `.chars()` or `.bytes()`\n   |\n   = help: the trait `Iterator` is not implemented for `&str`\n   = note: required for `&str` to implement `IntoIterator`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0061",
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 7603174634601102531,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    // Must be at least 5 chars: 4 offset + colon\n    if line.len() < 5 {\n        return None;\n    }\n\n    // Offset: first 4 characters must be hex digits\n    let offset_str = line[0..4];\n    if !offset_str.chars().all(|c| {\n        (c.is_ascii_digit(c) as u8 == c as u8 + 48)\n            || (c.is_ascii_lowercase(c) as u8 == b'a' && c as u8 >= b'a' && c as u8 <= b'f')\n            || (c.is_ascii_uppercase(c) as u8 == b'A' && c as u8 <= b'C') // placeholder, will be corrected\n    }) {\n        // Simpler: use char::is_hex_digit\n    }\n\n    // Let's rewrite parsing cleanly\n    // Check offset characters\n    let mut offset_chars: Vec<char> = offset_str.chars().collect();\n    if offset_chars.len() != 4 {\n        return None;\n    }\n    for c in &offset_chars {\n        if !c.is_ascii_digit() && !((*c >= 'a' && *c <= 'f') || (*c >= 'A' && *c <= 'F')) {\n            return None;\n        }\n    }\n\n    // Parse offset\n    let offset: u32 = {\n        let mut val = 0u32;\n        for &c in &offset_str[0..4] {\n            val = val * 16 + if c.is_ascii_digit() {\n                c.to_digit(10).unwrap() as u32\n            } else if c.is_ascii_lowercase() {\n                c.to_digit(10).unwrap() as u32\n            } else {\n                // uppercase\n                c.to_digit(10).unwrap() as u32\n            };\n        }\n        val\n    };\n\n    let rest = &line[5..];\n    if rest.is_empty() {\n        return None; // at least one byte required\n    }\n\n    // Parse bytes: each byte is \" \" + two hex digits\n    let mut bytes: Vec<u8> = Vec::new();\n    let mut pos = 0;\n    while pos < rest.len() {\n        // Must be a space at the start of a byte token\n        if rest.as_bytes()[pos] != b' ' {\n            return None;\n        }\n        pos += 1;\n        if pos + 1 >= rest.len() {\n            return None; // missing hex digits\n        }\n        let h1 = rest.as_bytes()[pos];\n        let h2 = rest.as_bytes()[pos + 1];\n        let mut byte_val = 0u8;\n        // Convert h1\n        let d1 = if h1 >= b'0' && h1 <= b'9' {\n            h1 - b'0'\n        } else if h1 >= b'a' && h1 <= b'f' {\n            h1 - b'a' + 10\n        } else if h1 >= b'A' && h1 <= b'F' {\n            h1 - b'A' + 10\n        } else {\n            return None;\n        };\n        // Convert h2\n        let d2 = if h2 >= b'0' && h2 <= b'9' {\n            h2 - b'0'\n        } else if h2 >= b'a' && h2 <= b'f' {\n            h2 - b'a' + 10\n        } else if h2 >= b'A' && h2 <= b'F' {\n            h2 - b'A' + 10\n        } else {\n            return None;\n        };\n        byte_val = d1 * 16 + d2;\n        bytes.push(byte_val);\n        pos += 2;\n        // After each byte (except the last), there must be exactly one space before next byte.\n        // The next character must be either end of string or a space.\n        if pos < rest.len() {\n            if rest.as_bytes()[pos] != b' ' {\n                return None;\n            }\n        }\n    }\n\n    // Check byte count constraints\n    if bytes.len() == 0 || bytes.len() > 16 {\n        return None;\n    }\n\n    // Check offset + number of bytes <= 65536\n    if offset as usize + bytes.len() > 65536 {\n        return None;\n    }\n\n    Some((offset, bytes))\n}\n",
+  "fixed": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    // Must be at least 5 chars: 4 offset + colon\n    if line.len() < 5 {\n        return None;\n    }\n\n    // Offset: first 4 characters must be hex digits\n    let offset_str = &line[0..4];\n    if !offset_str.chars().all(|c| {\n        (c.is_ascii_digit() as u8 == c as u8 + 48)\n            || (c.is_ascii_lowercase() as u8 == b'a' && c as u8 >= b'a' && c as u8 <= b'f')\n            || (c.is_ascii_uppercase() as u8 == b'A' && c as u8 <= b'C') // placeholder, will be corrected\n    }) {\n        // Simpler: use char::is_hex_digit\n    }\n\n    // Let's rewrite parsing cleanly\n    // Check offset characters\n    let mut offset_chars: Vec<char> = offset_str.chars().collect();\n    if offset_chars.len() != 4 {\n        return None;\n    }\n    for c in &offset_chars {\n        if !c.is_ascii_digit() && !((*c >= 'a' && *c <= 'f') || (*c >= 'A' && *c <= 'F')) {\n            return None;\n        }\n    }\n\n    // Parse offset\n    let offset: u32 = {\n        let mut val = 0u32;\n        for &c in &offset_str[0..4] {\n            val = val * 16 + if c.is_ascii_digit() {\n                c.to_digit(10).unwrap() as u32\n            } else if c.is_ascii_lowercase() {\n                c.to_digit(10).unwrap() as u32\n            } else {\n                // uppercase\n                c.to_digit(10).unwrap() as u32\n            };\n        }\n        val\n    };\n\n    let rest = &line[5..];\n    if rest.is_empty() {\n        return None; // at least one byte required\n    }\n\n    // Parse bytes: each byte is \" \" + two hex digits\n    let mut bytes: Vec<u8> = Vec::new();\n    let mut pos = 0;\n    while pos < rest.len() {\n        // Must be a space at the start of a byte token\n        if rest.as_bytes()[pos] != b' ' {\n            return None;\n        }\n        pos += 1;\n        if pos + 1 >= rest.len() {\n            return None; // missing hex digits\n        }\n        let h1 = rest.as_bytes()[pos];\n        let h2 = rest.as_bytes()[pos + 1];\n        let mut byte_val = 0u8;\n        // Convert h1\n        let d1 = if h1 >= b'0' && h1 <= b'9' {\n            h1 - b'0'\n        } else if h1 >= b'a' && h1 <= b'f' {\n            h1 - b'a' + 10\n        } else if h1 >= b'A' && h1 <= b'F' {\n            h1 - b'A' + 10\n        } else {\n            return None;\n        };\n        // Convert h2\n        let d2 = if h2 >= b'0' && h2 <= b'9' {\n            h2 - b'0'\n        } else if h2 >= b'a' && h2 <= b'f' {\n            h2 - b'a' + 10\n        } else if h2 >= b'A' && h2 <= b'F' {\n            h2 - b'A' + 10\n        } else {\n            return None;\n        };\n        byte_val = d1 * 16 + d2;\n        bytes.push(byte_val);\n        pos += 2;\n        // After each byte (except the last), there must be exactly one space before next byte.\n        // The next character must be either end of string or a space.\n        if pos < rest.len() {\n            if rest.as_bytes()[pos] != b' ' {\n                return None;\n            }\n        }\n    }\n\n    // Check byte count constraints\n    if bytes.len() == 0 || bytes.len() > 16 {\n        return None;\n    }\n\n    // Check offset + number of bytes <= 65536\n    if offset as usize + bytes.len() > 65536 {\n        return None;\n    }\n\n    Some((offset, bytes))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3235,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0061",
+    "E0277"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 438
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 518
+   },
+   "wall_ms": 592
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: `&str` is not an iterator\n  --> src/lib.rs:32:19\n   |\n32 |         for &c in &offset_str[0..4] {\n   |                   ^^^^^^^^^^^^^^^^^ `&str` is not an iterator; try calling `.chars()` or `.bytes()`\n   |\n   = help: the trait `Iterator` is not implemented for `&str`\n   = note: required for `&str` to implement `IntoIterator`",
+   "diagnostics_before": "error[E0277]: the size for values of type `str` cannot be known at compilation time\n --> src/lib.rs:8:9\n  |\n8 |     let offset_str = line[0..4];\n  |         ^^^^^^^^^^ doesn't have a size known at compile-time\n  |\n  = help: the trait `Sized` is not implemented for `str`\n  = note: all local variables must have a statically known size\nhelp: consider borrowing here\n  |\n8 |     let offset_str = &line[0..4];\n  |                      +\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:10:12\n   |\n10 |         (c.is_ascii_digit(c) as u8 == c as u8 + 48)\n   |            ^^^^^^^^^^^^^^ - unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/char/methods.rs:1916:17\nhelp: remove the extra argument\n   |\n10 -         (c.is_ascii_digit(c) as u8 == c as u8 + 48)\n10 +         (c.is_ascii_digit() as u8 == c as u8 + 48)\n   |\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:11:19\n   |\n11 |             || (c.is_ascii_lowercase(c) as u8 == b'a' && c as u8 >= b'a' && c as u8 <= b'f')\n   |                   ^^^^^^^^^^^^^^^^^^ - unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/char/methods.rs:1845:17\nhelp: remove the extra argument\n   |\n11 -             || (c.is_ascii_lowercase(c) as u8 == b'a' && c as u8 >= b'a' && c as u8 <= b'f')\n11 +             || (c.is_ascii_lowercase() as u8 == b'a' && c as u8 >= b'a' && c as u8 <= b'f')\n   |\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:12:19\n   |\n12 |             || (c.is_ascii_uppercase(c) as u8 == b'A' && c as u8 <= b'C') // placeholder, will be corrected\n   |                   ^^^^^^^^^^^^^^^^^^ - unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/char/methods.rs:1811:17\nhelp: remove the extra argument\n   |\n12 -             || (c.is_ascii_uppercase(c) as u8 == b'A' && c as u8 <= b'C') // placeholder, will be corrected\n12 +             || (c.is_ascii_uppercase() as u8 == b'A' && c as u8 <= b'C') // placeholder, will be corrected\n   |\n\nerror[E0277]: `&str` is not an iterator\n  --> src/lib.rs:32:19\n   |\n32 |         for &c in &offset_str[0..4] {\n   |                   ^^^^^^^^^^^^^^^^^ `&str` is not an iterator; try calling `.chars()` or `.bytes()`\n   |\n   = help: the trait `Iterator` is not implemented for `&str`\n   = note: required for `&str` to implement `IntoIterator`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 452
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "68e16b4c3639f95f0349fe70e14af36d41e0d50757931f57d38667efab889538",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1501
+ }
+}
