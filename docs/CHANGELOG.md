@@ -6,6 +6,13 @@ Newest first. Dates are UTC days.
 
 - `v3-run.yml` has a `shards` input (`auto` or 1 to 8) that splits a model's tasks over several generate jobs, sorted and dealt round robin. `auto` sizes it from a new optional `seconds_per_attempt` hint in `v3/models.json`. Shards are joined by `v3/gen/shards.py fold` before grading; a missing shard makes the model incomplete. One shard is unchanged.
 
+## 2026-12-03
+
+- First board on suite version 2 (run 47036852701, 6 models, 83 tasks, 4 samples, generation split across runners): complete for every model. See FINDINGS section 11c.
+- First per-family sets from suite 2 (`results/v3/sets/sets-2026-12-03b.md`).
+- Mutant killers on target commit 68fa22f (run 47047548090): the evaluator graded every privacy-gate mutant "infra" because that package's CLI tests fail inside the run sandbox on the unmodified code. Fix in progress.
+- Generation shards (`shards` input, `auto` by default) and the mutant job's const fn reach proof, pre-filter and refresh are on `main`.
+
 ## Suite version 2 (2026-12-03)
 
 - Task suite version 2: 83 tasks, all admitted. Families: text 32, numeric 22, state 29. Every task has a non-empty `subfamily`, and `build_catalog.py` enforces the three families.
@@ -19,7 +26,7 @@ Status as of 2026-12-02. This is what landed on `main` on that day, from the com
 
 ### Mutant acceptance in a `const fn`
 
-- v3-run: up to 17 generate jobs at once (was 10). The account allows 20 concurrent jobs; three are left for CI, evaluation and hand-started runs.
+- v3-run: back to at most 10 generate jobs at once (briefly 17). Other teams share the account's 20 concurrent jobs.
 
 - `v3/realwork/accept.py`: a correct test on a mutant inside a `const fn` is no longer reported as "the mutant did not compile". The reach probe is illegal there, so the kill is decided on the exact mutant and reach is proven on a second build where that one fn loses `const`. The verdict now carries `reach` (`probe` or `const_fn_demoted_probe`) and `status`. If the fn is needed by other const code, the status is `not_checkable` (exit code 3), not a verdict on the test. `--preflight` finds those mutants up front. Ordinary functions are checked exactly as before.
 

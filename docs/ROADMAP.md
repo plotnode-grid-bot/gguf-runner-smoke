@@ -1,6 +1,6 @@
 # Roadmap
 
-Status as of 2026-12-02. This page has the phases with their proof, the planned work, and what is not planned. Anything under "planned" is a plan, not code on `main`. Details for planned items are left out on purpose until they exist.
+Status as of 2026-12-03. This page has the phases with their proof, the planned work, and what is not planned. Anything under "planned" is a plan, not code on `main`. Details for planned items are left out on purpose until they exist.
 
 The system's purpose is "propose, then prove". Every item below keeps that: a model proposes, a deterministic filter decides. No claim that one model or method beats another counts without the number of cases, an interval and a paired test.
 
@@ -8,17 +8,17 @@ The system's purpose is "propose, then prove". Every item below keeps that: a mo
 
 "Proof" says what shows a phase is done. **repo** means you can check it in this repo. **notes** means it comes from planning notes and the run log is not in the repo.
 
-| Phase | What | Status as of 2026-12-02 | Proof |
+| Phase | What | Status as of 2026-12-03 | Proof |
 | --- | --- | --- | --- |
 | 0. Harden the baseline | Old workflows: no stored token, pinned actions, image, llama.cpp build and model files. Unit tests on every push. Search frozen. Machine failures marked as such. Ranking fails closed. Boards labelled "smoke only" | Done | repo: actions pinned by hash and `persist-credentials: false` in every active workflow (the parked split workflow is left as it was), `pins.json`, `ci.yml` runs on every push, the freeze check in `gguf-search.yml`, the README banner. notes: hardened arena and harness runs passed on real runners |
 | 1. Trust boundary | The evaluator: extract, scan, compile with no network, compiler autofix, sandboxed run, grade records only it can write, completeness check. Runner and judge are separate programs | Done | repo: `v3/eval/`, hostile test answers under `v3/eval/testdata/hostile/` (14 hostile files and one good one), 12 containment tests in `v3/eval/tests/test_containment_docker.py`, workflow `v3-selftest.yml`. notes: all of them ended contained with the right status on a real runner, and the stored answers re-graded through it |
-| 2. Suites | Task kit and admission test. 42 tasks. A real-work track beside it | Done for the first 42 tasks. Suite version 2 has 83 tasks, all admitted. The mutant-killer job is built (`v3-mutants.yml`); its first model run is pending | repo: 42 tasks in `v3/tasks/catalog.json`, each with 8 to 14 wrong versions, `v3-admit.yml`. The real-work survey and 10 accepted and 4 rejected hand-written tests in `v3/realwork/README.md`. notes: all 42 passed admission in CI, and a second reader solved all 42 from the prose, with one sentence fixed |
+| 2. Suites | Task kit and admission test. 42 tasks. A real-work track beside it | Done. Suite version 1 (42 tasks) and version 2 (83 tasks, three families) admitted in CI. The mutant-killer job has run twice on the target project | repo: 42 tasks in `v3/tasks/catalog.json`, each with 8 to 14 wrong versions, `v3-admit.yml`. The real-work survey and 10 accepted and 4 rejected hand-written tests in `v3/realwork/README.md`. notes: all 42 passed admission in CI, and a second reader solved all 42 from the prose, with one sentence fixed |
 | 3. Engine | Lab runs, then the new generator: one server per job, several samples, stop at the closing fence, larger cap, stop reason recorded, exact signature in the prompt | Measured. The new generator is live | repo: 18 lab run directories in `results/lab/`, the memory question answered ([FINDINGS.md](FINDINGS.md) section 1), a yes for 12B and 14B models (section 2), `v3/gen/`. notes: first end-to-end run 46949047818. Not yet in the repo: a before-and-after number for tokens per runner-hour with ranges, which needs a published board |
-| 4. Factory | Generate, evaluate and publish as three jobs. Head-to-head experiments. Race the pool. Choose the roster by what each model adds | Started. The three-job workflow, rounds, the attempt log, configurations and the set builder are on `main`. The first set-run and the first sets are pending | repo: `v3-run.yml`, `v3-set-run.yml`, `v3-round.yml`, `v3/rounds/`, `v3/configs/`, `v3/sets/`. Done when: the board shows tasks solved per runner-hour with intervals on both suites (puzzles and real work) |
+| 4. Factory | Generate, evaluate and publish as three jobs. Head-to-head experiments. Race the pool. Choose the roster by what each model adds | In progress. Generate, evaluate and publish jobs; generation split across runners (shards); rounds, the attempt log and the set builder are live. Boards: 15 models on suite 1, 6 models on suite 2. First per-family sets built (low confidence). Next: second run per model for stability, a wider roster on suite 2, and round experiments | repo: `v3-run.yml`, `v3-set-run.yml`, `v3-round.yml`, `v3/rounds/`, `v3/configs/`, `v3/sets/`. Done when: the board shows tasks solved per runner-hour with intervals on both suites (puzzles and real work) |
 | 5. Bigger brains | The largest model that fits one runner, cheap-first escalation, a Rust add-on trained from filter-accepted answers | Not started as such. The big-model load tests are done | repo: 10 large models loaded on one runner (FINDINGS section 2). Done when: each item has a measured number beside the baseline |
 | 6. Move and plug in | Move the system to the account that tests the target project, and start mutant killers there for real | Not started. Waiting on a decision | Done when: the move is made and the first mutant-killer run happens there |
 
-Phases 0 to 3 are done. The phase 2 and phase 3 proof that is "notes" only should be replaced by links to run ids once those runs are in `results/`.
+Phases 0 to 3 are done. Phase 4 is in progress. The phase 2 and phase 3 proof that is "notes" only should be replaced by links to run ids once those runs are in `results/`.
 
 ## Planned work
 

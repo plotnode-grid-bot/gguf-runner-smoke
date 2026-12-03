@@ -249,6 +249,32 @@ Seven generate jobs ended with "The runner has received a shutdown signal" and u
 - Gemma 4 26B-A4B (both quants), Qwen3.5-4B and Granite 4.2 8B found both real gaps in every sample. Of those, Gemma 4 26B-A4B (Q3_K_M) also has recall 4 of 5, noise 1.0 per requirement, full stability, and only one new id not yet adjudicated (5.12). Qwen3-Coder-30B, earlier the lowest-noise candidate, found neither gap.
 - This meets the target project's adoption bar on corpus E6 for Gemma 4 26B-A4B. One corpus only; E7 follows when its stage-2 requirements exist.
 
+## 11c. Suite version 2: first board, first per-family sets, mutant run on the current target (2026-12-03)
+
+**Board on 83 tasks** (run 47036852701, arm64, 4 samples, generation split across 14 jobs; every model complete). Solved at pass@4:
+
+| model | pass@4 | pass@1 | hit token cap |
+| --- | --- | --- | --- |
+| Gemma 4 26B-A4B IQ3 | 63 (76%, 66 to 84) | 46 | 15% |
+| gpt-oss-20b | 54 (65%, 54 to 74) | 36 | 3% |
+| Qwen3.6-35B-A3B | 43 (52%, 41 to 62) | 33 | 24% |
+| Gemma 4 E4B | 40 (48%, 38 to 59) | 31 | 25% |
+| Qwen3-Coder-30B-A3B | 37 (45%, 34 to 55) | 30 | 6% |
+| Qwen3.5-9B | 27 (33%, 23 to 43) | 16 | 14% |
+
+- Gemma 4 26B IQ3 leads again but is not separable from gpt-oss-20b (p=0.064). gpt-oss-20b is separable from Qwen3.6 (p=0.027).
+- Together the six solve 70 of 83. No model solves 13 tasks: add_fractions, batched_bench_row, gnu_time_block, hex_dump_line, interp_table, kv_line, llama_timing_line, metrics_record, parse_cidr, parse_cron_field, parse_query, rustc_diag_header, time_add. Five of the six new log-format tasks are among them.
+- The token cap is a real limit for three models (15 to 25% of answers truncated). A larger cap for those models is a cheap experiment.
+
+**Per-family sets** (`results/v3/sets/sets-2026-12-03b.md`, suite 2 only). Each family now has enough tasks for the builder:
+- all families: gpt-oss-20b + Gemma 4 E4B; selection 76% (66 to 87), held-out 8 of 16;
+- numeric: Qwen3.6-35B-A3B alone; selection 65%, held-out 2 of 5;
+- state: Gemma 4 E4B + gpt-oss-20b; selection 96%, held-out 2 of 2;
+- text: gpt-oss-20b + Gemma 4 26B IQ3; selection 61%, held-out 7 of 9.
+Low confidence: one run per model, six models, small held-out splits. The point is that the per-family machinery now has data to work with.
+
+**Mutant killers at target commit 68fa22f** (run 47047548090, the refreshed 16 mutants). Not a usable result: all 14 privacy-gate mutants were graded "infra" because that package's CLI integration tests fail inside the run sandbox on the unmodified code, so the baseline check refused the package. The 2 flynn mutants were graded: one test from Qwen3.5-9B accepted. A fix (exclude targets that fail on the unmodified code, record them, never count them) is being built; the run is repeated after it.
+
 ## 11. Not verifiable from the repo alone
 
 | Fact | Source |
