@@ -139,6 +139,25 @@ class RoundsAndOutcomes(unittest.TestCase):
                                                                           "want": "w"}])
         self.assertEqual(L.reject_stage(pub), "run_public")
 
+    def test_fail_shape(self):
+        self.assertEqual(L.fail_shape(None), (None, None, None))
+        # A compile_error carries its codes and has no case to point at.
+        codes, index, cases = L.fail_shape(grade("m", "t", "s0", "compile_error"))
+        self.assertEqual((codes, index, cases), (["E0308"], None, None))
+        # An empty code list reads as None, not [].
+        codes, index, cases = L.fail_shape(grade("m", "t", "s0", "pass"))
+        self.assertIsNone(codes)
+        self.assertIsNone(index)
+        self.assertEqual(cases, 0)
+        # A hidden-mode failure gives up its case number and nothing else.
+        hid = grade("m", "t", "s0", "wrong_answer", hidden=True)
+        codes, index, cases = L.fail_shape(hid)
+        self.assertEqual((index, cases), (3, 4))
+        # The public case is the first one found when both modes failed.
+        both = grade("m", "t", "s0", "wrong_answer", hidden=True,
+                     public_failures=[{"index": 1, "input": "i", "got": "g", "want": "w"}])
+        self.assertEqual(L.fail_shape(both)[1], 1)
+
     def test_publish(self):
         dest = Path(self.tmp.name) / "results" / "v3" / "999"
         logf = Path(self.tmp.name) / "results" / "v3" / "log" / "attempts-999.jsonl"

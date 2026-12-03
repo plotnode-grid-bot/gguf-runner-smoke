@@ -8,7 +8,9 @@ Every attempt is graded by a deterministic filter, so every attempt is an
 exact label. The publish job of v3-set-run.yml writes the rows of a run to
 results/v3/log/attempts-<run_id>.jsonl. `backfill` turns a published
 v3-run.yml folder into rows (picked_by "benchmark", pick probability 1,
-round 1). Rows never hold source code, prompts or hidden test data.
+round 1). Rows never hold source code, prompts or hidden test data. They do hold how an
+attempt failed (rustc codes, the first differing case number, how many cases
+failed), which is a label, not test material: see fail_shape.
 
 Row fields (schema v3-attempt-1): see FIELDS below and v3/README.md.
 """
@@ -32,7 +34,8 @@ FIELDS = ("schema", "attempt_id", "timestamp", "run_id", "round", "task_id", "ta
           "task_hash", "config_id", "kind", "samples_k", "model", "model_sha256", "protocol", "sampler",
           "temperature", "reasoning", "sample_index", "picked_by", "pick_probability", "status", "accepted",
           "reject_stage", "tokens_in", "tokens_out", "gen_seconds", "runner_seconds_share", "eval_seconds",
-          "runner_arch", "cpu", "llama_build", "evaluator_hash", "suite_hash", "behaviour_hash")
+          "runner_arch", "cpu", "llama_build", "evaluator_hash", "suite_hash", "behaviour_hash",
+          "rustc_codes", "first_fail_index", "fail_cases")
 ARCH = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "x64", "amd64": "x64", "x64": "x64"}
 
 
@@ -52,6 +55,47 @@ def reject_stage(grade):
         return "run_public" if pub and not pub[0]["ok"] else "run_hidden"
     failed = [s["name"] for s in grade["stages"] if not s["ok"]]
     return failed[-1] if failed else (grade["stages"][-1]["name"] if grade["stages"] else status)
+
+
+def fail_shape(grade):
+    """How an attempt failed, not just that it did.
+
+    reject_stage says where it stopped; these three say what it did there, so a
+    later analysis can group by failure mode instead of by stage:
+
+      rustc_codes       every rustc code the build saw (E0308, E0502, ...). The
+                        evaluator accumulates these from the first check onwards,
+                        so an accepted or wrong_answer attempt can carry codes the
+                        compiler's one autofix round repaired. That is the point:
+                        "compiled first time" and "was repaired into something that
+                        runs" are different behaviours and should not look alike.
+      first_fail_index  the judge's case index of the first failing case, public or
+                        hidden. The number only; never the input or the answer.
+      fail_cases        how many cases differed, panicked or had no output. 0 means
+                        it ran and nothing failed; None means it never ran.
+
+    All three come from the grade record the judge wrote. Nothing here reads a
+    hidden input or an expected answer: the judge already dropped those from the
+    hidden-mode failures, and only the case number is taken from either mode.
+    """
+    if not grade:
+        return None, None, None
+    codes = grade.get("rustc_codes")
+    codes = sorted(c for c in codes if isinstance(c, str)) if isinstance(codes, list) else None
+    index, cases, ran = None, 0, False
+    for stage in grade.get("stages") or []:
+        if not isinstance(stage, dict) or stage.get("name") not in ("run_public", "run_hidden"):
+            continue
+        ran = True
+        counts = stage.get("result") if isinstance(stage.get("result"), dict) else {}
+        cases += int(sum(_num(counts.get(k)) or 0 for k in ("mismatches", "panics", "missing")))
+        if index is None:
+            for f in stage.get("failures") or []:
+                if isinstance(f, dict) and isinstance(f.get("index"), int):
+                    index = f["index"]
+                    break
+    # 0 means it ran and nothing failed; None means it never got as far as running.
+    return (codes or None), index, (cases if ran else None)
 
 
 def _num(v):
@@ -91,6 +135,7 @@ def make_row(*, run_id, round_no, task, sid, grade, cand, cand_extra, cfg_id, ki
     timings = (cand or {}).get("timings") or {}
     g = grade or {}
     accepted = bool(grade) and grade["status"] == "pass"
+    rustc_codes, first_fail_index, fail_cases = fail_shape(grade)
     total_ms = _num((g.get("timing") or {}).get("total_ms"))
     row = {
         "schema": SCHEMA,
@@ -110,6 +155,7 @@ def make_row(*, run_id, round_no, task, sid, grade, cand, cand_extra, cfg_id, ki
         "runner_arch": facts.get("runner_arch"), "cpu": (cand or {}).get("cpu"),
         "llama_build": (cand or {}).get("llama_build"), "evaluator_hash": g.get("evaluator_hash"),
         "suite_hash": catalog.get("suite_hash"), "behaviour_hash": g.get("behaviour_hash"),
+        "rustc_codes": rustc_codes, "first_fail_index": first_fail_index, "fail_cases": fail_cases,
     }
     return {k: row[k] for k in FIELDS}
 

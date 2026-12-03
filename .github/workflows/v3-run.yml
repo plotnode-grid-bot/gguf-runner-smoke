@@ -4,7 +4,8 @@ name: v3 run
 #   generate: one job per model shard (see the shards input). Runs llama-server
 #             and writes raw replies only.
 #   evaluate: no permissions, no secrets. Grades every reply in Docker sandboxes.
-#   publish:  the only job that can write. Commits results/v3/<run id>/.
+#   publish:  the only job that can write. Commits results/v3/<run id>/ and
+#             results/v3/log/attempts-<run id>.jsonl.
 # No job trusts model output. See v3/README.md.
 
 on:
@@ -299,9 +300,16 @@ jobs:
           dest="results/v3/${GITHUB_RUN_ID}"
           rm -rf "$dest"
           python3 -m v3.board.assemble --incoming pub/incoming --results pub/results --dest "$dest"
+          # The attempt log is the dataset everything else is rebuilt from, so a
+          # board run writes it here rather than leaving it to a hand backfill.
+          # v3-set-run.yml writes its own rows from the rounds; this is the same
+          # row schema, taken from the assembled folder.
+          log="results/v3/log/attempts-${GITHUB_RUN_ID}.jsonl"
+          mkdir -p results/v3/log
+          python3 -m v3.rounds.log backfill --run-dir "$dest" --out "$log"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add -A "$dest"
+          git add -A "$dest" "$log"
           if git diff --cached --quiet; then
             echo "nothing new to publish"
             exit 0
