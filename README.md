@@ -31,7 +31,7 @@ Status as of 2026-12-02.
 
 | Part | State | Where to read more |
 | --- | --- | --- |
-| Task suite | 42 tasks in the catalog, each with a reference solution and 8 to 14 known-wrong versions | `v3/tasks/catalog.json`, [docs/TASKS.md](docs/TASKS.md) |
+| Task suite | 83 tasks in the catalog (three families), each with a reference solution and 8 to 14 known-wrong versions | `v3/tasks/catalog.json`, [docs/TASKS.md](docs/TASKS.md) |
 | Admission test | Runs in CI on every change to a task or to the task kit | `.github/workflows/v3-admit.yml` |
 | Evaluator | Runner and judge are separate programs in separate containers. Hostile test answers are contained | `.github/workflows/v3-selftest.yml`, [v3/eval/README.md](v3/eval/README.md) |
 | Generation | One `llama-server` per model with four slots, on arm64 by default | [v3/README.md](v3/README.md) |

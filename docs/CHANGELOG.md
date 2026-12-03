@@ -2,6 +2,13 @@
 
 Newest first. Dates are UTC days.
 
+## Suite version 2
+
+- Task suite version 2: 83 tasks, all admitted. Families: text 32, numeric 22, state 29. Every task has a non-empty `subfamily`, and `build_catalog.py` enforces the three families.
+- Added 38 tasks net: 39 from the second authoring round and six log and record parsing tasks (now in `text`), less `parse_ipv4`.
+- Removed `isqrt_ceil_div`, `next_pow2_align` and `merge_k_sorted`: a standard-library call or a textbook short form solves each, so they do not measure what the suite is for.
+- Boards run so far used suite version 1 (42 tasks); they are unchanged.
+
 ## 2026-12-02
 
 Status as of 2026-12-02. This is what landed on `main` on that day, from the commit history, in plain words (the outage entry is from the planning notes).
