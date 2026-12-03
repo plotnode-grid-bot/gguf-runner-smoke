@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "ec7d7bdd763754cf0d6e56f0ba0c3527e89e11c3b9c6c61f8d5b7f9e0f9675dd",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a1ef5f9c397215fba95a750ff69069cd9696d0c57cf648d19d0c4914712d491f",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut current_field = String::new();\n    let mut in_quotes = false;\n    let mut chars = line.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if in_quotes {\n            if c == '\"' {\n                if let Some(&next_c) = chars.peek() {\n                    if next_c == '\"' {\n                        // Escaped quote: \"\" inside quotes becomes \"\n                        current_field.push('\"');\n                        chars.next(); // Consume the second quote\n                    } else {\n                        // Closing quote\n                        in_quotes = false;\n                        chars.next(); // Consume the closing quote\n                    }\n                } else {\n                    // End of line while inside quotes -> invalid\n                    return None;\n                }\n            } else {\n                // Inside quotes, any character is part of the field content\n                current_field.push(c);\n            }\n        } else {\n            // Not in quotes\n            if c == ',' {\n                // End of field\n                fields.push(current_field.trim_end_matches(',').to_string());\n                current_field.clear();\n            } else if c == '\"' {\n                if current_field.is_empty() {\n                    // Start of quoted field\n                    in_quotes = true;\n                    // Consume the opening quote\n                } else {\n                    // Quote encountered outside of a field boundary, invalid unless it starts a field\n                    return None;\n                }\n            } else {\n                // Plain character\n                if current_field.is_empty() && c != ' ' {\n                    // This is the start of a plain field or just some leading text before the first field.\n                    // Since spaces are part of the field, we just accumulate.\n                }\n                current_field.push(c);\n            }\n        }\n    }\n\n    // After the loop, handle the last field\n    // If we ended while in quotes, it's invalid.\n    if in_quotes {\n        return None;\n    }\n\n    // Push the final field accumulated\n    fields.push(current_field);\n\n    // Post-processing based on rules:\n    // 1. Plain field rule check: If any field contains an unescaped quote, it should have been invalid earlier,\n    //    but the logic above handles this primarily by managing `in_quotes`.\n    //    The rule \"A plain field ... may hold any character except a comma and a double quote.\n    //    A double quote anywhere inside a plain field makes the whole line invalid.\"\n    //    This is handled because if we are not in quotes, '\\\"' is treated as part of the field content,\n    //    but the logic above specifically checks for '\\\"' transitions. If a quote appears when `in_quotes` is false,\n    //    it must be the start of a quoted field. If we see a quote while not in quotes, and the field isn't empty, it's invalid.\n    //    The current implementation implicitly handles this: if `c == '\"'` and `!in_quotes` and `!current_field.is_empty()`, it returns None.\n    //    If `current_field` is empty, it correctly sets `in_quotes = true`.\n\n    // The rule \"The closing quote must be followed by a comma or by the end of the line. Anything else after it makes the line invalid.\"\n    // This is handled because if the line ends while `in_quotes` is true, we returned None inside the loop.\n\n    // The rule \"If the line ends before a closing quote is found, the line is invalid.\"\n    // Handled by returning None if `in_quotes` is true after the loop.\n\n    // If the line was empty, fields will contain [\"\"] if we assume an empty line means one empty field.\n    // If line=\"\", chars is empty, loop doesn't run, fields.push(\"\") runs, result is [\"\"]?\n    // If line=\"\" -> fields.push(\"\"). returns Some([\"\"]). This seems correct based on \"a line that is completely empty gives one empty field, not zero fields.\"\n\n    Some(fields)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4057,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 242
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 765
+   },
+   "wall_ms": 791
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([\"a\", \"b,cd\"])",
+     "index": 0,
+     "input": "split_fields(\"a,\\\"b,c\\\",d\")",
+     "want": "Some([\"a\", \"b,c\", \"d\"])"
+    },
+    {
+     "got": "Some([\"say \\\\\"hi\\\\\"x\"])",
+     "index": 1,
+     "input": "split_fields(\"\\\"say \\\"\\\"hi\\\"\\\"\\\",x\")",
+     "want": "Some([\"say \\\\\"hi\\\\\"\", \"x\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 277
+  },
+  {
+   "failures": [
+    {
+     "index": 6
+    },
+    {
+     "index": 119
+    },
+    {
+     "index": 160
+    },
+    {
+     "index": 206
+    },
+    {
+     "index": 274
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 1081,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2389
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "e9715309752191c0e49af9ec1c64a25c1ee0f0807a82de74bd8eef69ef7262cf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3894
+ }
+}

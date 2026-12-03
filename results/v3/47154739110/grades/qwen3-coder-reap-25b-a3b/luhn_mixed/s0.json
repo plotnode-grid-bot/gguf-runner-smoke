@@ -1,0 +1,116 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "699a3b87195746afb6028a890c61cb3f022bbba94ce84065db68148f6f719c54",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0502, E0515",
+ "diagnostics": "error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n --> src/lib.rs:7:51\n  |\n1 | pub fn luhn_mixed(s: &str) -> bool {\n  | ---------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n7 |     let (groups, separator_char) = parse_groups(s)?;\n  |                                                   ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0502]: cannot borrow `current_group` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:36:17\n   |\n23 | fn parse_groups(s: &str) -> Option<(Vec<&str>, char)> {\n   |                    - let's call the lifetime of this reference `'1`\n...\n36 |                 current_group.push(ch);\n   |                 ^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- immutable borrow occurs here\n...\n76 |     Some((groups, separator_char))\n   |     ------------------------------ returning this value requires that `current_group` is borrowed for `'1`\n\nerror[E0502]: cannot borrow `current_group` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:46:21\n   |\n23 | fn parse_groups(s: &str) -> Option<(Vec<&str>, char)> {\n   |                    - let's call the lifetime of this reference `'1`\n...\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- immutable borrow occurs here\n46 |                     current_group.clear();\n   |                     ^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n76 |     Some((groups, separator_char))\n   |     ------------------------------ returning this value requires that `current_group` is borrowed for `'1`\n\nerror[E0515]: cannot return value referencing local variable `current_group`\n  --> src/lib.rs:76:5\n   |\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- `current_group` is borrowed here\n...\n76 |     Some((groups, separator_char))\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns a value referencing data owned by the current function\n\nerror[E0515]: cannot return value referencing local variable `current_group`\n  --> src/lib.rs:76:5\n   |\n57 |         groups.push(current_group.as_str());\n   |                     ------------- `current_group` is borrowed here\n...\n76 |     Some((groups, separator_char))\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns a value referencing data owned by the current function",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0502",
+  "E0515"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Check layout rules\n    let (groups, separator_char) = parse_groups(s)?;\n    let digit_count = groups.iter().map(|g| g.len()).sum::<usize>();\n    \n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n    \n    if groups.iter().all(|g| g.chars().all(|c| c == '0')) {\n        return false;\n    }\n    \n    // Check Luhn algorithm\n    let sum = calculate_luhn_sum(&groups, separator_char);\n    sum % 10 == 0\n}\n\nfn parse_groups(s: &str) -> Option<(Vec<&str>, char)> {\n    let mut groups = Vec::new();\n    let mut current_group = String::new();\n    \n    let mut separator_char = '\\0';\n    \n    for ch in s.chars() {\n        match ch {\n            '0'..='9' => {\n                if separator_char != '\\0' && current_group.is_empty() {\n                    // Found a leading separator\n                    return None;\n                }\n                current_group.push(ch);\n            }\n            ' ' | '-' => {\n                if separator_char != '\\0' && separator_char != ch {\n                    // Mixed separators\n                    return None;\n                }\n                separator_char = ch;\n                if !current_group.is_empty() {\n                    groups.push(current_group.as_str());\n                    current_group.clear();\n                } else {\n                    // Empty group\n                    return None;\n                }\n            }\n            _ => return None, // Invalid character\n        }\n    }\n    \n    if !current_group.is_empty() {\n        groups.push(current_group.as_str());\n    }\n    \n    if groups.is_empty() {\n        return None;\n    }\n    \n    // Check if last group has 1-4 digits\n    if groups.last().unwrap().len() < 1 || groups.last().unwrap().len() > 4 {\n        return None;\n    }\n    \n    // Check if all groups except last have exactly 4 digits\n    for group in groups.iter().take(groups.len() - 1) {\n        if group.len() != 4 {\n            return None;\n        }\n    }\n    \n    Some((groups, separator_char))\n}\n\nfn calculate_luhn_sum(groups: &[&str], separator_char: char) -> u32 {\n    let digits: String = groups.concat();\n    let mut sum = 0;\n    let len = digits.len();\n    \n    for (i, digit_char) in digits.chars().enumerate() {\n        let digit = digit_char as u32 - '0' as u32;\n        let position_from_right = len - 1 - i;\n        \n        if position_from_right % 2 == 1 {\n            let doubled = digit * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += digit;\n        }\n    }\n    \n    sum\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Check layout rules\n    let (groups, separator_char) = parse_groups(s)?;\n    let digit_count = groups.iter().map(|g| g.len()).sum::<usize>();\n    \n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n    \n    if groups.iter().all(|g| g.chars().all(|c| c == '0')) {\n        return false;\n    }\n    \n    // Check Luhn algorithm\n    let sum = calculate_luhn_sum(&groups, separator_char);\n    sum % 10 == 0\n}\n\nfn parse_groups(s: &str) -> Option<(Vec<&str>, char)> {\n    let mut groups = Vec::new();\n    let mut current_group = String::new();\n    \n    let mut separator_char = '\\0';\n    \n    for ch in s.chars() {\n        match ch {\n            '0'..='9' => {\n                if separator_char != '\\0' && current_group.is_empty() {\n                    // Found a leading separator\n                    return None;\n                }\n                current_group.push(ch);\n            }\n            ' ' | '-' => {\n                if separator_char != '\\0' && separator_char != ch {\n                    // Mixed separators\n                    return None;\n                }\n                separator_char = ch;\n                if !current_group.is_empty() {\n                    groups.push(current_group.as_str());\n                    current_group.clear();\n                } else {\n                    // Empty group\n                    return None;\n                }\n            }\n            _ => return None, // Invalid character\n        }\n    }\n    \n    if !current_group.is_empty() {\n        groups.push(current_group.as_str());\n    }\n    \n    if groups.is_empty() {\n        return None;\n    }\n    \n    // Check if last group has 1-4 digits\n    if groups.last().unwrap().len() < 1 || groups.last().unwrap().len() > 4 {\n        return None;\n    }\n    \n    // Check if all groups except last have exactly 4 digits\n    for group in groups.iter().take(groups.len() - 1) {\n        if group.len() != 4 {\n            return None;\n        }\n    }\n    \n    Some((groups, separator_char))\n}\n\nfn calculate_luhn_sum(groups: &[&str], _separator_char: char) -> u32 {\n    let digits: String = groups.concat();\n    let mut sum = 0;\n    let len = digits.len();\n    \n    for (i, digit_char) in digits.chars().enumerate() {\n        let digit = digit_char as u32 - '0' as u32;\n        let position_from_right = len - 1 - i;\n        \n        if position_from_right % 2 == 1 {\n            let doubled = digit * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += digit;\n        }\n    }\n    \n    sum\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2711,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0502",
+    "E0515"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 454
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 358
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0502",
+    "E0515"
+   ],
+   "diagnostics_after": "error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n --> src/lib.rs:7:51\n  |\n1 | pub fn luhn_mixed(s: &str) -> bool {\n  | ---------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n7 |     let (groups, separator_char) = parse_groups(s)?;\n  |                                                   ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0502]: cannot borrow `current_group` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:36:17\n   |\n23 | fn parse_groups(s: &str) -> Option<(Vec<&str>, char)> {\n   |                    - let's call the lifetime of this reference `'1`\n...\n36 |                 current_group.push(ch);\n   |                 ^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- immutable borrow occurs here\n...\n76 |     Some((groups, separator_char))\n   |     ------------------------------ returning this value requires that `current_group` is borrowed for `'1`\n\nerror[E0502]: cannot borrow `current_group` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:46:21\n   |\n23 | fn parse_groups(s: &str) -> Option<(Vec<&str>, char)> {\n   |                    - let's call the lifetime of this reference `'1`\n...\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- immutable borrow occurs here\n46 |                     current_group.clear();\n   |                     ^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n76 |     Some((groups, separator_char))\n   |     ------------------------------ returning this value requires that `current_group` is borrowed for `'1`\n\nerror[E0515]: cannot return value referencing local variable `current_group`\n  --> src/lib.rs:76:5\n   |\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- `current_group` is borrowed here\n...\n76 |     Some((groups, separator_char))\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns a value referencing data owned by the current function\n\nerror[E0515]: cannot return value referencing local variable `current_group`\n  --> src/lib.rs:76:5\n   |\n57 |         groups.push(current_group.as_str());\n   |                     ------------- `current_group` is borrowed here\n...\n76 |     Some((groups, separator_char))\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns a value referencing data owned by the current function",
+   "diagnostics_before": "error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n --> src/lib.rs:7:51\n  |\n1 | pub fn luhn_mixed(s: &str) -> bool {\n  | ---------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n7 |     let (groups, separator_char) = parse_groups(s)?;\n  |                                                   ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0502]: cannot borrow `current_group` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:36:17\n   |\n23 | fn parse_groups(s: &str) -> Option<(Vec<&str>, char)> {\n   |                    - let's call the lifetime of this reference `'1`\n...\n36 |                 current_group.push(ch);\n   |                 ^^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- immutable borrow occurs here\n...\n76 |     Some((groups, separator_char))\n   |     ------------------------------ returning this value requires that `current_group` is borrowed for `'1`\n\nerror[E0502]: cannot borrow `current_group` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:46:21\n   |\n23 | fn parse_groups(s: &str) -> Option<(Vec<&str>, char)> {\n   |                    - let's call the lifetime of this reference `'1`\n...\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- immutable borrow occurs here\n46 |                     current_group.clear();\n   |                     ^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n76 |     Some((groups, separator_char))\n   |     ------------------------------ returning this value requires that `current_group` is borrowed for `'1`\n\nerror[E0515]: cannot return value referencing local variable `current_group`\n  --> src/lib.rs:76:5\n   |\n45 |                     groups.push(current_group.as_str());\n   |                                 ------------- `current_group` is borrowed here\n...\n76 |     Some((groups, separator_char))\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns a value referencing data owned by the current function\n\nerror[E0515]: cannot return value referencing local variable `current_group`\n  --> src/lib.rs:76:5\n   |\n57 |         groups.push(current_group.as_str());\n   |                     ------------- `current_group` is borrowed here\n...\n76 |     Some((groups, separator_char))\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ returns a value referencing data owned by the current function\n\nwarning: unused variable: `separator_char`\n  --> src/lib.rs:79:40\n   |\n79 | fn calculate_luhn_sum(groups: &[&str], separator_char: char) -> u32 {\n   |                                        ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_separator_char`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 5,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 313
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "929c153b37940e181a175c1bbee55e7197f658a20045b67e1559fbd716e3d0f3",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1144
+ }
+}

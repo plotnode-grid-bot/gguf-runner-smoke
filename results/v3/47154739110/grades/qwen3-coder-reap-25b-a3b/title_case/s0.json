@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6c37642c44e26b12b475b91555ad36b60ee368e13add2e58de4a3fe5adf853cd",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "title_case"
+ },
+ "cases": 2000,
+ "detail": "E0382, E0599",
+ "diagnostics": "error[E0599]: no method named `iter` found for mutable reference `&mut Chars<'_>` in the current scope\n   --> src/lib.rs:114:35\n    |\n114 |     let lower_rest: String = rest.iter().map(|c| c.to_ascii_lowercase()).collect();\n    |                                   ^^^^ private field, not a method\n    |\nhelp: there is a method `filter` with a similar name, but with different arguments\n   --> <toolchain>/library/core/src/iter/traits/iterator.rs:952:4\n\nerror[E0382]: borrow of moved value: `word_iter`\n  --> src/lib.rs:19:22\n   |\n 8 |     let mut word_iter = words.iter().enumerate();\n   |         ------------- move occurs because `word_iter` has type `Enumerate<std::slice::Iter<'_, &str>>`, which does not implement the `Copy` trait\n...\n15 |     for (i, &word) in word_iter {\n   |                       --------- `word_iter` moved due to this implicit call to `.into_iter()`\n...\n19 |     let _last_word = word_iter.next_back();\n   |                      ^^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `word_iter`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn title_case(s: &str) -> String {\n    if s.is_empty() {\n        return String::new();\n    }\n    \n    let words: Vec<&str> = s.split(' ').collect();\n    let mut result = Vec::new();\n    let mut word_iter = words.iter().enumerate();\n    \n    let first_word = word_iter.next();\n    if let Some((i, &word)) = first_word {\n        result.push((i, word));\n    }\n    \n    for (i, &word) in word_iter {\n        result.push((i, word));\n    }\n    \n    let last_word = word_iter.next_back();\n    \n    let mut output = String::new();\n    let mut first = true;\n    let mut last = false;\n    \n    for (i, word) in result {\n        if i == words.len() - 1 {\n            last = true;\n        }\n        \n        if first && last {\n            output.push_str(&capitalize_word(word));\n            first = false;\n            last = false;\n        } else if first {\n            output.push_str(&capitalize_word(word));\n            first = false;\n        } else if last {\n            output.push_str(&capitalize_word(word));\n            last = false;\n        } else {\n            output.push_str(&process_word(word));\n        }\n        \n        if i < words.len() - 1 {\n            output.push(' ');\n        }\n    }\n    \n    output\n}\n\nfn process_word(word: &str) -> String {\n    if has_inner_capital(word) {\n        return word.to_string();\n    }\n    \n    if word.contains('-') {\n        let parts: Vec<String> = word\n            .split('-')\n            .map(|part| capitalize_word(part))\n            .collect();\n        return parts.join(\"-\");\n    }\n    \n    let lower_word = word.to_lowercase();\n    if is_small_word(&lower_word) && !is_first_or_last_word(word) {\n        return lower_word;\n    }\n    \n    capitalize_word(word)\n}\n\nfn has_inner_capital(word: &str) -> bool {\n    if word.is_empty() {\n        return false;\n    }\n    \n    let chars: Vec<char> = word.chars().collect();\n    for i in 1..chars.len() {\n        if chars[i].is_ascii_uppercase() {\n            return true;\n        }\n    }\n    false\n}\n\nfn is_small_word(word: &str) -> bool {\n    matches!(word,\n        \"a\" | \"an\" | \"and\" | \"as\" | \"at\" | \"but\" | \"by\" | \"for\" | \"in\" | \"of\" | \"on\" | \"or\" | \"the\" | \"to\"\n    )\n}\n\nfn is_first_or_last_word(word: &str) -> bool {\n    // This is a simplified check - in a real implementation we'd need to know\n    // the context of the word in the full string\n    false\n}\n\nfn capitalize_word(word: &str) -> String {\n    if word.is_empty() {\n        return String::new();\n    }\n    \n    let mut chars = word.chars();\n    let first = chars.next().unwrap();\n    let rest = chars.as_ref();\n    \n    let capitalized_first = if first.is_ascii_alphabetic() {\n        first.to_ascii_uppercase()\n    } else {\n        first\n    };\n    \n    let lower_rest: String = rest.iter().map(|c| c.to_ascii_lowercase()).collect();\n    \n    format!(\"{}{}\", capitalized_first, lower_rest)\n}\n",
+  "fixed": "pub fn title_case(s: &str) -> String {\n    if s.is_empty() {\n        return String::new();\n    }\n    \n    let words: Vec<&str> = s.split(' ').collect();\n    let mut result = Vec::new();\n    let mut word_iter = words.iter().enumerate();\n    \n    let first_word = word_iter.next();\n    if let Some((i, &word)) = first_word {\n        result.push((i, word));\n    }\n    \n    for (i, &word) in word_iter {\n        result.push((i, word));\n    }\n    \n    let _last_word = word_iter.next_back();\n    \n    let mut output = String::new();\n    let mut first = true;\n    let mut last = false;\n    \n    for (i, word) in result {\n        if i == words.len() - 1 {\n            last = true;\n        }\n        \n        if first && last {\n            output.push_str(&capitalize_word(word));\n            first = false;\n            last = false;\n        } else if first {\n            output.push_str(&capitalize_word(word));\n            first = false;\n        } else if last {\n            output.push_str(&capitalize_word(word));\n            last = false;\n        } else {\n            output.push_str(&process_word(word));\n        }\n        \n        if i < words.len() - 1 {\n            output.push(' ');\n        }\n    }\n    \n    output\n}\n\nfn process_word(word: &str) -> String {\n    if has_inner_capital(word) {\n        return word.to_string();\n    }\n    \n    if word.contains('-') {\n        let parts: Vec<String> = word\n            .split('-')\n            .map(|part| capitalize_word(part))\n            .collect();\n        return parts.join(\"-\");\n    }\n    \n    let lower_word = word.to_lowercase();\n    if is_small_word(&lower_word) && !is_first_or_last_word(word) {\n        return lower_word;\n    }\n    \n    capitalize_word(word)\n}\n\nfn has_inner_capital(word: &str) -> bool {\n    if word.is_empty() {\n        return false;\n    }\n    \n    let chars: Vec<char> = word.chars().collect();\n    for i in 1..chars.len() {\n        if chars[i].is_ascii_uppercase() {\n            return true;\n        }\n    }\n    false\n}\n\nfn is_small_word(word: &str) -> bool {\n    matches!(word,\n        \"a\" | \"an\" | \"and\" | \"as\" | \"at\" | \"but\" | \"by\" | \"for\" | \"in\" | \"of\" | \"on\" | \"or\" | \"the\" | \"to\"\n    )\n}\n\nfn is_first_or_last_word(_word: &str) -> bool {\n    // This is a simplified check - in a real implementation we'd need to know\n    // the context of the word in the full string\n    false\n}\n\nfn capitalize_word(word: &str) -> String {\n    if word.is_empty() {\n        return String::new();\n    }\n    \n    let mut chars = word.chars();\n    let first = chars.next().unwrap();\n    let rest = chars.by_ref();\n    \n    let capitalized_first = if first.is_ascii_alphabetic() {\n        first.to_ascii_uppercase()\n    } else {\n        first\n    };\n    \n    let lower_rest: String = rest.iter().map(|c| c.to_ascii_lowercase()).collect();\n    \n    format!(\"{}{}\", capitalized_first, lower_rest)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2854,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 302
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 340
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0382",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `iter` found for mutable reference `&mut Chars<'_>` in the current scope\n   --> src/lib.rs:114:35\n    |\n114 |     let lower_rest: String = rest.iter().map(|c| c.to_ascii_lowercase()).collect();\n    |                                   ^^^^ private field, not a method\n    |\nhelp: there is a method `filter` with a similar name, but with different arguments\n   --> <toolchain>/library/core/src/iter/traits/iterator.rs:952:4\n\nerror[E0382]: borrow of moved value: `word_iter`\n  --> src/lib.rs:19:22\n   |\n 8 |     let mut word_iter = words.iter().enumerate();\n   |         ------------- move occurs because `word_iter` has type `Enumerate<std::slice::Iter<'_, &str>>`, which does not implement the `Copy` trait\n...\n15 |     for (i, &word) in word_iter {\n   |                       --------- `word_iter` moved due to this implicit call to `.into_iter()`\n...\n19 |     let _last_word = word_iter.next_back();\n   |                      ^^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `word_iter`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17",
+   "diagnostics_before": "error[E0599]: no method named `as_ref` found for struct `Chars<'a>` in the current scope\n   --> src/lib.rs:106:22\n    |\n106 |     let rest = chars.as_ref();\n    |                      ^^^^^^\n    |\nhelp: there is a method `by_ref` with a similar name\n    |\n106 -     let rest = chars.as_ref();\n106 +     let rest = chars.by_ref();\n    |\n\nerror[E0382]: borrow of moved value: `word_iter`\n  --> src/lib.rs:19:21\n   |\n 8 |     let mut word_iter = words.iter().enumerate();\n   |         ------------- move occurs because `word_iter` has type `Enumerate<std::slice::Iter<'_, &str>>`, which does not implement the `Copy` trait\n...\n15 |     for (i, &word) in word_iter {\n   |                       --------- `word_iter` moved due to this implicit call to `.into_iter()`\n...\n19 |     let last_word = word_iter.next_back();\n   |                     ^^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `word_iter`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\n\nwarning: unused variable: `last_word`\n  --> src/lib.rs:19:9\n   |\n19 |     let last_word = word_iter.next_back();\n   |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_last_word`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `word`\n  --> src/lib.rs:93:26\n   |\n93 | fn is_first_or_last_word(word: &str) -> bool {\n   |                          ^^^^ help: if this is intentional, prefix it with an underscore: `_word`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 296
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "30747e7cc304de1b0625567d1a67cfd8984bfaa4239dbdac9430dd64c10c6170",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 947
+ }
+}

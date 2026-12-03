@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ede059925b8ebbb7db0ae9d342163ad7a3c9898375027d8b5188164354daedd1",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:83:47\n   |\n79 | ...                   if let Ok(col_num) = col_part.parse::<u32>() {\n   |                                 ------- expected due to the type of this binding\n...\n83 | ...                       col_num = Some(col_num);\n   |                                     ^^^^^^^^^^^^^ expected `u32`, found `Option<u32>`\n   |\n   = note: expected type `u32`\n              found enum `Option<u32>`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let lines: Vec<&str> = text.lines().collect();\n    let header = lines.get(0).unwrap_or(\"\");\n    let location_line = lines.get(1).copied();\n\n    let mut parts = header.splitn(3, ':');\n    let level = parts.next()?;\n    let rest = parts.next()?;\n    let message = rest.trim();\n\n    if level != \"error\" && level != \"warning\" && level != \"note\" && level != \"help\" {\n        return None;\n    }\n\n    let mut code = None;\n    if level == \"error\" {\n        let mut code_bracket = false;\n        let mut code_digits = String::new();\n        for c in rest.chars() {\n            if c == '[' {\n                code_bracket = true;\n            } else if code_bracket && c == 'E' {\n                code_digits.push(c);\n            } else if code_bracket && c.is_ascii_digit() {\n                code_digits.push(c);\n            } else if c == ']' {\n                code_bracket = false;\n                if code_digits.len() == 5 && code_digits.starts_with('E') && code_digits.chars().skip(1).all(|c| c.is_ascii_digit()) {\n                    if let Ok(num) = code_digits[1..].parse::<u16>() {\n                        code = Some(num);\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n                break;\n            } else {\n                break;\n            }\n        }\n    }\n\n    if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n        return None;\n    }\n\n    let location = if let Some(line) = location_line {\n        let trimmed = line.trim_start();\n        if !trimmed.starts_with(\" -->\") {\n            None\n        } else {\n            let parts: Vec<&str> = trimmed.split(':').collect();\n            if parts.len() < 2 {\n                None\n            } else {\n                let path = parts[0];\n                if path.contains(|c: char| c.is_whitespace()) {\n                    None\n                } else {\n                    let line_part = parts[1];\n                    let mut line_num = 0;\n                    let mut col_num = None;\n                    let mut col_idx = line_part.len();\n                    for i in (0..line_part.len()).rev() {\n                        if line_part.as_bytes()[i] == b':' {\n                            col_idx = i;\n                            break;\n                        }\n                    }\n                    if col_idx > 0 {\n                        let line_part = &line_part[..col_idx];\n                        let col_part = &line_part[col_idx + 1..];\n                        if line_part.len() > col_idx && line_part[col_idx..].chars().all(|c| c.is_ascii_digit()) {\n                            if let Ok(line_num) = line_part.parse::<u32>() {\n                                if line_num < 1 {\n                                    return None;\n                                }\n                                if let Ok(col_num) = col_part.parse::<u32>() {\n                                    if col_num > 0 && col_num > u32::MAX {\n                                        return None;\n                                    }\n                                    col_num = Some(col_num);\n                                }\n                            } else {\n                                return None;\n                            }\n                        } else {\n                            return None;\n                        }\n                    } else {\n                        if let Ok(line_num) = line_part.parse::<u32>() {\n                            if line_num < 1 {\n                                return None;\n                            }\n                        } else {\n                            return None;\n                        }\n                    }\n                    Some((path.to_string(), line_num, col_num))\n                }\n            }\n        }\n    } else {\n        None\n    };\n\n    Some((level.to_string(), code, message.to_string(), location))\n}\n",
+  "fixed": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let lines: Vec<&str> = text.lines().collect();\n    let header = lines.get(0).map_or(\"\", |v| v);\n    let location_line = lines.get(1).copied();\n\n    let mut parts = header.splitn(3, ':');\n    let level = parts.next()?;\n    let rest = parts.next()?;\n    let message = rest.trim();\n\n    if level != \"error\" && level != \"warning\" && level != \"note\" && level != \"help\" {\n        return None;\n    }\n\n    let mut code = None;\n    if level == \"error\" {\n        let mut code_bracket = false;\n        let mut code_digits = String::new();\n        for c in rest.chars() {\n            if c == '[' {\n                code_bracket = true;\n            } else if code_bracket && c == 'E' {\n                code_digits.push(c);\n            } else if code_bracket && c.is_ascii_digit() {\n                code_digits.push(c);\n            } else if c == ']' {\n                code_bracket = false;\n                if code_digits.len() == 5 && code_digits.starts_with('E') && code_digits.chars().skip(1).all(|c| c.is_ascii_digit()) {\n                    if let Ok(num) = code_digits[1..].parse::<u16>() {\n                        code = Some(num);\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n                break;\n            } else {\n                break;\n            }\n        }\n    }\n\n    if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n        return None;\n    }\n\n    let location = if let Some(line) = location_line {\n        let trimmed = line.trim_start();\n        if !trimmed.starts_with(\" -->\") {\n            None\n        } else {\n            let parts: Vec<&str> = trimmed.split(':').collect();\n            if parts.len() < 2 {\n                None\n            } else {\n                let path = parts[0];\n                if path.contains(|c: char| c.is_whitespace()) {\n                    None\n                } else {\n                    let line_part = parts[1];\n                    let mut line_num = 0;\n                    let mut col_num = None;\n                    let mut col_idx = line_part.len();\n                    for i in (0..line_part.len()).rev() {\n                        if line_part.as_bytes()[i] == b':' {\n                            col_idx = i;\n                            break;\n                        }\n                    }\n                    if col_idx > 0 {\n                        let line_part = &line_part[..col_idx];\n                        let col_part = &line_part[col_idx + 1..];\n                        if line_part.len() > col_idx && line_part[col_idx..].chars().all(|c| c.is_ascii_digit()) {\n                            if let Ok(line_num) = line_part.parse::<u32>() {\n                                if line_num < 1 {\n                                    return None;\n                                }\n                                if let Ok(col_num) = col_part.parse::<u32>() {\n                                    if col_num > 0 && col_num > u32::MAX {\n                                        return None;\n                                    }\n                                    col_num = Some(col_num);\n                                }\n                            } else {\n                                return None;\n                            }\n                        } else {\n                            return None;\n                        }\n                    } else {\n                        if let Ok(line_num) = line_part.parse::<u32>() {\n                            if line_num < 1 {\n                                return None;\n                            }\n                        } else {\n                            return None;\n                        }\n                    }\n                    Some((path.to_string(), line_num, col_num))\n                }\n            }\n        }\n    } else {\n        None\n    };\n\n    Some((level.to_string(), code, message.to_string(), location))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4150,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 311
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 297
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:83:47\n   |\n79 | ...                   if let Ok(col_num) = col_part.parse::<u32>() {\n   |                                 ------- expected due to the type of this binding\n...\n83 | ...                       col_num = Some(col_num);\n   |                                     ^^^^^^^^^^^^^ expected `u32`, found `Option<u32>`\n   |\n   = note: expected type `u32`\n              found enum `Option<u32>`",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:3:41\n  |\n3 |     let header = lines.get(0).unwrap_or(\"\");\n  |                               --------- ^^ expected `&&str`, found `&str`\n  |                               |\n  |                               arguments to this method are incorrect\n  |\n  = note: expected reference `&&_`\n             found reference `&'static _`\nhelp: the return type of this call is `&'static str` due to the type of the argument passed\n --> src/lib.rs:3:18\n  |\n3 |     let header = lines.get(0).unwrap_or(\"\");\n  |                  ^^^^^^^^^^^^^^^^^^^^^^^--^\n  |                                         |\n  |                                         this argument influences the return type of `unwrap_or`\nnote: method defined here\n --> <toolchain>/library/core/src/option.rs:1035:17\nhelp: use `Option::map_or` to deref inner value of `Option`\n  |\n3 -     let header = lines.get(0).unwrap_or(\"\");\n3 +     let header = lines.get(0).map_or(\"\", |v| v);\n  |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:83:47\n   |\n79 | ...                   if let Ok(col_num) = col_part.parse::<u32>() {\n   |                                 ------- expected due to the type of this binding\n...\n83 | ...                       col_num = Some(col_num);\n   |                                     ^^^^^^^^^^^^^ expected `u32`, found `Option<u32>`\n   |\n   = note: expected type `u32`\n              found enum `Option<u32>`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 861
+ }
+}

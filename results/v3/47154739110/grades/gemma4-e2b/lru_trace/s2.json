@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4a7f73097d8212c24782677695545446b869cd1c77efc994a369993d06bc0f72",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:42:24\n   |\n42 |                 if let Some(lru_key) = lru_order.remove(0) {\n   |                        ^^^^^^^^^^^^^   ------------------- this expression has type `u16`\n   |                        |\n   |                        expected `u16`, found `Option<_>`\n   |\n   = note: expected type `u16`\n              found enum `Option<_>`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "use std::collections::HashMap;\n\npub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: HashMap<u16, ()> = HashMap::new();\n    let mut eviction_count: u32 = 0;\n\n    // We need an ordered structure to maintain LRU order.\n    // A Vec or LinkedList combined with a HashMap for O(1) lookup and O(1) move to front is typical.\n    // Since we need to identify the LRU element efficiently (the one to evict),\n    // and track usage order, we will use a structure that mimics an LRU cache behavior.\n\n    // Using a Vec to represent the usage order (MRU at the end, LRU at the beginning)\n    // and a HashMap for quick presence check.\n    // For simplicity and correctness matching the LRU definition:\n    // We'll use a Vec of keys ordered by recency (index 0 is LRU, index last is MRU).\n    // We'll use the HashMap to quickly check if a key exists and find its position in the Vec.\n    // However, managing the Vec insertion/deletion on hit is O(N).\n    // A standard approach uses a Doubly Linked List for O(1) moves, but that's complex with standard library only.\n\n    // Let's use a structure that allows easy LRU tracking. A Vec where the order defines LRU -> MRU.\n    // We will iterate over this structure to find elements.\n\n    let mut lru_order: Vec<u16> = Vec::new(); // Stores keys in order: LRU at index 0, MRU at the end.\n\n    for &key in accesses {\n        if cache.contains_key(&key) {\n            // Hit: Key is already in the cache. It becomes the most recently used.\n            // 1. Find the key in lru_order and remove it.\n            if let Some(pos) = lru_order.iter().position(|&k| k == key) {\n                lru_order.remove(pos);\n            }\n            // 2. Add it to the end (MRU position).\n            lru_order.push(key);\n        } else {\n            // Miss: Key is not in the cache.\n            if cache.len() == capacity {\n                // Cache is full, evict LRU.\n                if let Some(lru_key) = lru_order.remove(0) {\n                    cache.remove(&lru_key);\n                    eviction_count += 1;\n                }\n            }\n\n            // Add the new key.\n            cache.insert(key, ());\n            // Add to the end (MRU position).\n            lru_order.push(key);\n        }\n    }\n\n    // The result should be returned from MRU to LRU.\n    // Our lru_order is currently LRU at index 0, MRU at the end.\n    // We need to reverse it.\n    let mut result_keys: Vec<u16> = lru_order.into_iter().rev().collect();\n\n    (result_keys, eviction_count)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2601,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 314
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a4c374abddf9d7d5553132408fa7d5df1dfe3548d7cb751e96e03f39102ec65b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 628
+ }
+}

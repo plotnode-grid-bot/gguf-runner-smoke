@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "e20213bbedc3abc3832441957a1a73a7feb478405a3ff278d8223b18c85c113c",
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7e32646d788f7e5dc45dea8c256f271febc70790a72377f7d481b639245141ad",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let timing_part = if let Some(pos) = line.rfind('|') {\n        &line[pos + 1..]\n    } else {\n        line\n    };\n\n    let timing_part = timing_part.trim_start();\n    \n    if !timing_part.starts_with(\"prompt eval time = \") \n        && !timing_part.starts_with(\"eval time = \") \n        && !timing_part.starts_with(\"total time = \") {\n        return None;\n    }\n\n    let (label, rest) = timing_part.split_once(\" = \").unwrap();\n    \n    let mut parts = rest.split(' ');\n    let ms_str = parts.next()?.trim();\n    let ms_decimal = parse_decimal(ms_str)?;\n    let ms_hundredths = ms_decimal.0;\n    \n    let tokens_str = parts.next()?.trim();\n    let token_count = parse_whole_number(tokens_str)?;\n    \n    let (kind, tokens_per_second) = match label {\n        \"prompt eval time\" | \"eval time\" => {\n            let _ = parts.next(); // skip \"ms /\"\n            let _ = parts.next(); // skip token count\n            let _ = parts.next(); // skip \"tokens\"\n            let _ = parts.next(); // skip \"(\"\n            let _ = parts.next(); // skip \"ms per token,\"\n            let _ = parts.next(); // skip \"tokens per second\"\n            let _ = parts.next(); // skip \")\"\n            let tps_str = parts.next()?.trim();\n            let tps = parse_decimal(tps_str)?;\n            (\"eval\", Some(tps.0))\n        }\n        \"total time\" => {\n            (\"total\", None)\n        }\n        _ => return None,\n    };\n    \n    let kind = match kind {\n        \"prompt\" => \"prompt\".to_string(),\n        \"eval\" => \"eval\".to_string(),\n        \"total\" => \"total\".to_string(),\n        _ => return None,\n    };\n    \n    Some((kind, ms_hundredths, token_count, tokens_per_second))\n}\n\nfn parse_decimal(s: &str) -> Option<(u64, u64)> {\n    let mut parts = s.split('.');\n    let whole = parts.next()?;\n    let decimal = parts.next()?;\n    \n    if decimal.len() != 2 {\n        return None;\n    }\n    \n    let whole_num = if whole == \"0\" {\n        0\n    } else if whole.starts_with('0') || whole.is_empty() {\n        return None;\n    } else {\n        whole.parse::<u64>().ok()?\n    };\n    \n    let decimal_num = if decimal.starts_with('0') || decimal.is_empty() {\n        return None;\n    } else {\n        decimal.parse::<u64>().ok()?\n    };\n    \n    Some((whole_num * 100 + decimal_num, decimal_num))\n}\n\nfn parse_whole_number(s: &str) -> Option<u64> {\n    if s == \"0\" {\n        return Some(0);\n    }\n    if s.starts_with('0') || s.is_empty() {\n        return None;\n    }\n    s.parse::<u64>().ok()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2548,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 400
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1270
+   },
+   "wall_ms": 1302
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "llama_timing_line(\"total time = 9.00 ms / 3 tokens\")",
+     "want": "Some((\"total\", 900, 3, None))"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "llama_timing_line(\"x | prompt eval time =   1500.25 ms /    40 tokens (   37.51 ms per token,    26.66 tokens per second)\")",
+     "want": "Some((\"prompt\", 150025, 40, Some(2666)))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "status": "wrong_answer",
+   "wall_ms": 280
+  },
+  {
+   "failures": [
+    {
+     "index": 27
+    },
+    {
+     "index": 690
+    },
+    {
+     "index": 1204
+    },
+    {
+     "index": 1573
+    },
+    {
+     "index": 1070
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2050,
+    "cases_run": 2050,
+    "mismatches": 1012,
+    "missing": 0,
+    "panics": 2,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2453
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4663
+ }
+}

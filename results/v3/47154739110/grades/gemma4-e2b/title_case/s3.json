@@ -1,0 +1,119 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "fb23fac40523c3fc04b41ce119da6daee79721cf979b7a1acb57c430aec98816",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "title_case"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0382, E0599",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:35:51\n   |\n35 |                     part_str.replace_range(first..part_str.len() - 1, |c| c.to_ascii_lowercase());\n   |                                                   ^^^^^^^^^^^^^^^^^^ expected `char`, found `usize`\n\nerror[E0277]: the trait bound `std::ops::Range<char>: RangeBounds<usize>` is not satisfied\n  --> src/lib.rs:35:44\n   |\n35 |                     part_str.replace_range(first..part_str.len() - 1, |c| c.to_ascii_lowercase());\n   |                              ------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `RangeBounds<usize>` is not implemented for `std::ops::Range<char>`\n   |                              |\n   |                              required by a bound introduced by this call\n   |\nhelp: the following other types implement trait `RangeBounds<T>`\n  --> <toolchain>/library/core/src/ops/range.rs:1105:0\n   |\n   = note: `std::ops::Range<T>`\n  ::: <toolchain>/library/core/src/ops/range.rs:1257:0\n   |\n   = note: `std::ops::Range<&T>`\nnote: required by a bound in `String::replace_range`\n  --> <toolchain>/library/alloc/src/string.rs:2084:4\n\nerror[E0599]: no method named `iter_mut` found for struct `String` in the current scope\n  --> src/lib.rs:58:28\n   |\n58 |             processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n   |                            ^^^^^^^^ method not found in `String`\n\nerror[E0599]: no method named `iter_mut` found for struct `String` in the current scope\n  --> src/lib.rs:63:28\n   |\n63 |             processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n   |                            ^^^^^^^^ method not found in `String`\n\nerror[E0382]: use of moved value: `words`\n --> src/lib.rs:8:66\n  |\n3 |     let words = s.split_whitespace();\n  |         ----- move occurs because `words` has type `SplitWhitespace<'_>`, which does not implement the `Copy` trait\n...\n6 |     for word in words {\n  |                 ----- `words` moved due to this implicit call to `.into_iter()`\n7 |         word_count += 1;\n8 |         let capitalized_word = title_case_word(word, word_count, words.count());\n  |                                                                  ^^^^^ value used here after move\n  |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `words`\n --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0382",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn title_case(s: &str) -> String {\n    let mut result = String::new();\n    let mut words = s.split_whitespace();\n    let mut word_count = 0;\n\n    for word in words {\n        word_count += 1;\n        let capitalized_word = title_case_word(word, word_count, words.count());\n        result.push(' ');\n        result.push_str(&capitalized_word);\n    }\n\n    result\n}\n\nfn title_case_word(word: &str, current_index: usize, total_words: usize) -> String {\n    if word.is_empty() {\n        return String::new();\n    }\n\n    // Rule 1: Inner capitals. If any character after the first one is an ASCII uppercase letter, the word is left exactly as it is.\n    let has_inner_cap = word.chars().skip(1).any(|c| c.is_ascii_uppercase());\n    if has_inner_cap {\n        return word.to_string();\n    }\n\n    // Rule 2: Hyphens. If the word contains a '-', split it at every '-' and capitalise every part, then join the parts with '-' again.\n    if word.contains('-') {\n        let parts: Vec<String> = word.split('-').map(|part| {\n            let mut part_str = part.to_string();\n            if let Some(first_char) = part_str.chars().next() {\n                if first_char.is_ascii_alphabetic() {\n                    let mut first = first_char.to_ascii_uppercase();\n                    // Lowercase the rest of the part\n                    part_str.replace_range(first..part_str.len() - 1, |c| c.to_ascii_lowercase());\n                }\n            }\n            part_str\n        }).collect();\n        return parts.join(\"-\");\n    }\n\n    // Rule 3: Small words. If the word, compared in lower case, is one of: a an and as at but by for in of on or the to, and it is neither the first word nor the last word, it is written entirely in lower case.\n    let lower_word = word.to_lowercase();\n    let is_small_word = matches!(lower_word.as_str(), \"a\" | \"an\" | \"and\" | \"as\" | \"at\" | \"but\" | \"by\" | \"for\" | \"in\" | \"of\" | \"on\" | \"the\" | \"to\");\n\n    if is_small_word && current_index > 0 && current_index < total_words - 1 {\n        return lower_word;\n    }\n\n    // Rule 4: Otherwise the word is capitalised.\n    let mut processed_word = String::new();\n    if let Some(first_char) = word.chars().next() {\n        if first_char.is_ascii_alphabetic() {\n            processed_word.push(first_char.to_ascii_uppercase());\n            // Make all other characters lowercase\n            processed_word.push_str(&word[1..]);\n            processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n        } else {\n            // First character is not a letter, keep it as is, lowercase the rest of the word.\n            processed_word.push(first_char);\n            processed_word.push_str(&word[1..]);\n            processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n        }\n    } else {\n        // Word starts with non-alphabetic characters, return as is (or fully lowercase if we interpret \"capitalised\" loosely,\n        // but based on the rule, only the first character capitalization is mentioned).\n        // If it's not alphabetic, we return the original word if no capitalization can occur.\n        return word.to_string();\n    }\n\n    processed_word\n}\n",
+  "fixed": "pub fn title_case(s: &str) -> String {\n    let mut result = String::new();\n    let words = s.split_whitespace();\n    let mut word_count = 0;\n\n    for word in words {\n        word_count += 1;\n        let capitalized_word = title_case_word(word, word_count, words.count());\n        result.push(' ');\n        result.push_str(&capitalized_word);\n    }\n\n    result\n}\n\nfn title_case_word(word: &str, current_index: usize, total_words: usize) -> String {\n    if word.is_empty() {\n        return String::new();\n    }\n\n    // Rule 1: Inner capitals. If any character after the first one is an ASCII uppercase letter, the word is left exactly as it is.\n    let has_inner_cap = word.chars().skip(1).any(|c| c.is_ascii_uppercase());\n    if has_inner_cap {\n        return word.to_string();\n    }\n\n    // Rule 2: Hyphens. If the word contains a '-', split it at every '-' and capitalise every part, then join the parts with '-' again.\n    if word.contains('-') {\n        let parts: Vec<String> = word.split('-').map(|part| {\n            let mut part_str = part.to_string();\n            if let Some(first_char) = part_str.chars().next() {\n                if first_char.is_ascii_alphabetic() {\n                    let mut first = first_char.to_ascii_uppercase();\n                    // Lowercase the rest of the part\n                    part_str.replace_range(first..part_str.len() - 1, |c| c.to_ascii_lowercase());\n                }\n            }\n            part_str\n        }).collect();\n        return parts.join(\"-\");\n    }\n\n    // Rule 3: Small words. If the word, compared in lower case, is one of: a an and as at but by for in of on or the to, and it is neither the first word nor the last word, it is written entirely in lower case.\n    let lower_word = word.to_lowercase();\n    let is_small_word = matches!(lower_word.as_str(), \"a\" | \"an\" | \"and\" | \"as\" | \"at\" | \"but\" | \"by\" | \"for\" | \"in\" | \"of\" | \"on\" | \"the\" | \"to\");\n\n    if is_small_word && current_index > 0 && current_index < total_words - 1 {\n        return lower_word;\n    }\n\n    // Rule 4: Otherwise the word is capitalised.\n    let mut processed_word = String::new();\n    if let Some(first_char) = word.chars().next() {\n        if first_char.is_ascii_alphabetic() {\n            processed_word.push(first_char.to_ascii_uppercase());\n            // Make all other characters lowercase\n            processed_word.push_str(&word[1..]);\n            processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n        } else {\n            // First character is not a letter, keep it as is, lowercase the rest of the word.\n            processed_word.push(first_char);\n            processed_word.push_str(&word[1..]);\n            processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n        }\n    } else {\n        // Word starts with non-alphabetic characters, return as is (or fully lowercase if we interpret \"capitalised\" loosely,\n        // but based on the rule, only the first character capitalization is mentioned).\n        // If it's not alphabetic, we return the original word if no capitalization can occur.\n        return word.to_string();\n    }\n\n    processed_word\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3171,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0382",
+    "E0599"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 308
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 403
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0382",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:35:51\n   |\n35 |                     part_str.replace_range(first..part_str.len() - 1, |c| c.to_ascii_lowercase());\n   |                                                   ^^^^^^^^^^^^^^^^^^ expected `char`, found `usize`\n\nerror[E0277]: the trait bound `std::ops::Range<char>: RangeBounds<usize>` is not satisfied\n  --> src/lib.rs:35:44\n   |\n35 |                     part_str.replace_range(first..part_str.len() - 1, |c| c.to_ascii_lowercase());\n   |                              ------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `RangeBounds<usize>` is not implemented for `std::ops::Range<char>`\n   |                              |\n   |                              required by a bound introduced by this call\n   |\nhelp: the following other types implement trait `RangeBounds<T>`\n  --> <toolchain>/library/core/src/ops/range.rs:1105:0\n   |\n   = note: `std::ops::Range<T>`\n  ::: <toolchain>/library/core/src/ops/range.rs:1257:0\n   |\n   = note: `std::ops::Range<&T>`\nnote: required by a bound in `String::replace_range`\n  --> <toolchain>/library/alloc/src/string.rs:2084:4\n\nerror[E0599]: no method named `iter_mut` found for struct `String` in the current scope\n  --> src/lib.rs:58:28\n   |\n58 |             processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n   |                            ^^^^^^^^ method not found in `String`\n\nerror[E0599]: no method named `iter_mut` found for struct `String` in the current scope\n  --> src/lib.rs:63:28\n   |\n63 |             processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n   |                            ^^^^^^^^ method not found in `String`\n\nerror[E0382]: use of moved value: `words`\n --> src/lib.rs:8:66\n  |\n3 |     let words = s.split_whitespace();\n  |         ----- move occurs because `words` has type `SplitWhitespace<'_>`, which does not implement the `Copy` trait\n...\n6 |     for word in words {\n  |                 ----- `words` moved due to this implicit call to `.into_iter()`\n7 |         word_count += 1;\n8 |         let capitalized_word = title_case_word(word, word_count, words.count());\n  |                                                                  ^^^^^ value used here after move\n  |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `words`\n --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:35:51\n   |\n35 |                     part_str.replace_range(first..part_str.len() - 1, |c| c.to_ascii_lowercase());\n   |                                                   ^^^^^^^^^^^^^^^^^^ expected `char`, found `usize`\n\nerror[E0277]: the trait bound `std::ops::Range<char>: RangeBounds<usize>` is not satisfied\n  --> src/lib.rs:35:44\n   |\n35 |                     part_str.replace_range(first..part_str.len() - 1, |c| c.to_ascii_lowercase());\n   |                              ------------- ^^^^^^^^^^^^^^^^^^^^^^^^^ the trait `RangeBounds<usize>` is not implemented for `std::ops::Range<char>`\n   |                              |\n   |                              required by a bound introduced by this call\n   |\nhelp: the following other types implement trait `RangeBounds<T>`\n  --> <toolchain>/library/core/src/ops/range.rs:1105:0\n   |\n   = note: `std::ops::Range<T>`\n  ::: <toolchain>/library/core/src/ops/range.rs:1257:0\n   |\n   = note: `std::ops::Range<&T>`\nnote: required by a bound in `String::replace_range`\n  --> <toolchain>/library/alloc/src/string.rs:2084:4\n\nerror[E0599]: no method named `iter_mut` found for struct `String` in the current scope\n  --> src/lib.rs:58:28\n   |\n58 |             processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n   |                            ^^^^^^^^ method not found in `String`\n\nerror[E0599]: no method named `iter_mut` found for struct `String` in the current scope\n  --> src/lib.rs:63:28\n   |\n63 |             processed_word.iter_mut().skip(1).for_each(|c| *c = c.to_ascii_lowercase());\n   |                            ^^^^^^^^ method not found in `String`\n\nerror[E0382]: use of moved value: `words`\n --> src/lib.rs:8:66\n  |\n3 |     let mut words = s.split_whitespace();\n  |         --------- move occurs because `words` has type `SplitWhitespace<'_>`, which does not implement the `Copy` trait\n...\n6 |     for word in words {\n  |                 ----- `words` moved due to this implicit call to `.into_iter()`\n7 |         word_count += 1;\n8 |         let capitalized_word = title_case_word(word, word_count, words.count());\n  |                                                                  ^^^^^ value used here after move\n  |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `words`\n --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:3:9\n  |\n3 |     let mut words = s.split_whitespace();\n  |         ----^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 5,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 310
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "30747e7cc304de1b0625567d1a67cfd8984bfaa4239dbdac9430dd64c10c6170",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1030
+ }
+}

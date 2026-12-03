@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "e63a94916091b8578a313137ea42ba22dff1a738611063f2cb1c7a47e84b75e6",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 122.8
+ },
+ "gguf_sha256": "811882f6df81c8ea204a5d382f196d6bd601245091786912d4c70df41cdfa052",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b",
+ "prompt_sha256": "1283586f053c499e28fa6414882f4c8a93bbe3ba0bc57ea9a6f235de7951b94c",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let colon_idx = line.find(':')?;\n    let name_part = &line[..colon_idx];\n    let after_colon = &line[colon_idx + 1..];\n\n    let (base, suffix) = if let Some(start_paren) = name_part.rfind('(') {\n        if let Some(end_paren) = name_part.rfind(')') {\n            if end_paren > start_paren {\n                let suffix_content = &name_part[start_paren + 1..end_paren];\n                if !suffix_content.is_empty() && suffix_content.chars().all(|c| c.is_ascii_lowercase()) {\n                    let base = &name_part[..start_paren];\n                    (base, Some(suffix_content))\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    } else {\n        (name_part, None)\n    };\n\n    if base.is_empty() || !base.chars().next().unwrap().is_ascii_alphabetic() {\n        return None;\n    }\n    if !base.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {\n        return None;\n    }\n\n    let name = if let Some(s) = suffix {\n        format!(\"{}({})\", base, s)\n    } else {\n        base.to_string()\n    };\n\n    let trimmed_after = after_colon.trim_start();\n    if trimmed_after.is_empty() {\n        return None;\n    }\n\n    let mut parts = trimmed_after.split_whitespace();\n    let num_str = parts.next()?;\n    \n    if num_str.starts_with('0') && num_str.len() > 1 {\n        return None;\n    }\n    if !num_str.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    let val_raw: u64 = num_str.parse().ok()?;\n\n    let remaining = after_colon.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n    \n    let (value, has_kb) = if remaining == \"kB\" {\n        let v = val_raw.checked_mul(1024)?;\n        (v, true)\n    } else if remaining.is_empty() {\n        (val_raw, false)\n    } else {\n        return None;\n    };\n\n    if !line.ends_with(remaining) {\n        return None;\n    }\n\n    let check_end = if has_kb {\n        let mut check = after_colon.trim_start();\n        for _ in 0..num_str.len() { check = &check[1..]; }\n        check.trim_start().as_bytes().len() == 2 // \"kB\"\n    } else {\n        after_colon.trim_start().as_bytes().len() == num_str.len()\n    };\n\n    // Final strict check: Ensure no trailing characters exist after the parsed components\n    // A simpler way: reconstruct the expected line structure or check the logic\n    // Let's re-verify the structure via indices.\n    \n    let mut cursor = colon_idx + 1;\n    while cursor < line.len() && (line.as_bytes()[cursor] == b' ' || line.as_bytes()[cursor] == b'\\t') {\n        cursor += 1;\n    }\n    let num_start = cursor;\n    while cursor < line.len() && line.as_bytes()[cursor].is_ascii_digit() {\n        cursor += 1;\n    }\n    let num_end = cursor;\n    let num_actual = &line[num_start..num_end];\n    if num_actual != num_str { return None; }\n\n    if has_kb {\n        let after_num = &line[num_end..];\n        if after_num == \" kB\" {\n            Some((name, value, true))\n        } else {\n            None\n        }\n    } else {\n        let after_num = &line[num_end..];\n",
+ "run_id": "47154739110",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "proc_mem_line",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 613,
+  "predicted_ms": 122344.273,
+  "predicted_n": 1024,
+  "predicted_per_second": 8.361650079035575,
+  "prompt_ms": 454.278,
+  "prompt_n": 5,
+  "prompt_per_second": 11.006476210602319,
+  "wall_s": 122.8
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 618
+ },
+ "wrapped_completion": null
+}

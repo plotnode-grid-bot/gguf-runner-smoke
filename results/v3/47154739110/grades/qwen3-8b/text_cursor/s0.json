@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "92c0fb0c04dbdab060699b88b8211e88814f17df381cc18c22d798580c4b1709",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "text_cursor"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:39:30\n   |\n39 |             if insert_char < 32 || insert_char > 126 {\n   |                -----------   ^^ expected `char`, found `u8`\n   |                |\n   |                expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:39:50\n   |\n39 |             if insert_char < 32 || insert_char > 126 {\n   |                                    -----------   ^^^ expected `char`, found `u8`\n   |                                    |\n   |                                    expected because this is `char`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn text_cursor(text: &str, cmds: &str) -> Option<(String, usize)> {\n    if text.len() > 16 {\n        return None;\n    }\n    let mut text_chars: Vec<u8> = text.bytes().collect();\n    if text_chars.iter().any(|&c| c > 126 || c < 32) {\n        return None;\n    }\n    let mut cursor = text_chars.len();\n    let mut cmd_idx = 0;\n    while cmd_idx < cmds.len() {\n        let cmd = cmds.chars().nth(cmd_idx).unwrap();\n        if cmd == 'L' {\n            if cursor > 0 {\n                cursor -= 1;\n            }\n        } else if cmd == 'R' {\n            if cursor < text_chars.len() {\n                cursor += 1;\n            }\n        } else if cmd == 'H' {\n            cursor = 0;\n        } else if cmd == 'E' {\n            cursor = text_chars.len();\n        } else if cmd == 'B' {\n            if cursor > 0 {\n                text_chars.remove(cursor - 1);\n                cursor -= 1;\n            }\n        } else if cmd == 'D' {\n            if cursor < text_chars.len() {\n                text_chars.remove(cursor);\n            }\n        } else if cmd == 'I' {\n            if cmd_idx + 1 >= cmds.len() {\n                return None;\n            }\n            let insert_char = cmds.chars().nth(cmd_idx + 1).unwrap();\n            if insert_char < 32 || insert_char > 126 {\n                return None;\n            }\n            if text_chars.len() < 16 {\n                text_chars.insert(cursor, insert_char as u8);\n                cursor += 1;\n                cmd_idx += 1;\n            }\n            cmd_idx += 1;\n        } else {\n            return None;\n        }\n        cmd_idx += 1;\n    }\n    Some((String::from_utf8_lossy(&text_chars).into(), cursor))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1663,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "wall_ms": 244
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 241
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "ca3579ec5d2ad97b896728ea398295bf026818b1d541779991b5e0384b51535d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 490
+ }
+}

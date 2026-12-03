@@ -1,0 +1,91 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "22c58f809754d7b26ef1792870dca1bb8cce8a32cd49a7413d82c92dbc18b8de",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0599",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:46:31\n   |\n46 |         let a_val = a_num.get(i).copied().unwrap_or(0);\n   |                           --- ^ string indices are ranges of `usize`\n   |                           |\n   |                           required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:47:31\n   |\n47 |         let b_val = b_num.get(i).copied().unwrap_or(0);\n   |                           --- ^ string indices are ranges of `usize`\n   |                           |\n   |                           required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0599]: no method named `is_empty` found for tuple `(&str, &str)` in the current scope\n  --> src/lib.rs:22:20\n   |\n22 |             if tag.is_empty() {\n   |                    ^^^^^^^^ method not found in `(&str, &str)`\n   |\nhelp: some of the expressions' fields have a method of the same name\n   |\n22 |             if tag.0.is_empty() {\n   |                    ++\n22 |             if tag.1.is_empty() {\n   |                    ++\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:27:13\n   |\n21 |           let tag = if let Some(tag) = s.split_once('-') {\n   |  ___________________-\n22 | |             if tag.is_empty() {\n23 | |                 return None;\n24 | |             }\n25 | |             tag\n   | |             --- expected because of this\n26 | |         } else {\n27 | |             \"\"\n   | |             ^^ expected `(&str, &str)`, found `&str`\n28 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\n   = note:  expected tuple `(&str, &str)`\n           found reference `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:32:15\n   |\n32 |         Some((numeric_parts.as_slice(), tag))\n   |               ^^^^^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `&[u16]`\n   |\n   = note: expected reference `&str`\n              found reference `&[u16]`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(&str, &str)> {\n        let mut parts = s.split('.');\n        let mut numeric_parts = Vec::new();\n        while let Some(part) = parts.next() {\n            if part.is_empty() {\n                return None;\n            }\n            if part.starts_with('0') && part.len() > 1 {\n                return None;\n            }\n            if let Ok(num) = part.parse::<u16>() {\n                if num > 65535 {\n                    return None;\n                }\n                numeric_parts.push(num);\n            } else {\n                return None;\n            }\n        }\n        let tag = if let Some(tag) = s.split_once('-') {\n            if tag.is_empty() {\n                return None;\n            }\n            tag\n        } else {\n            \"\"\n        };\n        if tag.len() > 0 && !tag.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n        Some((numeric_parts.as_slice(), tag))\n    }\n\n    let (a_num, a_tag) = match parse_version(a) {\n        Some(v) => v,\n        None => return None,\n    };\n    let (b_num, b_tag) = match parse_version(b) {\n        Some(v) => v,\n        None => return None,\n    };\n\n    let len = std::cmp::max(a_num.len(), b_num.len());\n    for i in 0..len {\n        let a_val = a_num.get(i).copied().unwrap_or(0);\n        let b_val = b_num.get(i).copied().unwrap_or(0);\n        match a_val.cmp(&b_val) {\n            std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n            std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n            std::cmp::Ordering::Equal => {}\n        }\n    }\n\n    match a_tag.len().cmp(&b_tag.len()) {\n        std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n        std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n        std::cmp::Ordering::Equal => {\n            if a_tag.is_empty() && b_tag.is_empty() {\n                Some(std::cmp::Ordering::Equal)\n            } else if a_tag.is_empty() {\n                Some(std::cmp::Ordering::Greater)\n            } else if b_tag.is_empty() {\n                Some(std::cmp::Ordering::Less)\n            } else {\n                let min_len = std::cmp::min(a_tag.len(), b_tag.len());\n                for i in 0..min_len {\n                    let a_char = a_tag.chars().nth(i).unwrap();\n                    let b_char = b_tag.chars().nth(i).unwrap();\n                    match a_char.cmp(&b_char) {\n                        std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                        std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                        std::cmp::Ordering::Equal => {}\n                    }\n                }\n                if a_tag.len() < b_tag.len() {\n                    Some(std::cmp::Ordering::Less)\n                } else if a_tag.len() > b_tag.len() {\n                    Some(std::cmp::Ordering::Greater)\n                } else {\n                    Some(std::cmp::Ordering::Equal)\n                }\n            }\n        }\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3130,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 252
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 243
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 502
+ }
+}

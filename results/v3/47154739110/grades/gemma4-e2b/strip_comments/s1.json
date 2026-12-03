@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "af8da47621429c17622f9d240a0efee00714699c2d400bc488a27944c42d72cf",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d81f6f0f1d80b947d409f04f7fba3b9bc9757549d4d506a9fe23832653781546",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "strip_comments"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn strip_comments(src: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut i = 0;\n    let src_chars: Vec<char> = src.chars().collect();\n    let src_len = src_chars.len();\n\n    while i < src_len {\n        if src_chars[i] == '\"' {\n            // Start of a double-quoted string\n            let start_index = i;\n            let mut j = i + 1;\n            let mut string_content = String::new();\n            let mut in_string = true;\n\n            while j < src_len {\n                if src_chars[j] == '\\\\' {\n                    // Escaped character\n                    if j + 1 < src_len {\n                        string_content.push(src_chars[j + 1]);\n                        j += 2;\n                    } else {\n                        // '\\' at the very end of the string (should not happen if the string is properly opened,\n                        // but if it does, it implies an unclosed escape sequence at the end, treat as error/unclosed if it ends here)\n                        // Based on rules: \"None is returned when a string is still open at the end of the text (this includes a text that ends right after a backslash inside a string)\"\n                        // If we see '\\' at the end, the string is open.\n                        in_string = false; // Break inner loop, will fail later if not closed\n                        break;\n                    }\n                } else if src_chars[j] == '\"' {\n                    // End of string\n                    result.push('\"');\n                    i = j + 1; // Move past the closing quote\n                    in_string = false;\n                    break;\n                } else {\n                    // Regular character inside string\n                    string_content.push(src_chars[j]);\n                    j += 1;\n                }\n            }\n\n            if in_string {\n                // String never closed\n                return None;\n            } else {\n                // String closed successfully, append the content (including quotes)\n                result.push_str(&string_content);\n            }\n        } else if i + 1 < src_len && src_chars[i] == '/' && src_chars[i + 1] == '/' {\n            // Start of line comment \"//\"\n            let comment_start = i;\n            let mut j = i + 2;\n            while j < src_len && src_chars[j] != '\\n' {\n                j += 1;\n            }\n            \n            if j < src_len && src_chars[j] == '\\n' {\n                // Comment ends at newline, keep the newline\n                result.push('\\n');\n                i = j + 1;\n            } else {\n                // Comment runs to end of text\n                i = src_len;\n            }\n            // Comment content is skipped, nothing is added to result here.\n\n        } else if i + 1 < src_len && src_chars[i] == '/' && src_chars[i + 1] == '*' {\n            // Start of block comment \"/*\"\n            let comment_start = i;\n            let mut j = i + 2;\n            let mut found_end = false;\n\n            while j < src_len {\n                if src_chars[j] == '*' && j + 1 < src_len && src_chars[j + 1] == '/' {\n                    // Found \"*/\"\n                    result.push(' '); // Replace block comment with one space\n                    i = j + 2;\n                    found_end = true;\n                    break;\n                }\n                j += 1;\n            }\n\n            if !found_end {\n                // Block comment never closed\n                return None;\n            }\n\n        } else {\n            // Ordinary character or lone '/'\n            result.push(src_chars[i]);\n            i += 1;\n        }\n    }\n\n    // If we reached the end and no string/block comment was open, return Some(result)\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3751,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 238
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1068
+   },
+   "wall_ms": 1133
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(\"a = 1; \\\\nb = \\\\\"x//y;   d\")",
+     "index": 0,
+     "input": "strip_comments(\"a = 1; // note\\nb = \\\"x//y\\\"; /* c */ d\")",
+     "want": "Some(\"a = 1; \\\\nb = \\\\\"x//y\\\\\";   d\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 270
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 270
+   },
+   "status": "wrong_answer",
+   "wall_ms": 672
+  },
+  {
+   "failures": [
+    {
+     "index": 21
+    },
+    {
+     "index": 22
+    },
+    {
+     "index": 30
+    },
+    {
+     "index": 23
+    },
+    {
+     "index": 24
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2052,
+    "cases_run": 31,
+    "mismatches": 8,
+    "missing": 2021,
+    "panics": 0,
+    "timed_out": true
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2220
+   },
+   "status": "wrong_answer",
+   "wall_ms": 4632
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "e16918af62e6829d42d2ceecb53e8feb3265ea06bd4e1f74393fb4dbe5430651",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6985
+ }
+}

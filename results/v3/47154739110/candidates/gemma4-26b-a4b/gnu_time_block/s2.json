@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 132.107
+ },
+ "gguf_sha256": "811882f6df81c8ea204a5d382f196d6bd601245091786912d4c70df41cdfa052",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b",
+ "prompt_sha256": "5fbafd5a1636c95f0801d56a7dfc564ceb5df9b377765d8cd7c7ff2f4b732a68",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let lines: Vec<&str> = text.lines().filter(|s| !s.is_empty()).collect();\n    if lines.is_empty() {\n        return None;\n    }\n\n    let mut header_exit: Option<u32> = None;\n    let mut header_signal: Option<u32> = None;\n    let mut rss: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n\n    let mut i = 0;\n    if !lines[0].starts_with('\\t') {\n        let first = lines[0];\n        if let Some(n) = parse_signal_header(first) {\n            header_signal = Some(n);\n            header_exit = Some(0); // Will be validated against exit status line\n        } else if let Some(n) = parse_exit_header(first) {\n            header_exit = Some(n);\n        } else {\n            return None;\n        }\n        i = 1;\n    }\n\n    for &line in &lines[i..] {\n        if !line.starts_with('\\t') {\n            return None;\n        }\n\n        let content = &line[1..];\n        if content.starts_with(\"Maximum resident set size (kbytes): \") {\n            let val = content[\"Maximum resident set size (kbytes): \".len()..].parse::<u64>().ok()?;\n            if rss.is_some() { return None; }\n            rss = Some(val);\n        } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n            let val = parse_elapsed(content[\"Elapsed (wall clock) time (h:mm:ss or m:ss): \".len()..])?;\n            if elapsed.is_some() { return None; }\n            elapsed = Some(val);\n        } else if content.starts_with(\"Exit status: \") {\n            let val = content[\"Exit status: \".len()..].parse::<u32>().ok()?;\n            if val > 255 { return None; }\n            if exit_status.is_some() { return None; }\n            exit_status = Some(val);\n        } else {\n            return None;\n        }\n    }\n\n    let final_exit = match header_exit {\n        Some(n) => n,\n        None => 0,\n    };\n\n    let final_exit_status = match exit_status {\n        Some(n) => n,\n        None => if header_exit.is_some() { return None; } else { 0 },\n    };\n\n    if final_exit != final_exit_status {\n        return None;\n    }\n\n    if header_signal.is_some() && exit_status.is_some() && exit_status.unwrap() != 0 {\n        // This part is tricky: \"Command terminated by signal N\" means exit status is N?\n        // No, the prompt says \"any exit status from 0 to 255 is fine\".\n        // But \"Header and exit status must agree\":\n        // \"With 'Command terminated by signal N', any exit status from 0 to 255 is fine\"\n        // implies we don't check equality if header_signal is Some.\n        // Wait, \"Header and exit status must agree\" definitions:\n        // 1. No header -> exit status 0.\n        // 2. \"Command exited with non-zero status N\" -> exit status N.\n        // 3. \"Command terminated by signal N\" -> any exit status 0-255 fine.\n        // So if header_signal is Some, the equality check doesn't apply the same way.\n    }\n    \n    // Let's re-evaluate the \"agree\" logic strictly:\n    let (exit_val, signal_val) = match (header_exit, header_signal) {\n        (Some(e), None) => {\n            if exit_status.is_some() && exit_status.unwrap() != e { return None; }\n            (e, None)\n        },\n        (None, Some(s)) => {\n            // Header and exit status",
+ "run_id": "47154739110",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 1045,
+  "predicted_ms": 131562.905,
+  "predicted_n": 1024,
+  "predicted_per_second": 7.775748034751893,
+  "prompt_ms": 542.341,
+  "prompt_n": 5,
+  "prompt_per_second": 9.219291921503261,
+  "wall_s": 132.107
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 1050
+ },
+ "wrapped_completion": null
+}

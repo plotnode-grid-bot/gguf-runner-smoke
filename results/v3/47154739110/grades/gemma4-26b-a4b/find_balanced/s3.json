@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "50e06cd39f3938c49a8f9e8af1654f85a3ede211a5e5ddcf60ccf7990670bfcd",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "find_balanced"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:45:53\n   |\n 1 | pub fn find_balanced(text: &str) -> Option<(usize, usize)> {\n   | ---------------------------------------------------------- this function returns an `Option`\n...\n45 |                     let last = stack.pop().ok_or(())?;\n   |                                                     ^ use `.ok()?` if you want to discard the `Result<Infallible, ()>` error information",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn find_balanced(text: &str) -> Option<(usize, usize)> {\n    let bytes = text.as_bytes();\n    let mut i = 0;\n    let mut stack = Vec::new();\n    let mut group_start = None;\n\n    while i < bytes.len() {\n        if bytes[i] == b'\"' {\n            i += 1;\n            let mut in_string = true;\n            while in_string && i < bytes.len() {\n                if bytes[i] == b'\\\\' {\n                    i += 2;\n                } else if bytes[i] == b'\"' {\n                    in_string = false;\n                    i += 1;\n                } else {\n                    i += 1;\n                }\n            }\n            if in_string {\n                return None;\n            }\n            continue;\n        }\n\n        let b = bytes[i];\n        if group_start.is_none() {\n            if b == b'(' || b == b'[' || b == b'{' {\n                group_start = Some(i);\n                stack.push(b);\n                i += 1;\n            } else if b == b')' || b == b']' || b == b'}' {\n                return None;\n            } else {\n                i += 1;\n            }\n        } else {\n            match b {\n                b'(' | b'[' | b'{' => {\n                    stack.push(b);\n                    i += 1;\n                }\n                b')' | b']' | b'}' => {\n                    let last = stack.pop().ok_or(())?;\n                    let expected = match b {\n                        b')' => b'(',\n                        b']' => b'[',\n                        b'}' => b'{',\n                        _ => unreachable!(),\n                    };\n                    if last != expected {\n                        return None;\n                    }\n                    if stack.is_empty() {\n                        return Some((group_start.unwrap(), i + 1));\n                    }\n                    i += 1;\n                }\n                _ => {\n                    i += 1;\n                }\n            }\n        }\n    }\n\n    None\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1938,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 243
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "1547e9fb4f1cee4784b22b73647d9778aeeb3a76f336d533a4f906ff1f043a38",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 495
+ }
+}

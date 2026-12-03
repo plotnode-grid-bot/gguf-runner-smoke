@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "40e1e46c6563bd0ab6c412ff2cbd3ed5384f45d9054e0c9b842df73abfa07425",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0599",
+ "diagnostics": "error[E0277]: the `?` operator can only be used in a closure that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:34:68\n   |\n34 |                 let end = end.map_or(max, |e| e.parse::<u32>().ok()?);\n   |                                           ---                      ^ cannot use the `?` operator in a closure that returns `u32`\n   |                                           |\n   |                                           this function should return `Result` or `Option` to accept `?`\n\nerror[E0599]: no method named `len` found for struct `std::str::Split<'a, P>` in the current scope\n  --> src/lib.rs:44:32\n   |\n44 |                 if base_tokens.len() > 0 {\n   |                                ^^^\n   |\nhelp: there is a method `le` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:3977:4",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    let mut result = Vec::new();\n    let mut parts = field.split(',');\n    while let Some(part) = parts.next() {\n        if part.is_empty() {\n            return None;\n        }\n        let mut tokens = part.split('/');\n        let base = tokens.next()?;\n        let step = if let Some(step) = tokens.next() {\n            if step.is_empty() {\n                return None;\n            }\n            Some(step.parse::<u32>().ok()?)\n        } else {\n            None\n        };\n        let base = match base {\n            \"*\" => {\n                if min > max {\n                    return None;\n                }\n                let mut vec = Vec::with_capacity((max - min + 1) as usize);\n                for i in min..=max {\n                    vec.push(i);\n                }\n                vec\n            }\n            _ => {\n                let mut base_tokens = base.split('-');\n                let start = base_tokens.next()?;\n                let end = base_tokens.next();\n                let start = start.parse::<u32>().ok()?;\n                let end = end.map_or(max, |e| e.parse::<u32>().ok()?);\n                if start > end {\n                    return None;\n                }\n                if start < min || end > max {\n                    return None;\n                }\n                if end < min || start > max {\n                    return None;\n                }\n                if base_tokens.len() > 0 {\n                    return None;\n                }\n                if step.is_some() {\n                    let step = step.unwrap();\n                    if step == 0 {\n                        return None;\n                    }\n                    let mut vec = Vec::new();\n                    let mut current = start;\n                    while current <= max {\n                        if current >= min {\n                            vec.push(current);\n                        }\n                        current += step;\n                    }\n                    vec\n                } else {\n                    let mut vec = Vec::with_capacity((end - start + 1) as usize);\n                    for i in start..=end {\n                        vec.push(i);\n                    }\n                    vec\n                }\n            }\n        };\n        for &val in &base {\n            if !result.contains(&val) {\n                result.push(val);\n            }\n        }\n    }\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2495,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 239
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 239
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 482
+ }
+}

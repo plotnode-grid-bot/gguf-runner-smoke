@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "e64da7159ea71ca90562022298addc2000e9fd346c27f0f3ed1e62034c31aa43",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "657b4434584aef420b8ff03b2f9ebc537ef43a0b20874f0ee71eccdabe9c3bcf",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut bytes_consumed = 0;\n        let mut current_byte = bytes[i];\n\n        loop {\n            if bytes_consumed >= 10 {\n                return None; // Too big: more than 10 bytes for a u64\n            }\n\n            let payload = (current_byte & 0x7f) as u64;\n            value |= payload << shift;\n\n            if (current_byte & 0x80) == 0 {\n                // Last byte, termination found\n                if (value > 0 && shift >= 7) {\n                    // Check for overlong encoding: if the value is small enough to fit in fewer bytes, it's overlong.\n                    // A multi-byte sequence must not end in 0x00 if the value is non-zero.\n                    // The standard check for overlong is complex, but simpler interpretation:\n                    // If we found a termination byte, we must ensure the resulting value is the shortest encoding.\n                    // If the actual value can be encoded in fewer bytes, this is overlong.\n                    // The check specified: \"an integer of two or more bytes whose last byte is 0x00. The shortest encoding is required, so 0 is only the single byte 0x00, and [0x80, 0x00] is bad.\"\n                    // Since we are accumulating, we check if this final value, when encoded using this sequence length, violates the overlong rule.\n                    // A simpler way to check overlong for a varint ending in 0x00 is: if the value is non-zero, the sequence length must be minimal.\n                    // If this byte is 0x00, and shift > 0, it implies an overlong encoding unless value is 0 (which should have been encoded as 0x00).\n                    // Since we are decoding, we focus on the construction: if we have multiple bytes and the final one is 0x00, it's overlong.\n                    if bytes_consumed >= 1 && current_byte == 0x00 {\n                         // If we reached here, it means we processed at least one continuation byte, and the last one is 0x00. This is an overlong encoding.\n                        return None;\n                    }\n                }\n                result.push(value);\n                i += bytes_consumed + 1;\n                break;\n            }\n\n            shift += 7;\n            if i + 1 >= bytes.len() {\n                return None; // Truncated: expected more bytes but hit end of slice\n            }\n            current_byte = bytes[i + 1];\n            i += 1;\n            bytes_consumed += 1;\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2669,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 253
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1016
+   },
+   "wall_ms": 1050
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([5, 0])",
+     "index": 1,
+     "input": "decode_varint([5, 128, 0])",
+     "want": "None"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 469
+  },
+  {
+   "failures": [
+    {
+     "index": 7
+    },
+    {
+     "index": 1329
+    },
+    {
+     "index": 151
+    },
+    {
+     "index": 796
+    },
+    {
+     "index": 980
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 877,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2526
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "81c21786678ed92c8e6975845d346b28d7723d67191ef2ad39bad0655718e071",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4513
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 98.575
+ },
+ "gguf_sha256": "811882f6df81c8ea204a5d382f196d6bd601245091786912d4c70df41cdfa052",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b",
+ "prompt_sha256": "158fd07378b86acf633820060027555516a2e759210274fe80d2b33126836dca",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift = 0;\n        let mut bytes_read = 0;\n        let mut start_index = i;\n\n        loop {\n            if i >= bytes.len() {\n                return None;\n            }\n\n            let byte = bytes[i];\n            i += 1;\n            bytes_read += 1;\n\n            if bytes_read > 10 {\n                return None;\n            }\n\n            let payload = (byte & 0x7F) as u64;\n\n            if bytes_read == 10 {\n                if byte & 0x80 != 0 || payload > 1 {\n                    return None;\n                }\n            }\n\n            if shift > 0 {\n                if (payload << shift) > 0 && shift >= 64 {\n                    return None;\n                }\n            }\n            \n            value |= payload << shift;\n            shift += 7;\n\n            if byte & 0x80 == 0 {\n                // Overlong check\n                // Shortest encoding means if value < 2^(7*(bytes_read-1)), it's overlong.\n                // However, the rule specifically says: \"an integer of two or more bytes \n                // whose last byte is 0x00\" is bad.\n                // More generally, the rule for LEB128 overlong is:\n                // A value n is overlong if it can be represented in fewer bytes.\n                // For n > 0, it's overlong if the high bit of the first byte \n                // of a multi-byte sequence is 0, but that's impossible by definition.\n                // The specific rule provided: \"an integer of two or more bytes \n                // whose last byte is 0x00 is bad\". \n                // Also \"The shortest encoding is required\".\n                // This implies: if bytes_read > 1, the value must be >= 2^(7*(bytes_read-1))\n                // and the bytes preceding the last must not be all zeros.\n                \n                // Let's use the standard LEB128 overlong check: \n                // The value must not be representable in (bytes_read - 1) bytes.\n                // i.e., value must be >= 1 << (7 * (bytes_read - 1))\n                // Except for the case of 0, which must be 1 byte.\n                \n                let min_value_for_this_length = 1u64 << (7 * (bytes_read - 1));\n                if bytes_read > 1 && value < min_value_for_this_length {\n                    return None;\n                }\n                \n                // Special check from prompt: \"an integer of two or more bytes whose last byte is 0x00\"\n                // This is actually covered by the general overlong rule, but let's be safe.\n                // If bytes_read > 1 and the last byte (which we just processed) is 0x00, \n                // and it's the end of the integer, it means the previous bytes must have \n                // provided bits. If they were all 0, it's overlong.\n                \n                break;\n            }\n        }\n\n        result.push(value);\n    }\n\n    Some(result)\n}\n```",
+ "run_id": "47154739110",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "decode_varint",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 537,
+  "predicted_ms": 98154.632,
+  "predicted_n": 823,
+  "predicted_per_second": 8.374541101636447,
+  "prompt_ms": 418.469,
+  "prompt_n": 5,
+  "prompt_per_second": 11.948316362741327,
+  "wall_s": 98.575
+ },
+ "tokens": {
+  "generated": 823,
+  "prompt": 542
+ },
+ "wrapped_completion": null
+}

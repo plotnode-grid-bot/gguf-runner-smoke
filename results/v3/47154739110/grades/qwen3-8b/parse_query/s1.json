@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a37eeec1b24970b370dcef8c8f9da9254283281b3a31dbafc0ae3df59942e311",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "parse_query"
+ },
+ "cases": 2000,
+ "detail": "E0433",
+ "diagnostics": "error[E0433]: cannot find module or crate `hex` in this scope\n  --> src/lib.rs:60:30\n   |\n60 |             let byte = match hex::decode(hex) {\n   |                              ^^^ use of unresolved module or unlinked crate `hex`\n   |\n   = help: if you wanted to use a crate named `hex`, use `cargo add hex` to add it to your `Cargo.toml`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0433"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    let mut segments = s.split('&');\n    let mut first = true;\n\n    for segment in segments {\n        if first {\n            first = false;\n        } else {\n            // Skip empty segments from consecutive &\n            if segment.is_empty() {\n                continue;\n            }\n        }\n\n        let parts: Vec<&str> = segment.splitn(2, '=').collect();\n        if parts.len() == 0 {\n            continue;\n        }\n\n        let key = parts[0];\n        if key.is_empty() {\n            return None;\n        }\n\n        let value = if parts.len() == 1 {\n            \"\"\n        } else {\n            parts[1]\n        };\n\n        let decoded_key = decode(key);\n        let decoded_value = decode(value);\n\n        match (decoded_key, decoded_value) {\n            (Some(k), Some(v)) => {\n                result.push((k, v));\n            }\n            _ => return None,\n        }\n    }\n\n    Some(result)\n}\n\nfn decode(s: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut i = 0;\n\n    while i < s.len() {\n        if s.as_bytes()[i] == b'+' {\n            result.push(' ');\n            i += 1;\n        } else if s.as_bytes()[i] == b'%' {\n            if i + 2 >= s.len() {\n                return None;\n            }\n\n            let hex = &s[i + 1..i + 3];\n            let byte = match hex::decode(hex) {\n                Ok(bytes) if bytes.len() == 1 => bytes[0],\n                _ => return None,\n            };\n\n            result.push(byte as char);\n            i += 3;\n        } else {\n            result.push(s.chars().nth(i).unwrap());\n            i += 1;\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    let segments = s.split('&');\n    let mut first = true;\n\n    for segment in segments {\n        if first {\n            first = false;\n        } else {\n            // Skip empty segments from consecutive &\n            if segment.is_empty() {\n                continue;\n            }\n        }\n\n        let parts: Vec<&str> = segment.splitn(2, '=').collect();\n        if parts.len() == 0 {\n            continue;\n        }\n\n        let key = parts[0];\n        if key.is_empty() {\n            return None;\n        }\n\n        let value = if parts.len() == 1 {\n            \"\"\n        } else {\n            parts[1]\n        };\n\n        let decoded_key = decode(key);\n        let decoded_value = decode(value);\n\n        match (decoded_key, decoded_value) {\n            (Some(k), Some(v)) => {\n                result.push((k, v));\n            }\n            _ => return None,\n        }\n    }\n\n    Some(result)\n}\n\nfn decode(s: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut i = 0;\n\n    while i < s.len() {\n        if s.as_bytes()[i] == b'+' {\n            result.push(' ');\n            i += 1;\n        } else if s.as_bytes()[i] == b'%' {\n            if i + 2 >= s.len() {\n                return None;\n            }\n\n            let hex = &s[i + 1..i + 3];\n            let byte = match hex::decode(hex) {\n                Ok(bytes) if bytes.len() == 1 => bytes[0],\n                _ => return None,\n            };\n\n            result.push(byte as char);\n            i += 3;\n        } else {\n            result.push(s.chars().nth(i).unwrap());\n            i += 1;\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1712,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0433"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 356
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 371
+   },
+   "wall_ms": 421
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0433"
+   ],
+   "diagnostics_after": "error[E0433]: cannot find module or crate `hex` in this scope\n  --> src/lib.rs:60:30\n   |\n60 |             let byte = match hex::decode(hex) {\n   |                              ^^^ use of unresolved module or unlinked crate `hex`\n   |\n   = help: if you wanted to use a crate named `hex`, use `cargo add hex` to add it to your `Cargo.toml`",
+   "diagnostics_before": "error[E0433]: cannot find module or crate `hex` in this scope\n  --> src/lib.rs:60:30\n   |\n60 |             let byte = match hex::decode(hex) {\n   |                              ^^^ use of unresolved module or unlinked crate `hex`\n   |\n   = help: if you wanted to use a crate named `hex`, use `cargo add hex` to add it to your `Cargo.toml`\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:3:9\n  |\n3 |     let mut segments = s.split('&');\n  |         ----^^^^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 414
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b4008e22a95cf299052f71a4962364d105c8a8709361a4e6a24d5af86e43afa",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1201
+ }
+}

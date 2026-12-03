@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "a6e452281b00899e170c2082b0e8263d103f1378d7670f12d6c7b66c5a7657b4",
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0f103637ead497857c31eff0dae93451dc4ecf78ed54ee922eea20933e0fc69b",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let timing_part = if let Some(pos) = line.rfind('|') {\n        &line[pos + 1..]\n    } else {\n        line\n    };\n\n    let timing_part = timing_part.trim_start();\n    \n    if !timing_part.starts_with(\"prompt eval time = \") \n        && !timing_part.starts_with(\"eval time = \") \n        && !timing_part.starts_with(\"total time = \") {\n        return None;\n    }\n\n    let (label, rest) = timing_part.split_once(\" = \").unwrap();\n    \n    let (ms_str, rest) = rest.split_once(\" ms / \").unwrap();\n    let (token_count_str, rest) = rest.split_once(\" tokens\").unwrap();\n    \n    let ms = parse_decimal(ms_str.trim())?;\n    let token_count = parse_whole_number(token_count_str.trim())?;\n    \n    if label == \"total time\" {\n        return Some((\"total\".to_string(), ms, token_count, None));\n    }\n    \n    let (rest, _) = rest.split_once(\" tokens per second)\").unwrap();\n    let (_, tps_str) = rest.rsplit_once(\", \").unwrap();\n    let tps = parse_decimal(tps_str.trim())?;\n    \n    Some((\n        if label == \"prompt eval time\" {\n            \"prompt\".to_string()\n        } else {\n            \"eval\".to_string()\n        },\n        ms,\n        token_count,\n        Some(tps)\n    ))\n}\n\nfn parse_decimal(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut parts = s.split('.');\n    let whole = parts.next()?;\n    let fractional = parts.next()?;\n    \n    if parts.next().is_some() {\n        return None;\n    }\n    \n    if fractional.len() != 2 {\n        return None;\n    }\n    \n    if whole == \"0\" && fractional == \"00\" {\n        return Some(0);\n    }\n    \n    if whole.starts_with('0') && whole.len() > 1 {\n        return None;\n    }\n    \n    if fractional.starts_with('0') && fractional.len() > 1 {\n        return None;\n    }\n    \n    let whole_num = whole.parse::<u64>().ok()?;\n    let frac_num = fractional.parse::<u64>().ok()?;\n    \n    Some(whole_num * 100 + frac_num)\n}\n\nfn parse_whole_number(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    if s.starts_with('0') && s.len() > 1 {\n        return None;\n    }\n    \n    s.parse::<u64>().ok()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2192,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 8
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 466
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1372
+   },
+   "wall_ms": 1418
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "llama_timing_line(\"total time = 9.00 ms / 3 tokens\")",
+     "want": "Some((\"total\", 900, 3, None))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 435
+  },
+  {
+   "failures": [
+    {
+     "index": 1457
+    },
+    {
+     "index": 1098
+    },
+    {
+     "index": 1894
+    },
+    {
+     "index": 43
+    },
+    {
+     "index": 877
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2050,
+    "cases_run": 2050,
+    "mismatches": 534,
+    "missing": 0,
+    "panics": 215,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2573
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5188
+ }
+}

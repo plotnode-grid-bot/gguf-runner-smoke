@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "d2b4bb22ee6efac3181e20a94fa43a2bd1727846b3121430048878107a09aecf",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 161.69
+ },
+ "gguf_sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e2b",
+ "prompt_sha256": "0ce58490f26afebd491d37ccdc532325ac2261b6e45a65f2417f027e59f274ae",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut current_offset = 0;\n    let mut tokens = Vec::new();\n    let mut cursor = 0;\n\n    while cursor < src.len() {\n        let start_offset = current_offset;\n        let mut token_found = false;\n\n        // 1. Skip space\n        if src.as_bytes()[cursor] == b' ' {\n            cursor += 1;\n            current_offset = start_offset + 1;\n            continue;\n        }\n\n        // 2. Number\n        if src.as_bytes()[cursor].is_ascii_digit() {\n            let start_num = cursor;\n            let mut num_end = cursor;\n            while num_end < src.len() && src.as_bytes()[num_end].is_ascii_digit() {\n                num_end += 1;\n            }\n            let num_str = &src[start_num..num_end];\n\n            // Number error checks\n            if num_str.len() > 1 && num_str.starts_with('0') {\n                return Err(start_num);\n            }\n            if let Ok(num_val) = num_str.parse::<u32>() {\n                if num_val > 65535 {\n                    return Err(start_num);\n                }\n            } else {\n                // Should not happen if is_ascii_digit() is true, but for safety\n                return Err(start_num);\n            }\n\n            // Check character after the run\n            if num_end < src.len() {\n                let next_char = src.as_bytes()[num_end];\n                if next_char.is_ascii_alphabetic() || next_char == b'_' {\n                    return Err(start_num);\n                }\n            }\n\n            tokens.push(format!(\"num:{}\", num_str));\n            current_offset = num_end;\n            cursor = num_end;\n            token_found = true;\n        }\n        // 3. Word\n        else if src.as_bytes()[cursor].is_ascii_alphabetic() || src.as_bytes()[cursor] == b'_' {\n            let start_word = cursor;\n            let mut word_end = cursor;\n            while word_end < src.len() && (src.as_bytes()[word_end].is_ascii_alphanumeric() || src.as_bytes()[word_end] == b'_') {\n                word_end += 1;\n            }\n            let word = &src[start_word..word_end];\n\n            let token_str = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                format!(\"key:{}\", word)\n            } else {\n                format!(\"name:{}\", word)\n            };\n\n            tokens.push(token_str);\n            current_offset = word_end;\n            cursor = word_end;\n            token_found = true;\n        }\n        // 4. Operators\n        else {\n            // Try two-character operators\n            if cursor + 1 < src.len() {\n                let next_two = &src[cursor..cursor + 2];\n                match next_two {\n                    \"==\" | \"!=\" | \"<=\" | \">=\" => {\n                        tokens.push(format!(\"op:{}\", next_two));\n                        current_offset = cursor + 2;\n                        cursor += 2;\n                        token_found = true;\n                    }\n                    _ => {}\n                }\n            }\n\n            // Try single-character operators\n            if !token_found {\n                let char_at_cursor = src.as_bytes()[cursor];\n                let op_char = char_at_cursor as char;\n\n                match op_char {\n                    '=' | '!' | '<' | '>' | '+' | '-' | '*' | '/' | '(' | ')' | '{' | '}' | ';' | ',' => {\n                        tokens.push(format!(\"op:{}\", op_char));\n                        current_offset += 1;\n                        cursor += 1;\n                        token_found = true;\n                    }\n                    _ => {}\n                }\n            }\n        }\n\n        if !token_found {\n            // 5. Error: Any other character\n            return Err(start_offset);\n        }\n    }\n\n    Ok(tokens)\n}\n```",
+ "run_id": "47154739110",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "tokenize",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 35,
+  "predicted_ms": 152758.423,
+  "predicted_n": 1022,
+  "predicted_per_second": 6.683755827984686,
+  "prompt_ms": 8774.041,
+  "prompt_n": 590,
+  "prompt_per_second": 67.24381616178908,
+  "wall_s": 161.69
+ },
+ "tokens": {
+  "generated": 1022,
+  "prompt": 625
+ },
+ "wrapped_completion": null
+}

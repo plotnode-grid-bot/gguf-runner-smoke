@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "adc8a6f7e98fe6c084919d806f7314a001037fefd95babe775ea63e046bc9bb7",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "wrap_words"
+ },
+ "cases": 2000,
+ "detail": "E0502",
+ "diagnostics": "error[E0502]: cannot borrow `current_word` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:17:21\n   |\n16 |                     words.push(current_word.trim_end());\n   |                     -----      ------------ immutable borrow occurs here\n   |                     |\n   |                     immutable borrow later used here\n17 |                     current_word.clear();\n   |                     ^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n\nerror[E0502]: cannot borrow `current_word` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:20:17\n   |\n16 |                     words.push(current_word.trim_end());\n   |                     -----      ------------ immutable borrow occurs here\n   |                     |\n   |                     immutable borrow later used here\n...\n20 |                 current_word.push(c);\n   |                 ^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0502"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let paragraphs: Vec<&str> = text.split('\\n').collect();\n    let mut result_lines: Vec<String> = Vec::new();\n\n    for paragraph in paragraphs {\n        let mut words: Vec<&str> = Vec::new();\n        let mut current_word = String::new();\n\n        for c in paragraph.chars() {\n            if c.is_whitespace() {\n                if !current_word.is_empty() {\n                    words.push(current_word.trim_end());\n                    current_word.clear();\n                }\n            } else {\n                current_word.push(c);\n            }\n        }\n\n        if !current_word.is_empty() {\n            words.push(current_word.trim_end());\n        }\n\n        if words.is_empty() {\n            // Paragraph with no words gives exactly one empty line \"\"\n            result_lines.push(\"\".to_string());\n            continue;\n        }\n\n        let mut current_line = String::new();\n        let mut line_started = false;\n\n        for word in words {\n            if !line_started {\n                if word.len() <= width {\n                    current_line.push_str(word);\n                    line_started = true;\n                } else {\n                    // Word is longer than width, return None\n                    return None;\n                }\n            } else {\n                // Check if adding a space and the next word fits\n                let potential_line = format!(\"{} {}\", current_line, word);\n                if potential_line.len() <= width {\n                    current_line.push_str(\" \");\n                    current_line.push_str(word);\n                } else {\n                    // Start a new line\n                    result_lines.push(current_line);\n                    current_line = word.to_string();\n                }\n            }\n        }\n\n        // Push the last line of the paragraph\n        if !current_line.is_empty() {\n            result_lines.push(current_line);\n        }\n    }\n\n    Some(result_lines)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2065,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0502"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 249
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 259
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "10e280aca348e934c63d1d749fc2f7d896ccb1c0fd53049d0dd71bd86a7d2ca5",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 515
+ }
+}

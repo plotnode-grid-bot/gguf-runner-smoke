@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 595.621
+ },
+ "gguf_sha256": "120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen3-8b",
+ "prompt_sha256": "14387c1e6b25553fb91ee8e64c72adbc6094d1202b9e116aa731f26f741e169b",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let mut lines = text.lines().filter(|line| !line.is_empty());\n    let mut header = None;\n    let mut max_resident = None;\n    let mut elapsed = None;\n    let mut exit_status = None;\n    let mut signal = None;\n\n    if let Some(first_line) = lines.next() {\n        if first_line.starts_with(\"Command terminated by signal \") {\n            let mut parts = first_line.split_whitespace();\n            parts.next().unwrap(); // \"Command\"\n            if let Some(signal_str) = parts.next() {\n                if let Ok(signal_num) = signal_str.strip_prefix(\"signal \").and_then(|s| s.parse::<u32>()) {\n                    if (1..=64).contains(&signal_num) {\n                        header = Some(\"Command terminated by signal\".to_string());\n                        signal = Some(signal_num);\n                    }\n                }\n            }\n        } else if first_line.starts_with(\"Command exited with non-zero status \") {\n            let mut parts = first_line.split_whitespace();\n            parts.next().unwrap(); // \"Command\"\n            parts.next().unwrap(); // \"exited\"\n            parts.next().unwrap(); // \"with\"\n            parts.next().unwrap(); // \"non-zero\"\n            parts.next().unwrap(); // \"status\"\n            if let Some(status_str) = parts.next() {\n                if let Ok(status_num) = status_str.parse::<u32>() {\n                    if (1..=255).contains(&status_num) {\n                        header = Some(\"Command exited with non-zero status\".to_string());\n                        exit_status = Some(status_num);\n                    }\n                }\n            }\n        }\n    }\n\n    for line in lines {\n        if line.starts_with('\\t') {\n            let mut parts = line.split('\\t');\n            let label = parts.next().unwrap().trim();\n            let value = parts.next().unwrap().trim();\n            match label {\n                \"Maximum resident set size (kbytes):\" => {\n                    if let Ok(num) = value.parse::<u64>() {\n                        if num > 0 && !value.starts_with('0') || num == 0 {\n                            max_resident = Some(num);\n                        }\n                    }\n                }\n                \"Elapsed (wall clock) time (h:mm:ss or m:ss):\" => {\n                    let mut parts = value.split(':');\n                    let first = parts.next().unwrap();\n                    if first.ends_with(\".cc\") {\n                        let mut first_parts = first.split('.');\n                        let mins = first_parts.next().unwrap();\n                        let secs = first_parts.next().unwrap();\n                        if let Ok(mins) = mins.parse::<u32>() {\n                            if mins > 59 {\n                                break;\n                            }\n                            if let Ok(secs) = secs.parse::<u32>() {\n                                if secs > 59 {\n                                    break;\n                                }\n                                let hundredths = secs.split_off(2).parse::<u32>().ok()?;\n                                let total = mins * 6000 + secs * 100 + hundredths;\n                                elapsed = Some(total);\n                            }\n                        }\n                    } else if first.parse::<u32>().is_ok() {\n                        let mut parts = value.split(':');\n                        let hours = parts.next().unwrap();\n                        let mins = parts.next().unwrap();\n                        let secs = parts.next().unwrap();\n                        if let Ok(hours) = hours.parse::<u32>() {\n                            if hours == 0 {\n                                break;\n                            }\n                            if let Ok(mins) = mins.parse::<u32>() {\n                                if mins > 59 {\n                                    break;\n                                }\n                                if let Ok(secs) = secs.parse::<u32>() {\n                                    if secs > 59 {\n                                        break;\n                                    }\n                                    let total = hours * 360000 + mins * 6000 + secs * 100;\n                                    elapsed = Some(total);\n                                }\n                            }\n                        }\n                    }\n                }\n                \"Exit status:\" => {\n                    if let Ok(num) = value.parse::<u32>() {\n                        if num > 255 {\n                            break;\n                        }\n                        if header == Some(\"Command exited with non-zero status\".to_string()) {\n                            if num == 0 {\n                                break;\n                            }\n                            exit_status = Some(num);\n                        } else if header.is_none() {\n                            if num == 0 {\n                                exit_status = Some(num);\n                            } else {\n                                break;\n                            }\n                        } else {\n                            break;\n                        }\n                    }\n                }\n                _ => {}\n            }\n        }\n    }\n\n    if max_resident.is_none() || elapsed.is_none() || exit_status.is_none() {\n        return None;\n    }\n\n    let header = header.unwrap_or(\"\".to_string());\n    if header.starts_with",
+ "run_id": "47154739110",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 54,
+  "predicted_ms": 533375.425,
+  "predicted_n": 1024,
+  "predicted_per_second": 1.9179736299249257,
+  "prompt_ms": 61706.434,
+  "prompt_n": 935,
+  "prompt_per_second": 15.152390753936615,
+  "wall_s": 595.621
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 989
+ },
+ "wrapped_completion": null
+}

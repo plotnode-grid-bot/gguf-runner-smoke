@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c78d342a58311493aee4f05e24d2db4614086548043e3d1c6693664975f4aa93",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:77:10\n   |\n74 |         result.push(bits);\n   |         ------      ---- this argument has type `usize`...\n   |         |\n   |         ... which causes `result` to have type `Vec<usize>`\n...\n77 |     Some(result)\n   |     ---- ^^^^^^ expected `Vec<u8>`, found `Vec<usize>`\n   |     |\n   |     arguments to this enum variant are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<usize>`\nhelp: the type constructed contains `Vec<usize>` due to the type of the argument passed\n  --> src/lib.rs:77:5\n   |\n77 |     Some(result)\n   |     ^^^^^------^\n   |          |\n   |          this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: you can convert a `usize` to a `u8` and panic if the converted value doesn't fit\n   |\n74 |         result.push(bits.try_into().unwrap());\n   |                         ++++++++++++++++++++",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    let alphabet = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567\";\n    let mut chars = s.chars().collect::<Vec<_>>();\n    let mut i = 0;\n    let mut len = chars.len();\n    \n    // Check case consistency\n    let mut is_upper = true;\n    let mut is_lower = true;\n    for c in &chars {\n        if c.is_ascii_uppercase() {\n            is_lower = false;\n        } else if c.is_ascii_lowercase() {\n            is_upper = false;\n        }\n    }\n    if !is_upper && !is_lower {\n        return None;\n    }\n    for c in &mut chars {\n        if c.is_ascii_lowercase() {\n            *c = c.to_ascii_uppercase();\n        }\n    }\n    \n    // Check padding and length\n    let mut padding = 0;\n    while i < len && chars[i] == '=' {\n        padding += 1;\n        i += 1;\n    }\n    if i < len && chars[i] == '=' {\n        return None;\n    }\n    if len - i % 8 != 0 {\n        return None;\n    }\n    let padding_allowed = [0, 1, 3, 4, 6];\n    if !padding_allowed.contains(&padding) {\n        return None;\n    }\n    \n    // Check characters\n    for &c in &chars[..i] {\n        if c == '=' {\n            return None;\n        }\n        let pos = alphabet.find(c);\n        if pos.is_none() {\n            return None;\n        }\n    }\n    \n    // Decode\n    let mut result = Vec::new();\n    let mut bits = 0;\n    let mut bit_count = 0;\n    for &c in &chars[..i] {\n        let pos = alphabet.find(c).unwrap();\n        for b in 0..5 {\n            bits = (bits << 1) | ((pos >> (4 - b - 1)) & 1);\n            bit_count += 1;\n            if bit_count == 8 {\n                result.push(bits);\n                bits = 0;\n                bit_count = 0;\n            }\n        }\n    }\n    if bit_count > 0 {\n        if bit_count < 8 {\n            return None;\n        }\n        result.push(bits);\n    }\n    \n    Some(result)\n}\n",
+  "fixed": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    let alphabet = \"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567\";\n    let mut chars = s.chars().collect::<Vec<_>>();\n    let mut i = 0;\n    let mut len = chars.len();\n    \n    // Check case consistency\n    let mut is_upper = true;\n    let mut is_lower = true;\n    for c in &chars {\n        if c.is_ascii_uppercase() {\n            is_lower = false;\n        } else if c.is_ascii_lowercase() {\n            is_upper = false;\n        }\n    }\n    if !is_upper && !is_lower {\n        return None;\n    }\n    for c in &mut chars {\n        if c.is_ascii_lowercase() {\n            *c = c.to_ascii_uppercase();\n        }\n    }\n    \n    // Check padding and length\n    let mut padding = 0;\n    while i < len && chars[i] == '=' {\n        padding += 1;\n        i += 1;\n    }\n    if i < len && chars[i] == '=' {\n        return None;\n    }\n    if len - i % 8 != 0 {\n        return None;\n    }\n    let padding_allowed = [0, 1, 3, 4, 6];\n    if !padding_allowed.contains(&padding) {\n        return None;\n    }\n    \n    // Check characters\n    for &c in &chars[..i] {\n        if c == '=' {\n            return None;\n        }\n        let pos = alphabet.find(c);\n        if pos.is_none() {\n            return None;\n        }\n    }\n    \n    // Decode\n    let mut result = Vec::new();\n    let mut bits = 0;\n    let mut bit_count = 0;\n    for &c in &chars[..i] {\n        let pos = alphabet.find(c).unwrap();\n        for b in 0..5 {\n            bits = (bits << 1) | ((pos >> (4 - b - 1)) & 1);\n            bit_count += 1;\n            if bit_count == 8 {\n                result.push(bits.try_into().unwrap());\n                bits = 0;\n                bit_count = 0;\n            }\n        }\n    }\n    if bit_count > 0 {\n        if bit_count < 8 {\n            return None;\n        }\n        result.push(bits);\n    }\n    \n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1832,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 254
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 414
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:77:10\n   |\n74 |         result.push(bits);\n   |         ------      ---- this argument has type `usize`...\n   |         |\n   |         ... which causes `result` to have type `Vec<usize>`\n...\n77 |     Some(result)\n   |     ---- ^^^^^^ expected `Vec<u8>`, found `Vec<usize>`\n   |     |\n   |     arguments to this enum variant are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<usize>`\nhelp: the type constructed contains `Vec<usize>` due to the type of the argument passed\n  --> src/lib.rs:77:5\n   |\n77 |     Some(result)\n   |     ^^^^^------^\n   |          |\n   |          this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: you can convert a `usize` to a `u8` and panic if the converted value doesn't fit\n   |\n74 |         result.push(bits.try_into().unwrap());\n   |                         ++++++++++++++++++++",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:77:10\n   |\n64 |                 result.push(bits);\n   |                 ------      ---- this argument has type `usize`...\n   |                 |\n   |                 ... which causes `result` to have type `Vec<usize>`\n...\n77 |     Some(result)\n   |     ---- ^^^^^^ expected `Vec<u8>`, found `Vec<usize>`\n   |     |\n   |     arguments to this enum variant are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<usize>`\nhelp: the type constructed contains `Vec<usize>` due to the type of the argument passed\n  --> src/lib.rs:77:5\n   |\n77 |     Some(result)\n   |     ^^^^^------^\n   |          |\n   |          this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: you can convert a `usize` to a `u8` and panic if the converted value doesn't fit\n   |\n64 |                 result.push(bits.try_into().unwrap());\n   |                                 ++++++++++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 309
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 983
+ }
+}

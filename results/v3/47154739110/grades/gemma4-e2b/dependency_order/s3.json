@@ -1,0 +1,121 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "88dc70f4c736b45dd64688e4d80982164112b41ddc3b9598e9350a4e9569613b",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "dependency_order"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0599, E0658",
+ "diagnostics": "error[E0658]: use of unstable library feature `allocator_api`\n  --> src/lib.rs:26:64\n   |\n26 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                                                                ^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = note: see issue #32838 <https://github.com/rust-lang/rust/issues/32838> for more information\n\nerror[E0277]: the trait bound `Reverse<u32>: Allocator` is not satisfied\n  --> src/lib.rs:26:30\n   |\n26 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the nightly-only, unstable trait `Allocator` is not implemented for `Reverse<u32>`\n   |\n   = help: the following other types implement trait `Allocator`:\n             &A\n             &mut A\n             Arc<T, A>\n             Box<T, A>\n             Rc<T, A>\n             System\n             std::alloc::Global\nnote: required by a bound in `BinaryHeap`\n  --> <toolchain>/library/alloc/src/collections/binary_heap/mod.rs:274:0\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:26:90\n   |\n26 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                              ---------------------------------------------------------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `BinaryHeap<u32, Reverse<u32>>`, found `BinaryHeap<_>`\n   |                              |\n   |                              expected due to this\n   |\n   = note: expected struct `BinaryHeap<u32, Reverse<u32>>`\n              found struct `BinaryHeap<_, std::alloc::Global>`\n\nerror[E0599]: the method `push` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:31:29\n   |\n31 |             available_tasks.push(std::cmp::Reverse(id));\n   |                             ^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `is_empty` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:35:28\n   |\n35 |     while !available_tasks.is_empty() {\n   |                            ^^^^^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `pop` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:36:53\n   |\n36 |         let Reverse(current_task) = available_tasks.pop().unwrap();\n   |                                                     ^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `push` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:45:41\n   |\n45 |                         available_tasks.push(std::cmp::Reverse(neighbor));\n   |                                         ^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0531",
+  "E0599",
+  "E0658"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn dependency_order(ids: &[u32], deps: &[(u32, u32)]) -> Option<Vec<u32>> {\n    use std::collections::{HashMap, HashSet, VecDeque};\n\n    let id_set: HashSet<u32> = ids.iter().cloned().collect();\n    let mut graph: HashMap<u32, Vec<u32>> = HashMap::new();\n    let mut in_degree: HashMap<u32, u32> = HashMap::new();\n\n    for &id in ids {\n        graph.entry(id).or_insert_with(Vec::new);\n        in_degree.entry(id).or_insert(0);\n    }\n\n    for &(dependent, prerequisite) in deps {\n        if !id_set.contains(&dependent) || !id_set.contains(&prerequisite) {\n            return None;\n        }\n        // dep: (dependent, prerequisite) -> prerequisite must come before dependent\n        // Edge: prerequisite -> dependent\n        graph.entry(prerequisite).or_insert_with(Vec::new).push(dependent);\n        *in_degree.entry(dependent).or_insert(0) += 1;\n    }\n\n    let mut result = Vec::new();\n    let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n\n    // Initialize available tasks (those with in-degree 0)\n    for &id in ids {\n        if *in_degree.get(&id).unwrap_or(&0) == 0 {\n            available_tasks.push(std::cmp::Reverse(id));\n        }\n    }\n\n    while !available_tasks.is_empty() {\n        let Reverse(current_task) = available_tasks.pop().unwrap();\n        result.push(current_task);\n\n        // Find tasks that depend on current_task\n        if let Some(neighbors) = graph.get(&current_task) {\n            for &neighbor in neighbors {\n                if let Some(degree) = in_degree.get_mut(&neighbor) {\n                    *degree -= 1;\n                    if *degree == 0 {\n                        available_tasks.push(std::cmp::Reverse(neighbor));\n                    }\n                }\n            }\n        }\n    }\n\n    if result.len() != ids.len() {\n        return None; // Cycle detected, or an issue with initialization/graph construction that leads to failure to process all tasks\n    }\n\n    Some(result)\n}\n",
+  "fixed": "use std::cmp::Reverse;\n\npub fn dependency_order(ids: &[u32], deps: &[(u32, u32)]) -> Option<Vec<u32>> {\n    use std::collections::{HashMap, HashSet};\n\n    let id_set: HashSet<u32> = ids.iter().cloned().collect();\n    let mut graph: HashMap<u32, Vec<u32>> = HashMap::new();\n    let mut in_degree: HashMap<u32, u32> = HashMap::new();\n\n    for &id in ids {\n        graph.entry(id).or_insert_with(Vec::new);\n        in_degree.entry(id).or_insert(0);\n    }\n\n    for &(dependent, prerequisite) in deps {\n        if !id_set.contains(&dependent) || !id_set.contains(&prerequisite) {\n            return None;\n        }\n        // dep: (dependent, prerequisite) -> prerequisite must come before dependent\n        // Edge: prerequisite -> dependent\n        graph.entry(prerequisite).or_insert_with(Vec::new).push(dependent);\n        *in_degree.entry(dependent).or_insert(0) += 1;\n    }\n\n    let mut result = Vec::new();\n    let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n\n    // Initialize available tasks (those with in-degree 0)\n    for &id in ids {\n        if *in_degree.get(&id).unwrap_or(&0) == 0 {\n            available_tasks.push(std::cmp::Reverse(id));\n        }\n    }\n\n    while !available_tasks.is_empty() {\n        let Reverse(current_task) = available_tasks.pop().unwrap();\n        result.push(current_task);\n\n        // Find tasks that depend on current_task\n        if let Some(neighbors) = graph.get(&current_task) {\n            for &neighbor in neighbors {\n                if let Some(degree) = in_degree.get_mut(&neighbor) {\n                    *degree -= 1;\n                    if *degree == 0 {\n                        available_tasks.push(std::cmp::Reverse(neighbor));\n                    }\n                }\n            }\n        }\n    }\n\n    if result.len() != ids.len() {\n        return None; // Cycle detected, or an issue with initialization/graph construction that leads to failure to process all tasks\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2005,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0531",
+    "E0599",
+    "E0658"
+   ],
+   "errors": 8,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 312
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 409
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599",
+    "E0658"
+   ],
+   "diagnostics_after": "error[E0658]: use of unstable library feature `allocator_api`\n  --> src/lib.rs:26:64\n   |\n26 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                                                                ^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = note: see issue #32838 <https://github.com/rust-lang/rust/issues/32838> for more information\n\nerror[E0277]: the trait bound `Reverse<u32>: Allocator` is not satisfied\n  --> src/lib.rs:26:30\n   |\n26 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the nightly-only, unstable trait `Allocator` is not implemented for `Reverse<u32>`\n   |\n   = help: the following other types implement trait `Allocator`:\n             &A\n             &mut A\n             Arc<T, A>\n             Box<T, A>\n             Rc<T, A>\n             System\n             std::alloc::Global\nnote: required by a bound in `BinaryHeap`\n  --> <toolchain>/library/alloc/src/collections/binary_heap/mod.rs:274:0\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:26:90\n   |\n26 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                              ---------------------------------------------------------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `BinaryHeap<u32, Reverse<u32>>`, found `BinaryHeap<_>`\n   |                              |\n   |                              expected due to this\n   |\n   = note: expected struct `BinaryHeap<u32, Reverse<u32>>`\n              found struct `BinaryHeap<_, std::alloc::Global>`\n\nerror[E0599]: the method `push` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:31:29\n   |\n31 |             available_tasks.push(std::cmp::Reverse(id));\n   |                             ^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `is_empty` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:35:28\n   |\n35 |     while !available_tasks.is_empty() {\n   |                            ^^^^^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `pop` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:36:53\n   |\n36 |         let Reverse(current_task) = available_tasks.pop().unwrap();\n   |                                                     ^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `push` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:45:41\n   |\n45 |                         available_tasks.push(std::cmp::Reverse(neighbor));\n   |                                         ^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`",
+   "diagnostics_before": "error[E0531]: cannot find tuple struct or tuple variant `Reverse` in this scope\n  --> src/lib.rs:34:13\n   |\n34 |         let Reverse(current_task) = available_tasks.pop().unwrap();\n   |             ^^^^^^^ not found in this scope\n   |\nhelp: consider importing this tuple struct\n   |\n 1 + use std::cmp::Reverse;\n   |\n\nerror[E0658]: use of unstable library feature `allocator_api`\n  --> src/lib.rs:24:64\n   |\n24 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                                                                ^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = note: see issue #32838 <https://github.com/rust-lang/rust/issues/32838> for more information\n\nerror[E0277]: the trait bound `Reverse<u32>: Allocator` is not satisfied\n  --> src/lib.rs:24:30\n   |\n24 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the nightly-only, unstable trait `Allocator` is not implemented for `Reverse<u32>`\n   |\n   = help: the following other types implement trait `Allocator`:\n             &A\n             &mut A\n             Arc<T, A>\n             Box<T, A>\n             Rc<T, A>\n             System\n             std::alloc::Global\nnote: required by a bound in `BinaryHeap`\n  --> <toolchain>/library/alloc/src/collections/binary_heap/mod.rs:274:0\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:24:90\n   |\n24 |     let mut available_tasks: std::collections::BinaryHeap<u32, std::cmp::Reverse<u32>> = std::collections::BinaryHeap::new();\n   |                              ---------------------------------------------------------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `BinaryHeap<u32, Reverse<u32>>`, found `BinaryHeap<_>`\n   |                              |\n   |                              expected due to this\n   |\n   = note: expected struct `BinaryHeap<u32, Reverse<u32>>`\n              found struct `BinaryHeap<_, std::alloc::Global>`\n\nerror[E0599]: the method `push` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:29:29\n   |\n29 |             available_tasks.push(std::cmp::Reverse(id));\n   |                             ^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `is_empty` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:33:28\n   |\n33 |     while !available_tasks.is_empty() {\n   |                            ^^^^^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `pop` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:34:53\n   |\n34 |         let Reverse(current_task) = available_tasks.pop().unwrap();\n   |                                                     ^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nerror[E0599]: the method `push` exists for struct `BinaryHeap<u32, Reverse<u32>>`, but its trait bounds were not satisfied\n  --> src/lib.rs:43:41\n   |\n43 |                         available_tasks.push(std::cmp::Reverse(neighbor));\n   |                                         ^^^^ method cannot be called on `BinaryHeap<u32, Reverse<u32>>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Reverse<u32>: Allocator`\n\nwarning: unused import: `VecDeque`\n --> src/lib.rs:2:46\n  |\n2 |     use std::collections:\n[... diagnostics cut ...]",
+   "errors": 7,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 310
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "95623abd19920f23c1c58f7081d7cb0760da60ce5e9c29a0bafc1d4eb9671376",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1045
+ }
+}

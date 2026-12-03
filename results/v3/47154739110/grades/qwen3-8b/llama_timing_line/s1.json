@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "442eacc044acd1ea7cf6b4a0415e26a6c22a8854662cd66dec94dfee75183721",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n   --> src/lib.rs:132:30\n    |\n132 |     Some((label.to_string(), ms, token_count, tokens_per_second))\n    |                              ^^ expected `u64`, found `&str`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let mut parts = line.split('|');\n    let timing_part = parts.next_back().unwrap_or(line);\n    let timing_part = timing_part.trim_start();\n\n    let mut tokens = timing_part.split_whitespace();\n    let label = tokens.next()?;\n    let label = label.trim();\n    let label = if label == \"prompt\" && tokens.next() == Some(\"eval\") && tokens.next() == Some(\"time\") {\n        \"prompt\"\n    } else if label == \"eval\" && tokens.next() == Some(\"time\") {\n        \"eval\"\n    } else if label == \"total\" && tokens.next() == Some(\"time\") {\n        \"total\"\n    } else {\n        return None;\n    };\n\n    let mut eq = tokens.next()?;\n    if eq != \"=\" {\n        return None;\n    }\n\n    let mut ms = tokens.next()?;\n    if !ms.chars().all(|c| c.is_ascii_digit() || c == '.') {\n        return None;\n    }\n    let ms = ms.trim();\n    let mut dot = ms.find('.');\n    if dot == None {\n        if ms.len() > 1 || ms.starts_with('0') && ms.len() > 1 {\n            return None;\n        }\n        let ms = ms.parse::<u64>().ok()?;\n        let ms = ms * 100;\n        if ms > u64::MAX {\n            return None;\n        }\n    } else {\n        let mut before = &ms[..dot.unwrap()];\n        let after = &ms[dot.unwrap()+1..];\n        if before.len() > 1 && before.starts_with('0') {\n            return None;\n        }\n        if after.len() != 2 {\n            return None;\n        }\n        let ms = before.parse::<u64>().ok()?;\n        let ms = ms * 100 + after.parse::<u64>().ok()?;\n        if ms > u64::MAX {\n            return None;\n        }\n    }\n\n    let mut slash = tokens.next()?;\n    if slash != \"/\" {\n        return None;\n    }\n\n    let mut token_count = tokens.next()?;\n    if !token_count.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    let token_count = token_count.trim().parse::<u64>().ok()?;\n    if token_count == 0 {\n        return None;\n    }\n\n    let mut tokens_per_second = None;\n    if label != \"total\" {\n        let mut lparen = tokens.next()?;\n        if lparen != \"(\" {\n            return None;\n        }\n\n        let mut ms_per_token = tokens.next()?;\n        if !ms_per_token.chars().all(|c| c.is_ascii_digit() || c == '.') {\n            return None;\n        }\n        let ms_per_token = ms_per_token.trim();\n        let mut dot = ms_per_token.find('.');\n        if dot == None {\n            if ms_per_token.len() > 1 || ms_per_token.starts_with('0') && ms_per_token.len() > 1 {\n                return None;\n            }\n            let ms_per_token = ms_per_token.parse::<u64>().ok()?;\n            let ms_per_token = ms_per_token * 100;\n            if ms_per_token > u64::MAX {\n                return None;\n            }\n        } else {\n            let mut before = &ms_per_token[..dot.unwrap()];\n            let after = &ms_per_token[dot.unwrap()+1..];\n            if before.len() > 1 && before.starts_with('0') {\n                return None;\n            }\n            if after.len() != 2 {\n                return None;\n            }\n            let ms_per_token = before.parse::<u64>().ok()?;\n            let ms_per_token = ms_per_token * 100 + after.parse::<u64>().ok()?;\n            if ms_per_token > u64::MAX {\n                return None;\n            }\n        }\n\n        let mut comma = tokens.next()?;\n        if comma != \",\" {\n            return None;\n        }\n\n        let mut tokens_per_second_str = tokens.next()?;\n        if !tokens_per_second_str.chars().all(|c| c.is_ascii_digit()) {\n            return None;\n        }\n        let tokens_per_second_str = tokens_per_second_str.trim();\n        let tokens_per_second = tokens_per_second_str.parse::<u64>().ok()?;\n        if tokens_per_second == 0 {\n            return None;\n        }\n        tokens_per_second = tokens_per_second * 100;\n        if tokens_per_second > u64::MAX {\n            return None;\n        }\n\n        let mut rparen = tokens.next()?;\n        if rparen != \")\" {\n            return None;\n        }\n    }\n\n    Some((label.to_string(), ms, token_count, tokens_per_second))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4059,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 240
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 295
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 542
+ }
+}

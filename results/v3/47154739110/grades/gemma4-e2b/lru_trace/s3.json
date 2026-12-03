@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "461397955b564ba0a2de69cede7a9a97de19b52cfb406b23d7484e69c675d2ae",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0502",
+ "diagnostics": "error[E0502]: cannot borrow `lru_order` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:19:41\n   |\n19 |                     lru_order.swap(pos, lru_order.len() - 1);\n   |                     --------- ----      ^^^^^^^^^ immutable borrow occurs here\n   |                     |         |\n   |                     |         mutable borrow later used by call\n   |                     mutable borrow occurs here",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0502"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "use std::collections::HashMap;\n\npub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: HashMap<u16, ()> = HashMap::new();\n    let mut lru_order: Vec<u16> = Vec::new();\n    let mut eviction_count: u32 = 0;\n\n    for &key in accesses {\n        if cache.contains_key(&key) {\n            // Hit: key becomes the most recently used.\n            // Remove existing entry and re-insert to move it to the front (MRU).\n            let mut pos = 0;\n            for item in lru_order.iter() {\n                if *item == key {\n                    lru_order.swap(pos, lru_order.len() - 1);\n                    break;\n                }\n                pos += 1;\n            }\n        } else {\n            // Miss\n            if cache.len() == capacity {\n                // Cache is full, evict LRU\n                if let Some(lru_key) = lru_order.pop() {\n                    cache.remove(&lru_key);\n                    eviction_count += 1;\n                }\n            }\n            \n            // Add new key (or re-add if it was already present but somehow missed tracking, though in this logic, it shouldn't be present)\n            cache.insert(key, ());\n            lru_order.push(key);\n        }\n    }\n\n    let final_keys = lru_order.clone();\n    \n    // The requirement asks for keys from most recently used to least recently used.\n    // lru_order naturally stores them in this order (index 0 is MRU, last is LRU).\n    (final_keys, eviction_count)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1544,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0502"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a4c374abddf9d7d5553132408fa7d5df1dfe3548d7cb751e96e03f39102ec65b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 490
+ }
+}

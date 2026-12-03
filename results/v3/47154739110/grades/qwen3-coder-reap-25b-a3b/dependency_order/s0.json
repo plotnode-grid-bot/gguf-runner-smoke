@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f7362d7b98449952ebd7d9475163d2703ae4af2543cd12ab09aea51ea01e11bd",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "dependency_order"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `HashMap<u32, {integer}>` cannot be dereferenced\n  --> src/lib.rs:37:28\n   |\n37 |     for (&id, &degree) in &*in_degree {\n   |                            ^^^^^^^^^^ can't be dereferenced",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn dependency_order(ids: &[u32], deps: &[(u32, u32)]) -> Option<Vec<u32>> {\n    // First, check if all dependency pairs are valid\n    let mut id_set = std::collections::HashSet::new();\n    for &id in ids {\n        id_set.insert(id);\n    }\n    \n    for &(a, b) in deps {\n        if !id_set.contains(&a) || !id_set.contains(&b) {\n            return None;\n        }\n        if a == b {\n            return None;\n        }\n    }\n    \n    // Build dependency graph\n    let mut graph = std::collections::HashMap::new();\n    let mut in_degree = std::collections::HashMap::new();\n    \n    // Initialize all nodes\n    for &id in ids {\n        graph.insert(id, Vec::new());\n        in_degree.insert(id, 0);\n    }\n    \n    // Build graph and in-degrees\n    for &(a, b) in deps {\n        graph.get_mut(&b).unwrap().push(a);\n        *in_degree.get_mut(&a).unwrap() += 1;\n    }\n    \n    // Topological sort using Kahn's algorithm\n    let mut queue = std::collections::VecDeque::new();\n    \n    // Add all nodes with in-degree 0 to queue\n    for (&id, &degree) in &*in_degree {\n        if degree == 0 {\n            queue.push_back(id);\n        }\n    }\n    \n    let mut result = Vec::new();\n    \n    while let Some(id) = queue.pop_front() {\n        result.push(id);\n        \n        // Remove this node and update in-degrees\n        for &neighbor in graph.get(&id).unwrap() {\n            *in_degree.get_mut(&neighbor).unwrap() -= 1;\n            if *in_degree.get(&neighbor).unwrap() == 0 {\n                queue.push_back(neighbor);\n            }\n        }\n    }\n    \n    // Check if all nodes were processed (no cycles)\n    if result.len() == ids.len() {\n        Some(result)\n    } else {\n        None\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1698,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 323
+   },
+   "wall_ms": 372
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 350
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "95623abd19920f23c1c58f7081d7cb0760da60ce5e9c29a0bafc1d4eb9671376",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 734
+ }
+}

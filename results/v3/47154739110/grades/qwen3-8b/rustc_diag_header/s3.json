@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "703a77a16335b539faaba78900303e0c6db5e1e6cf9928e57941a9e2c7841f5e",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error: expected type, found `=`\n  --> src/lib.rs:20:29\n   |\n20 |     let message: /* Type */ = parts.next().and_then(|s| s.trim().parse().ok())?;\n   |                -            ^ expected type\n   |                |\n   |                while parsing the type for `message`\n\nerror[E0282]: type annotations needed\n  --> src/lib.rs:20:9\n   |\n20 |     let message: /* Type */ = parts.next().and_then(|s| s.trim().parse().ok())?;\n   |         ^^^^^^^\n21 |     if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n   |        ------- type must be known at this point\n   |\nhelp: consider giving `message` an explicit type\n   |\n20 |     let message: /* Type */: /* Type */ = parts.next().and_then(|s| s.trim().parse().ok())?;\n   |                ++++++++++++",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.lines().peekable();\n    let header = lines.next()?;\n    let mut parts = header.splitn(2, '|');\n    let level = parts.next().and_then(|s| s.trim().parse().ok())?;\n    let mut code = None;\n    if level == \"error\" {\n        if let Some(rest) = parts.next() {\n            if rest.starts_with(\"[E\") && rest.len() > 3 && rest.chars().nth(2) == Some('[') {\n                if let Some(end) = rest.find(']') {\n                    if end > 3 && rest[3..end].chars().all(|c| c.is_ascii_digit()) {\n                        if let Ok(num) = rest[3..end].parse::<u16>() {\n                            code = Some(num);\n                        }\n                    }\n                }\n            }\n        }\n    }\n    let message = parts.next().and_then(|s| s.trim().parse().ok())?;\n    if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n        return None;\n    }\n    let mut location = None;\n    if let Some(second_line) = lines.next() {\n        let trimmed = second_line.trim_start();\n        if trimmed.starts_with(\" -->\") {\n            let parts = trimmed.split_once(\" -->\").unwrap_or((\"\", \"\"));\n            let place = parts.1.trim_start();\n            if let Some(last_colon) = place.rfind(':') {\n                let path = &place[..last_colon];\n                let rest = &place[last_colon + 1..];\n                if let Some(second_colon) = rest.find(':') {\n                    let line = &rest[..second_colon];\n                    let column = &rest[second_colon + 1..];\n                    if line.chars().all(|c| c.is_ascii_digit()) && column.chars().all(|c| c.is_ascii_digit()) {\n                        if let Ok(line_num) = line.parse::<u32>() {\n                            if line_num >= 1 {\n                                if let Ok(col_num) = column.parse::<u32>() {\n                                    if path.chars().all(|c| c != ' ' && c != '\\t') {\n                                        location = Some((path.to_string(), line_num, Some(col_num)));\n                                    }\n                                }\n                            }\n                        }\n                    }\n                } else if rest.chars().all(|c| c.is_ascii_digit()) {\n                    if let Ok(line_num) = rest.parse::<u32>() {\n                        if line_num >= 1 {\n                            if path.chars().all(|c| c != ' ' && c != '\\t') {\n                                location = Some((path.to_string(), line_num, None));\n                            }\n                        }\n                    }\n                }\n            }\n        }\n    }\n    Some((level.to_string(), code, message.to_string(), location))\n}\n",
+  "fixed": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.lines().peekable();\n    let header = lines.next()?;\n    let mut parts = header.splitn(2, '|');\n    let level = parts.next().and_then(|s| s.trim().parse().ok())?;\n    let mut code = None;\n    if level == \"error\" {\n        if let Some(rest) = parts.next() {\n            if rest.starts_with(\"[E\") && rest.len() > 3 && rest.chars().nth(2) == Some('[') {\n                if let Some(end) = rest.find(']') {\n                    if end > 3 && rest[3..end].chars().all(|c| c.is_ascii_digit()) {\n                        if let Ok(num) = rest[3..end].parse::<u16>() {\n                            code = Some(num);\n                        }\n                    }\n                }\n            }\n        }\n    }\n    let message: /* Type */ = parts.next().and_then(|s| s.trim().parse().ok())?;\n    if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n        return None;\n    }\n    let mut location = None;\n    if let Some(second_line) = lines.next() {\n        let trimmed = second_line.trim_start();\n        if trimmed.starts_with(\" -->\") {\n            let parts = trimmed.split_once(\" -->\").unwrap_or((\"\", \"\"));\n            let place = parts.1.trim_start();\n            if let Some(last_colon) = place.rfind(':') {\n                let path = &place[..last_colon];\n                let rest = &place[last_colon + 1..];\n                if let Some(second_colon) = rest.find(':') {\n                    let line = &rest[..second_colon];\n                    let column = &rest[second_colon + 1..];\n                    if line.chars().all(|c| c.is_ascii_digit()) && column.chars().all(|c| c.is_ascii_digit()) {\n                        if let Ok(line_num) = line.parse::<u32>() {\n                            if line_num >= 1 {\n                                if let Ok(col_num) = column.parse::<u32>() {\n                                    if path.chars().all(|c| c != ' ' && c != '\\t') {\n                                        location = Some((path.to_string(), line_num, Some(col_num)));\n                                    }\n                                }\n                            }\n                        }\n                    }\n                } else if rest.chars().all(|c| c.is_ascii_digit()) {\n                    if let Ok(line_num) = rest.parse::<u32>() {\n                        if line_num >= 1 {\n                            if path.chars().all(|c| c != ' ' && c != '\\t') {\n                                location = Some((path.to_string(), line_num, None));\n                            }\n                        }\n                    }\n                }\n            }\n        }\n    }\n    Some((level.to_string(), code, message.to_string(), location))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2857,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 243
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "diagnostics_after": "error: expected type, found `=`\n  --> src/lib.rs:20:29\n   |\n20 |     let message: /* Type */ = parts.next().and_then(|s| s.trim().parse().ok())?;\n   |                -            ^ expected type\n   |                |\n   |                while parsing the type for `message`\n\nerror[E0282]: type annotations needed\n  --> src/lib.rs:20:9\n   |\n20 |     let message: /* Type */ = parts.next().and_then(|s| s.trim().parse().ok())?;\n   |         ^^^^^^^\n21 |     if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n   |        ------- type must be known at this point\n   |\nhelp: consider giving `message` an explicit type\n   |\n20 |     let message: /* Type */: /* Type */ = parts.next().and_then(|s| s.trim().parse().ok())?;\n   |                ++++++++++++",
+   "diagnostics_before": "error[E0282]: type annotations needed\n  --> src/lib.rs:20:9\n   |\n20 |     let message = parts.next().and_then(|s| s.trim().parse().ok())?;\n   |         ^^^^^^^\n21 |     if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n   |        ------- type must be known at this point\n   |\nhelp: consider giving `message` an explicit type\n   |\n20 |     let message: /* Type */ = parts.next().and_then(|s| s.trim().parse().ok())?;\n   |                ++++++++++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 198
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 695
+ }
+}

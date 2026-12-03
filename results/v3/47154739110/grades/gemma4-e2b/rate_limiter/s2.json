@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "419753f792faa8b2f7f936787131d5c7e847777897c93f401793f8c736b4baad",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f4b663f6e2121c919335e6770956e8c603ed9e0ee2fcc32d699feb2f3ad4ec05",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "rate_limiter"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn rate_limiter(times: &[u32], capacity: u32, refill_every: u32) -> Option<Vec<bool>> {\n    if capacity == 0 {\n        return None;\n    }\n    if refill_every == 0 {\n        return None;\n    }\n\n    let mut sorted_times = times.to_vec();\n    sorted_times.sort_unstable();\n\n    for i in 1..sorted_times.len() {\n        if sorted_times[i] < sorted_times[i - 1] {\n            return None;\n        }\n    }\n\n    if sorted_times.is_empty() {\n        return Some(vec![]);\n    }\n\n    let mut results = Vec::with_capacity(sorted_times.len());\n    let mut tokens = capacity;\n    let mut timer = 0;\n\n    for &t in sorted_times.iter() {\n        // 1. Refill\n        let time_passed = t.saturating_sub(timer);\n        let gained = time_passed / refill_every;\n\n        if tokens < capacity {\n            let needed = capacity - tokens;\n            let gained_to_add = gained.min(needed.saturating_sub(tokens));\n\n            if gained_to_add > 0 {\n                let new_tokens = tokens + gained_to_add;\n                if new_tokens >= capacity {\n                    tokens = capacity;\n                    timer = t;\n                } else {\n                    tokens = new_tokens;\n                    // The timer moves forward by gained_to_add * refill_every, but the remaining time is what matters\n                    // The logic described is: \"the timer moves forward by gained times refill_every, so the leftover ticks are kept for later.\"\n                    // A simpler interpretation for token bucket is: if we gained tokens, the timer should advance based on how much time was consumed.\n                    // Let's stick to the description's intent: the timer is updated based on how much time has elapsed *relative* to the last refill.\n                    // If we didn't fill up, the timer advances by the time accounted for in the gain calculation.\n                    // Since `gained` was calculated as `(t - timer) / refill_every`, we update the timer based on this gain.\n                    timer = timer + gained_to_add * refill_every;\n                    // However, the requirement says: \"the timer moves forward by gained times refill_every, so the leftover ticks are kept for later.\"\n                    // If we strictly follow the description: \"tokens grows by gained and the timer moves forward by gained times refill_every, so the leftover ticks are kept for later.\"\n                    // This implies the timer should track when the next token becomes available based on the *gained* amount.\n\n                    // Let's re-read the refill logic carefully:\n                    // \"If not [full], tokens grows by gained and the timer moves forward by gained times refill_every, so the leftover ticks are kept for later.\"\n                    // This means the new timer is the old timer + (gained * refill_every), but since we are processing tick `t`, the timer should be at most `t`.\n\n                    // A standard token bucket implementation where tokens refill based on time elapsed:\n                    // If tokens < capacity:\n                    //   tokens += gained\n                    //   timer = max(timer, t) // Timer should not go backwards, and should reflect the current time if the bucket wasn't full.\n\n                    // Let's simplify based on the specific instructions:\n                    // If not full: tokens += gained. New timer = old timer + gained * refill_every.\n                    timer = timer + gained_to_add * refill_every;\n                }\n            }\n        } else {\n            // Bucket is full, set timer to current tick t\n            tokens = capacity;\n            timer = t;\n        }\n\n        // 2. Decide\n        let allowed = if tokens >= 1 {\n            tokens -= 1;\n            true\n        } else {\n            false\n        };\n        results.push(allowed);\n    }\n\n    Some(results)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3862,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 314
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1219
+   },
+   "wall_ms": 1265
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([true, true])",
+     "index": 1,
+     "input": "rate_limiter([5, 4], 1, 1)",
+     "want": "None"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 398
+  },
+  {
+   "failures": [
+    {
+     "index": 19
+    },
+    {
+     "index": 68
+    },
+    {
+     "index": 150
+    },
+    {
+     "index": 327
+    },
+    {
+     "index": 562
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2030,
+    "cases_run": 2030,
+    "mismatches": 401,
+    "missing": 0,
+    "panics": 19,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2399
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4d5854d410086d9fe450a01c13737c00051101ac17214e50a00a50f70d8dbf04",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4610
+ }
+}

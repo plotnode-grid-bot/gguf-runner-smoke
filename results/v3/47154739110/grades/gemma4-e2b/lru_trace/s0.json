@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a8b06e9e3b4b5593ffc98e685321a45eb465713733d98964a744c771d4e30406",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:20:24\n   |\n20 |                 if let Some(lru_key) = usage_order.remove(0) {\n   |                        ^^^^^^^^^^^^^   --------------------- this expression has type `u16`\n   |                        |\n   |                        expected `u16`, found `Option<_>`\n   |\n   = note: expected type `u16`\n              found enum `Option<_>`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: std::collections::HashMap<u16, ()> = std::collections::HashMap::new();\n    let mut usage_order: Vec<u16> = Vec::new();\n    let mut eviction_count: u32 = 0;\n\n    for &key in accesses {\n        if cache.contains_key(&key) {\n            // Hit: Update usage order (move to most recently used)\n            let index = usage_order.iter().position(|&k| k == key).unwrap();\n            usage_order.swap(index, usage_order.len() - 1);\n        } else {\n            // Miss\n            // Check if eviction is needed\n            if cache.len() == capacity {\n                // Evict the least recently used (LRU) key, which is at index 0\n                if let Some(lru_key) = usage_order.remove(0) {\n                    cache.remove(&lru_key);\n                    eviction_count += 1;\n                }\n            }\n\n            // Add the new key\n            cache.insert(key, ());\n            usage_order.push(key);\n        }\n    }\n\n    // The usage_order is maintained such that the front is LRU and the back is MRU.\n    // We need to return keys from MRU to LRU.\n    usage_order.reverse();\n\n    (usage_order, eviction_count)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1277,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 461
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 296
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a4c374abddf9d7d5553132408fa7d5df1dfe3548d7cb751e96e03f39102ec65b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 761
+ }
+}

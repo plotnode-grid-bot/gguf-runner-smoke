@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "45282d711c8f177b4c4b612f0aaec3d233ab64dff56cc6190f940cf7f481e3b8",
+ "candidate": {
+  "model": "gemma4-26b-a4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ac185a9192316bca4ae24cbf67166c840ae6be3f2bb92c2c9d02998ea011f814",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "interp_table"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn interp_table(points: &[(i64, i64)], x: i64) -> Option<i64> {\n    if points.is_empty() {\n        return None;\n    }\n\n    for i in 0..points.len() - 1 {\n        if points[i].0 >= points[i + 1].0 {\n            return None;\n        }\n    }\n\n    if points.len() == 1 {\n        return Some(points[0].1);\n    }\n\n    if x <= points[0].0 {\n        return Some(points[0].1);\n    }\n\n    if x >= points[points.len() - 1].0 {\n        return Some(points[points.len() - 1].1);\n    }\n\n    for i in 0..points.len() - 1 {\n        let (x0, y0) = points[i];\n        let (x1, y1) = points[i + 1];\n\n        if x >= x0 && x < x1 {\n            let dx = (x1 - x0) as i128;\n            let dy = (y1 - y0) as i128;\n            let dist = (x - x0) as i128;\n\n            let numerator = dy * dist;\n            let denominator = dx;\n\n            let mut res = numerator / denominator;\n            let remainder = numerator % denominator;\n\n            if remainder.abs() * 2 > denominator.abs() {\n                if (remainder > 0 && denominator > 0) || (remainder < 0 && denominator < 0) {\n                    res += 1;\n                } else {\n                    res -= 1;\n                }\n            } else if (remainder.abs() * 2 == denominator.abs()) {\n                let is_positive_halfway = (remainder > 0 && denominator > 0) || (remainder < 0 && denominator < 0);\n                if !is_positive_halfway {\n                    if remainder < 0 && denominator > 0 {\n                         // e.g. -2.5 -> remainder is -2, denominator is 4.\n                         // Wait, logic for \"round up\" is simpler: \n                         // if remainder is exactly half, we want ceil(val).\n                    }\n                }\n                // Re-evaluating rounding: \n                // Let v = n/d. We want ceil(v) if it's .5.\n                // In integer math: floor(n/d) is what / gives for positive.\n                // The rule \"round half up\" is equivalent to: floor(val + 0.5)\n                // Or: (2*numerator + denominator) / (2*denominator) for positive? No.\n            }\n            \n            // Let's use a more robust rounding for: result = y0 + (dy * dist) / dx\n            // We want to compute: y0 + round(num / den)\n            // where round(v) is floor(v + 0.5)\n            // To avoid float, for v = a/b:\n            // floor(a/b + 1/2) = floor((2a + b) / 2b) if b > 0\n            \n            let num = dy * dist;\n            let den = dx;\n            // We need floor(num/den + 0.5)\n            // = floor((2*num + den) / (2*den))\n            let val_2n = 2 * num;\n            let val_2d = 2 * den;\n            \n            // Integer division in Rust truncates toward zero.\n            // We need floor division (toward -inf).\n            let mut floor_div = |a: i128, b: i128| -> i128 {\n                let res = a / b;\n                if (a % b != 0) && ((a < 0) ^ (b < 0)) {\n                    res - 1\n                } else {\n                    res\n                }\n            };\n\n            let rounded_offset = floor_div(val_2n + val_2d, val_2d);\n            return Some((y0 as i128 + rounded_offset) as i64);\n        }\n    }\n\n    None\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3168,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 301
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1521
+   },
+   "wall_ms": 1597
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 902
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(51)",
+     "index": 0,
+     "input": "interp_table([(0, 0), (10, 100)], 5)",
+     "want": "Some(50)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 402
+  },
+  {
+   "failures": [
+    {
+     "index": 22
+    },
+    {
+     "index": 25
+    },
+    {
+     "index": 27
+    },
+    {
+     "index": 31
+    },
+    {
+     "index": 1578
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2085,
+    "cases_run": 2085,
+    "mismatches": 359,
+    "missing": 0,
+    "panics": 61,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2431
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "69d8c3052bcde1314147c3f3383fc35d884452544be3e5eb717f0cf600be9576",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5794
+ }
+}

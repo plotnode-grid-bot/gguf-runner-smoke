@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e429aecda0e62ce7a29f6b3d6edb896208a8e843908aab2c709eb474858c58f7",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error: empty character literal\n  --> src/lib.rs:15:25\n   |\n15 |         let mut unit = '';\n   |                         ^ empty character literal\n\nerror: empty character literal\n  --> src/lib.rs:23:55\n   |\n23 |         unit = part.chars().nth(i).unwrap_or_else(|| '')\n   |                                                       ^ empty character literal\n\nerror[E0599]: no method named `chars` found for type `char` in the current scope\n  --> src/lib.rs:24:14\n   |\n23 |           unit = part.chars().nth(i).unwrap_or_else(|| '')\n   |                  ----\n   |                  |\n   |  ________________method `chars` is available on `&str`\n   | |\n24 | |             .chars()\n   | |             -^^^^^ method not found in `char`\n   | |_____________|\n   |",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut total_seconds: u64 = 0;\n    let mut found_h = false;\n    let mut found_m = false;\n    let mut found_s = false;\n\n    let mut parts = s.split_whitespace();\n\n    for part in parts {\n        if part.is_empty() {\n            return None;\n        }\n\n        let mut number_str = String::new();\n        let mut unit = '';\n\n        // Separate number and unit\n        let mut i = 0;\n        while i < part.len() && part.chars().nth(i).is_ascii_digit() {\n            number_str.push(part.chars().nth(i).unwrap());\n            i += 1;\n        }\n        unit = part.chars().nth(i).unwrap_or_else(|| '')\n            .chars()\n            .next()\n            .unwrap_or('\\0'); // Should always find a unit if it's a valid part\n\n        if number_str.is_empty() || unit.is_empty() {\n            return None;\n        }\n\n        let number: u64 = match number_str.parse() {\n            Ok(n) => n,\n            Err(_) => return None, // Should not happen based on constraints, but for robustness\n        };\n\n        match unit {\n            'h' => {\n                if found_h {\n                    return None; // 'h' already found\n                }\n                if number_str.starts_with('0') && number_str.len() > 1 {\n                    return None; // Rule: \"07s\" is not allowed, but for 'h' it's simpler: \"0h\" is technically allowed if we follow strictly, but the constraint says \"may not start with 0 unless it is exactly the single digit 0\".\n                }\n                if number_str.len() > 1 && number_str.starts_with('0') {\n                    return None;\n                }\n                total_seconds += number * 3600;\n                found_h = true;\n            }\n            'm' => {\n                if found_m {\n                    return None; // 'm' already found\n                }\n                if number_str.starts_with('0') && number_str.len() > 1 {\n                    return None;\n                }\n                total_seconds += number * 60;\n                found_m = true;\n            }\n            's' => {\n                if found_s {\n                    return None; // 's' already found\n                }\n                if number_str.starts_with('0') && number_str.len() > 1 {\n                    return None;\n                }\n                total_seconds += number * 1;\n                found_s = true;\n            }\n            _ => return None, // Invalid unit\n        }\n    }\n\n    if !found_h && !found_m && !found_s {\n        return None; // At least one part must exist, and we found none validly processed.\n    }\n\n    Some(total_seconds)\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut total_seconds: u64 = 0;\n    let mut found_h = false;\n    let mut found_m = false;\n    let mut found_s = false;\n\n    let mut parts = s.split_whitespace();\n\n    for part in parts {\n        if part.is_empty() {\n            return None;\n        }\n\n        let mut number_str = String::new();\n        let mut unit = '';\n\n        // Separate number and unit\n        let mut i = 0;\n        while i < part.len() && part.chars().nth(i)?.is_ascii_digit() {\n            number_str.push(part.chars().nth(i).unwrap());\n            i += 1;\n        }\n        unit = part.chars().nth(i).unwrap_or_else(|| '')\n            .chars()\n            .next()\n            .unwrap_or('\\0'); // Should always find a unit if it's a valid part\n\n        if number_str.is_empty() || unit.is_empty() {\n            return None;\n        }\n\n        let number: u64 = match number_str.parse() {\n            Ok(n) => n,\n            Err(_) => return None, // Should not happen based on constraints, but for robustness\n        };\n\n        match unit {\n            'h' => {\n                if found_h {\n                    return None; // 'h' already found\n                }\n                if number_str.starts_with('0') && number_str.len() > 1 {\n                    return None; // Rule: \"07s\" is not allowed, but for 'h' it's simpler: \"0h\" is technically allowed if we follow strictly, but the constraint says \"may not start with 0 unless it is exactly the single digit 0\".\n                }\n                if number_str.len() > 1 && number_str.starts_with('0') {\n                    return None;\n                }\n                total_seconds += number * 3600;\n                found_h = true;\n            }\n            'm' => {\n                if found_m {\n                    return None; // 'm' already found\n                }\n                if number_str.starts_with('0') && number_str.len() > 1 {\n                    return None;\n                }\n                total_seconds += number * 60;\n                found_m = true;\n            }\n            's' => {\n                if found_s {\n                    return None; // 's' already found\n                }\n                if number_str.starts_with('0') && number_str.len() > 1 {\n                    return None;\n                }\n                total_seconds += number * 1;\n                found_s = true;\n            }\n            _ => return None, // Invalid unit\n        }\n    }\n\n    if !found_h && !found_m && !found_s {\n        return None; // At least one part must exist, and we found none validly processed.\n    }\n\n    Some(total_seconds)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2635,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 422
+   },
+   "wall_ms": 485
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 313
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error: empty character literal\n  --> src/lib.rs:15:25\n   |\n15 |         let mut unit = '';\n   |                         ^ empty character literal\n\nerror: empty character literal\n  --> src/lib.rs:23:55\n   |\n23 |         unit = part.chars().nth(i).unwrap_or_else(|| '')\n   |                                                       ^ empty character literal\n\nerror[E0599]: no method named `chars` found for type `char` in the current scope\n  --> src/lib.rs:24:14\n   |\n23 |           unit = part.chars().nth(i).unwrap_or_else(|| '')\n   |                  ----\n   |                  |\n   |  ________________method `chars` is available on `&str`\n   | |\n24 | |             .chars()\n   | |             -^^^^^ method not found in `char`\n   | |_____________|\n   |",
+   "diagnostics_before": "error: empty character literal\n  --> src/lib.rs:15:25\n   |\n15 |         let mut unit = '';\n   |                         ^ empty character literal\n\nerror: empty character literal\n  --> src/lib.rs:23:55\n   |\n23 |         unit = part.chars().nth(i).unwrap_or_else(|| '')\n   |                                                       ^ empty character literal\n\nerror[E0599]: no method named `is_ascii_digit` found for enum `Option<T>` in the current scope\n  --> src/lib.rs:19:53\n   |\n19 |         while i < part.len() && part.chars().nth(i).is_ascii_digit() {\n   |                                                     ^^^^^^^^^^^^^^ method not found in `Option<char>`\n   |\nnote: the method `is_ascii_digit` exists on the type `char`\n  --> <toolchain>/library/core/src/char/methods.rs:1916:4\nhelp: use the `?` operator to extract the `char` value, propagating an `Option::None` value to the caller\n   |\n19 |         while i < part.len() && part.chars().nth(i)?.is_ascii_digit() {\n   |                                                    +\n\nerror[E0599]: no method named `chars` found for type `char` in the current scope\n  --> src/lib.rs:24:14\n   |\n23 |           unit = part.chars().nth(i).unwrap_or_else(|| '')\n   |                  ----\n   |                  |\n   |  ________________method `chars` is available on `&str`\n   | |\n24 | |             .chars()\n   | |             -^^^^^ method not found in `char`\n   | |_____________|\n   |",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 313
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9d5c7af939f9a808f2d2b6180ef683bcdbfb0d899103951e7a68b9e1fd2fde4a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1127
+ }
+}

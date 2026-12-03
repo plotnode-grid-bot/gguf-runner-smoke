@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2b82f04bbfd0260113eca2ccdb4a4a87ecf0dabb0866f718479f00120e0ca573",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: use of moved value: `name_chars`\n  --> src/lib.rs:29:18\n   |\n10 |     let mut name_chars = name.chars();\n   |         -------------- move occurs because `name_chars` has type `Chars<'_>`, which does not implement the `Copy` trait\n...\n18 |     for c in name_chars {\n   |              ---------- `name_chars` moved due to this implicit call to `.into_iter()`\n...\n29 |         for c in name_chars {\n   |                  ^^^^^^^^^^ value used here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `name_chars`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\n\nwarning: value assigned to `in_suffix` is never read\n  --> src/lib.rs:34:17\n   |\n34 |                 in_suffix = false;\n   |                 ^^^^^^^^^^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let mut parts = line.splitn(3, |c: char| c == ':' || c.is_whitespace());\n    let name_part = parts.next()?;\n    let rest = parts.next()?;\n    \n    let name = name_part.trim_end_matches(|c: char| c == '(' || c == ')' || c.is_whitespace());\n    let name = name.trim_end_matches(|c: char| c == '(' || c == ')' || c.is_whitespace());\n    let name = name.trim_end();\n    \n    let mut name_chars = name.chars();\n    let first_char = name_chars.next()?;\n    if !first_char.is_ascii_alphabetic() {\n        return None;\n    }\n    \n    let mut name_suffix = String::new();\n    let mut has_suffix = false;\n    for c in name_chars {\n        if c == '(' {\n            has_suffix = true;\n            break;\n        }\n        name_suffix.push(c);\n    }\n    \n    if has_suffix {\n        let mut suffix = String::new();\n        let mut in_suffix = false;\n        for c in name_chars {\n            if c == '(' {\n                in_suffix = true;\n                continue;\n            } else if c == ')' {\n                in_suffix = false;\n                break;\n            } else if in_suffix {\n                suffix.push(c);\n            }\n        }\n        if suffix.is_empty() || suffix.chars().any(|c| !c.is_ascii_lowercase()) {\n            return None;\n        }\n    }\n    \n    let mut rest_parts = rest.split_whitespace();\n    let value_str = rest_parts.next()?;\n    let has_kb = rest_parts.next() == Some(\"kB\");\n    \n    let value = if let Ok(val) = value_str.parse::<u64>() {\n        if has_kb {\n            val.checked_mul(1024)\n        } else {\n            Some(val)\n        }\n    } else {\n        None\n    };\n    \n    if let Some(val) = value {\n        Some((name.to_string(), val, has_kb))\n    } else {\n        None\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1790,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 298
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 310
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 614
+ }
+}

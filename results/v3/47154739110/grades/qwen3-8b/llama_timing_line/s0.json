@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "e61bf90bb42f87d92a11371e9ea106924052588edf3893b959a0fcc20198637c",
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d90800c4ab082875945f76e86f3acf84f7940b0128648ecc166b0b71da1bfae9",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let mut parts = line.split('|');\n    let timing_part = parts.next().and_then(|s| parts.next().map(|_| s)).unwrap_or(line);\n    \n    let timing_part = timing_part.trim_start();\n    if timing_part.is_empty() {\n        return None;\n    }\n    \n    let mut tokens = timing_part.split_whitespace();\n    let label = tokens.next()?;\n    let label = label.trim();\n    \n    if label != \"prompt eval time\" && label != \"eval time\" && label != \"total time\" {\n        return None;\n    }\n    \n    let _ = tokens.next()?; // skip '='\n    let _ = tokens.next()?; // skip space\n    \n    let ms_str = tokens.next()?;\n    let ms = parse_decimal(ms_str)?;\n    \n    let _ = tokens.next()?; // skip '/'\n    let token_count_str = tokens.next()?;\n    let token_count = parse_whole(token_count_str)?;\n    \n    let mut has_paren = false;\n    let mut ms_per_token = None;\n    let mut tokens_per_second = None;\n    \n    if label != \"total time\" {\n        let _ = tokens.next()?; // skip '('\n        let _ = tokens.next()?; // skip space\n        \n        let ms_per_token_str = tokens.next()?;\n        if let Some(ms_per_token_val) = parse_decimal(ms_per_token_str) {\n            ms_per_token = Some(ms_per_token_val);\n        }\n        \n        let _ = tokens.next()?; // skip ','\n        let _ = tokens.next()?; // skip space\n        \n        let tokens_per_second_str = tokens.next()?;\n        if let Some(tokens_per_second_val) = parse_decimal(tokens_per_second_str) {\n            tokens_per_second = Some(tokens_per_second_val * 100);\n        }\n        \n        let _ = tokens.next()?; // skip ')'\n    }\n    \n    Some((label.to_string(), ms * 100, token_count, tokens_per_second))\n}\n\nfn parse_decimal(s: &str) -> Option<u64> {\n    let s = s.trim();\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut parts = s.split('.');\n    let before = parts.next()?;\n    let after = parts.next()?;\n    \n    if before.starts_with(\"0\") && before.len() > 1 {\n        return None;\n    }\n    \n    if after.len() != 2 {\n        return None;\n    }\n    \n    let before = match before.parse::<u64>() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n    \n    let after = match after.parse::<u64>() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n    \n    Some(before * 100 + after)\n}\n\nfn parse_whole(s: &str) -> Option<u64> {\n    let s = s.trim();\n    if s.is_empty() {\n        return None;\n    }\n    \n    if s.starts_with(\"0\") && s.len() > 1 {\n        return None;\n    }\n    \n    s.parse::<u64>().ok()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2581,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 241
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1068
+   },
+   "wall_ms": 1094
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "llama_timing_line(\"total time = 9.00 ms / 3 tokens\")",
+     "want": "Some((\"total\", 900, 3, None))"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "llama_timing_line(\"x | prompt eval time =   1500.25 ms /    40 tokens (   37.51 ms per token,    26.66 tokens per second)\")",
+     "want": "Some((\"prompt\", 150025, 40, Some(2666)))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "wrong_answer",
+   "wall_ms": 398
+  },
+  {
+   "failures": [
+    {
+     "index": 27
+    },
+    {
+     "index": 690
+    },
+    {
+     "index": 1204
+    },
+    {
+     "index": 1573
+    },
+    {
+     "index": 1070
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2050,
+    "cases_run": 2050,
+    "mismatches": 1010,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2562
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4471
+ }
+}

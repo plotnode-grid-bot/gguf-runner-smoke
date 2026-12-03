@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2c53343d731b45e5cad2a656895b8a5201e4bf41e37e05ad81ad69c90806f84f",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "parse_semver"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:56:9\n   |\n19 |       let pre_release_vec = if parts.len() > 1 {\n   |  ___________________________-\n20 | |         let pre_part = parts[1];\n21 | |         let identifiers: Vec<&str> = pre_part.split('.').collect();\n22 | |         let mut vec = Vec::new();\n...  |\n53 | |         vec\n   | |         --- expected because of this\n...  |\n56 | |         vec![(2, 0, \"\")]\n   | |         ^^^^^^^^^^^^^^^^ expected `Vec<({integer}, u64, String)>`, found `Vec<({integer}, {integer}, &str)>`\n57 | |     };\n   | |_____- `if` and `else` have incompatible types\n   |\n   = note: expected struct `Vec<({integer}, u64, String)>`\n              found struct `Vec<({integer}, {integer}, &str)>`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    let parts: Vec<&str> = s.splitn(2, '-').collect();\n\n    let core_parts: Vec<&str> = parts[0].split('.').collect();\n    if core_parts.len() != 3 {\n        return None;\n    }\n\n    let major = core_parts[0].parse::<u64>().ok()?;\n    let minor = core_parts[1].parse::<u64>().ok()?;\n    let patch = core_parts[2].parse::<u64>().ok()?;\n\n    if major == 0 && minor == 0 && patch == 0 && s != \"0.0.0\" {\n        // This check is overly simplistic based on the rules, but strictly enforcing \"no leading zero\"\n        // for major/minor/patch is handled by parse::<u64>() if we rely on stricter parsing later.\n        // For now, rely on the parsing attempt.\n    }\n\n    let pre_release_vec = if parts.len() > 1 {\n        let pre_part = parts[1];\n        let identifiers: Vec<&str> = pre_part.split('.').collect();\n        let mut vec = Vec::new();\n\n        for id in identifiers {\n            if id.is_empty() {\n                return None; // Empty identifier check\n            }\n\n            // Check if the identifier is valid based on rules:\n            // Identifier may use only ASCII letters, ASCII digits and dashes.\n            // Numeric identifiers: must not have leading zero unless it is just \"0\".\n            // Alphanumeric identifiers: may start with zero.\n\n            let is_numeric_id = id.chars().all(|c| c.is_ascii_digit());\n\n            if is_numeric_id {\n                // Check for leading zero rule: \"01\" is invalid, \"0\" is valid.\n                if id.len() > 1 && id.starts_with('0') {\n                    return None; // e.g., \"01\"\n                }\n                let value = id.parse::<u64>().ok()?;\n                vec.push((0, value, String::new()));\n            } else {\n                // Alphanumeric identifier.\n                // Check if it conforms to allowed characters (ASCII letters, digits, dashes).\n                if id.chars().any(|c| !c.is_ascii_alphanumeric() && c != '-') {\n                    return None; // Contains invalid characters\n                }\n                // Alphanumeric identifiers (including those starting with 0, e.g., \"0a\").\n                vec.push((1, 0, id.to_string()));\n            }\n        }\n        vec\n    } else {\n        // No pre-release. The vector holds the single triple (2, 0, \"\")\n        vec![(2, 0, \"\")]\n    };\n\n    Some((major, minor, patch, pre_release_vec))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2429,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "1e5fdf0f330d228fb00f3223f6a003932f1961f415fba3f343fb58206eae56a0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 490
+ }
+}

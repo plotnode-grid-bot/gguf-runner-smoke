@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "41df05b52b062d3004217440c28bcbbed46677a0223e8558854e16bb74c2c2e9",
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f258ea5f7a9394bc72d6116a289cc0f3758ab302af68aca5dbd20ad07e94a6ab",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "parse_semver"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:55:11\n   |\n55 |     Some((major, minor, patch, pre_vec))\n   |           ^^^^^ expected `u64`, found `Option<u64>`\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n55 |     Some((major?, minor, patch, pre_vec))\n   |                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:18\n   |\n55 |     Some((major, minor, patch, pre_vec))\n   |                  ^^^^^ expected `u64`, found `Option<u64>`\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n55 |     Some((major, minor?, patch, pre_vec))\n   |                       +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:25\n   |\n55 |     Some((major, minor, patch, pre_vec))\n   |                         ^^^^^ expected `u64`, found `Option<u64>`\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n55 |     Some((major, minor, patch?, pre_vec))\n   |                              +\n\nwarning: unused variable: `pos`\n  --> src/lib.rs:58:26\n   |\n58 | fn parse_number(s: &str, pos: usize, name: &str) -> Option<u64> {\n   |                          ^^^ help: if this is intentional, prefix it with an underscore: `_pos`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `name`\n  --> src/lib.rs:58:38\n   |\n58 | fn parse_number(s: &str, pos: usize, name: &str) -> Option<u64> {\n   |                                      ^^^^ help: if this is intentional, prefix it with an underscore: `_name`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    let s = s.trim();\n    if s.starts_with(\"v\") || s.contains(' ') || s.contains('+') {\n        return None;\n    }\n\n    let parts: Vec<&str> = s.splitn(2, '-').collect();\n    let main_part = parts[0];\n    let pre_part = parts.get(1).copied();\n\n    let mut main_split = main_part.split('.');\n    let major = match main_split.next() {\n        Some(m) => parse_number(m, 0, \"major\"),\n        None => return None,\n    };\n    let minor = match main_split.next() {\n        Some(m) => parse_number(m, 1, \"minor\"),\n        None => return None,\n    };\n    let patch = match main_split.next() {\n        Some(p) => parse_number(p, 2, \"patch\"),\n        None => return None,\n    };\n    if main_split.next().is_some() {\n        return None;\n    }\n\n    let mut pre_vec = Vec::new();\n    if let Some(pre) = pre_part {\n        let pre_split: Vec<&str> = pre.split('.').collect();\n        for part in &pre_split {\n            if part.is_empty() {\n                return None;\n            }\n            let (kind, value, name) = if part.chars().all(|c| c.is_ascii_digit()) {\n                let value = match parse_number(part, 3, \"pre\") {\n                    Some(v) => v,\n                    None => return None,\n                };\n                (0, value, String::new())\n            } else {\n                let name = part.to_string();\n                (1, 0, name)\n            };\n            pre_vec.push((kind, 0, String::new())); // Placeholder for actual value\n        }\n    }\n\n    let pre_vec = if pre_vec.is_empty() {\n        vec![(2, 0, String::new())]\n    } else {\n        pre_vec\n    };\n\n    Some((major, minor, patch, pre_vec))\n}\n\nfn parse_number(s: &str, pos: usize, name: &str) -> Option<u64> {\n    if s.starts_with('0') && s.len() > 1 {\n        return None;\n    }\n    match s.parse::<u64>() {\n        Ok(n) => Some(n),\n        Err(_) => None,\n    }\n}\n",
+  "fixed": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    let s = s.trim();\n    if s.starts_with(\"v\") || s.contains(' ') || s.contains('+') {\n        return None;\n    }\n\n    let parts: Vec<&str> = s.splitn(2, '-').collect();\n    let main_part = parts[0];\n    let pre_part = parts.get(1).copied();\n\n    let mut main_split = main_part.split('.');\n    let major = match main_split.next() {\n        Some(m) => parse_number(m, 0, \"major\"),\n        None => return None,\n    };\n    let minor = match main_split.next() {\n        Some(m) => parse_number(m, 1, \"minor\"),\n        None => return None,\n    };\n    let patch = match main_split.next() {\n        Some(p) => parse_number(p, 2, \"patch\"),\n        None => return None,\n    };\n    if main_split.next().is_some() {\n        return None;\n    }\n\n    let mut pre_vec = Vec::new();\n    if let Some(pre) = pre_part {\n        let pre_split: Vec<&str> = pre.split('.').collect();\n        for part in &pre_split {\n            if part.is_empty() {\n                return None;\n            }\n            let (kind, value, name) = if part.chars().all(|c| c.is_ascii_digit()) {\n                let value = match parse_number(part, 3, \"pre\") {\n                    Some(v) => v,\n                    None => return None,\n                };\n                (0, value, String::new())\n            } else {\n                let name = part.to_string();\n                (1, 0, name)\n            };\n            pre_vec.push((kind, 0, String::new())); // Placeholder for actual value\n        }\n    }\n\n    let pre_vec = if pre_vec.is_empty() {\n        vec![(2, 0, String::new())]\n    } else {\n        pre_vec\n    };\n\n    Some((major?, minor?, patch?, pre_vec))\n}\n\nfn parse_number(s: &str, _pos: usize, _name: &str) -> Option<u64> {\n    if s.starts_with('0') && s.len() > 1 {\n        return None;\n    }\n    match s.parse::<u64>() {\n        Ok(n) => Some(n),\n        Err(_) => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1932,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 421
+   },
+   "wall_ms": 521
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 363
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: unused variable: `value`\n  --> src/lib.rs:35:24\n   |\n35 |             let (kind, value, name) = if part.chars().all(|c| c.is_ascii_digit()) {\n   |                        ^^^^^ help: if this is intentional, prefix it with an underscore: `_value`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `name`\n  --> src/lib.rs:35:31\n   |\n35 |             let (kind, value, name) = if part.chars().all(|c| c.is_ascii_digit()) {\n   |                               ^^^^ help: if this is intentional, prefix it with an underscore: `_name`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:55:11\n   |\n55 |     Some((major, minor, patch, pre_vec))\n   |           ^^^^^ expected `u64`, found `Option<u64>`\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n55 |     Some((major?, minor, patch, pre_vec))\n   |                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:18\n   |\n55 |     Some((major, minor, patch, pre_vec))\n   |                  ^^^^^ expected `u64`, found `Option<u64>`\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n55 |     Some((major, minor?, patch, pre_vec))\n   |                       +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:25\n   |\n55 |     Some((major, minor, patch, pre_vec))\n   |                         ^^^^^ expected `u64`, found `Option<u64>`\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n55 |     Some((major, minor, patch?, pre_vec))\n   |                              +\n\nwarning: unused variable: `pos`\n  --> src/lib.rs:58:26\n   |\n58 | fn parse_number(s: &str, pos: usize, name: &str) -> Option<u64> {\n   |                          ^^^ help: if this is intentional, prefix it with an underscore: `_pos`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `name`\n  --> src/lib.rs:58:38\n   |\n58 | fn parse_number(s: &str, pos: usize, name: &str) -> Option<u64> {\n   |                                      ^^^^ help: if this is intentional, prefix it with an underscore: `_name`",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 261
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1273
+   },
+   "wall_ms": 1298
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some((1, 0, 0, [(1, 0, \"\"), (0, 0, \"\")]))",
+     "index": 1,
+     "input": "parse_semver(\"1.0.0-rc.1\")",
+     "want": "Some((1, 0, 0, [(1, 0, \"rc\"), (0, 1, \"\")]))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 280
+  },
+  {
+   "failures": [
+    {
+     "index": 11
+    },
+    {
+     "index": 12
+    },
+    {
+     "index": 824
+    },
+    {
+     "index": 13
+    },
+    {
+     "index": 23
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2053,
+    "cases_run": 2053,
+    "mismatches": 798,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2463
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "1e5fdf0f330d228fb00f3223f6a003932f1961f415fba3f343fb58206eae56a0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5400
+ }
+}

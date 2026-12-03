@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "28e5e42502767155eaea957fe351a2c3f6c596e8e603bcfd3ebafae412f88f06",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:39:32\n   |\n39 |         let a_part = a_num.get(i).copied().unwrap_or(\"0\");\n   |                            --- ^ string indices are ranges of `usize`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:40:32\n   |\n40 |         let b_part = b_num.get(i).copied().unwrap_or(\"0\");\n   |                            --- ^ string indices are ranges of `usize`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:31:15\n   |\n31 |         Some((numeric_parts.as_slice(), tag))\n   |               ^^^^^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `&[&str]`\n   |\n   = note: expected reference `&str`\n              found reference `&[&str]`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(&str, &str)> {\n        let mut parts = s.split('.');\n        let mut numeric_parts = Vec::new();\n        while let Some(part) = parts.next() {\n            if part.is_empty() {\n                return None;\n            }\n            if part.starts_with('0') && part.len() > 1 {\n                return None;\n            }\n            if part.parse::<u16>().map_or(false, |v| v > 65535) {\n                return None;\n            }\n            numeric_parts.push(part);\n        }\n        let tag = if let Some(tag) = parts.next() {\n            if tag.is_empty() {\n                return None;\n            }\n            if !tag.chars().all(|c| c.is_ascii_lowercase()) {\n                return None;\n            }\n            tag\n        } else {\n            \"\"\n        };\n        if tag.is_empty() && parts.next().is_some() {\n            return None;\n        }\n        Some((numeric_parts.as_slice(), tag))\n    }\n\n    let (a_num, a_tag) = parse_version(a)?;\n    let (b_num, b_tag) = parse_version(b)?;\n\n    let len = std::cmp::max(a_num.len(), b_num.len());\n    for i in 0..len {\n        let a_part = a_num.get(i).copied().unwrap_or(\"0\");\n        let b_part = b_num.get(i).copied().unwrap_or(\"0\");\n        let a_val = a_part.parse::<u16>().ok()?;\n        let b_val = b_part.parse::<u16>().ok()?;\n        match a_val.cmp(&b_val) {\n            std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n            std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n            std::cmp::Ordering::Equal => {}\n        }\n    }\n\n    match a_tag.cmp(b_tag) {\n        std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n        std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n        std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1914,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 242
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 490
+ }
+}

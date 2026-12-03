@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 798.326
+ },
+ "gguf_sha256": "2fd2517e69893c1118b5a4b980b72b7a4de7470d9a956f0401134f724f50fe15",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen3-coder-reap-25b-a3b",
+ "prompt_sha256": "685fe9f7310f22fbf87b2b3fb7df661b798f6d603e70ac8cd98c7ab1267915a8",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let mut lines = text.lines();\n    let mut header_line: Option<String> = None;\n    let mut max_rss: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n    let mut signal_number: Option<u32> = None;\n\n    // Process the first line to check for header\n    if let Some(first_line) = lines.next() {\n        if first_line.starts_with('\\t') {\n            // First line is a data line, not a header\n            header_line = None;\n        } else {\n            // First line is a header line\n            header_line = Some(first_line.to_string());\n        }\n    }\n\n    // Process remaining lines\n    for line in lines {\n        if line.is_empty() {\n            continue;\n        }\n        if line.starts_with('\\t') {\n            // This is a data line\n            let parts: Vec<&str> = line[1..].splitn(2, ':').collect();\n            if parts.len() != 2 {\n                return None;\n            }\n            let label = parts[0];\n            let value = parts[1].trim_start();\n            \n            match label {\n                \"Maximum resident set size (kbytes)\" => {\n                    if max_rss.is_some() {\n                        return None; // Duplicate\n                    }\n                    max_rss = value.parse::<u64>().ok();\n                }\n                \"Elapsed (wall clock) time (h:mm:ss or m:ss)\" => {\n                    if elapsed.is_some() {\n                        return None; // Duplicate\n                    }\n                    elapsed = parse_elapsed(value);\n                }\n                \"Exit status\" => {\n                    if exit_status.is_some() {\n                        return None; // Duplicate\n                    }\n                    exit_status = value.parse::<u32>().ok();\n                }\n                _ => {\n                    // Ignore other data lines\n                }\n            }\n        } else {\n            // This is a header line but not the first one\n            return None;\n        }\n    }\n\n    // Validate all required fields are present\n    if max_rss.is_none() || elapsed.is_none() || exit_status.is_none() {\n        return None;\n    }\n\n    // Check header line consistency\n    match header_line {\n        Some(header) => {\n            if header.starts_with(\"Command terminated by signal \") {\n                let signal_str = &header[27..];\n                signal_number = signal_str.parse::<u32>().ok();\n                if signal_number.is_none() {\n                    return None;\n                }\n                // Exit status can be anything for signal termination\n            } else if header.starts_with(\"Command exited with non-zero status \") {\n                let exit_str = &header[34..];\n                let expected_exit = exit_str.parse::<u32>().ok();\n                if expected_exit != exit_status {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        }\n        None => {\n            // No header line, exit status must be 0\n            if exit_status != Some(0) {\n                return None;\n            }\n        }\n    }\n\n    // Return the result\n    Some((max_rss.unwrap(), elapsed.unwrap(), exit_status.unwrap(), signal_number))\n}\n\nfn parse_elapsed(value: &str) -> Option<u64> {\n    if value.contains(':') {\n        // Format h:mm:ss or m:ss\n        let parts: Vec<&str> = value.split(':').collect();\n        if parts.len() == 2 {\n            // Format m:ss\n            let minutes = parts[0].parse::<u64>().ok()?;\n            let seconds_and_hundredths: Vec<&str> = parts[1].split('.').collect();\n            if seconds_and_hundredths.len() != 2 {\n                return None;\n            }\n            let seconds = seconds_and_hundredths[0].parse::<u64>().ok()?;\n            let hundredths = seconds_and_hundredths[1].parse::<u64>().ok()?;\n            return Some(minutes * 6000 + seconds * 100 + hundredths);\n        } else if parts.len() == 3 {\n            // Format h:mm:ss\n            let hours = parts[0].parse::<u64>().ok()?;\n            let minutes = parts[1].parse::<u64>().ok()?;\n            let seconds = parts[2].parse::<u64>().ok()?;\n            return hours.checked_mul(360000)\n                .and_then(|h| h.checked_add(minutes.checked_mul(6000)?))\n                .and_then(|m| m.checked_add(seconds.checked_mul(100)?));\n        }\n    } else {\n        // Format seconds\n        let parts:",
+ "run_id": "47154739110",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 54,
+  "predicted_ms": 708168.24,
+  "predicted_n": 1024,
+  "predicted_per_second": 1.444571984758876,
+  "prompt_ms": 89803.666,
+  "prompt_n": 931,
+  "prompt_per_second": 10.367060070799338,
+  "wall_s": 798.326
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 985
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cc4a4d9828b4e6985740fec4df6cadb635ffa67fd880c9bcdb0a15a486bc42da",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: cannot add-assign `Option<u32>` to `u32`\n  --> src/lib.rs:55:25\n   |\n55 |                 current += step;\n   |                         ^^ no implementation for `u32 += Option<u32>`\n   |\n   = help: the trait `AddAssign<Option<u32>>` is not implemented for `u32`\nhelp: `u32` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u32>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nwarning: unreachable expression\n  --> src/lib.rs:43:9\n   |\n 8 |           let base = match base {\n   |  ____________________-\n 9 | |             \"*\" => {\n10 | |                 if min > max {\n11 | |                     return None;\n...  |\n42 | |         };\n   | |_________- any code following this `match` expression is unreachable, as all arms diverge\n43 | /         if let Some(step) = step {\n44 | |             if step == Some(0) {\n45 | |                 return None;\n...  |\n57 | |         }\n   | |_________^ unreachable expression\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    let mut result = Vec::new();\n    let mut items = field.split(',').filter(|s| !s.is_empty());\n    while let Some(item) = items.next() {\n        let mut parts = item.splitn(2, '/');\n        let base = parts.next()?;\n        let step = parts.next().map(|s| s.parse::<u32>().ok());\n        let base = match base {\n            \"*\" => {\n                if min > max {\n                    return None;\n                }\n                for i in min..=max {\n                    result.push(i);\n                }\n                continue;\n            }\n            _ => {\n                let mut base_parts = base.splitn(2, '-');\n                let start = base_parts.next()?;\n                let end = base_parts.next();\n                match (start.parse::<u32>(), end) {\n                    (Ok(start), Some(end)) => {\n                        if end.parse::<u32>().ok()? < start {\n                            return None;\n                        }\n                        for i in start..=end.parse::<u32>().ok()? {\n                            result.push(i);\n                        }\n                        continue;\n                    }\n                    (Ok(start), None) => {\n                        if start > max || start < min {\n                            return None;\n                        }\n                        result.push(start);\n                        continue;\n                    }\n                    _ => return None,\n                }\n            }\n        };\n        if let Some(step) = step {\n            if step == 0 {\n                return None;\n            }\n            let lo = match base {\n                '*' => min,\n                _ => base,\n            };\n            let hi = if base == '*' { max } else { max };\n            let mut current = lo;\n            while current <= hi {\n                result.push(current);\n                current += step;\n            }\n        }\n    }\n    Some(result)\n}\n",
+  "fixed": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    let mut result = Vec::new();\n    let mut items = field.split(',').filter(|s| !s.is_empty());\n    while let Some(item) = items.next() {\n        let mut parts = item.splitn(2, '/');\n        let base = parts.next()?;\n        let step = parts.next().map(|s| s.parse::<u32>().ok());\n        let base = match base {\n            \"*\" => {\n                if min > max {\n                    return None;\n                }\n                for i in min..=max {\n                    result.push(i);\n                }\n                continue;\n            }\n            _ => {\n                let mut base_parts = base.splitn(2, '-');\n                let start = base_parts.next()?;\n                let end = base_parts.next();\n                match (start.parse::<u32>(), end) {\n                    (Ok(start), Some(end)) => {\n                        if end.parse::<u32>().ok()? < start {\n                            return None;\n                        }\n                        for i in start..=end.parse::<u32>().ok()? {\n                            result.push(i);\n                        }\n                        continue;\n                    }\n                    (Ok(start), None) => {\n                        if start > max || start < min {\n                            return None;\n                        }\n                        result.push(start);\n                        continue;\n                    }\n                    _ => return None,\n                }\n            }\n        };\n        if let Some(step) = step {\n            if step == Some(0) {\n                return None;\n            }\n            let lo = match base {\n                '*' => min,\n                _ => base as u32,\n            };\n            let hi = if base == '*' { max } else { max };\n            let mut current = lo;\n            while current <= hi {\n                result.push(current);\n                current += step;\n            }\n        }\n    }\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2022,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 241
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "wall_ms": 246
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: cannot add-assign `Option<u32>` to `u32`\n  --> src/lib.rs:55:25\n   |\n55 |                 current += step;\n   |                         ^^ no implementation for `u32 += Option<u32>`\n   |\n   = help: the trait `AddAssign<Option<u32>>` is not implemented for `u32`\nhelp: `u32` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u32>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nwarning: unreachable expression\n  --> src/lib.rs:43:9\n   |\n 8 |           let base = match base {\n   |  ____________________-\n 9 | |             \"*\" => {\n10 | |                 if min > max {\n11 | |                     return None;\n...  |\n42 | |         };\n   | |_________- any code following this `match` expression is unreachable, as all arms diverge\n43 | /         if let Some(step) = step {\n44 | |             if step == Some(0) {\n45 | |                 return None;\n...  |\n57 | |         }\n   | |_________^ unreachable expression\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:44:24\n   |\n44 |             if step == 0 {\n   |                ----    ^ expected `Option<u32>`, found integer\n   |                |\n   |                expected because this is `Option<u32>`\n   |\n   = note: expected enum `Option<u32>`\n              found type `{integer}`\nhelp: try wrapping the expression in `Some`\n   |\n44 |             if step == Some(0) {\n   |                        +++++ +\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:49:22\n   |\n47 |               let lo = match base {\n   |  ______________________-\n48 | |                 '*' => min,\n   | |                        --- this is found to be of type `u32`\n49 | |                 _ => base,\n   | |                      ^^^^ expected `u32`, found `char`\n50 | |             };\n   | |_____________- `match` arms have incompatible types\n   |\nhelp: you can cast a `char` to a `u32`, since a `char` always occupies 4 bytes\n   |\n49 |                 _ => base as u32,\n   |                           ++++++\n\nwarning: unreachable expression\n  --> src/lib.rs:43:9\n   |\n 8 |           let base = match base {\n   |  ____________________-\n 9 | |             \"*\" => {\n10 | |                 if min > max {\n11 | |                     return None;\n...  |\n42 | |         };\n   | |_________- any code following this `match` expression is unreachable, as all arms diverge\n43 | /         if let Some(step) = step {\n44 | |             if step == 0 {\n45 | |                 return None;\n...  |\n57 | |         }\n   | |_________^ unreachable expression\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 196
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 689
+ }
+}

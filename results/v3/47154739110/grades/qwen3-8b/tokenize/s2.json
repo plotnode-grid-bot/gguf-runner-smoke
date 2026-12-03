@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "24346e443b86194ddb694f20f83f948213056c901cfb1bc87c0ef3c93e94e60b",
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3f5bfac2f5e931bb524e59fee2d85c549e01f0d0a07ca9c7e03311bb8e006f48",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "hidden: 40 mismatches, 16 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut offset = 0;\n    let len = src.len();\n    \n    while offset < len {\n        let c = src.chars().nth(offset).unwrap();\n        \n        if c.is_whitespace() {\n            if c.is_ascii_whitespace() && c != '\\t' && c != '\\n' {\n                offset += 1;\n                continue;\n            } else {\n                return Err(offset);\n            }\n        }\n        \n        if c.is_ascii_digit() {\n            let mut end = offset;\n            while end < len && src.chars().nth(end).unwrap().is_ascii_digit() {\n                end += 1;\n            }\n            \n            let num_str = &src[offset..end];\n            let is_zero = num_str == \"0\";\n            let is_zero_padded = num_str.len() > 1 && num_str.starts_with('0');\n            \n            if is_zero_padded {\n                return Err(offset);\n            }\n            \n            let num = num_str.parse::<u16>().map_err(|_| offset)?;\n            if num > 65535 {\n                return Err(offset);\n            }\n            \n            let next_char = if end < len { src.chars().nth(end).unwrap() } else { '\\0' };\n            if next_char.is_ascii_alphabetic() || next_char == '_' {\n                return Err(offset);\n            }\n            \n            tokens.push(format!(\"num:{}\", num_str));\n            offset = end;\n            continue;\n        }\n        \n        if c.is_ascii_alphabetic() || c == '_' {\n            let mut end = offset;\n            while end < len {\n                let c = src.chars().nth(end).unwrap();\n                if c.is_ascii_alphanumeric() || c == '_' {\n                    end += 1;\n                } else {\n                    break;\n                }\n            }\n            \n            let word = &src[offset..end];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            \n            offset = end;\n            continue;\n        }\n        \n        if offset + 1 < len {\n            let next = src.chars().nth(offset + 1).unwrap();\n            let two_char = format!(\"{}{}\", c, next);\n            \n            if two_char == \"==\" || two_char == \"!=\" || two_char == \"<=\" || two_char == \">=\" || two_char == \"->\" {\n                tokens.push(format!(\"op:{}\", two_char));\n                offset += 2;\n                continue;\n            }\n        }\n        \n        let single_char = c;\n        if single_char == '+' || single_char == '-' || single_char == '*' || single_char == '/' || single_char == '<' || single_char == '>' || single_char == '=' || single_char == '(' || single_char == ')' || single_char == '{' || single_char == '}' || single_char == ';' || single_char == ',' {\n            tokens.push(format!(\"op:{}\", single_char));\n            offset += 1;\n            continue;\n        }\n        \n        return Err(offset);\n    }\n    \n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3054,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 254
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1022
+   },
+   "wall_ms": 1079
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "status": "pass",
+   "wall_ms": 453
+  },
+  {
+   "failures": [
+    {
+     "index": 36
+    },
+    {
+     "index": 532
+    },
+    {
+     "index": 626
+    },
+    {
+     "index": 642
+    },
+    {
+     "index": 881
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 40,
+    "missing": 0,
+    "panics": 16,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2589
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4608
+ }
+}

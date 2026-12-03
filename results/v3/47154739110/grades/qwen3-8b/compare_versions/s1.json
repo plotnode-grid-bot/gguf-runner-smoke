@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "47d3bb9146210002a300ee61cf9bd2124c48e8079214c4450e19d8d179bbe80b",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:29:21\n   |\n29 |         Some((nums, tag_part))\n   |                     ^^^^^^^^ expected `Option<String>`, found `Option<&str>`\n   |\n   = note: expected enum `Option<String>`\n              found enum `Option<&str>`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n        let parts: Vec<&str> = s.split('-').collect();\n        if parts.len() > 2 {\n            return None;\n        }\n        let (version_part, tag_part) = if parts.len() == 2 {\n            (parts[0], Some(parts[1]))\n        } else {\n            (parts[0], None)\n        };\n        let mut nums = Vec::new();\n        for part in version_part.split('.') {\n            if part.is_empty() {\n                return None;\n            }\n            if part.starts_with(\"0\") && part.len() > 1 {\n                return None;\n            }\n            if let Ok(num) = part.parse::<u16>() {\n                if num > 65535 {\n                    return None;\n                }\n                nums.push(num);\n            } else {\n                return None;\n            }\n        }\n        Some((nums, tag_part))\n    }\n\n    let a_version = parse_version(a);\n    let b_version = parse_version(b);\n\n    match (a_version, b_version) {\n        (Some((a_nums, a_tag)), Some((b_nums, b_tag))) => {\n            let min_len = a_nums.len().min(b_nums.len());\n            for i in 0..min_len {\n                let a_num = a_nums[i];\n                let b_num = b_nums[i];\n                match a_num.cmp(&b_num) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => {}\n                }\n            }\n            if a_nums.len() > b_nums.len() {\n                return Some(std::cmp::Ordering::Greater);\n            } else if a_nums.len() < b_nums.len() {\n                return Some(std::cmp::Ordering::Less);\n            }\n            match (a_tag, b_tag) {\n                (None, None) => Some(std::cmp::Ordering::Equal),\n                (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n                (Some(_), None) => Some(std::cmp::Ordering::Less),\n                (Some(a_tag), Some(b_tag)) => {\n                    if a_tag == b_tag {\n                        Some(std::cmp::Ordering::Equal)\n                    } else {\n                        a_tag.chars().zip(b_tag.chars()).find_map(|(c1, c2)| {\n                            if c1 != c2 {\n                                Some(match c1.cmp(&c2) {\n                                    std::cmp::Ordering::Less => std::cmp::Ordering::Less,\n                                    std::cmp::Ordering::Greater => std::cmp::Ordering::Greater,\n                                    _ => unreachable!(),\n                                })\n                            } else {\n                                None\n                            }\n                        }).or_else(|| {\n                            if a_tag.len() < b_tag.len() {\n                                Some(std::cmp::Ordering::Less)\n                            } else if a_tag.len() > b_tag.len() {\n                                Some(std::cmp::Ordering::Greater)\n                            } else {\n                                Some(std::cmp::Ordering::Equal)\n                            }\n                        })\n                    }\n                }\n            }\n        }\n        _ => None,\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3341,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 245
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 243
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 493
+ }
+}

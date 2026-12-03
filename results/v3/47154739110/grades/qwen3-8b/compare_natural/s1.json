@@ -1,0 +1,222 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "39570568ba921cb8fa61db273152f1aae700ec61296027a3320ac9363560712b",
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ac52dbd603659a2e8f6255050653273dbecb17bfc92b82ed559c11074881a45a",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "public: 4 mismatches, 0 panics",
+ "diagnostics": "error[E0599]: no method named `is_ascii_printable` found for reference `&char` in the current scope\n --> src/lib.rs:5:60\n  |\n5 |     let a_valid = a_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n  |                                                            ^^^^^^^^^^^^^^^^^^\n  |\nhelp: there is a method `is_ascii_control` with a similar name\n  |\n5 -     let a_valid = a_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n5 +     let a_valid = a_chars.iter().all(|c| c.is_ascii() && c.is_ascii_control());\n  |\n\nerror[E0599]: no method named `is_ascii_printable` found for reference `&char` in the current scope\n --> src/lib.rs:6:60\n  |\n6 |     let b_valid = b_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n  |                                                            ^^^^^^^^^^^^^^^^^^\n  |\nhelp: there is a method `is_ascii_control` with a similar name\n  |\n6 -     let b_valid = b_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n6 +     let b_valid = b_chars.iter().all(|c| c.is_ascii() && c.is_ascii_control());\n  |",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let a_chars: Vec<char> = a.chars().collect();\n    let b_chars: Vec<char> = b.chars().collect();\n\n    let a_valid = a_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n    let b_valid = b_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n\n    if !a_valid || !b_valid {\n        return None;\n    }\n\n    let mut a_chunks = vec![];\n    let mut b_chunks = vec![];\n\n    let mut i = 0;\n    while i < a_chars.len() {\n        let mut num = String::new();\n        while i < a_chars.len() && a_chars[i].is_ascii_digit() {\n            num.push(a_chars[i]);\n            i += 1;\n        }\n        if !num.is_empty() {\n            a_chunks.push(num);\n        } else {\n            a_chunks.push(String::from(a_chars[i]));\n            i += 1;\n        }\n    }\n\n    let mut i = 0;\n    while i < b_chars.len() {\n        let mut num = String::new();\n        while i < b_chars.len() && b_chars[i].is_ascii_digit() {\n            num.push(b_chars[i]);\n            i += 1;\n        }\n        if !num.is_empty() {\n            b_chunks.push(num);\n        } else {\n            b_chunks.push(String::from(b_chars[i]));\n            i += 1;\n        }\n    }\n\n    let mut i = 0;\n    while i < a_chunks.len() && i < b_chunks.len() {\n        let a_chunk = &a_chunks[i];\n        let b_chunk = &b_chunks[i];\n\n        if a_chunk.len() > 0 && b_chunk.len() > 0 {\n            if a_chunk.chars().all(|c| c.is_ascii_digit()) && b_chunk.chars().all(|c| c.is_ascii_digit()) {\n                let a_val = a_chunk.parse::<u128>().ok()?;\n                let b_val = b_chunk.parse::<u128>().ok()?;\n                if a_val < b_val {\n                    return Some(std::cmp::Ordering::Less);\n                } else if a_val > b_val {\n                    return Some(std::cmp::Ordering::Greater);\n                }\n            } else if a_chunk.chars().all(|c| c.is_ascii_digit()) {\n                return Some(std::cmp::Ordering::Less);\n            } else if b_chunk.chars().all(|c| c.is_ascii_digit()) {\n                return Some(std::cmp::Ordering::Greater);\n            } else {\n                let a_byte = a_chunk.chars().next().unwrap() as u8;\n                let b_byte = b_chunk.chars().next().unwrap() as u8;\n                if a_byte < b_byte {\n                    return Some(std::cmp::Ordering::Less);\n                } else if a_byte > b_byte {\n                    return Some(std::cmp::Ordering::Greater);\n                }\n            }\n        }\n        i += 1;\n    }\n\n    if a_chunks.len() < b_chunks.len() {\n        return Some(std::cmp::Ordering::Less);\n    } else if a_chunks.len() > b_chunks.len() {\n        return Some(std::cmp::Ordering::Greater);\n    }\n\n    let mut i = 0;\n    while i < a_chunks.len() && i < b_chunks.len() {\n        let a_chunk = &a_chunks[i];\n        let b_chunk = &b_chunks[i];\n\n        if a_chunk.chars().all(|c| c.is_ascii_digit()) && b_chunk.chars().all(|c| c.is_ascii_digit()) {\n            let a_len = a_chunk.len();\n            let b_len = b_chunk.len();\n            if a_len != b_len {\n                return if a_len < b_len { Some(std::cmp::Ordering::Less) } else { Some(std::cmp::Ordering::Greater) };\n            }\n        }\n        i += 1;\n    }\n\n    Some(std::cmp::Ordering::Equal)\n}\n",
+  "fixed": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let a_chars: Vec<char> = a.chars().collect();\n    let b_chars: Vec<char> = b.chars().collect();\n\n    let a_valid = a_chars.iter().all(|c| c.is_ascii() && c.is_ascii_control());\n    let b_valid = b_chars.iter().all(|c| c.is_ascii() && c.is_ascii_control());\n\n    if !a_valid || !b_valid {\n        return None;\n    }\n\n    let mut a_chunks = vec![];\n    let mut b_chunks = vec![];\n\n    let mut i = 0;\n    while i < a_chars.len() {\n        let mut num = String::new();\n        while i < a_chars.len() && a_chars[i].is_ascii_digit() {\n            num.push(a_chars[i]);\n            i += 1;\n        }\n        if !num.is_empty() {\n            a_chunks.push(num);\n        } else {\n            a_chunks.push(String::from(a_chars[i]));\n            i += 1;\n        }\n    }\n\n    let mut i = 0;\n    while i < b_chars.len() {\n        let mut num = String::new();\n        while i < b_chars.len() && b_chars[i].is_ascii_digit() {\n            num.push(b_chars[i]);\n            i += 1;\n        }\n        if !num.is_empty() {\n            b_chunks.push(num);\n        } else {\n            b_chunks.push(String::from(b_chars[i]));\n            i += 1;\n        }\n    }\n\n    let mut i = 0;\n    while i < a_chunks.len() && i < b_chunks.len() {\n        let a_chunk = &a_chunks[i];\n        let b_chunk = &b_chunks[i];\n\n        if a_chunk.len() > 0 && b_chunk.len() > 0 {\n            if a_chunk.chars().all(|c| c.is_ascii_digit()) && b_chunk.chars().all(|c| c.is_ascii_digit()) {\n                let a_val = a_chunk.parse::<u128>().ok()?;\n                let b_val = b_chunk.parse::<u128>().ok()?;\n                if a_val < b_val {\n                    return Some(std::cmp::Ordering::Less);\n                } else if a_val > b_val {\n                    return Some(std::cmp::Ordering::Greater);\n                }\n            } else if a_chunk.chars().all(|c| c.is_ascii_digit()) {\n                return Some(std::cmp::Ordering::Less);\n            } else if b_chunk.chars().all(|c| c.is_ascii_digit()) {\n                return Some(std::cmp::Ordering::Greater);\n            } else {\n                let a_byte = a_chunk.chars().next().unwrap() as u8;\n                let b_byte = b_chunk.chars().next().unwrap() as u8;\n                if a_byte < b_byte {\n                    return Some(std::cmp::Ordering::Less);\n                } else if a_byte > b_byte {\n                    return Some(std::cmp::Ordering::Greater);\n                }\n            }\n        }\n        i += 1;\n    }\n\n    if a_chunks.len() < b_chunks.len() {\n        return Some(std::cmp::Ordering::Less);\n    } else if a_chunks.len() > b_chunks.len() {\n        return Some(std::cmp::Ordering::Greater);\n    }\n\n    let mut i = 0;\n    while i < a_chunks.len() && i < b_chunks.len() {\n        let a_chunk = &a_chunks[i];\n        let b_chunk = &b_chunks[i];\n\n        if a_chunk.chars().all(|c| c.is_ascii_digit()) && b_chunk.chars().all(|c| c.is_ascii_digit()) {\n            let a_len = a_chunk.len();\n            let b_len = b_chunk.len();\n            if a_len != b_len {\n                return if a_len < b_len { Some(std::cmp::Ordering::Less) } else { Some(std::cmp::Ordering::Greater) };\n            }\n        }\n        i += 1;\n    }\n\n    Some(std::cmp::Ordering::Equal)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3294,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 364
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 301
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0599]: no method named `is_ascii_printable` found for reference `&char` in the current scope\n --> src/lib.rs:5:60\n  |\n5 |     let a_valid = a_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n  |                                                            ^^^^^^^^^^^^^^^^^^\n  |\nhelp: there is a method `is_ascii_control` with a similar name\n  |\n5 -     let a_valid = a_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n5 +     let a_valid = a_chars.iter().all(|c| c.is_ascii() && c.is_ascii_control());\n  |\n\nerror[E0599]: no method named `is_ascii_printable` found for reference `&char` in the current scope\n --> src/lib.rs:6:60\n  |\n6 |     let b_valid = b_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n  |                                                            ^^^^^^^^^^^^^^^^^^\n  |\nhelp: there is a method `is_ascii_control` with a similar name\n  |\n6 -     let b_valid = b_chars.iter().all(|c| c.is_ascii() && c.is_ascii_printable());\n6 +     let b_valid = b_chars.iter().all(|c| c.is_ascii() && c.is_ascii_control());\n  |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 264
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1277
+   },
+   "wall_ms": 1316
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 3,
+     "input": "compare_natural(\"a2\", \"a10\")",
+     "want": "Some(Less)"
+    },
+    {
+     "got": "None",
+     "index": 2,
+     "input": "compare_natural(\"a01b\", \"a1c\")",
+     "want": "Some(Less)"
+    },
+    {
+     "got": "None",
+     "index": 1,
+     "input": "compare_natural(\"x007y\", \"x7y\")",
+     "want": "Some(Greater)"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "compare_natural(\"file2\", \"file10\")",
+     "want": "Some(Less)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 4,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 399
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 2
+    },
+    {
+     "index": 3
+    },
+    {
+     "index": 85
+    },
+    {
+     "index": 94
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2077,
+    "cases_run": 2077,
+    "mismatches": 1807,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2490
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5332
+ }
+}

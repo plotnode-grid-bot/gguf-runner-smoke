@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6065c0471d9707a0b8dfd028460b8aef5ab85ea05e628e4320a44938b6beed13",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:74:9\n   |\n12 | fn parse_amount(s: &str) -> Option<i64> {\n   |                             ----------- expected `Option<i64>` because of return type\n...\n74 |         total_cents.checked_mul(u64::MAX)\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `Option<u64>`\n   |\n   = note: expected enum `Option<i64>`\n              found enum `Option<u64>`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0600"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n    \n    for item in items {\n        let cents = parse_amount(item)?;\n        total_cents = total_cents.checked_add(cents)?;\n    }\n    \n    Some(format_money(total_cents))\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut chars = s.chars().peekable();\n    let mut negative = false;\n    \n    if chars.peek() == Some(&'-') {\n        negative = true;\n        chars.next();\n    }\n    \n    let mut whole_part = String::new();\n    let mut cents_part = String::new();\n    \n    // Parse whole part\n    let mut first_digit = true;\n    while let Some(ch) = chars.next() {\n        if ch == '.' {\n            break;\n        }\n        if !ch.is_ascii_digit() {\n            return None;\n        }\n        if first_digit && ch == '0' && chars.peek().is_some() {\n            return None; // Leading zero\n        }\n        first_digit = false;\n        whole_part.push(ch);\n    }\n    \n    if whole_part.is_empty() {\n        return None; // No digits before dot\n    }\n    \n    // Parse cents part\n    if chars.next() != Some('.') {\n        return None; // No dot\n    }\n    \n    for _ in 0..2 {\n        if let Some(ch) = chars.next() {\n            if !ch.is_ascii_digit() {\n                return None;\n            }\n            cents_part.push(ch);\n        } else {\n            return None; // Not enough digits\n        }\n    }\n    \n    if chars.next().is_some() {\n        return None; // Too many digits\n    }\n    \n    let whole = whole_part.parse::<u64>().ok()?;\n    let cents = cents_part.parse::<u64>().ok()?;\n    \n    let total_cents = whole * 100 + cents;\n    \n    if negative {\n        total_cents.checked_mul(-1)\n    } else {\n        Some(total_cents as i64)\n    }\n}\n\nfn format_money(cents: i64) -> String {\n    if cents == 0 {\n        return \"0.00\".to_string();\n    }\n    \n    let negative = cents < 0;\n    let abs_cents = cents.abs() as u64;\n    \n    let whole = abs_cents / 100;\n    let cents = abs_cents % 100;\n    \n    if negative {\n        format!(\"-{}.{}0\", whole, cents)\n    } else {\n        format!(\"{}.{}0\", whole, cents)\n    }\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n    \n    for item in items {\n        let cents = parse_amount(item)?;\n        total_cents = total_cents.checked_add(cents)?;\n    }\n    \n    Some(format_money(total_cents))\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut chars = s.chars().peekable();\n    let mut negative = false;\n    \n    if chars.peek() == Some(&'-') {\n        negative = true;\n        chars.next();\n    }\n    \n    let mut whole_part = String::new();\n    let mut cents_part = String::new();\n    \n    // Parse whole part\n    let mut first_digit = true;\n    while let Some(ch) = chars.next() {\n        if ch == '.' {\n            break;\n        }\n        if !ch.is_ascii_digit() {\n            return None;\n        }\n        if first_digit && ch == '0' && chars.peek().is_some() {\n            return None; // Leading zero\n        }\n        first_digit = false;\n        whole_part.push(ch);\n    }\n    \n    if whole_part.is_empty() {\n        return None; // No digits before dot\n    }\n    \n    // Parse cents part\n    if chars.next() != Some('.') {\n        return None; // No dot\n    }\n    \n    for _ in 0..2 {\n        if let Some(ch) = chars.next() {\n            if !ch.is_ascii_digit() {\n                return None;\n            }\n            cents_part.push(ch);\n        } else {\n            return None; // Not enough digits\n        }\n    }\n    \n    if chars.next().is_some() {\n        return None; // Too many digits\n    }\n    \n    let whole = whole_part.parse::<u64>().ok()?;\n    let cents = cents_part.parse::<u64>().ok()?;\n    \n    let total_cents = whole * 100 + cents;\n    \n    if negative {\n        total_cents.checked_mul(u64::MAX)\n    } else {\n        Some(total_cents as i64)\n    }\n}\n\nfn format_money(cents: i64) -> String {\n    if cents == 0 {\n        return \"0.00\".to_string();\n    }\n    \n    let negative = cents < 0;\n    let abs_cents = cents.abs() as u64;\n    \n    let whole = abs_cents / 100;\n    let cents = abs_cents % 100;\n    \n    if negative {\n        format!(\"-{}.{}0\", whole, cents)\n    } else {\n        format!(\"{}.{}0\", whole, cents)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2177,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0600"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 297
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 288
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:74:9\n   |\n12 | fn parse_amount(s: &str) -> Option<i64> {\n   |                             ----------- expected `Option<i64>` because of return type\n...\n74 |         total_cents.checked_mul(u64::MAX)\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `Option<u64>`\n   |\n   = note: expected enum `Option<i64>`\n              found enum `Option<u64>`",
+   "diagnostics_before": "error[E0600]: cannot apply unary operator `-` to type `u64`\n  --> src/lib.rs:74:33\n   |\n74 |         total_cents.checked_mul(-1)\n   |                                 ^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated\nhelp: you may have meant the maximum value of `u64`\n   |\n74 -         total_cents.checked_mul(-1)\n74 +         total_cents.checked_mul(u64::MAX)\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:74:9\n   |\n12 | fn parse_amount(s: &str) -> Option<i64> {\n   |                             ----------- expected `Option<i64>` because of return type\n...\n74 |         total_cents.checked_mul(-1)\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `Option<u64>`\n   |\n   = note: expected enum `Option<i64>`\n              found enum `Option<u64>`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 837
+ }
+}

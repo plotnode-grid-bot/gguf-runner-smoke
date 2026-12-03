@@ -1,0 +1,108 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "84587aa93bcc7dadb1e1661d26970bba96846a28fb3a3ead974ce8eff95f40a9",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:63:18\n   |\n58 |             let op = match (c, next) {\n   |                            --------- this expression has type `(u8, u8)`\n...\n63 |                 (b\"->\", _) => \"op:->\",\n   |                  ^^^^^ expected `u8`, found `&[u8; 2]`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut result = Vec::new();\n    let mut pos = 0;\n    let src_bytes = src.as_bytes();\n    let len = src_bytes.len();\n\n    while pos < len {\n        let c = src_bytes[pos];\n        if c == b' ' {\n            pos += 1;\n            continue;\n        }\n\n        if c.is_ascii_whitespace() {\n            return Err(pos);\n        }\n\n        if c.is_ascii_digit() {\n            let mut start = pos;\n            while pos < len && src_bytes[pos].is_ascii_digit() {\n                pos += 1;\n            }\n            if start + 1 < pos && src_bytes[start] == b'0' {\n                return Err(start);\n            }\n            let num = &src[start..pos];\n            if num.len() > 1 && num.starts_with('0') {\n                return Err(start);\n            }\n            let num_val = num.parse::<u16>();\n            if num_val.is_err() || num_val.unwrap() > 65535 {\n                return Err(start);\n            }\n            let next = if pos < len { src_bytes[pos] } else { b'\\0' };\n            if next.is_ascii_alphabetic() || next == b'_' {\n                return Err(start);\n            }\n            result.push(format!(\"num:{}\", num));\n            continue;\n        }\n\n        if c.is_ascii_alphabetic() || c == b'_' {\n            let mut start = pos;\n            while pos < len && (src_bytes[pos].is_ascii_alphanumeric() || src_bytes[pos] == b'_') {\n                pos += 1;\n            }\n            let word = &src[start..pos];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                result.push(format!(\"key:{}\", word));\n            } else {\n                result.push(format!(\"name:{}\", word));\n            }\n            continue;\n        }\n\n        if pos + 1 < len {\n            let next = src_bytes[pos + 1];\n            let op = match (c, next) {\n                (b'=', b'=') => \"op:==\",\n                (b'!', b'=') => \"op:!=\",\n                (b'<', b'=') => \"op:<=\",\n                (b'>', b'=') => \"op:>=\",\n                (b'->', _) => \"op:->\",\n                _ => \"\",\n            };\n            if op != \"\" {\n                result.push(op.to_string());\n                pos += 2;\n                continue;\n            }\n        }\n\n        if c == b'+' || c == b'-' || c == b'*' || c == b'/' || c == b'<' || c == b'>' || c == b'=' || c == b'(' || c == b')' || c == b'{' || c == b'}' || c == b';' || c == b',' {\n            result.push(format!(\"op:{}\", c as char));\n            pos += 1;\n            continue;\n        }\n\n        return Err(pos);\n    }\n\n    Ok(result)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut result = Vec::new();\n    let mut pos = 0;\n    let src_bytes = src.as_bytes();\n    let len = src_bytes.len();\n\n    while pos < len {\n        let c = src_bytes[pos];\n        if c == b' ' {\n            pos += 1;\n            continue;\n        }\n\n        if c.is_ascii_whitespace() {\n            return Err(pos);\n        }\n\n        if c.is_ascii_digit() {\n            let mut start = pos;\n            while pos < len && src_bytes[pos].is_ascii_digit() {\n                pos += 1;\n            }\n            if start + 1 < pos && src_bytes[start] == b'0' {\n                return Err(start);\n            }\n            let num = &src[start..pos];\n            if num.len() > 1 && num.starts_with('0') {\n                return Err(start);\n            }\n            let num_val = num.parse::<u16>();\n            if num_val.is_err() || num_val.unwrap() > 65535 {\n                return Err(start);\n            }\n            let next = if pos < len { src_bytes[pos] } else { b'\\0' };\n            if next.is_ascii_alphabetic() || next == b'_' {\n                return Err(start);\n            }\n            result.push(format!(\"num:{}\", num));\n            continue;\n        }\n\n        if c.is_ascii_alphabetic() || c == b'_' {\n            let mut start = pos;\n            while pos < len && (src_bytes[pos].is_ascii_alphanumeric() || src_bytes[pos] == b'_') {\n                pos += 1;\n            }\n            let word = &src[start..pos];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                result.push(format!(\"key:{}\", word));\n            } else {\n                result.push(format!(\"name:{}\", word));\n            }\n            continue;\n        }\n\n        if pos + 1 < len {\n            let next = src_bytes[pos + 1];\n            let op = match (c, next) {\n                (b'=', b'=') => \"op:==\",\n                (b'!', b'=') => \"op:!=\",\n                (b'<', b'=') => \"op:<=\",\n                (b'>', b'=') => \"op:>=\",\n                (b\"->\", _) => \"op:->\",\n                _ => \"\",\n            };\n            if op != \"\" {\n                result.push(op.to_string());\n                pos += 2;\n                continue;\n            }\n        }\n\n        if c == b'+' || c == b'-' || c == b'*' || c == b'/' || c == b'<' || c == b'>' || c == b'=' || c == b'(' || c == b')' || c == b'{' || c == b'}' || c == b';' || c == b',' {\n            result.push(format!(\"op:{}\", c as char));\n            pos += 1;\n            continue;\n        }\n\n        return Err(pos);\n    }\n\n    Ok(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2578,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 248
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 300
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:63:18\n   |\n58 |             let op = match (c, next) {\n   |                            --------- this expression has type `(u8, u8)`\n...\n63 |                 (b\"->\", _) => \"op:->\",\n   |                  ^^^^^ expected `u8`, found `&[u8; 2]`",
+   "diagnostics_before": "error: character literal may only contain one codepoint\n  --> src/lib.rs:63:18\n   |\n63 |                 (b'->', _) => \"op:->\",\n   |                  ^^^^^\n   |\nhelp: if you meant to write a byte string literal, use double quotes\n   |\n63 -                 (b'->', _) => \"op:->\",\n63 +                 (b\"->\", _) => \"op:->\",\n   |",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 220
+   },
+   "wall_ms": 257
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 812
+ }
+}

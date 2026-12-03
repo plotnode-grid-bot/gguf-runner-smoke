@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "23ad0251b3b2eae16503aa4435036b353e124819ab6b389f06d44cb8d0f3d182",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 130.998
+ },
+ "gguf_sha256": "811882f6df81c8ea204a5d382f196d6bd601245091786912d4c70df41cdfa052",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b",
+ "prompt_sha256": "373ba2fa07700c3fe3e8ae99cbde6dd50646fb87296ceb70f2152c1d1d44f50c",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n\n    let content = &line[1..line.len() - 1];\n    let mut cells = Vec::new();\n    let mut current = String::new();\n    let mut in_cell = false;\n\n    for c in content.chars() {\n        if c == '|' {\n            if in_cell {\n                cells.push(current.trim_matches(' ').to_string());\n                current = String::new();\n                in_cell = false;\n            } else {\n                // This handles empty cells if they existed, but requirement says 10 cells\n                // and implies | cell | cell | structure.\n                in_cell = true;\n            }\n        } else {\n            if !in_cell {\n                in_cell = true;\n            }\n            current.push(c);\n        }\n    }\n    // The logic above is a bit messy for split. Let's use split.\n    let raw_cells: Vec<&str> = content.split('|').collect();\n    // If line is \"| a | b |\", content is \" a | b \". split is [\" a \", \" b \"].\n    // If line is \"|a|b|\", content is \"a|b\". split is [\"a\", \"b\"].\n    // The prompt says \"| cell | cell |\" contains 10 cells. \n    // A line \"| 1 | 2 |\" has 2 cells between the boundary pipes.\n    // Wait, if there are 10 cells, there are 11 pipes total: | 1 | 2 | ... | 10 |\n    // Let's re-read: \"Between them [the first and last |], the line is split at every | into cells. There must be exactly ten cells.\"\n    // This means if content is \" c1 | c2 | c3 \", splitting by '|' gives [\" c1 \", \" c2 \", \" c3 \"].\n    \n    let mut trimmed_cells = Vec::new();\n    for part in raw_cells {\n        let trimmed = part.trim_matches(' ');\n        if trimmed.is_empty() {\n            return None;\n        }\n        trimmed_cells.push(trimmed);\n    }\n\n    if trimmed_cells.len() != 10 {\n        return None;\n    }\n\n    let mut res = Vec::with_capacity(10);\n\n    // Helper to parse whole numbers\n    let parse_whole = |s: &str| -> Option<u64> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        for c in s.chars() {\n            if !c.is_ascii_digit() { return None; }\n        }\n        s.parse::<u64>().ok()\n    };\n\n    // Helper to parse decimals with fixed precision\n    let parse_fixed = |s: &str, precision: usize| -> Option<u64> {\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.len() != 2 { return None; }\n        let integer_part = parts[0];\n        let decimal_part = parts[1];\n\n        if decimal_part.len() != precision { return None; }\n        \n        // Validate integer part\n        if integer_part.is_empty() { return None; }\n        if integer_part.len() > 1 && integer_part.starts_with('0') { return None; }\n        for c in integer_part.chars() {\n            if !c.is_ascii_digit() { return None; }\n        }\n        // Validate decimal part\n        for c in decimal_part.chars() {\n            if !c.is_ascii_digit() { return None; }\n        }\n\n        let i_val = integer_part.parse::<u64>().ok()?;\n        let d_val = decimal_part.parse::<u64>().ok()?;\n        \n        let mut multiplier = 1u64;\n        for _ in 0..precision { multiplier *= 10; }\n        \n        i_val.checked_mul(multiplier)?.checked_add(d_val)\n    };\n\n    // Columns",
+ "run_id": "47154739110",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "batched_bench_row",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 917,
+  "predicted_ms": 130465.979,
+  "predicted_n": 1024,
+  "predicted_per_second": 7.841124619928694,
+  "prompt_ms": 530.088,
+  "prompt_n": 5,
+  "prompt_per_second": 9.432396130453812,
+  "wall_s": 130.998
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 922
+ },
+ "wrapped_completion": null
+}

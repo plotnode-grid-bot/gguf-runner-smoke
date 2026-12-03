@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7d11059eab34a924b1ae591c7e083fc67c687c57e3732b553065b27e744ec267",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:11:50\n   |\n 1 | pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n   | ----------------------------------------------------------- this function returns an `Option`\n...\n11 |         let equals_pos = line.find('=').ok_or(())?;\n   |                                                  ^ use `.ok()?` if you want to discard the `Result<Infallible, ()>` error information",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = std::collections::HashMap::new();\n    let mut order = Vec::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let equals_pos = line.find('=').ok_or(())?;\n        let key = line[..equals_pos].trim_end();\n        \n        if key.is_empty() {\n            return None;\n        }\n        \n        // Validate key characters\n        if !key.chars().all(|c| {\n            c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-'\n        }) {\n            return None;\n        }\n        \n        let value_start = equals_pos + 1;\n        let value_part = line[value_start..].trim_start();\n        \n        let value = if value_part.starts_with('\"') {\n            let mut i = 1; // skip opening quote\n            let mut result_value = String::new();\n            while i < value_part.len() {\n                match value_part.chars().nth(i) {\n                    Some('\"') => {\n                        i += 1;\n                        break;\n                    }\n                    Some('\\\\') => {\n                        i += 1;\n                        if i >= value_part.len() {\n                            return None;\n                        }\n                        match value_part.chars().nth(i) {\n                            Some('\"') => result_value.push('\"'),\n                            Some('\\\\') => result_value.push('\\\\'),\n                            _ => return None,\n                        }\n                    }\n                    Some(c) => result_value.push(c),\n                    None => return None,\n                }\n                i += 1;\n            }\n            if i < value_part.len() {\n                let rest = &value_part[i..];\n                if !rest.trim_start().starts_with('#') && !rest.trim_start().is_empty() {\n                    return None;\n                }\n            }\n            result_value\n        } else {\n            let mut value_end = value_part.len();\n            for (i, c) in value_part.chars().enumerate() {\n                if c == '#' {\n                    value_end = i;\n                    break;\n                }\n            }\n            let value_str = &value_part[..value_end];\n            if value_str.contains('\"') {\n                return None;\n            }\n            value_str.trim_end().to_string()\n        };\n        \n        if !result.contains_key(key) {\n            order.push(key.to_string());\n        }\n        result.insert(key.to_string(), value);\n    }\n    \n    Some(order.into_iter()\n        .filter_map(|key| {\n            result.get(&key).map(|value| (key, value.clone()))\n        })\n        .collect())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2808,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 276
+   },
+   "wall_ms": 313
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 371
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 691
+ }
+}

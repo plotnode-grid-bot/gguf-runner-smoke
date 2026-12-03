@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "9d2b8e5847ad054f75586b6c5f78a833315a4a54537ac1efd350e6f09687b2ac",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 119.432
+ },
+ "gguf_sha256": "811882f6df81c8ea204a5d382f196d6bd601245091786912d4c70df41cdfa052",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b",
+ "prompt_sha256": "f428662bc19b743b703503e51b3d72b31ada9f9030e6b5158d0bea8f35a7822b",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn round_to_multiple(x: i64, step: i64) -> Option<i64> {\n    if step <= 0 {\n        return None;\n    }\n\n    let rem = x % step;\n    if rem == 0 {\n        return Some(x);\n    }\n\n    let lower = if x >= 0 {\n        x - rem\n    } else {\n        x + (step - rem.abs()) % step + rem.abs() // This is not right, let's simplify\n    };\n    \n    // Correct approach for finding neighbors:\n    // x = q*step + r, where 0 <= |r| < step\n    // The two multiples surrounding x are:\n    // m1 = x - r\n    // m2 = m1 + step (if r > 0) or m1 - step (if r < 0)\n    \n    // Since we use i64, let's use i128 for intermediate math to prevent overflow\n    let x128 = x as i128;\n    let step128 = step as i128;\n    \n    let m1 = (x128 / step128) * step128;\n    let m2 = if x128 >= 0 {\n        if x128 % step128 >= 0 { m1 + step128 } else { m1 - step128 }\n    } else {\n        // For negative x, x/step truncates towards zero (e.g., -7/3 = -2)\n        // m1 = -2 * 3 = -6. This is the neighbor closer to zero.\n        // The other neighbor is m1 - step = -9.\n        if x128 % step128 <= 0 { m1 - step128 } else { m1 + step128 }\n    };\n    \n    // Wait, the logic above is confusing. Let's use a simpler floor/ceil approach.\n    // Let k = floor(x/step)\n    // Multiples are k*step and (k+1)*step\n    \n    // Let's recalculate k using i128\n    // floor(a/b) = if a >= 0 { a/b } else { (a - b + 1) / b } is wrong for negative\n    // Standard floor:\n    let k = if x128 >= 0 {\n        x128 / step128\n    } else {\n        (x128 - step128 + 1) / step128\n    };\n    \n    // But since we need to handle the \"halfway\" rule specifically:\n    // Let's find the two multiples m_low and m_high such that m_low <= x <= m_high\n    // or m_high <= x <= m_low.\n    \n    // Actually, let's find q = x / step (truncated)\n    // The two candidates are q*step and (q+1)*step OR (q-1)*step.\n    \n    let q = x128 / step128;\n    let candidates = [q * step128, (q + 1) * step128, (q - 1) * step128];\n    \n    let mut best_m: Option<i128> = None;\n    let mut min_dist = i128::MAX;\n\n    for &m in candidates.iter() {\n        let dist = (x128 - m).abs();\n        if dist < min_dist {\n            min_dist = dist;\n            best_m = Some(m);\n        } else if dist == min_dist {\n            if let Some(current_best) = best_m {\n                // Tie-breaking: pick the one farther from zero\n                if m.abs() > current_best.abs() {\n                    best_m = Some(m);\n                }\n            }\n        }\n    }\n\n    if let Some(m) = best_m {\n        if m >= i64::MIN as i128 && m <= i64::MAX as i128 {\n            Some(m as i64)\n        } else {\n            None\n        }\n    } else {\n        None\n    }\n}\n```",
+ "run_id": "47154739110",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "round_to_multiple",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 453,
+  "predicted_ms": 118965.77,
+  "predicted_n": 1005,
+  "predicted_per_second": 8.439402359182813,
+  "prompt_ms": 465.179,
+  "prompt_n": 5,
+  "prompt_per_second": 10.748550557957259,
+  "wall_s": 119.432
+ },
+ "tokens": {
+  "generated": 1005,
+  "prompt": 458
+ },
+ "wrapped_completion": null
+}

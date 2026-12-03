@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6e4a7ce74494f74577ae590786accf34e613c85b20f0ae78bc96e40094d99db7",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0599",
+ "diagnostics": "error[E0308]: arguments to this function are incorrect\n  --> src/lib.rs:36:33\n   |\n36 |                     return Some(std::cmp::Ordering::cmp(a_char as u8, b_char as u8));\n   |                                 ^^^^^^^^^^^^^^^^^^^^^^^ ------------  ------------ expected `&Ordering`, found `u8`\n   |                                                         |\n   |                                                         expected `&Ordering`, found `u8`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1000:7\n\nerror[E0599]: no method named `is_printable` found for type `char` in the current scope\n  --> src/lib.rs:74:30\n   |\n74 |         if c.is_ascii() && c.is_printable() {\n   |                              ^^^^^^^^^^^^ method not found in `char`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let mut a_iter = a.chars().peekable();\n    let mut b_iter = b.chars().peekable();\n    \n    let mut a_chunks = Vec::new();\n    let mut b_chunks = Vec::new();\n    \n    while a_iter.peek().is_some() || b_iter.peek().is_some() {\n        let (a_chunk, a_valid) = parse_chunk(&mut a_iter);\n        let (b_chunk, b_valid) = parse_chunk(&mut b_iter);\n        \n        if !a_valid || !b_valid {\n            return None;\n        }\n        \n        match (a_chunk, b_chunk) {\n            (Chunk::Number(a_num), Chunk::Number(b_num)) => {\n                if a_num.len() != b_num.len() {\n                    return Some(std::cmp::Ordering::Less);\n                }\n                for (a_digit, b_digit) in a_num.chars().zip(b_num.chars()) {\n                    if a_digit != b_digit {\n                        return Some(std::cmp::Ordering::Less);\n                    }\n                }\n                continue;\n            },\n            (Chunk::Number(_), Chunk::Char(b_char)) => {\n                return Some(std::cmp::Ordering::Less);\n            },\n            (Chunk::Char(a_char), Chunk::Number(_)) => {\n                return Some(std::cmp::Ordering::Greater);\n            },\n            (Chunk::Char(a_char), Chunk::Char(b_char)) => {\n                if a_char != b_char {\n                    return Some(std::cmp::Ordering::cmp(a_char as u8, b_char as u8));\n                }\n                continue;\n            },\n        }\n    }\n    \n    if a_chunks.len() != b_chunks.len() {\n        return Some(std::cmp::Ordering::Less);\n    }\n    \n    Some(std::cmp::Ordering::Equal)\n}\n\nenum Chunk {\n    Number(String),\n    Char(char),\n}\n\nfn parse_chunk(chars: &mut std::iter::Peekable<std::str::Chars>) -> (Chunk, bool) {\n    let mut num = String::new();\n    let mut is_number = false;\n    \n    while let Some(c) = chars.peek() {\n        if c.is_ascii_digit() {\n            num.push(*c);\n            chars.next();\n            is_number = true;\n        } else {\n            break;\n        }\n    }\n    \n    if is_number {\n        return (Chunk::Number(num), true);\n    }\n    \n    if let Some(c) = chars.next() {\n        if c.is_ascii() && c.is_printable() {\n            return (Chunk::Char(c), true);\n        }\n    }\n    \n    (Chunk::Char('\\0'), false)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2321,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 239
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 260
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 504
+ }
+}

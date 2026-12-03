@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b5d0448ac917021c76e4cc907fbd19548b39f5e6389c83ddd4fd36df6a2185b0",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:55:9\n   |\n 5 |       let (level, code) = if header.starts_with(\"error[E\") {\n   |  _________________________-\n 6 | |         if header.len() < 11 || &header[7..11] != \"E\" || !header.as_bytes()[11] == b']' {\n...  |\n14 | |         (\"error\".to_string(), Some(code_num))\n   | |         ------------------------------------- expected because of this\n...  |\n55 | |         None // placeholder to rewrite\n   | |         ^^^^ expected `(String, Option<u16>)`, found `Option<_>`\n56 | |     }??;\n   | |_____- `if` and `else` have incompatible types\n   |\n   = note: expected tuple `(String, Option<u16>)`\n               found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n56 |     }???;\n   |      +\n\nerror[E0308]: mismatched types\n --> src/lib.rs:1:41\n  |\n1 | pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n  |        -----------------                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<(String, Option<u16>, ..., ...)>`, found `()`\n  |        |\n  |        implicitly returns `()` as its body has no tail or `return` expression\n  |\n  = note:   expected enum `Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)>`\n          found unit type `()`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.lines();\n    let header = lines.next()?;\n\n    let (level, code) = if header.starts_with(\"error[E\") {\n        if header.len() < 11 || &header[7..11] != \"E\" || !header.as_bytes()[11] == b']' {\n             // This logic is slightly flawed in manual parsing, let's be more precise\n        }\n        // Re-evaluating: header[0..5] is error, header[5..11] is [E0000], header[11..13] is \": \"\n        let code_part = &header[5..11];\n        if !code_part.starts_with(\"[E\") || !code_part.ends_with(']') { return None; }\n        let digits = &code_part[2..6];\n        let code_num = digits.parse::<u16>().ok()?;\n        (\"error\".to_string(), Some(code_num))\n    } else {\n        let levels = [\"error\", \"warning\", \"note\", \"help\"];\n        let mut found_level = None;\n        for &lvl in &levels {\n            if header.starts_with(lvl) {\n                if lvl == \"error\" && header.starts_with(\"error[E\") {\n                    // handled above\n                } else if header.starts_with(lvl) && !header.starts_with(\"error[E\") {\n                    // Check if it's just level followed by something else that isn't a code\n                    // But the rules say: \"Only when the level is error, an optional code...\"\n                    // \"Any other bracket text, or a code after warning, note or help, makes the result None.\"\n                    // So if it's warning[E0000]: it's None.\n                    if header.len() > lvl.len() && header[lvl.len()..].starts_with('[') {\n                        return None;\n                    }\n                    found_level = Some(lvl.to_string());\n                    break;\n                }\n            }\n        }\n        \n        // Correcting the level/code logic flow:\n        let mut level_str = \"\";\n        let mut code_val = None;\n        \n        if header.starts_with(\"error[E\") {\n            if header.len() < 12 || header.as_bytes()[11] != b']' { return None; }\n            let digits = &header[6..10];\n            for c in digits.chars() { if !c.is_ascii_digit() { return None; } }\n            code_val = Some(digits.parse::<u16>().ok()?);\n            level_str = \"error\";\n            if !header.starts_with(\"error[E\") || header.len() < 13 || &header[11..13] != \": \" {\n                // Wait, if it's error[E0000]: ...\n                // Index 01234 56789 10 11 12\n                //        e r r o r [ E 0 0 0 0 ] : _\n                // The code is [E0000], which is 7 chars.\n                // header[5..12] is \"[E0000]\"\n            }\n        }\n        // Let's restart header parsing cleanly.\n        None // placeholder to rewrite\n    }\n}\n",
+  "fixed": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.lines();\n    let header = lines.next()?;\n\n    let (level, code) = if header.starts_with(\"error[E\") {\n        if header.len() < 11 || &header[7..11] != \"E\" || !header.as_bytes()[11] == b']' {\n             // This logic is slightly flawed in manual parsing, let's be more precise\n        }\n        // Re-evaluating: header[0..5] is error, header[5..11] is [E0000], header[11..13] is \": \"\n        let code_part = &header[5..11];\n        if !code_part.starts_with(\"[E\") || !code_part.ends_with(']') { return None; }\n        let digits = &code_part[2..6];\n        let code_num = digits.parse::<u16>().ok()?;\n        (\"error\".to_string(), Some(code_num))\n    } else {\n        let levels = [\"error\", \"warning\", \"note\", \"help\"];\n        let mut found_level = None;\n        for &lvl in &levels {\n            if header.starts_with(lvl) {\n                if lvl == \"error\" && header.starts_with(\"error[E\") {\n                    // handled above\n                } else if header.starts_with(lvl) && !header.starts_with(\"error[E\") {\n                    // Check if it's just level followed by something else that isn't a code\n                    // But the rules say: \"Only when the level is error, an optional code...\"\n                    // \"Any other bracket text, or a code after warning, note or help, makes the result None.\"\n                    // So if it's warning[E0000]: it's None.\n                    if header.len() > lvl.len() && header[lvl.len()..].starts_with('[') {\n                        return None;\n                    }\n                    found_level = Some(lvl.to_string());\n                    break;\n                }\n            }\n        }\n        \n        // Correcting the level/code logic flow:\n        let mut level_str = \"\";\n        let mut code_val = None;\n        \n        if header.starts_with(\"error[E\") {\n            if header.len() < 12 || header.as_bytes()[11] != b']' { return None; }\n            let digits = &header[6..10];\n            for c in digits.chars() { if !c.is_ascii_digit() { return None; } }\n            code_val = Some(digits.parse::<u16>().ok()?);\n            level_str = \"error\";\n            if !header.starts_with(\"error[E\") || header.len() < 13 || &header[11..13] != \": \" {\n                // Wait, if it's error[E0000]: ...\n                // Index 01234 56789 10 11 12\n                //        e r r o r [ E 0 0 0 0 ] : _\n                // The code is [E0000], which is 7 chars.\n                // header[5..12] is \"[E0000]\"\n            }\n        }\n        // Let's restart header parsing cleanly.\n        None // placeholder to rewrite\n    }??;\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2736,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 249
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 302
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:55:9\n   |\n 5 |       let (level, code) = if header.starts_with(\"error[E\") {\n   |  _________________________-\n 6 | |         if header.len() < 11 || &header[7..11] != \"E\" || !header.as_bytes()[11] == b']' {\n...  |\n14 | |         (\"error\".to_string(), Some(code_num))\n   | |         ------------------------------------- expected because of this\n...  |\n55 | |         None // placeholder to rewrite\n   | |         ^^^^ expected `(String, Option<u16>)`, found `Option<_>`\n56 | |     }??;\n   | |_____- `if` and `else` have incompatible types\n   |\n   = note: expected tuple `(String, Option<u16>)`\n               found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n56 |     }???;\n   |      +\n\nerror[E0308]: mismatched types\n --> src/lib.rs:1:41\n  |\n1 | pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n  |        -----------------                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<(String, Option<u16>, ..., ...)>`, found `()`\n  |        |\n  |        implicitly returns `()` as its body has no tail or `return` expression\n  |\n  = note:   expected enum `Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)>`\n          found unit type `()`",
+   "diagnostics_before": "error: expected `;`, found `}`\n  --> src/lib.rs:56:6\n   |\n56 |     }\n   |      ^ help: add `;` here\n57 | }\n   | - unexpected token\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:55:9\n   |\n 5 |       let (level, code) = if header.starts_with(\"error[E\") {\n   |  _________________________-\n 6 | |         if header.len() < 11 || &header[7..11] != \"E\" || !header.as_bytes()[11] == b']' {\n...  |\n14 | |         (\"error\".to_string(), Some(code_num))\n   | |         ------------------------------------- expected because of this\n...  |\n55 | |         None // placeholder to rewrite\n   | |         ^^^^ expected `(String, Option<u16>)`, found `Option<_>`\n56 | |     }\n   | |_____- `if` and `else` have incompatible types\n   |\n   = note: expected tuple `(String, Option<u16>)`\n               found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n56 |     }?\n   |      +\n\nerror[E0308]: mismatched types\n --> src/lib.rs:1:41\n  |\n1 | pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n  |        -----------------                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<(String, Option<u16>, ..., ...)>`, found `()`\n  |        |\n  |        implicitly returns `()` as its body has no tail or `return` expression\n  |\n  = note:   expected enum `Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)>`\n          found unit type `()`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 389
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 948
+ }
+}

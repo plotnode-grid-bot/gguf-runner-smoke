@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "59df2c3e362ad220870903c076b4812b37e35d03713f146facdb59b98f7cbac7",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "E0004",
+ "diagnostics": "error[E0004]: non-exhaustive patterns: `10_usize..` not covered\n  --> src/lib.rs:32:15\n   |\n32 |         match i {\n   |               ^ pattern `10_usize..` not covered\n   |\n   = note: the matched value is of type `usize`\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n   |\n65 ~             },\n66 +             10_usize.. => todo!()\n   |",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0004",
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n\n    let cells: Vec<&str> = line[1..line.len() - 1].split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n\n    let mut values = Vec::with_capacity(10);\n    let mut pp = 0u64;\n    let mut tg = 0u64;\n    let mut b = 0u64;\n    let mut n_kv = 0u64;\n    let mut t_pp = 0u64;\n    let mut s_pp = 0u64;\n    let mut t_tg = 0u64;\n    let mut s_tg = 0u64;\n    let mut t = 0u64;\n    let mut s = 0u64;\n\n    for (i, cell) in cells.iter().enumerate() {\n        let trimmed = cell.trim_start();\n        if trimmed.is_empty() {\n            return None;\n        }\n        if trimmed != cell {\n            return None;\n        }\n\n        match i {\n            0 => {\n                pp = parse_number(trimmed)?;\n            }\n            1 => {\n                tg = parse_number(trimmed)?;\n            }\n            2 => {\n                b = parse_number(trimmed)?;\n                if b < 1 {\n                    return None;\n                }\n            }\n            3 => {\n                n_kv = parse_number(trimmed)?;\n            }\n            4 => {\n                t_pp = parse_decimal(trimmed, 3)?;\n            }\n            5 => {\n                s_pp = parse_decimal(trimmed, 2)?;\n            }\n            6 => {\n                t_tg = parse_decimal(trimmed, 3)?;\n            }\n            7 => {\n                s_tg = parse_decimal(trimmed, 2)?;\n            }\n            8 => {\n                t = parse_decimal(trimmed, 3)?;\n            }\n            9 => {\n                s = parse_decimal(trimmed, 2)?;\n            }\n        }\n    }\n\n    let expected_n_kv = (pp + tg).checked_mul(b)?;\n    if n_kv != expected_n_kv {\n        return None;\n    }\n\n    let expected_t = t_pp.checked_add(t_tg)?;\n    let diff = if t > expected_t { t - expected_t } else { expected_t - t };\n    if diff > 1000 {\n        return None;\n    }\n\n    values.push(pp);\n    values.push(tg);\n    values.push(b);\n    values.push(n_kv);\n    values.push(t_pp);\n    values.push(s_pp);\n    values.push(t_tg);\n    values.push(s_tg);\n    values.push(t);\n    values.push(s);\n\n    Some(values)\n}\n\nfn parse_number(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    if s == \"0\" {\n        return Some(0);\n    }\n    if s.starts_with('0') && s.len() > 1 {\n        return None;\n    }\n    s.parse::<u64>().ok()\n}\n\nfn parse_decimal(s: &str, decimals: usize) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    if s == \"0.0\" && decimals == 2 {\n        return Some(0);\n    }\n    if s == \"0.000\" && decimals == 3 {\n        return Some(0);\n    }\n\n    let parts: Vec<&str> = s.split('.').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let integer = parts[0];\n    let fractional = parts[1];\n\n    if integer.is_empty() || fractional.len() != decimals {\n        return None;\n    }\n\n    if integer.starts_with('0') && integer.len() > 1 {\n        return None;\n    }\n\n    if fractional.starts_with('0') && fractional.len() > 1 {\n        return None;\n    }\n\n    let integer_value = integer.parse::<u64>().ok()?;\n    let fractional_value = fractional.parse::<u64>().ok()?;\n\n    let mut multiplier = 1u64;\n    for _ in 0..decimals {\n        multiplier *= 10;\n    }\n\n    let value = integer_value * multiplier + fractional_value;\n    Some(value)\n}\n",
+  "fixed": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n\n    let cells: Vec<&str> = line[1..line.len() - 1].split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n\n    let mut values = Vec::with_capacity(10);\n    let mut pp = 0u64;\n    let mut tg = 0u64;\n    let mut b = 0u64;\n    let mut n_kv = 0u64;\n    let mut t_pp = 0u64;\n    let mut s_pp = 0u64;\n    let mut t_tg = 0u64;\n    let mut s_tg = 0u64;\n    let mut t = 0u64;\n    let mut s = 0u64;\n\n    for (i, cell) in cells.iter().enumerate() {\n        let trimmed = cell.trim_start();\n        if trimmed.is_empty() {\n            return None;\n        }\n        if trimmed != *cell {\n            return None;\n        }\n\n        match i {\n            0 => {\n                pp = parse_number(trimmed)?;\n            }\n            1 => {\n                tg = parse_number(trimmed)?;\n            }\n            2 => {\n                b = parse_number(trimmed)?;\n                if b < 1 {\n                    return None;\n                }\n            }\n            3 => {\n                n_kv = parse_number(trimmed)?;\n            }\n            4 => {\n                t_pp = parse_decimal(trimmed, 3)?;\n            }\n            5 => {\n                s_pp = parse_decimal(trimmed, 2)?;\n            }\n            6 => {\n                t_tg = parse_decimal(trimmed, 3)?;\n            }\n            7 => {\n                s_tg = parse_decimal(trimmed, 2)?;\n            }\n            8 => {\n                t = parse_decimal(trimmed, 3)?;\n            }\n            9 => {\n                s = parse_decimal(trimmed, 2)?;\n            }\n        }\n    }\n\n    let expected_n_kv = (pp + tg).checked_mul(b)?;\n    if n_kv != expected_n_kv {\n        return None;\n    }\n\n    let expected_t = t_pp.checked_add(t_tg)?;\n    let diff = if t > expected_t { t - expected_t } else { expected_t - t };\n    if diff > 1000 {\n        return None;\n    }\n\n    values.push(pp);\n    values.push(tg);\n    values.push(b);\n    values.push(n_kv);\n    values.push(t_pp);\n    values.push(s_pp);\n    values.push(t_tg);\n    values.push(s_tg);\n    values.push(t);\n    values.push(s);\n\n    Some(values)\n}\n\nfn parse_number(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    if s == \"0\" {\n        return Some(0);\n    }\n    if s.starts_with('0') && s.len() > 1 {\n        return None;\n    }\n    s.parse::<u64>().ok()\n}\n\nfn parse_decimal(s: &str, decimals: usize) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    if s == \"0.0\" && decimals == 2 {\n        return Some(0);\n    }\n    if s == \"0.000\" && decimals == 3 {\n        return Some(0);\n    }\n\n    let parts: Vec<&str> = s.split('.').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let integer = parts[0];\n    let fractional = parts[1];\n\n    if integer.is_empty() || fractional.len() != decimals {\n        return None;\n    }\n\n    if integer.starts_with('0') && integer.len() > 1 {\n        return None;\n    }\n\n    if fractional.starts_with('0') && fractional.len() > 1 {\n        return None;\n    }\n\n    let integer_value = integer.parse::<u64>().ok()?;\n    let fractional_value = fractional.parse::<u64>().ok()?;\n\n    let mut multiplier = 1u64;\n    for _ in 0..decimals {\n        multiplier *= 10;\n    }\n\n    let value = integer_value * multiplier + fractional_value;\n    Some(value)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3415,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 311
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 378
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0004"
+   ],
+   "diagnostics_after": "error[E0004]: non-exhaustive patterns: `10_usize..` not covered\n  --> src/lib.rs:32:15\n   |\n32 |         match i {\n   |               ^ pattern `10_usize..` not covered\n   |\n   = note: the matched value is of type `usize`\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n   |\n65 ~             },\n66 +             10_usize.. => todo!()\n   |",
+   "diagnostics_before": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:28:20\n   |\n28 |         if trimmed != cell {\n   |                    ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\n   = note: required for `&str` to implement `PartialEq<&&str>`\nhelp: consider dereferencing here\n   |\n28 |         if trimmed != *cell {\n   |                       +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 424
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1127
+ }
+}

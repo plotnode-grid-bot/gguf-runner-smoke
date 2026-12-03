@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "2a0581cb283fd42e749c115088c3f0ae5afc7d4bf9b47fa0b6751e36df3e4671",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "938e830480238572f409c49cb885b380539eaf191faaf6f8d1aee65a6e8459da",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut merged_keep: Vec<(i32, i32)> = Vec::new();\n    for &(start, end) in keep {\n        if start < end {\n            merged_keep.push((start, end));\n        }\n    }\n\n    let mut merged_remove: Vec<(i32, i32)> = Vec::new();\n    for &(start, end) in remove {\n        if start < end {\n            merged_remove.push((start, end));\n        }\n    }\n\n    if merged_keep.is_empty() {\n        return Vec::new();\n    }\n\n    merged_keep.sort_by_key(|x| x.0);\n\n    let mut result: Vec<(i32, i32)> = Vec::new();\n    let mut current_start = merged_keep[0].0;\n    let mut current_end = merged_keep[0].1;\n\n    for i in 1..merged_keep.len() {\n        let (next_start, next_end) = merged_keep[i];\n\n        if next_start <= current_end {\n            current_end = current_end.max(next_end);\n        } else {\n            result.push((current_start, current_end));\n            current_start = next_start;\n            current_end = next_end;\n        }\n    }\n    result.push((current_start, current_end));\n\n    // Now subtract the merged_remove intervals from the merged_keep intervals.\n    // We perform a sweep-line approach on the boundaries of both sets of intervals.\n\n    let mut events: Vec<(i32, i32)> = Vec::new();\n    for &(start, end) in &merged_keep {\n        events.push((start, 1)); // Start of a keep interval\n        events.push((end, -1));  // End of a keep interval\n    }\n    for &(start, end) in &merged_remove {\n        events.push((start, 2)); // Start of a remove interval\n        events.push((end, -2));  // End of a remove interval\n    }\n\n    events.sort_by(|a, b| {\n        if a.0 != b.0 {\n            a.0.cmp(&b.0)\n        } else {\n            // Process starts before ends if they are the same point,\n            // and process remove starts before keep starts, and keep ends before remove ends\n            // This sorting order is subtle and depends on whether the point is included in the resulting set.\n            // Since keep is [start, end) and remove is [start, end),\n            // a start event (type 1 or 2) at x should ideally be processed before an end event (type -1 or -2) at x\n            // to correctly determine the state *at* x.\n            // 1 (keep start) < 2 (remove start) < -1 (keep end) < -2 (remove end) for the same coordinate.\n            // We use the event type for tie-breaking.\n            (a.1.cmp(&b.1))\n        }\n    });\n\n    let mut count = 0;\n    let mut final_ranges: Vec<(i32, i32)> = Vec::new();\n    let mut current_segment_start: Option<i32> = None;\n\n    for i in 0..events.len() {\n        let (coord, type_val) = events[i];\n\n        if current_segment_start.is_none() {\n            if count == 0 {\n                // Transition from outside to inside (count == 0 -> count > 0)\n                current_segment_start = Some(coord);\n            }\n        }\n\n        count += type_val;\n\n        if current_segment_start.is_some() {\n            if count == 0 {\n                // Transition from inside to outside (count > 0 -> count == 0)\n                let start = current_segment_start.unwrap();\n                let end = coord;\n                if start < end {\n                    final_ranges.push((start, end));\n                }\n                current_segment_start = None;\n            }\n        }\n    }\n\n    final_ranges\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3375,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 249
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1015
+   },
+   "wall_ms": 1045
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "[(0, 10)]",
+     "index": 0,
+     "input": "interval_difference([(0, 10)], [(3, 5)])",
+     "want": "[(0, 3), (5, 10)]"
+    },
+    {
+     "got": "[(0, 2), (2, 4)]",
+     "index": 1,
+     "input": "interval_difference([(0, 2), (2, 4)], [])",
+     "want": "[(0, 4)]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 386
+  },
+  {
+   "failures": [
+    {
+     "index": 6
+    },
+    {
+     "index": 8
+    },
+    {
+     "index": 10
+    },
+    {
+     "index": 11
+    },
+    {
+     "index": 121
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2031,
+    "cases_run": 2031,
+    "mismatches": 1313,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2560
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "d2f5c18bd7b6410ca029cda15df9938baf9381d7e4e2cc036371ee75c4fdfb13",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4459
+ }
+}

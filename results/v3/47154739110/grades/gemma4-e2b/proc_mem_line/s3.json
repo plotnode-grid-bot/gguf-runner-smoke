@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d56a933134740046a59b0aaa6e33cabf743c5d0c6222eb2e3fd0d098dbfc6f8b",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error[E0282]: type annotations needed for `Option<_>`\n  --> src/lib.rs:64:9\n   |\n64 |     let mut unit = None;\n   |         ^^^^^^^^   ---- type must be known at this point\n   |\nhelp: consider giving `unit` an explicit type, where the type for type parameter `T` is specified\n   |\n64 |     let mut unit: Option<T> = None;\n   |                 +++++++++++",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let name_part = parts[0].trim();\n    let rest = parts[1].trim();\n\n    if name_part.is_empty() {\n        return None;\n    }\n\n    let mut name = name_part.to_string();\n    let mut value_str = rest.to_string();\n    let mut has_kb = false;\n\n    // 1. Validate and extract name format\n    if let Some(open_paren_index) = name.find('(') {\n        if open_paren_index == name.len() - 1 {\n            // Empty parenthesis like \"Name()\" is invalid based on description, \n            // but let's strictly follow the rules provided.\n            // \"Active()\" is mentioned as invalid.\n            return None;\n        }\n        let potential_suffix = &name[open_paren_index..name.len() - 1];\n        if potential_suffix.is_empty() {\n            return None;\n        }\n        if !potential_suffix.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n        // Check if everything before '(' is valid base (letters, digits, _) and starts with a letter.\n        let base = &name[..open_paren_index];\n        if base.is_empty() || !base.chars().next().unwrap().is_ascii_alphabetic() {\n            return None;\n        }\n        name = name.to_string();\n    } else {\n        // Check if the whole name part matches the base criteria\n        if name.chars().next().map_or(false, |c| c.is_ascii_alphabetic()) {\n            // Check if the rest is only ASCII letters, digits, or underscores\n            let valid_chars = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');\n            if valid_chars {\n                // If no parenthesis, the whole name is the base.\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n\n    // 3. Validate and extract value part\n    let trimmed_value_str = value_str.trim();\n\n    // Check for invalid formats like ranges or pairs (e.g., \"0-3\", \"0/63000\")\n    if trimmed_value_str.contains('-') || trimmed_value_str.contains('/') {\n        return None;\n    }\n\n    // Parse the number and optional unit\n    let mut num_str = trimmed_value_str.to_string();\n    let mut unit = None;\n\n    // Check for unit \" kB\"\n    if trimmed_value_str.ends_with(\" kB\") {\n        has_kb = true;\n        num_str = trimmed_value_str.trim_end_matches(\" kB\").trim();\n    } else if trimmed_value_str.ends_with(\"kB\") {\n        // Check if it ends with 'kB' but maybe not preceded by a space if we trimmed too much initially.\n        // We rely on the split/trim above. If it ends in \"kB\", we assume it's the unit.\n        has_kb = true;\n        num_str = trimmed_value_str.trim_end_matches(\"kB\").trim();\n    } else {\n        // No unit case\n    }\n\n    // Parse the number\n    let value: u64 = match num_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    // Final validation for number size (already covered by u64 parsing, but good check)\n    // Since we parsed into u64, it fits.\n\n    Some((name, value, has_kb))\n}\n",
+  "fixed": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let name_part = parts[0].trim();\n    let rest = parts[1].trim();\n\n    if name_part.is_empty() {\n        return None;\n    }\n\n    let mut name = name_part.to_string();\n    let mut value_str = rest.to_string();\n    let mut has_kb = false;\n\n    // 1. Validate and extract name format\n    if let Some(open_paren_index) = name.find('(') {\n        if open_paren_index == name.len() - 1 {\n            // Empty parenthesis like \"Name()\" is invalid based on description, \n            // but let's strictly follow the rules provided.\n            // \"Active()\" is mentioned as invalid.\n            return None;\n        }\n        let potential_suffix = &name[open_paren_index..name.len() - 1];\n        if potential_suffix.is_empty() {\n            return None;\n        }\n        if !potential_suffix.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n        // Check if everything before '(' is valid base (letters, digits, _) and starts with a letter.\n        let base = &name[..open_paren_index];\n        if base.is_empty() || !base.chars().next().unwrap().is_ascii_alphabetic() {\n            return None;\n        }\n        name = name.to_string();\n    } else {\n        // Check if the whole name part matches the base criteria\n        if name.chars().next().map_or(false, |c| c.is_ascii_alphabetic()) {\n            // Check if the rest is only ASCII letters, digits, or underscores\n            let valid_chars = name.chars().all(|c| c.is_ascii_alphanumeric() || c == '_');\n            if valid_chars {\n                // If no parenthesis, the whole name is the base.\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n\n    // 3. Validate and extract value part\n    let trimmed_value_str = value_str.trim();\n\n    // Check for invalid formats like ranges or pairs (e.g., \"0-3\", \"0/63000\")\n    if trimmed_value_str.contains('-') || trimmed_value_str.contains('/') {\n        return None;\n    }\n\n    // Parse the number and optional unit\n    let mut num_str = trimmed_value_str.to_string();\n    let mut unit = None;\n\n    // Check for unit \" kB\"\n    if trimmed_value_str.ends_with(\" kB\") {\n        has_kb = true;\n        num_str = trimmed_value_str.trim_end_matches(\" kB\").trim().to_string();\n    } else if trimmed_value_str.ends_with(\"kB\") {\n        // Check if it ends with 'kB' but maybe not preceded by a space if we trimmed too much initially.\n        // We rely on the split/trim above. If it ends in \"kB\", we assume it's the unit.\n        has_kb = true;\n        num_str = trimmed_value_str.trim_end_matches(\"kB\").trim().to_string();\n    } else {\n        // No unit case\n    }\n\n    // Parse the number\n    let value: u64 = match num_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    // Final validation for number size (already covered by u64 parsing, but good check)\n    // Since we parsed into u64, it fits.\n\n    Some((name, value, has_kb))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3118,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 241
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 309
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "diagnostics_after": "error[E0282]: type annotations needed for `Option<_>`\n  --> src/lib.rs:64:9\n   |\n64 |     let mut unit = None;\n   |         ^^^^^^^^   ---- type must be known at this point\n   |\nhelp: consider giving `unit` an explicit type, where the type for type parameter `T` is specified\n   |\n64 |     let mut unit: Option<T> = None;\n   |                 +++++++++++",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:69:19\n   |\n63 |     let mut num_str = trimmed_value_str.to_string();\n   |                       ----------------------------- expected due to this value\n...\n69 |         num_str = trimmed_value_str.trim_end_matches(\" kB\").trim();\n   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n69 |         num_str = trimmed_value_str.trim_end_matches(\" kB\").trim().to_string();\n   |                                                                   ++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:74:19\n   |\n63 |     let mut num_str = trimmed_value_str.to_string();\n   |                       ----------------------------- expected due to this value\n...\n74 |         num_str = trimmed_value_str.trim_end_matches(\"kB\").trim();\n   |                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n74 |         num_str = trimmed_value_str.trim_end_matches(\"kB\").trim().to_string();\n   |                                                                  ++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 258
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 814
+ }
+}

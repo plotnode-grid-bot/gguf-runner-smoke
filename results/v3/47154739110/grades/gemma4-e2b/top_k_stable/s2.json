@@ -1,0 +1,183 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "d08105471865a4564745309a4b8bd4c33a10ba1cf298455ffb579b8aa692844d",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c313e3ef43c9320c9d13b5893f4b055c4a8e64bd0a9b1d11169624b3d03e87bf",
+  "run_id": "47154739110",
+  "sample_id": "s2",
+  "task": "top_k_stable"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0282]: type annotations needed\n  --> src/lib.rs:74:9\n   |\n74 |     let top_k = ranked_items.into_iter()\n   |         ^^^^^\n...\n81 |     final_result.sort_by_key(|&(index, _)| index);\n   |     ------------ type must be known at this point\n   |\nhelp: consider giving `top_k` an explicit type\n   |\n74 |     let top_k: Vec<_> = ranked_items.into_iter()\n   |              ++++++++\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:52:26\n   |\n42 | /             match self.partial_cmp(other) {\n43 | |                 Some(std::cmp::Ordering::Equal) => {\n...  |\n50 | |                     self.index.cmp(&other.index)\n   | |                     ---------------------------- this is found to be of type `std::cmp::Ordering`\n51 | |                 }\n52 | |                 other => other, // Reverse the order if partial_cmp returns Less\n   | |                          ^^^^^ expected `Ordering`, found `Option<Ordering>`\n53 | |             }\n   | |_____________- `match` arms have incompatible types\n   |\n   = note: expected enum `std::cmp::Ordering`\n              found enum `Option<std::cmp::Ordering>`\nhelp: consider using `Option::expect` to unwrap the `Option<std::cmp::Ordering>` value, panicking if the value is an `Option::None`\n   |\n52 |                 other => other.expect(\"REASON\"), // Reverse the order if partial_cmp returns Less\n   |                               +++++++++++++++++",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return Vec::new();\n    }\n\n    let n = values.len();\n    if k >= n {\n        let mut result: Vec<(usize, i64)> = values\n            .iter()\n            .enumerate()\n            .map(|(index, &value)| (index, value))\n            .collect();\n        result.sort_by_key(|&(index, _)| index);\n        return result;\n    }\n\n    #[derive(Clone, Copy)]\n    struct RankedItem {\n        index: usize,\n        value: i64,\n    }\n\n    impl PartialEq for RankedItem {\n        fn eq(&self, other: &Self) -> bool {\n            // Ranking: larger value ranks higher. When values are equal, smaller index ranks higher.\n            self.value > other.value || (self.value == other.value && self.index < other.index)\n        }\n    }\n\n    impl Eq for RankedItem {}\n\n    impl PartialOrd for RankedItem {\n        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {\n            Some(self.cmp(other))\n        }\n    }\n\n    impl Ord for RankedItem {\n        fn cmp(&self, other: &Self) -> std::cmp::Ordering {\n            // We want descending order based on ranking criteria.\n            // If self ranks higher than other, self > other.\n            match self.partial_cmp(other) {\n                Some(std::cmp::Ordering::Equal) => {\n                    // If ranking is equal (shouldn't happen with unique ranking definition, \n                    // but for stable sorting logic consistency, rely on index if values are equal).\n                    // Since the problem implies a strict total order based on the ranking rule,\n                    // we use index as a tie-breaker if we were sorting directly.\n                    // However, for selection, we just need to know which ones are in the top k.\n                    // We define the order such that items that should be selected come first.\n                    self.index.cmp(&other.index)\n                }\n                other => other, // Reverse the order if partial_cmp returns Less\n            }\n        }\n    }\n\n    let mut ranked_items: Vec<RankedItem> = values\n        .iter()\n        .enumerate()\n        .map(|(index, &value)| RankedItem { index, value })\n        .collect();\n\n    // Sort based on the defined ranking criteria:\n    // 1. Larger value ranks higher.\n    // 2. Smaller index ranks higher if values are equal.\n    ranked_items.sort_by(|a, b| {\n        match b.value.cmp(&a.value) {\n            std::cmp::Ordering::Equal => a.index.cmp(&b.index), // Smaller index wins tie\n            other => other, // Larger value wins\n        }\n    });\n\n    // Select the top k items\n    let top_k = ranked_items.into_iter()\n        .take(k)\n        .map(|item| (item.index, item.value))\n        .collect();\n\n    // Sort the final result by index, from smallest to largest.\n    let mut final_result = top_k;\n    final_result.sort_by_key(|&(index, _)| index);\n\n    final_result\n}\n",
+  "fixed": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return Vec::new();\n    }\n\n    let n = values.len();\n    if k >= n {\n        let mut result: Vec<(usize, i64)> = values\n            .iter()\n            .enumerate()\n            .map(|(index, &value)| (index, value))\n            .collect();\n        result.sort_by_key(|&(index, _)| index);\n        return result;\n    }\n\n    #[derive(Clone, Copy)]\n    struct RankedItem {\n        index: usize,\n        value: i64,\n    }\n\n    impl PartialEq for RankedItem {\n        fn eq(&self, other: &Self) -> bool {\n            // Ranking: larger value ranks higher. When values are equal, smaller index ranks higher.\n            self.value > other.value || (self.value == other.value && self.index < other.index)\n        }\n    }\n\n    impl Eq for RankedItem {}\n\n    impl PartialOrd for RankedItem {\n        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {\n            Some(self.cmp(other))\n        }\n    }\n\n    impl Ord for RankedItem {\n        fn cmp(&self, other: &Self) -> std::cmp::Ordering {\n            // We want descending order based on ranking criteria.\n            // If self ranks higher than other, self > other.\n            match self.partial_cmp(other) {\n                Some(std::cmp::Ordering::Equal) => {\n                    // If ranking is equal (shouldn't happen with unique ranking definition, \n                    // but for stable sorting logic consistency, rely on index if values are equal).\n                    // Since the problem implies a strict total order based on the ranking rule,\n                    // we use index as a tie-breaker if we were sorting directly.\n                    // However, for selection, we just need to know which ones are in the top k.\n                    // We define the order such that items that should be selected come first.\n                    self.index.cmp(&other.index)\n                }\n                other => other.expect(\"REASON\"), // Reverse the order if partial_cmp returns Less\n            }\n        }\n    }\n\n    let mut ranked_items: Vec<RankedItem> = values\n        .iter()\n        .enumerate()\n        .map(|(index, &value)| RankedItem { index, value })\n        .collect();\n\n    // Sort based on the defined ranking criteria:\n    // 1. Larger value ranks higher.\n    // 2. Smaller index ranks higher if values are equal.\n    ranked_items.sort_by(|a, b| {\n        match b.value.cmp(&a.value) {\n            std::cmp::Ordering::Equal => a.index.cmp(&b.index), // Smaller index wins tie\n            other => other, // Larger value wins\n        }\n    });\n\n    // Select the top k items\n    let top_k: Vec<_> = ranked_items.into_iter()\n        .take(k)\n        .map(|item| (item.index, item.value))\n        .collect();\n\n    // Sort the final result by index, from smallest to largest.\n    let mut final_result = top_k;\n    final_result.sort_by_key(|&(index, _)| index);\n\n    final_result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2954,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0282",
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 454
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 537
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0282]: type annotations needed\n  --> src/lib.rs:74:9\n   |\n74 |     let top_k = ranked_items.into_iter()\n   |         ^^^^^\n...\n81 |     final_result.sort_by_key(|&(index, _)| index);\n   |     ------------ type must be known at this point\n   |\nhelp: consider giving `top_k` an explicit type\n   |\n74 |     let top_k: Vec<_> = ranked_items.into_iter()\n   |              ++++++++\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:52:26\n   |\n42 | /             match self.partial_cmp(other) {\n43 | |                 Some(std::cmp::Ordering::Equal) => {\n...  |\n50 | |                     self.index.cmp(&other.index)\n   | |                     ---------------------------- this is found to be of type `std::cmp::Ordering`\n51 | |                 }\n52 | |                 other => other, // Reverse the order if partial_cmp returns Less\n   | |                          ^^^^^ expected `Ordering`, found `Option<Ordering>`\n53 | |             }\n   | |_____________- `match` arms have incompatible types\n   |\n   = note: expected enum `std::cmp::Ordering`\n              found enum `Option<std::cmp::Ordering>`\nhelp: consider using `Option::expect` to unwrap the `Option<std::cmp::Ordering>` value, panicking if the value is an `Option::None`\n   |\n52 |                 other => other.expect(\"REASON\"), // Reverse the order if partial_cmp returns Less\n   |                               +++++++++++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 410
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1318
+   },
+   "wall_ms": 1351
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "pass",
+   "wall_ms": 328
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2023,
+    "cases_run": 2023,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 115
+   },
+   "status": "pass",
+   "wall_ms": 2502
+  }
+ ],
+ "status": "pass",
+ "task_hash": "2c7344c0f15230ecbbf2447fb393d34723b48df8afcde3e80ee90eb76b7c9ab2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5804
+ }
+}

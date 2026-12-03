@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "33cb0a5657a3b9e9a74d479e676a6d1036a0ff672153793f31401e94d3bf8c25",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 149.728
+ },
+ "gguf_sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e2b",
+ "prompt_sha256": "2febb222daffb5b7429261dd941516f8cc24cd2220b674118534d96e479dab45",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut tokens = Vec::new();\n    let mut current_token = String::new();\n\n    let separators = [' ', '\\t', '\\n', '\\r'];\n\n    for c in expr.chars() {\n        if separators.contains(&c) {\n            if !current_token.is_empty() {\n                tokens.push(current_token.as_str());\n                current_token.clear();\n            }\n        } else if c.is_ascii_alphanumeric() || c == '-' {\n            current_token.push(c);\n        } else {\n            // If the character is not a separator and not part of a valid token character, it's an error.\n            // The requirement states: \"Any other character belongs to a token, so a vertical tab, a form feed or a non-ASCII space is part of a token and makes it bad.\"\n            // This implies we only allow ASCII digits and '-' as part of an integer token.\n            // Any other character encountered that is not a separator must be part of a token.\n            // We will check token validity later.\n            current_token.push(c);\n        }\n    }\n\n    if !current_token.is_empty() {\n        tokens.push(current_token.as_str());\n    }\n\n    // 1. Token parsing and validation\n    let mut parsed_tokens: Vec<i64> = Vec::new();\n\n    for token_str in tokens {\n        if token_str == \"+\" || token_str == \"-\" || token_str == \"*\" || token_str == \"/\" {\n            // Operator\n            continue;\n        }\n\n        if token_str.starts_with('-') {\n            let num_part = &token_str[1..];\n            if num_part.is_empty() {\n                // Token is just \"-\", which is invalid as a number.\n                return None;\n            }\n            if num_part.starts_with('0') && num_part.len() > 1 {\n                // Handles cases like \"-07\" or \"-007\" if they managed to pass initial checks,\n                // but the main concern is leading zeros except for \"0\".\n                // The rule says: \"No leading zero is allowed (the only zero is the single digit 0, so 007 and -007 are bad). The text -0 is bad too.\"\n                // If the token is \"-0\", num_part is \"0\", which is valid as \"0\". If token is \"-00\", num_part is \"00\", which is bad.\n                if num_part.len() > 1 && num_part.starts_with('0') {\n                    return None;\n                }\n            }\n            if num_part.chars().all(|c| c.is_ascii_digit()) {\n                match num_part.parse::<i64>() {\n                    Ok(n) => parsed_tokens.push(n),\n                    Err(_) => return None, // Should not happen if logic above is perfect, but good for safety\n                }\n            } else {\n                // Token starts with '-' but is not followed by digits (e.g., \"a-\", \"--\")\n                return None;\n            }\n        } else {\n            // Positive integer\n            if token_str.is_empty() {\n                return None;\n            }\n            if token_str.starts_with('0') && token_str.len() > 1 {\n                // Handles \"01\", \"007\" etc.\n                return None;\n            }\n            if token_str.chars().all(|c| c.is_ascii_digit()) {\n                match token_str.parse::<i64>() {\n                    Ok(n) => parsed_tokens.push(n),\n                    Err(_) => return None,\n                }\n            } else {\n                // Token contains non-digit characters other than a leading '-'.\n                return None;\n            }\n        }\n    }\n\n    if parsed_tokens.is_empty() {\n        return None;\n    }\n\n    // 2. Evaluation\n    let mut stack: Vec<i64> = Vec::new();\n\n    for token in parsed_tokens {\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            ",
+ "run_id": "47154739110",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "eval_rpn",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 515,
+  "predicted_ms": 149067.019,
+  "predicted_n": 1024,
+  "predicted_per_second": 6.862685031623259,
+  "prompt_ms": 494.444,
+  "prompt_n": 5,
+  "prompt_per_second": 10.112368640331361,
+  "wall_s": 149.728
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 520
+ },
+ "wrapped_completion": null
+}

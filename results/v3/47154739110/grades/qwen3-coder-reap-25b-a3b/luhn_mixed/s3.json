@@ -1,0 +1,91 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "74bd6252a12728ce117e0c2721b51d755c17fe99e815b95f26ce3ba43441cab0",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0502, E0515",
+ "diagnostics": "error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n --> src/lib.rs:7:46\n  |\n1 | pub fn luhn_mixed(s: &str) -> bool {\n  | ---------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n7 |     let (groups, separator) = parse_groups(s)?;\n  |                                              ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0502]: cannot borrow `current_group` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:62:13\n   |\n55 | fn parse_groups(s: &str) -> Option<(Vec<&str>, Option<char>)> {\n   |                    - let's call the lifetime of this reference `'1`\n...\n62 |             current_group.push(c);\n   |             ^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n69 |                 groups.push(current_group.as_str());\n   |                             ------------- immutable borrow occurs here\n...\n89 |     Some((groups, separator))\n   |     ------------------------- returning this value requires that `current_group` is borrowed for `'1`\n\nerror[E0502]: cannot borrow `current_group` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:70:17\n   |\n55 | fn parse_groups(s: &str) -> Option<(Vec<&str>, Option<char>)> {\n   |                    - let's call the lifetime of this reference `'1`\n...\n69 |                 groups.push(current_group.as_str());\n   |                             ------------- immutable borrow occurs here\n70 |                 current_group.clear();\n   |                 ^^^^^^^^^^^^^^^^^^^^^ mutable borrow occurs here\n...\n89 |     Some((groups, separator))\n   |     ------------------------- returning this value requires that `current_group` is borrowed for `'1`\n\nerror[E0515]: cannot return value referencing local variable `current_group`\n  --> src/lib.rs:89:5\n   |\n69 |                 groups.push(current_group.as_str());\n   |                             ------------- `current_group` is borrowed here\n...\n89 |     Some((groups, separator))\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^ returns a value referencing data owned by the current function\n\nerror[E0515]: cannot return value referencing local variable `current_group`\n  --> src/lib.rs:89:5\n   |\n78 |         groups.push(current_group.as_str());\n   |                     ------------- `current_group` is borrowed here\n...\n89 |     Some((groups, separator))\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^ returns a value referencing data owned by the current function",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0502",
+  "E0515"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Check layout rules\n    let (groups, separator) = parse_groups(s)?;\n    let digit_count = groups.iter().map(|g| g.len()).sum::<usize>();\n    \n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n    \n    if groups.iter().any(|g| g.is_empty()) {\n        return false;\n    }\n    \n    if groups.iter().take(groups.len() - 1).any(|g| g.len() != 4) {\n        return false;\n    }\n    \n    if groups.last().unwrap().len() < 1 || groups.last().unwrap().len() > 4 {\n        return false;\n    }\n    \n    if groups.iter().any(|g| g.chars().any(|c| !c.is_ascii_digit())) {\n        return false;\n    }\n    \n    // Check for all zeros\n    if groups.iter().flat_map(|g| g.chars()).all(|c| c == '0') {\n        return false;\n    }\n    \n    // Apply Luhn algorithm\n    let mut sum = 0;\n    let mut position = 0;\n    \n    for group in groups.iter().rev() {\n        for digit_char in group.chars().rev() {\n            let digit = digit_char as u32 - '0' as u32;\n            if position % 2 == 1 {\n                let doubled = digit * 2;\n                sum += if doubled > 9 { doubled - 9 } else { doubled };\n            } else {\n                sum += digit;\n            }\n            position += 1;\n        }\n    }\n    \n    sum % 10 == 0\n}\n\nfn parse_groups(s: &str) -> Option<(Vec<&str>, Option<char>)> {\n    let mut groups = Vec::new();\n    let mut current_group = String::new();\n    let mut separator = None;\n    \n    for c in s.chars() {\n        if c.is_ascii_digit() {\n            current_group.push(c);\n        } else if c == ' ' || c == '-' {\n            if separator.is_some() && separator != Some(c) {\n                return None; // Mixed separators\n            }\n            separator = Some(c);\n            if !current_group.is_empty() {\n                groups.push(current_group.as_str());\n                current_group.clear();\n            }\n        } else {\n            return None; // Invalid character\n        }\n    }\n    \n    if !current_group.is_empty() {\n        groups.push(current_group.as_str());\n    }\n    \n    if groups.is_empty() {\n        return None; // No digits found\n    }\n    \n    if separator.is_some() && (groups.is_empty() || groups[0].is_empty() || groups.last().unwrap().is_empty()) {\n        return None; // Leading or trailing separator\n    }\n    \n    Some((groups, separator))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2416,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0502",
+    "E0515"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 241
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 193
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "929c153b37940e181a175c1bbee55e7197f658a20045b67e1559fbd716e3d0f3",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 438
+ }
+}

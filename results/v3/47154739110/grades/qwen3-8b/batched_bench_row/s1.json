@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "3b3877be9552efeb653b67c6655cf23f6971820fad3da99c42ca085b4c973555",
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b33eda2db2f1fd91249a114dc41a8f75ab6244142708e156502eafbf785997ae",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n\n    let cells: Vec<&str> = line\n        .strip_prefix('|')\n        .and_then(|s| s.strip_suffix('|'))\n        .map(|s| s.split('|').collect())\n        .unwrap_or_default();\n\n    if cells.len() != 10 {\n        return None;\n    }\n\n    let mut values = Vec::with_capacity(10);\n    let mut valid = true;\n\n    for cell in &cells {\n        let cell = cell.trim_matches(char::is_whitespace);\n        if cell.is_empty() {\n            valid = false;\n            break;\n        }\n\n        if cell.contains('\\t') {\n            valid = false;\n            break;\n        }\n\n        let cell = cell;\n\n        let mut value = 0u64;\n        let mut is_decimal = false;\n\n        if cell.contains('.') {\n            let parts: Vec<&str> = cell.split('.').collect();\n            if parts.len() != 2 {\n                valid = false;\n                break;\n            }\n\n            let integer_part = parts[0];\n            let decimal_part = parts[1];\n\n            if integer_part.starts_with('0') && integer_part.len() > 1 {\n                valid = false;\n                break;\n            }\n\n            if decimal_part.len() != 3 {\n                valid = false;\n                break;\n            }\n\n            let integer = integer_part.parse::<u64>();\n            let decimal = decimal_part.parse::<u64>();\n\n            if integer.is_err() || decimal.is_err() {\n                valid = false;\n                break;\n            }\n\n            value = integer.unwrap() * 1000 + decimal.unwrap();\n            is_decimal = true;\n        } else {\n            if cell.starts_with('0') && cell.len() > 1 {\n                valid = false;\n                break;\n            }\n\n            if let Ok(num) = cell.parse::<u64>() {\n                value = num;\n            } else {\n                valid = false;\n                break;\n            }\n        }\n\n        values.push(value);\n    }\n\n    if !valid {\n        return None;\n    }\n\n    let pp = values[0];\n    let tg = values[1];\n    let b = values[2];\n    let n_kv = values[3];\n    let t_pp = values[4];\n    let s_pp = values[5];\n    let t_tg = values[6];\n    let s_tg = values[7];\n    let t = values[8];\n    let s = values[9];\n\n    if b < 1 {\n        return None;\n    }\n\n    let expected_n_kv = (pp + tg) as u64 * b;\n    if n_kv != expected_n_kv {\n        return None;\n    }\n\n    let expected_t = t_pp + t_tg;\n    if t < expected_t || t >= expected_t + 1000 {\n        return None;\n    }\n\n    Some(vec![pp, tg, b, n_kv, t_pp, s_pp, t_tg, s_tg, t, s])\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2632,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 245
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1420
+   },
+   "wall_ms": 1470
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "batched_bench_row(\"|   256 |     64 |    2 |    640 |    5.120 |   100.00 |   20.481 |     6.25 |   25.600 |    25.00 |\")",
+     "want": "Some([256, 64, 2, 640, 5120, 10000, 20481, 625, 25600, 2500])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 322
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 323
+   },
+   "status": "wrong_answer",
+   "wall_ms": 768
+  },
+  {
+   "failures": [
+    {
+     "index": 34
+    },
+    {
+     "index": 1621
+    },
+    {
+     "index": 98
+    },
+    {
+     "index": 263
+    },
+    {
+     "index": 1065
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2067,
+    "cases_run": 2067,
+    "mismatches": 1163,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2492
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5194
+ }
+}

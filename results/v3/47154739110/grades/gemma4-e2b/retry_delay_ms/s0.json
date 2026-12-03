@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d466be500139bdbda4da56b52e5763d5acc67662d04f46528df04cfa76acc92b",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "retry_delay_ms"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:38:21\n   |\n20 | /                 if power_of_2 == u32::MAX {\n...  |\n38 | |                     Ok(calculated_delay.min(cap_ms))\n   | |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `()`, found `Result<u32, _>`\n...  |\n42 | |                     delay = current_base;\n43 | |                 }\n   | |_________________- expected this to be `()`\n   |\n   = note: expected unit type `()`\n                   found enum `Result<u32, _>`\nhelp: consider using a semicolon here\n   |\n38 |                     Ok(calculated_delay.min(cap_ms));\n   |                                                     +\nhelp: consider using a semicolon here\n   |\n43 |                 };\n   |                  +\nhelp: you might have meant to return this value\n   |\n38 |                     return Ok(calculated_delay.min(cap_ms));\n   |                     ++++++                                 +",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn retry_delay_ms(attempt: u32, base_ms: u32, cap_ms: u32) -> Result<u32, ()> {\n    if attempt == 0 {\n        Err(())\n    } else {\n        let shift = attempt - 1;\n\n        if shift >= 32 {\n            Ok(cap_ms)\n        } else {\n            let mut delay: u32 = 1;\n            let mut power_of_2: u32 = 1;\n            let mut current_base = base_ms;\n\n            for _ in 0..shift {\n                if current_base == 0 {\n                    delay = 0;\n                    break;\n                }\n                \n                if power_of_2 == u32::MAX {\n                    // If power_of_2 overflows, the next multiplication will result in u32::MAX\n                    // We can stop early if we are about to overflow, but the requirement states\n                    // \"a product that does not fit in a u32 becomes u32::MAX\".\n                    // Since we are multiplying by 2 in each step, if power_of_2 * 2 overflows,\n                    // the next power_of_2 will be MAX or wrap around depending on how we handle it.\n                    // Since we are calculating base_ms * 2^shift, we can calculate 2^shift first,\n                    // or iteratively multiply base_ms by 2^shift.\n\n                    // Let's calculate 2^shift first, handling the shift >= 32 case above.\n                    // Since shift < 32, 2^shift fits in u32.\n                    // We need to calculate base_ms * (1 << shift) safely.\n                    \n                    // Calculate 2^shift\n                    let two_pow_shift = 1u32 << shift;\n                    \n                    let calculated_delay = base_ms.saturating_mul(two_pow_shift);\n                    \n                    Ok(calculated_delay.min(cap_ms))\n                } else {\n                    current_base = current_base.saturating_mul(2);\n                    power_of_2 = power_of_2.saturating_mul(2);\n                    delay = current_base;\n                }\n            }\n            \n            // Re-evaluating the logic based on the requirement: \"The delay is base_ms times 2 to the power of shift\"\n            // This suggests calculating base_ms * (2^shift).\n\n            let two_pow_shift = 1u32.checked_shl(shift).unwrap_or(u32::MAX);\n\n            let calculated_delay = base_ms.saturating_mul(two_pow_shift);\n            \n            Ok(calculated_delay.min(cap_ms))\n        }\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2374,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 241
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6fe6e5c4a6f40eaa99516e9cc088accdee4f161d329948f506c3ffacf13433f2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 487
+ }
+}

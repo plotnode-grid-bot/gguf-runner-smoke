@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "661a837edc99544de8719e908092662660d41aba2a372baa52459eb4a7b654fb",
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1eb8ddc96964513afbe30dc9da0bd2488fed330a101fb90d091e21beb87f98c7",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "hidden: 49 mismatches, 5 panics",
+ "diagnostics": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:43:106\n   |\n43 |             if i == start || i == start + 1 && nums_str[start..i].starts_with('0') && nums_str[start..i] != \"0\" {\n   |                                                                                                          ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n43 |             if i == start || i == start + 1 && nums_str[start..i].starts_with('0') && nums_str[start..i] != *\"0\" {\n   |                                                                                                             +\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:67:68\n   |\n67 |         if nums_str[start..].starts_with('0') && nums_str[start..] != \"0\" {\n   |                                                                    ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n67 |         if nums_str[start..].starts_with('0') && nums_str[start..] != *\"0\" {\n   |                                                                       +",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let a_parts = parse_version(a)?;\n    let b_parts = parse_version(b)?;\n    \n    let a_nums = &a_parts.0;\n    let b_nums = &b_parts.0;\n    let a_tag = &a_parts.1;\n    let b_tag = &b_parts.1;\n    \n    // Compare numeric parts\n    let max_len = a_nums.len().max(b_nums.len());\n    for i in 0..max_len {\n        let a_num = if i < a_nums.len() { a_nums[i] } else { 0 };\n        let b_num = if i < b_nums.len() { b_nums[i] } else { 0 };\n        if a_num != b_num {\n            return Some(a_num.cmp(&b_num));\n        }\n    }\n    \n    // If numeric parts are equal, compare tags\n    match (a_tag, b_tag) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater), // a without tag is newer\n        (Some(_), None) => Some(std::cmp::Ordering::Less),    // b without tag is newer\n        (Some(a_tag), Some(b_tag)) => Some(a_tag.cmp(b_tag)),\n    }\n}\n\nfn parse_version(s: &str) -> Option<([u16; 4], Option<String>)> {\n    let (nums_str, tag_str) = if let Some(dash_pos) = s.find('-') {\n        (&s[..dash_pos], Some(&s[dash_pos + 1..]))\n    } else {\n        (s, None)\n    };\n    \n    let mut nums = [0u16; 4];\n    let mut num_count = 0;\n    \n    // Parse numeric parts\n    let mut start = 0;\n    for (i, ch) in nums_str.char_indices() {\n        if ch == '.' {\n            if i == start || i == start + 1 && nums_str[start..i].starts_with('0') && nums_str[start..i] != \"0\" {\n                return None; // Invalid part\n            }\n            if num_count >= 4 {\n                return None; // Too many parts\n            }\n            if start != i {\n                let num_str = &nums_str[start..i];\n                if num_str.is_empty() || num_str.starts_with('0') && num_str != \"0\" {\n                    return None; // Invalid part\n                }\n                let num = num_str.parse::<u16>().ok()?;\n                if num > 65535 {\n                    return None; // Value too large\n                }\n                nums[num_count] = num;\n                num_count += 1;\n            }\n            start = i + 1;\n        }\n    }\n    \n    // Handle last part\n    if start < nums_str.len() {\n        if nums_str[start..].starts_with('0') && nums_str[start..] != \"0\" {\n            return None; // Invalid part\n        }\n        let num_str = &nums_str[start..];\n        if !num_str.is_empty() {\n            let num = num_str.parse::<u16>().ok()?;\n            if num > 65535 {\n                return None; // Value too large\n            }\n            nums[num_count] = num;\n            num_count += 1;\n        }\n    }\n    \n    // Check for invalid starting or ending dots\n    if nums_str.starts_with('.') || nums_str.ends_with('.') {\n        return None;\n    }\n    \n    // Validate that we have at least one numeric part\n    if num_count == 0 {\n        return None;\n    }\n    \n    // Parse tag if present\n    let tag = if let Some(tag_str) = tag_str {\n        if tag_str.is_empty() {\n            return None; // Empty tag is invalid\n        }\n        if !tag_str.chars().all(|c| c.is_ascii_lowercase() && c.is_ascii_alphabetic()) {\n            return None; // Invalid tag characters\n        }\n        Some(tag_str.to_string())\n    } else {\n        None\n    };\n    \n    Some((nums, tag))\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let a_parts = parse_version(a)?;\n    let b_parts = parse_version(b)?;\n    \n    let a_nums = &a_parts.0;\n    let b_nums = &b_parts.0;\n    let a_tag = &a_parts.1;\n    let b_tag = &b_parts.1;\n    \n    // Compare numeric parts\n    let max_len = a_nums.len().max(b_nums.len());\n    for i in 0..max_len {\n        let a_num = if i < a_nums.len() { a_nums[i] } else { 0 };\n        let b_num = if i < b_nums.len() { b_nums[i] } else { 0 };\n        if a_num != b_num {\n            return Some(a_num.cmp(&b_num));\n        }\n    }\n    \n    // If numeric parts are equal, compare tags\n    match (a_tag, b_tag) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater), // a without tag is newer\n        (Some(_), None) => Some(std::cmp::Ordering::Less),    // b without tag is newer\n        (Some(a_tag), Some(b_tag)) => Some(a_tag.cmp(b_tag)),\n    }\n}\n\nfn parse_version(s: &str) -> Option<([u16; 4], Option<String>)> {\n    let (nums_str, tag_str) = if let Some(dash_pos) = s.find('-') {\n        (&s[..dash_pos], Some(&s[dash_pos + 1..]))\n    } else {\n        (s, None)\n    };\n    \n    let mut nums = [0u16; 4];\n    let mut num_count = 0;\n    \n    // Parse numeric parts\n    let mut start = 0;\n    for (i, ch) in nums_str.char_indices() {\n        if ch == '.' {\n            if i == start || i == start + 1 && nums_str[start..i].starts_with('0') && nums_str[start..i] != *\"0\" {\n                return None; // Invalid part\n            }\n            if num_count >= 4 {\n                return None; // Too many parts\n            }\n            if start != i {\n                let num_str = &nums_str[start..i];\n                if num_str.is_empty() || num_str.starts_with('0') && num_str != \"0\" {\n                    return None; // Invalid part\n                }\n                let num = num_str.parse::<u16>().ok()?;\n                if num > 65535 {\n                    return None; // Value too large\n                }\n                nums[num_count] = num;\n                num_count += 1;\n            }\n            start = i + 1;\n        }\n    }\n    \n    // Handle last part\n    if start < nums_str.len() {\n        if nums_str[start..].starts_with('0') && nums_str[start..] != *\"0\" {\n            return None; // Invalid part\n        }\n        let num_str = &nums_str[start..];\n        if !num_str.is_empty() {\n            let num = num_str.parse::<u16>().ok()?;\n            if num > 65535 {\n                return None; // Value too large\n            }\n            nums[num_count] = num;\n            num_count += 1;\n        }\n    }\n    \n    // Check for invalid starting or ending dots\n    if nums_str.starts_with('.') || nums_str.ends_with('.') {\n        return None;\n    }\n    \n    // Validate that we have at least one numeric part\n    if num_count == 0 {\n        return None;\n    }\n    \n    // Parse tag if present\n    let tag = if let Some(tag_str) = tag_str {\n        if tag_str.is_empty() {\n            return None; // Empty tag is invalid\n        }\n        if !tag_str.chars().all(|c| c.is_ascii_lowercase() && c.is_ascii_alphabetic()) {\n            return None; // Invalid tag characters\n        }\n        Some(tag_str.to_string())\n    } else {\n        None\n    };\n    \n    Some((nums, tag))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3330,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 239
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 237
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: comparison is useless due to type limits\n  --> src/lib.rs:55:20\n   |\n55 |                 if num > 65535 {\n   |                    ^^^^^^^^^^^\n   |\n   = note: `#[warn(unused_comparisons)]` on by default\n\nwarning: comparison is useless due to type limits\n  --> src/lib.rs:73:16\n   |\n73 |             if num > 65535 {\n   |                ^^^^^^^^^^^",
+   "diagnostics_before": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:43:106\n   |\n43 |             if i == start || i == start + 1 && nums_str[start..i].starts_with('0') && nums_str[start..i] != \"0\" {\n   |                                                                                                          ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n43 |             if i == start || i == start + 1 && nums_str[start..i].starts_with('0') && nums_str[start..i] != *\"0\" {\n   |                                                                                                             +\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:67:68\n   |\n67 |         if nums_str[start..].starts_with('0') && nums_str[start..] != \"0\" {\n   |                                                                    ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n67 |         if nums_str[start..].starts_with('0') && nums_str[start..] != *\"0\" {\n   |                                                                       +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 186
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 815
+   },
+   "wall_ms": 845
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 343
+  },
+  {
+   "failures": [
+    {
+     "index": 15
+    },
+    {
+     "index": 836
+    },
+    {
+     "index": 1207
+    },
+    {
+     "index": 344
+    },
+    {
+     "index": 439
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 49,
+    "missing": 0,
+    "panics": 5,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2600
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4614
+ }
+}

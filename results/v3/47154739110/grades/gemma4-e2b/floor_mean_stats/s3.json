@@ -1,0 +1,142 @@
+{
+ "behaviour_hash": "f8d0f3952094f6eade2fe151df390d280dcb7167a35a6b3e50948b968e05534d",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "68a74d304fb6c32371b5deeff205df3270360a4b8a7b7bfea3854b1e83bb54c2",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "floor_mean_stats"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn floor_mean_stats(values: &[i32]) -> Option<(i32, i32, i64, i32, usize)> {\n    if values.is_empty() {\n        return None;\n    }\n\n    let count = values.len() as i64;\n    let sum: i64 = values.iter().map(|&x| x as i64).sum();\n\n    let min_val = values.iter().min().copied().unwrap();\n    let max_val = values.iter().max().copied().unwrap();\n\n    // Calculate the floor of the mean: sum / count, rounded down toward negative infinity.\n    // Integer division in Rust truncates towards zero. For flooring division (round towards -infinity),\n    // we need to handle negative numbers carefully.\n    // (sum / count) is the mathematical division.\n    // For floor(a/b) where a and b are integers:\n    // If a is positive, a / b is floor(a/b).\n    // If a is negative, standard Rust division truncates towards zero, which is ceiling for negative results.\n    // E.g., -1 / 2 = 0 (truncates towards zero), but floor(-0.5) is -1.\n    // We can use floating-point conversion for precise flooring if we need to adhere strictly to floor semantics\n    // for arbitrary i64/i64 division, or use checked_floor division logic.\n\n    // Since the requirement is \"rounded down toward negative infinity\", we implement floor division logic.\n    let mean_floor = if sum >= 0 {\n        (sum / count) as i32\n    } else {\n        // For negative sums, if sum is not perfectly divisible, standard division truncates towards zero.\n        // If sum % count != 0, it means the exact mean is strictly less than the truncated result.\n        // E.g., sum = -3, count = 2. Exact mean = -1.5. Truncated division (-3 / 2) = -1. Floor is -2.\n        // If sum % count == 0, then sum / count is exact.\n        if sum % count == 0 {\n            (sum / count) as i32\n        } else {\n            // Standard division truncates towards zero. We need to subtract 1 if there's a remainder.\n            // Example: -3 / 2 = -1 (truncates towards zero). We want -2.\n            // For negative division, if there is a remainder, the result obtained by (sum / count) is >= true floor(mean).\n            // We need to adjust it down by 1.\n            let truncated = sum / count;\n            if sum % count != 0 {\n                (truncated - 1) as i32\n            } else {\n                (truncated) as i32\n            }\n        }\n    };\n\n    // A simpler, robust way to compute floor(sum / count) for i64 division:\n    // This relies on the fact that integer division truncates towards zero.\n    // floor(x) = x if x is integer, floor(x) = x - 1 if x is non-integer and x < 0.\n    // (sum / count) as i32 implements truncation towards zero.\n    // If sum is negative and not divisible by count, the result is too high (closer to zero than the true floor).\n    let mean_floor_alt = if sum % count == 0 {\n        (sum / count) as i32\n    } else if sum < 0 {\n        // If sum is negative and remainder exists, e.g., -3 / 2 = -1 (truncation). Floor is -2.\n        ((sum / count) - 1) as i32\n    } else {\n        // If sum is non-negative, standard division works as floor.\n        (sum / count) as i32\n    };\n    \n    let mean = mean_floor_alt;\n\n\n    // Count how many values are >= mean\n    let at_or_above = values.iter().filter(|&&v| v >= mean).count();\n\n    Some((min_val, max_val, sum, mean, at_or_above))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3277,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 300
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 916
+   },
+   "wall_ms": 941
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 280
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2045,
+    "cases_run": 2045,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 2527
+  }
+ ],
+ "status": "pass",
+ "task_hash": "8a916e5d65873b07367ae40eb9c79573c6e6a0f5542ab729eeafa09231bf8fe5",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 4314
+ }
+}

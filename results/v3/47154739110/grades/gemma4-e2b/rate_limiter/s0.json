@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "7cc25547ad2f8bbc4fa410c5477d30e48ec2aa7289773c23aa5a196c9a6f89e7",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "07e9196f865679945b284c381378c25ebf47c5cbb61e72ea51ac7a1f62d3d1b0",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "rate_limiter"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn rate_limiter(times: &[u32], capacity: u32, refill_every: u32) -> Option<Vec<bool>> {\n    if capacity == 0 {\n        return None;\n    }\n    if refill_every == 0 {\n        return None;\n    }\n\n    let mut sorted_times = times.to_vec();\n    sorted_times.sort_unstable();\n\n    for i in 1..sorted_times.len() {\n        if sorted_times[i] < sorted_times[i - 1] {\n            return None;\n        }\n    }\n\n    if sorted_times.is_empty() {\n        return Some(vec![]);\n    }\n\n    let mut results = Vec::with_capacity(sorted_times.len());\n    let mut tokens = capacity;\n    let mut timer = 0;\n\n    for &t in sorted_times.iter() {\n        // 1. Refill\n        let time_elapsed = t.saturating_sub(timer);\n        let gained = time_elapsed / refill_every;\n\n        if tokens < capacity {\n            let potential_tokens = tokens.saturating_add(gained);\n\n            if potential_tokens >= capacity {\n                tokens = capacity;\n                timer = t;\n            } else {\n                tokens = potential_tokens;\n                // Update timer: the timer moves forward by gained * refill_every,\n                // and the remaining time is what's left over.\n                // The new timer should be the current time plus the time that was not used for refill.\n                // The time that was not used for refill is (time_elapsed % refill_every) * refill_every,\n                // but since we are tracking the next refill point, the new timer is:\n                // timer + gained * refill_every\n                timer = timer.saturating_add(gained.saturating_mul(refill_every));\n            }\n        } else {\n            // Bucket is full, timer is set to t (as per requirement: \"If the bucket is full, set the timer to t\")\n            timer = t;\n        }\n\n        // 2. Decide\n        let allowed = if tokens >= 1 {\n            tokens -= 1;\n            true\n        } else {\n            false\n        };\n        results.push(allowed);\n    }\n\n    Some(results)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1981,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 188
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 815
+   },
+   "wall_ms": 840
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([true, true])",
+     "index": 1,
+     "input": "rate_limiter([5, 4], 1, 1)",
+     "want": "None"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 406
+  },
+  {
+   "failures": [
+    {
+     "index": 19
+    },
+    {
+     "index": 68
+    },
+    {
+     "index": 150
+    },
+    {
+     "index": 327
+    },
+    {
+     "index": 562
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2030,
+    "cases_run": 2030,
+    "mismatches": 179,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2534
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4d5854d410086d9fe450a01c13737c00051101ac17214e50a00a50f70d8dbf04",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4130
+ }
+}

@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9f0a2821174129cec36fee0ae01a5b0c6d2a80ca69abc9417625363cf81d7ecb",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0606",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:79:58\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                 ------------------------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Ordering`, found `i8`\n   |                                 |\n   |                                 arguments to this function are incorrect\n   |\nnote: associated function defined here\n  --> <toolchain>/library/core/src/convert/mod.rs:593:7\n\nerror[E0606]: casting `&char` as `i8` is invalid\n  --> src/lib.rs:79:58\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                                          ^^^^^^^^^^^^\n   |\n   = help: cast through a raw pointer first\n\nerror[E0606]: casting `&char` as `i8` is invalid\n  --> src/lib.rs:79:73\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                                                         ^^^^^^^^^^^^\n   |\n   = help: cast through a raw pointer first",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0606"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let mut iter_a = a.chars().peekable();\n    let mut iter_b = b.chars().peekable();\n    \n    let mut chunks_a = Vec::new();\n    let mut chunks_b = Vec::new();\n    \n    while let Some(c) = iter_a.next() {\n        if c as u8 > 127 || c as u8 < 32 {\n            return None;\n        }\n        if c.is_ascii_digit() {\n            let mut num = String::new();\n            num.push(c);\n            while let Some(next) = iter_a.peek() {\n                if next.is_ascii_digit() {\n                    num.push(iter_a.next().unwrap());\n                } else {\n                    break;\n                }\n            }\n            chunks_a.push(Chunk::Number(num));\n        } else {\n            chunks_a.push(Chunk::Char(c));\n        }\n    }\n    \n    while let Some(c) = iter_b.next() {\n        if c as u8 > 127 || c as u8 < 32 {\n            return None;\n        }\n        if c.is_ascii_digit() {\n            let mut num = String::new();\n            num.push(c);\n            while let Some(next) = iter_b.peek() {\n                if next.is_ascii_digit() {\n                    num.push(iter_b.next().unwrap());\n                } else {\n                    break;\n                }\n            }\n            chunks_b.push(Chunk::Number(num));\n        } else {\n            chunks_b.push(Chunk::Char(c));\n        }\n    }\n    \n    let mut i = 0;\n    while i < chunks_a.len() && i < chunks_b.len() {\n        let chunk_a = &chunks_a[i];\n        let chunk_b = &chunks_b[i];\n        \n        match (chunk_a, chunk_b) {\n            (Chunk::Number(a_num), Chunk::Number(b_num)) => {\n                let a_len = a_num.len();\n                let b_len = b_num.len();\n                \n                if a_len != b_len {\n                    return Some(std::cmp::Ordering::Greater);\n                }\n                \n                for (a_digit, b_digit) in a_num.chars().zip(b_num.chars()) {\n                    if a_digit != b_digit {\n                        return Some(std::cmp::Ordering::Greater);\n                    }\n                }\n                \n                i += 1;\n                continue;\n            },\n            (Chunk::Number(_), Chunk::Char(_)) => {\n                return Some(std::cmp::Ordering::Less);\n            },\n            (Chunk::Char(a_char), Chunk::Number(_)) => {\n                return Some(std::cmp::Ordering::Greater);\n            },\n            (Chunk::Char(a_char), Chunk::Char(b_char)) => {\n                if a_char != b_char {\n                    return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n                }\n                i += 1;\n                continue;\n            },\n        }\n    }\n    \n    if chunks_a.len() < chunks_b.len() {\n        return Some(std::cmp::Ordering::Less);\n    } else if chunks_a.len() > chunks_b.len() {\n        return Some(std::cmp::Ordering::Greater);\n    }\n    \n    if chunks_a.is_empty() && chunks_b.is_empty() {\n        return Some(std::cmp::Ordering::Equal);\n    }\n    \n    let mut i = 0;\n    while i < chunks_a.len() && i < chunks_b.len() {\n        let chunk_a = &chunks_a[i];\n        let chunk_b = &chunks_b[i];\n        \n        if let (Chunk::Number(a_num), Chunk::Number(b_num)) = (chunk_a, chunk_b) {\n            let a_len = a_num.len();\n            let b_len = b_num.len();\n            \n            if a_len != b_len {\n                return Some(std::cmp::Ordering::Greater);\n            }\n            \n            for (a_digit, b_digit) in a_num.chars().zip(b_num.chars()) {\n                if a_digit != b_digit {\n                    return Some(std::cmp::Ordering::Greater);\n                }\n            }\n            \n            i += 1;\n            continue;\n        }\n        \n        break;\n    }\n    \n    Some(std::cmp::Ordering::Equal)\n}\n\nenum Chunk {\n    Number(String),\n    Char(char),\n}\n",
+  "fixed": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let mut iter_a = a.chars().peekable();\n    let mut iter_b = b.chars().peekable();\n    \n    let mut chunks_a = Vec::new();\n    let mut chunks_b = Vec::new();\n    \n    while let Some(c) = iter_a.next() {\n        if c as u8 > 127 || (c as u8) < 32 {\n            return None;\n        }\n        if c.is_ascii_digit() {\n            let mut num = String::new();\n            num.push(c);\n            while let Some(next) = iter_a.peek() {\n                if next.is_ascii_digit() {\n                    num.push(iter_a.next().unwrap());\n                } else {\n                    break;\n                }\n            }\n            chunks_a.push(Chunk::Number(num));\n        } else {\n            chunks_a.push(Chunk::Char(c));\n        }\n    }\n    \n    while let Some(c) = iter_b.next() {\n        if c as u8 > 127 || (c as u8) < 32 {\n            return None;\n        }\n        if c.is_ascii_digit() {\n            let mut num = String::new();\n            num.push(c);\n            while let Some(next) = iter_b.peek() {\n                if next.is_ascii_digit() {\n                    num.push(iter_b.next().unwrap());\n                } else {\n                    break;\n                }\n            }\n            chunks_b.push(Chunk::Number(num));\n        } else {\n            chunks_b.push(Chunk::Char(c));\n        }\n    }\n    \n    let mut i = 0;\n    while i < chunks_a.len() && i < chunks_b.len() {\n        let chunk_a = &chunks_a[i];\n        let chunk_b = &chunks_b[i];\n        \n        match (chunk_a, chunk_b) {\n            (Chunk::Number(a_num), Chunk::Number(b_num)) => {\n                let a_len = a_num.len();\n                let b_len = b_num.len();\n                \n                if a_len != b_len {\n                    return Some(std::cmp::Ordering::Greater);\n                }\n                \n                for (a_digit, b_digit) in a_num.chars().zip(b_num.chars()) {\n                    if a_digit != b_digit {\n                        return Some(std::cmp::Ordering::Greater);\n                    }\n                }\n                \n                i += 1;\n                continue;\n            },\n            (Chunk::Number(_), Chunk::Char(_)) => {\n                return Some(std::cmp::Ordering::Less);\n            },\n            (Chunk::Char(a_char), Chunk::Number(_)) => {\n                return Some(std::cmp::Ordering::Greater);\n            },\n            (Chunk::Char(a_char), Chunk::Char(b_char)) => {\n                if a_char != b_char {\n                    return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n                }\n                i += 1;\n                continue;\n            },\n        }\n    }\n    \n    if chunks_a.len() < chunks_b.len() {\n        return Some(std::cmp::Ordering::Less);\n    } else if chunks_a.len() > chunks_b.len() {\n        return Some(std::cmp::Ordering::Greater);\n    }\n    \n    if chunks_a.is_empty() && chunks_b.is_empty() {\n        return Some(std::cmp::Ordering::Equal);\n    }\n    \n    let mut i = 0;\n    while i < chunks_a.len() && i < chunks_b.len() {\n        let chunk_a = &chunks_a[i];\n        let chunk_b = &chunks_b[i];\n        \n        if let (Chunk::Number(a_num), Chunk::Number(b_num)) = (chunk_a, chunk_b) {\n            let a_len = a_num.len();\n            let b_len = b_num.len();\n            \n            if a_len != b_len {\n                return Some(std::cmp::Ordering::Greater);\n            }\n            \n            for (a_digit, b_digit) in a_num.chars().zip(b_num.chars()) {\n                if a_digit != b_digit {\n                    return Some(std::cmp::Ordering::Greater);\n                }\n            }\n            \n            i += 1;\n            continue;\n        }\n        \n        break;\n    }\n    \n    Some(std::cmp::Ordering::Equal)\n}\n\nenum Chunk {\n    Number(String),\n    Char(char),\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3869,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0606"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 439
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 422
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0606"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:79:58\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                 ------------------------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Ordering`, found `i8`\n   |                                 |\n   |                                 arguments to this function are incorrect\n   |\nnote: associated function defined here\n  --> <toolchain>/library/core/src/convert/mod.rs:593:7\n\nerror[E0606]: casting `&char` as `i8` is invalid\n  --> src/lib.rs:79:58\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                                          ^^^^^^^^^^^^\n   |\n   = help: cast through a raw pointer first\n\nerror[E0606]: casting `&char` as `i8` is invalid\n  --> src/lib.rs:79:73\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                                                         ^^^^^^^^^^^^\n   |\n   = help: cast through a raw pointer first",
+   "diagnostics_before": "error: `<` is interpreted as a start of generic arguments for `u8`, not a comparison\n --> src/lib.rs:9:37\n  |\n9 |         if c as u8 > 127 || c as u8 < 32 {\n  |                                     ^ ---- interpreted as generic arguments\n  |                                     |\n  |                                     not interpreted as comparison\n  |\nhelp: try comparing the cast value\n  |\n9 |         if c as u8 > 127 || (c as u8) < 32 {\n  |                             +       +\n\nerror: `<` is interpreted as a start of generic arguments for `u8`, not a comparison\n  --> src/lib.rs:29:37\n   |\n29 |         if c as u8 > 127 || c as u8 < 32 {\n   |                                     ^ ---- interpreted as generic arguments\n   |                                     |\n   |                                     not interpreted as comparison\n   |\nhelp: try comparing the cast value\n   |\n29 |         if c as u8 > 127 || (c as u8) < 32 {\n   |                             +       +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:79:58\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                 ------------------------ ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Ordering`, found `i8`\n   |                                 |\n   |                                 arguments to this function are incorrect\n   |\nnote: associated function defined here\n  --> <toolchain>/library/core/src/convert/mod.rs:593:7\n\nerror[E0606]: casting `&char` as `i8` is invalid\n  --> src/lib.rs:79:58\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                                          ^^^^^^^^^^^^\n   |\n   = help: cast through a raw pointer first\n\nerror[E0606]: casting `&char` as `i8` is invalid\n  --> src/lib.rs:79:73\n   |\n79 |                     return Some(std::cmp::Ordering::from(a_char as i8 - b_char as i8));\n   |                                                                         ^^^^^^^^^^^^\n   |\n   = help: cast through a raw pointer first",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 222
+   },
+   "wall_ms": 257
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1135
+ }
+}

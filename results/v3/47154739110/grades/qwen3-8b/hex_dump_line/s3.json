@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0a55269c9238ef446874b63fd378324295848c868a97933f1fe8364187a33fd0",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used in a closure that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:21:74\n   |\n18 |         .map(|s| {\n   |              --- this function should return `Result` or `Option` to accept `?`\n...\n21 |             u8::from_str_radix(&String::from_utf8_lossy(&bytes), 16).ok()?\n   |                                                                          ^ cannot use the `?` operator in a closure that returns `u8`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let mut parts = line.split(':');\n    let offset_part = parts.next()?;\n    let bytes_part = parts.next()?;\n    \n    if parts.next().is_some() {\n        return None;\n    }\n    \n    let offset = match offset_part.parse::<u32>() {\n        Ok(off) => off,\n        Err(_) => return None,\n    };\n    \n    let bytes: Vec<u8> = bytes_part\n        .split_whitespace()\n        .filter(|&s| s.len() == 2)\n        .map(|s| {\n            let mut bytes = [0u8; 2];\n            bytes.copy_from_slice(s.as_bytes());\n            u8::from_str_radix(&String::from_utf8_lossy(&bytes), 16).ok()?\n        })\n        .collect();\n    \n    if bytes.is_empty() {\n        return None;\n    }\n    \n    if bytes.len() > 16 {\n        return None;\n    }\n    \n    if offset + bytes.len() as u32 > 65536 {\n        return None;\n    }\n    \n    Some((offset, bytes))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 896,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 241
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 188
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "2fd174318046c9af9a0009b38024fc73dfc11456c82d8194a15b33fa5b53e655",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 433
+ }
+}

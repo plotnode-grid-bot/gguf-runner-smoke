@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "98af0f84c1c5b01d984c8585277446c0121e6beca44db217cfe4d829a5a52462",
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "74e9eda51e333db7639ffd51dae62e6358a007888f44e1a7e86bed83510f932d",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let lines: Vec<&str> = text.lines().collect();\n    if lines.is_empty() {\n        return None;\n    }\n    \n    let header_line = lines[0];\n    let mut header_parts = header_line.splitn(2, \": \");\n    let level = header_parts.next()?.to_string();\n    let message = header_parts.next()?.to_string();\n    \n    if message.is_empty() {\n        return None;\n    }\n    \n    if message.starts_with(' ') || message.starts_with('\\t') || message.starts_with('\\r') {\n        return None;\n    }\n    \n    if message.ends_with(' ') || message.ends_with('\\t') || message.ends_with('\\r') {\n        return None;\n    }\n    \n    let code = if level == \"error\" {\n        let mut code_parts = header_line.split('[');\n        if let (Some(_), Some(code_part)) = (code_parts.next(), code_parts.next()) {\n            if let Some(close_bracket) = code_part.find(']') {\n                if code_part[..close_bracket].len() == 4 && code_part[..close_bracket].chars().all(|c| c.is_ascii_digit()) {\n                    let code_str = &code_part[..close_bracket];\n                    if let Ok(num) = code_str.parse::<u16>() {\n                        Some(num)\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        } else {\n            None\n        }\n    } else {\n        None\n    };\n    \n    let location = if lines.len() > 1 {\n        let location_line = lines[1];\n        if location_line.trim_start().starts_with(\"-->\") {\n            let trimmed = location_line.trim_start();\n            if !trimmed.starts_with(\"--> \") {\n                return None;\n            }\n            let place = &trimmed[4..];\n            if place.is_empty() {\n                return None;\n            }\n            \n            let last_colon = place.rfind(':')?;\n            if last_colon == 0 {\n                return None;\n            }\n            \n            let second_to_last_colon = place[..last_colon].rfind(':')?;\n            let path = &place[..second_to_last_colon];\n            if path.is_empty() {\n                return None;\n            }\n            \n            if path.contains(' ') || path.contains('\\t') {\n                return None;\n            }\n            \n            let line_part = &place[second_to_last_colon + 1..last_colon];\n            let column_part = &place[last_colon + 1..];\n            \n            let line = line_part.parse::<u32>().ok()?;\n            if line == 0 {\n                return None;\n            }\n            \n            let column = if !column_part.is_empty() {\n                let col = column_part.parse::<u32>().ok()?;\n                Some(col)\n            } else {\n                None\n            };\n            \n            Some((path.to_string(), line, column))\n        } else {\n            None\n        }\n    } else {\n        None\n    };\n    \n    Some((level, code, message, location))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3102,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 243
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 867
+   },
+   "wall_ms": 901
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some((\"error[E12]\", None, \"bad\", None))",
+     "index": 2,
+     "input": "rustc_diag_header(\"error[E12]: bad\")",
+     "want": "None"
+    },
+    {
+     "got": "Some((\"error[E0425]\", None, \"cannot find value `x` in this scope\", Some((\"src/main.rs\", 7, Some(13)))))",
+     "index": 0,
+     "input": "rustc_diag_header(\"error[E0425]: cannot find value `x` in this scope\\n --> src/main.rs:7:13\\n  |\")",
+     "want": "Some((\"error\", Some(425), \"cannot find value `x` in this scope\", Some((\"src/main.rs\", 7, Some(13)))))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 388
+  },
+  {
+   "failures": [
+    {
+     "index": 50
+    },
+    {
+     "index": 1548
+    },
+    {
+     "index": 47
+    },
+    {
+     "index": 48
+    },
+    {
+     "index": 40
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2096,
+    "cases_run": 2096,
+    "mismatches": 883,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2495
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4203
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d0c15163642763a7cd650ebb4aedfa5ded2b8c4a6d59be53e7b24ae5964591a1",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error[E0282]: type annotations needed for `Option<_>`\n  --> src/lib.rs:58:25\n   |\n58 |                     let mut col_num = None;\n   |                         ^^^^^^^^^^^   ---- type must be known at this point\n   |\nhelp: consider giving `col_num` an explicit type, where the type for type parameter `T` is specified\n   |\n58 |                     let mut col_num: Option<T> = None;\n   |                                    +++++++++++",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let lines: Vec<&str> = text.lines().collect();\n    let header = lines.get(0).unwrap_or(\"\");\n    let location_line = lines.get(1).copied();\n\n    let mut parts = header.splitn(3, ':');\n    let level = parts.next()?;\n    let rest = parts.next()?;\n    let message = rest.trim();\n\n    if level != \"error\" && level != \"warning\" && level != \"note\" && level != \"help\" {\n        return None;\n    }\n\n    let mut code = None;\n    if level == \"error\" {\n        let mut code_bracket = false;\n        let mut code_digits = String::new();\n        for c in rest.chars() {\n            if c == '[' {\n                code_bracket = true;\n            } else if code_bracket && c == ']' {\n                code_bracket = false;\n                if code_digits.len() == 4 {\n                    if let Ok(num) = code_digits.parse::<u16>() {\n                        code = Some(num);\n                    }\n                }\n                break;\n            } else if code_bracket {\n                code_digits.push(c);\n            }\n        }\n        if code_digits.len() != 4 || code_digits.starts_with('0') && code_digits.len() > 1 {\n            return None;\n        }\n    }\n\n    if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n        return None;\n    }\n\n    let location = if let Some(line) = location_line {\n        let trimmed = line.trim_start();\n        if !trimmed.starts_with(\" -->\") {\n            None\n        } else {\n            let parts: Vec<&str> = trimmed.split(':').collect();\n            if parts.len() < 2 {\n                None\n            } else {\n                let path = parts[0];\n                if path.contains(' ') || path.is_empty() {\n                    None\n                } else {\n                    let line_part = parts[1];\n                    let mut line_num = 0;\n                    let mut col_num = None;\n                    let mut col_idx = line_part.rfind(':');\n                    if let Some(col_idx) = col_idx {\n                        let line_part = &line_part[..col_idx];\n                        let col_part = &line_part[col_idx + 1..];\n                        if let Ok(line_num) = line_part.parse::<u32>() {\n                            if line_num < 1 {\n                                None\n                            } else {\n                                if let Ok(col_num) = col_part.parse::<u32>() {\n                                    Some((path.to_string(), line_num, Some(col_num)))\n                                } else {\n                                    Some((path.to_string(), line_num, None))\n                                }\n                            }\n                        } else {\n                            None\n                        }\n                    } else {\n                        if let Ok(line_num) = line_part.parse::<u32>() {\n                            Some((path.to_string(), line_num, None))\n                        } else {\n                            None\n                        }\n                    }\n                }\n            }\n        }\n    } else {\n        None\n    };\n\n    if let Some(location) = location {\n        if location.0.contains(' ') || location.0.is_empty() {\n            return None;\n        }\n    }\n\n    Some((level.to_string(), code, message.to_string(), location))\n}\n",
+  "fixed": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let lines: Vec<&str> = text.lines().collect();\n    let header = lines.get(0).map_or(\"\", |v| v);\n    let location_line = lines.get(1).copied();\n\n    let mut parts = header.splitn(3, ':');\n    let level = parts.next()?;\n    let rest = parts.next()?;\n    let message = rest.trim();\n\n    if level != \"error\" && level != \"warning\" && level != \"note\" && level != \"help\" {\n        return None;\n    }\n\n    let mut code = None;\n    if level == \"error\" {\n        let mut code_bracket = false;\n        let mut code_digits = String::new();\n        for c in rest.chars() {\n            if c == '[' {\n                code_bracket = true;\n            } else if code_bracket && c == ']' {\n                code_bracket = false;\n                if code_digits.len() == 4 {\n                    if let Ok(num) = code_digits.parse::<u16>() {\n                        code = Some(num);\n                    }\n                }\n                break;\n            } else if code_bracket {\n                code_digits.push(c);\n            }\n        }\n        if code_digits.len() != 4 || code_digits.starts_with('0') && code_digits.len() > 1 {\n            return None;\n        }\n    }\n\n    if message.is_empty() || message.starts_with(|c: char| c.is_whitespace()) || message.ends_with(|c: char| c.is_whitespace()) {\n        return None;\n    }\n\n    let location = if let Some(line) = location_line {\n        let trimmed = line.trim_start();\n        if !trimmed.starts_with(\" -->\") {\n            None\n        } else {\n            let parts: Vec<&str> = trimmed.split(':').collect();\n            if parts.len() < 2 {\n                None\n            } else {\n                let path = parts[0];\n                if path.contains(' ') || path.is_empty() {\n                    None\n                } else {\n                    let line_part = parts[1];\n                    let mut line_num = 0;\n                    let mut col_num = None;\n                    let mut col_idx = line_part.rfind(':');\n                    if let Some(col_idx) = col_idx {\n                        let line_part = &line_part[..col_idx];\n                        let col_part = &line_part[col_idx + 1..];\n                        if let Ok(line_num) = line_part.parse::<u32>() {\n                            if line_num < 1 {\n                                None\n                            } else {\n                                if let Ok(col_num) = col_part.parse::<u32>() {\n                                    Some((path.to_string(), line_num, Some(col_num)))\n                                } else {\n                                    Some((path.to_string(), line_num, None))\n                                }\n                            }\n                        } else {\n                            None\n                        }\n                    } else {\n                        if let Ok(line_num) = line_part.parse::<u32>() {\n                            Some((path.to_string(), line_num, None))\n                        } else {\n                            None\n                        }\n                    }\n                }\n            }\n        }\n    } else {\n        None\n    };\n\n    if let Some(location) = location {\n        if location.0.contains(' ') || location.0.is_empty() {\n            return None;\n        }\n    }\n\n    Some((level.to_string(), code, message.to_string(), location))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3470,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 248
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 307
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "diagnostics_after": "error[E0282]: type annotations needed for `Option<_>`\n  --> src/lib.rs:58:25\n   |\n58 |                     let mut col_num = None;\n   |                         ^^^^^^^^^^^   ---- type must be known at this point\n   |\nhelp: consider giving `col_num` an explicit type, where the type for type parameter `T` is specified\n   |\n58 |                     let mut col_num: Option<T> = None;\n   |                                    +++++++++++",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:3:41\n  |\n3 |     let header = lines.get(0).unwrap_or(\"\");\n  |                               --------- ^^ expected `&&str`, found `&str`\n  |                               |\n  |                               arguments to this method are incorrect\n  |\n  = note: expected reference `&&_`\n             found reference `&'static _`\nhelp: the return type of this call is `&'static str` due to the type of the argument passed\n --> src/lib.rs:3:18\n  |\n3 |     let header = lines.get(0).unwrap_or(\"\");\n  |                  ^^^^^^^^^^^^^^^^^^^^^^^--^\n  |                                         |\n  |                                         this argument influences the return type of `unwrap_or`\nnote: method defined here\n --> <toolchain>/library/core/src/option.rs:1035:17\nhelp: use `Option::map_or` to deref inner value of `Option`\n  |\n3 -     let header = lines.get(0).unwrap_or(\"\");\n3 +     let header = lines.get(0).map_or(\"\", |v| v);\n  |",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 304
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 869
+ }
+}

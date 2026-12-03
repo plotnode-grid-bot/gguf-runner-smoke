@@ -1,0 +1,181 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "e117f638e7a1a6ff074f9cc6d866b7e524cd6d6ba1d9d2f100633fbfd16b8df3",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9ee7f4f7425825b2bfe22d3063d29cd8b9deae92c552dff911587da8826b1f75",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "book_slots"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:24:28\n   |\n24 |             if req_start < b_end && b_start < req_end {\n   |                            ^^^^^ expected `&u32`, found `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n24 |             if *req_start < b_end && b_start < req_end {\n   |                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:24:47\n   |\n24 |             if req_start < b_end && b_start < req_end {\n   |                                     -------   ^^^^^^^ expected `u32`, found `&u32`\n   |                                     |\n   |                                     expected because this is `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n24 |             if req_start < b_end && b_start < *req_end {\n   |                                               +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:40:28\n   |\n40 |             if req_start < accepted_req_end && accepted_req_start < req_end {\n   |                            ^^^^^^^^^^^^^^^^ expected `&u32`, found `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n40 |             if *req_start < accepted_req_end && accepted_req_start < req_end {\n   |                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:40:69\n   |\n40 |             if req_start < accepted_req_end && accepted_req_start < req_end {\n   |                                                ------------------   ^^^^^^^ expected `u32`, found `&u32`\n   |                                                |\n   |                                                expected because this is `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n40 |             if req_start < accepted_req_end && accepted_req_start < *req_end {\n   |                                                                     +",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    let mut booked_intervals: Vec<(u32, u32)> = Vec::new();\n    for &(start, end) in booked {\n        if start < end {\n            booked_intervals.push((start, end));\n        }\n    }\n\n    let mut accepted_indices: Vec<usize> = Vec::new();\n    let mut current_booked_intervals = booked_intervals.clone();\n\n    for (req_index, (req_start, req_end)) in requests.iter().enumerate() {\n        if req_start >= req_end {\n            continue;\n        }\n\n        let mut is_overlapping = false;\n\n        // Check overlap with existing booked intervals\n        for &(b_start, b_end) in &current_booked_intervals {\n            // Two intervals (s1, e1) and (s2, e2) overlap if max(s1, s2) < min(e1, e2)\n            // Since intervals are half-open [start, end), they overlap if start < end_other AND end > start_other\n            // Overlap condition for [a, b) and [c, d): a < d and c < b\n            if req_start < b_end && b_start < req_end {\n                is_overlapping = true;\n                break;\n            }\n        }\n\n        if is_overlapping {\n            continue;\n        }\n\n        // Check overlap with already accepted requests (which are now considered booked)\n        for accepted_idx in accepted_indices.iter() {\n            let accepted_req_start = requests[*accepted_idx].0;\n            let accepted_req_end = requests[*accepted_idx].1;\n\n            // Check overlap between current request and the previously accepted request\n            if req_start < accepted_req_end && accepted_req_start < req_end {\n                is_overlapping = true;\n                break;\n            }\n        }\n\n        if is_overlapping {\n            continue;\n        }\n\n        // If no overlap, accept the request\n        accepted_indices.push(req_index);\n        current_booked_intervals.push((*req_start, *req_end));\n    }\n\n    accepted_indices\n}\n",
+  "fixed": "pub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    let mut booked_intervals: Vec<(u32, u32)> = Vec::new();\n    for &(start, end) in booked {\n        if start < end {\n            booked_intervals.push((start, end));\n        }\n    }\n\n    let mut accepted_indices: Vec<usize> = Vec::new();\n    let mut current_booked_intervals = booked_intervals.clone();\n\n    for (req_index, (req_start, req_end)) in requests.iter().enumerate() {\n        if req_start >= req_end {\n            continue;\n        }\n\n        let mut is_overlapping = false;\n\n        // Check overlap with existing booked intervals\n        for &(b_start, b_end) in &current_booked_intervals {\n            // Two intervals (s1, e1) and (s2, e2) overlap if max(s1, s2) < min(e1, e2)\n            // Since intervals are half-open [start, end), they overlap if start < end_other AND end > start_other\n            // Overlap condition for [a, b) and [c, d): a < d and c < b\n            if *req_start < b_end && b_start < *req_end {\n                is_overlapping = true;\n                break;\n            }\n        }\n\n        if is_overlapping {\n            continue;\n        }\n\n        // Check overlap with already accepted requests (which are now considered booked)\n        for accepted_idx in accepted_indices.iter() {\n            let accepted_req_start = requests[*accepted_idx].0;\n            let accepted_req_end = requests[*accepted_idx].1;\n\n            // Check overlap between current request and the previously accepted request\n            if *req_start < accepted_req_end && accepted_req_start < *req_end {\n                is_overlapping = true;\n                break;\n            }\n        }\n\n        if is_overlapping {\n            continue;\n        }\n\n        // If no overlap, accept the request\n        accepted_indices.push(req_index);\n        current_booked_intervals.push((*req_start, *req_end));\n    }\n\n    accepted_indices\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1933,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 320
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 516
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:24:28\n   |\n24 |             if req_start < b_end && b_start < req_end {\n   |                            ^^^^^ expected `&u32`, found `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n24 |             if *req_start < b_end && b_start < req_end {\n   |                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:24:47\n   |\n24 |             if req_start < b_end && b_start < req_end {\n   |                                     -------   ^^^^^^^ expected `u32`, found `&u32`\n   |                                     |\n   |                                     expected because this is `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n24 |             if req_start < b_end && b_start < *req_end {\n   |                                               +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:40:28\n   |\n40 |             if req_start < accepted_req_end && accepted_req_start < req_end {\n   |                            ^^^^^^^^^^^^^^^^ expected `&u32`, found `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n40 |             if *req_start < accepted_req_end && accepted_req_start < req_end {\n   |                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:40:69\n   |\n40 |             if req_start < accepted_req_end && accepted_req_start < req_end {\n   |                                                ------------------   ^^^^^^^ expected `u32`, found `&u32`\n   |                                                |\n   |                                                expected because this is `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n40 |             if req_start < accepted_req_end && accepted_req_start < *req_end {\n   |                                                                     +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 361
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1221
+   },
+   "wall_ms": 1259
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 337
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 2519
+  }
+ ],
+ "status": "pass",
+ "task_hash": "bbb57bbda1dca8b7b2d31d679540354c48bdf629da3d92a6786d9346e5118cea",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5593
+ }
+}

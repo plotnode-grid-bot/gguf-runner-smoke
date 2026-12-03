@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "50fb367c41c0c9c2caa8c9a69550c2ffe31bb82f73846694fc9240053e2ba050",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 156.884
+ },
+ "gguf_sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e2b",
+ "prompt_sha256": "e196c801bc6f22af8ea6607fb19d908da606740b962b28583384e28869140ff8",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    let mut result_set = std::collections::BTreeSet::new();\n\n    let items = field.split(',').filter(|s| !s.trim().is_empty()).collect::<Vec<&str>>();\n\n    if items.is_empty() && !field.trim().is_empty() {\n        // If field is not empty but split yields nothing, something is wrong (e.g., just whitespace)\n        // Since we filter out empty strings from split, an empty field results in an empty items vec.\n        // If field is truly empty, we should probably return None if we strictly follow \"empty field is invalid\".\n        // However, an empty field string results in an empty items list, which we treat as invalid based on the rules.\n        return None;\n    }\n\n    for item in items {\n        let trimmed_item = item.trim();\n        if trimmed_item.is_empty() {\n            return None; // Empty item (trailing comma or double comma issue handled by filter, but double comma results in empty item)\n        }\n\n        if trimmed_item.contains(' ') {\n            return None; // Space is invalid\n        }\n\n        let parts: Vec<&str> = trimmed_item.splitn(2, '/').collect();\n\n        if parts.len() == 1 {\n            // Base only (e.g., \"5\", \"*\", \"1-3\")\n            let base = parts[0];\n            if base == \"*\" {\n                for v in min..=max {\n                    result_set.insert(v);\n                }\n            } else if let Some((n_str, range_part)) = base.split_once('-') {\n                // Range N-M\n                let n = n_str.parse::<u32>().ok()?;\n                let m = range_part.parse::<u32>().ok()?;\n\n                if n > m {\n                    return None; // N must not be greater than M\n                }\n                if n < min || m > max {\n                    // Check if the range is within bounds, although the rule says \"The step is not compared with min and max.\"\n                    // The rule says \"Every number of the base (N, and also M in a range) must lie from min to max inclusive.\"\n                    // This implies N and M must be in [min, max].\n                    if n < min || m > max {\n                        return None;\n                    }\n                }\n                for v in n..=m {\n                    result_set.insert(v);\n                }\n            } else if let Ok(n) = base.parse::<u32>() {\n                // Single number N\n                if n < min || n > max {\n                    return None;\n                }\n                result_set.insert(n);\n            } else {\n                // Invalid base format (not *, N, or N-M)\n                return None;\n            }\n        } else if parts.len() == 2 {\n            // Base and step (e.g., \"5/10\")\n            let base = parts[0];\n            let step_str = parts[1];\n\n            if base == \"*\" {\n                // Star with step: lo=min, hi=max\n                let step = step_str.parse::<u32>().ok()?;\n                if step == 0 {\n                    return None; // Step must be at least 1\n                }\n\n                let mut current = min;\n                while current <= max {\n                    result_set.insert(current);\n                    match current.checked_add(step) {\n                        Some(next) => current = next,\n                        None => break, // Overflow, stop iteration\n                    }\n                }\n            } else if let Ok(lo) = base.parse::<u32>() {\n                // Single number with step (e.g., \"5/10\")\n                let step = step_str.parse::<u32>().ok()?;\n                if step == 0 {\n                    return None; // Step must be at least 1\n                }\n\n                let mut current = lo;\n                loop {\n                    if current > max {\n                        break;\n                    }\n                    result_set.insert(current);\n\n                    match current.checked_add(step) {\n                        Some(next) => current = next,\n                        None => break, // Overflow, stop iteration\n                    }\n                }\n            } else {\n                // Base",
+ "run_id": "47154739110",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "parse_cron_field",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 716,
+  "predicted_ms": 156222.961,
+  "predicted_n": 1024,
+  "predicted_per_second": 6.548333186438579,
+  "prompt_ms": 494.543,
+  "prompt_n": 5,
+  "prompt_per_second": 10.110344297664714,
+  "wall_s": 156.884
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 721
+ },
+ "wrapped_completion": null
+}

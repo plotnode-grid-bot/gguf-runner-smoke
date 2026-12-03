@@ -1,0 +1,216 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "50276e60ce5e12343b37477c289bf8764e9e58ff94171ebfc5d92a22e0d5c4fb",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f25d7017db4b96570660592f2b5d23f97ecbbc7018d9c40fe0c2d64cb3b168e5",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "column_align"
+ },
+ "cases": 2000,
+ "detail": "public: 3 mismatches, 0 panics",
+ "diagnostics": "error[E0507]: cannot move out of a shared reference\n --> src/lib.rs:6:71\n  |\n6 |     let num_cols = rows.iter().flat_map(|row| row.iter()).max_by_key(|&&s| s.chars().count()).map_or(0, |m| m.len() + 1);\n  |                                                                       ^^-\n  |                                                                         |\n  |                                                                         data moved here because `s` has type `String`, which does not implement the `Copy` trait\n  |\nhelp: consider removing the borrow\n  |\n6 -     let num_cols = rows.iter().flat_map(|row| row.iter()).max_by_key(|&&s| s.chars().count()).map_or(0, |m| m.len() + 1);\n6 +     let num_cols = rows.iter().flat_map(|row| row.iter()).max_by_key(|&s| s.chars().count()).map_or(0, |m| m.len() + 1);\n  |\n\nwarning: unused variable: `padding_len`\n  --> src/lib.rs:41:21\n   |\n41 |                 let padding_len = width - cell_content.len();\n   |                     ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_padding_len`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `padding_len`\n  --> src/lib.rs:51:25\n   |\n51 |                     let padding_len = width - cell_content.len();\n   |                         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_padding_len`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0507"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return Vec::new();\n    }\n\n    let num_cols = rows.iter().flat_map(|row| row.iter()).max_by_key(|&&s| s.chars().count()).map_or(0, |m| m.len() + 1);\n\n    if num_cols == 0 {\n        return Vec::new();\n    }\n\n    let mut col_widths = vec![0; num_cols];\n\n    for row in rows {\n        for (j, cell) in row.iter().enumerate() {\n            if j < num_cols {\n                let cell_len = cell.chars().count();\n                if cell_len > col_widths[j] {\n                    col_widths[j] = cell_len;\n                }\n            }\n        }\n    }\n\n    let mut aligned_rows = Vec::new();\n\n    for row in rows {\n        let mut aligned_cells: Vec<String> = Vec::new();\n\n        for j in 0..num_cols {\n            let cell_content = row.get(j).map(|s| s.as_str()).unwrap_or(\"\");\n            let width = col_widths[j];\n\n            if width == 0 {\n                // Column is entirely empty, no content to display.\n                continue;\n            }\n\n            if right {\n                // Right alignment: left padding\n                let padding_len = width - cell_content.len();\n                let padded_cell = format!(\"{: <width$}\", cell_content, width = width);\n                aligned_cells.push(padded_cell);\n            } else {\n                // Left alignment: right padding, except for the last cell of the row\n                if j == row.len() - 1 {\n                    // Last cell of this specific row, no padding\n                    aligned_cells.push(cell_content.to_string());\n                } else {\n                    // Left alignment: right padding\n                    let padding_len = width - cell_content.len();\n                    let padded_cell = format!(\"{: >width$}\", cell_content, width = width);\n                    aligned_cells.push(padded_cell);\n                }\n            }\n        }\n\n        // Join cells with exactly two spaces\n        let line = aligned_cells.join(\"  \");\n        aligned_rows.push(line);\n    }\n\n    aligned_rows\n}\n",
+  "fixed": "pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return Vec::new();\n    }\n\n    let num_cols = rows.iter().flat_map(|row| row.iter()).max_by_key(|&s| s.chars().count()).map_or(0, |m| m.len() + 1);\n\n    if num_cols == 0 {\n        return Vec::new();\n    }\n\n    let mut col_widths = vec![0; num_cols];\n\n    for row in rows {\n        for (j, cell) in row.iter().enumerate() {\n            if j < num_cols {\n                let cell_len = cell.chars().count();\n                if cell_len > col_widths[j] {\n                    col_widths[j] = cell_len;\n                }\n            }\n        }\n    }\n\n    let mut aligned_rows = Vec::new();\n\n    for row in rows {\n        let mut aligned_cells: Vec<String> = Vec::new();\n\n        for j in 0..num_cols {\n            let cell_content = row.get(j).map(|s| s.as_str()).unwrap_or(\"\");\n            let width = col_widths[j];\n\n            if width == 0 {\n                // Column is entirely empty, no content to display.\n                continue;\n            }\n\n            if right {\n                // Right alignment: left padding\n                let _padding_len = width - cell_content.len();\n                let padded_cell = format!(\"{: <width$}\", cell_content, width = width);\n                aligned_cells.push(padded_cell);\n            } else {\n                // Left alignment: right padding, except for the last cell of the row\n                if j == row.len() - 1 {\n                    // Last cell of this specific row, no padding\n                    aligned_cells.push(cell_content.to_string());\n                } else {\n                    // Left alignment: right padding\n                    let _padding_len = width - cell_content.len();\n                    let padded_cell = format!(\"{: >width$}\", cell_content, width = width);\n                    aligned_cells.push(padded_cell);\n                }\n            }\n        }\n\n        // Join cells with exactly two spaces\n        let line = aligned_cells.join(\"  \");\n        aligned_rows.push(line);\n    }\n\n    aligned_rows\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2087,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0507"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 305
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 300
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0507]: cannot move out of a shared reference\n --> src/lib.rs:6:71\n  |\n6 |     let num_cols = rows.iter().flat_map(|row| row.iter()).max_by_key(|&&s| s.chars().count()).map_or(0, |m| m.len() + 1);\n  |                                                                       ^^-\n  |                                                                         |\n  |                                                                         data moved here because `s` has type `String`, which does not implement the `Copy` trait\n  |\nhelp: consider removing the borrow\n  |\n6 -     let num_cols = rows.iter().flat_map(|row| row.iter()).max_by_key(|&&s| s.chars().count()).map_or(0, |m| m.len() + 1);\n6 +     let num_cols = rows.iter().flat_map(|row| row.iter()).max_by_key(|&s| s.chars().count()).map_or(0, |m| m.len() + 1);\n  |\n\nwarning: unused variable: `padding_len`\n  --> src/lib.rs:41:21\n   |\n41 |                 let padding_len = width - cell_content.len();\n   |                     ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_padding_len`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `padding_len`\n  --> src/lib.rs:51:25\n   |\n51 |                     let padding_len = width - cell_content.len();\n   |                         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_padding_len`",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 243
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1175
+   },
+   "wall_ms": 1210
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "[\"ab  c\", \"d   \"]",
+     "index": 2,
+     "input": "column_align([[\"ab\", \"c\"], [\"d\"]], false)",
+     "want": "[\"ab  c\", \"d\"]"
+    },
+    {
+     "got": "[\"a   bcd\", \"ef  g  \"]",
+     "index": 1,
+     "input": "column_align([[\"a\", \"bcd\"], [\"ef\", \"g\"]], true)",
+     "want": "[\" a  bcd\", \"ef    g\"]"
+    },
+    {
+     "got": "[\" a  bcd\", \"ef  g\"]",
+     "index": 0,
+     "input": "column_align([[\"a\", \"bcd\"], [\"ef\", \"g\"]], false)",
+     "want": "[\"a   bcd\", \"ef  g\"]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 3,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "status": "wrong_answer",
+   "wall_ms": 511
+  },
+  {
+   "failures": [
+    {
+     "index": 22
+    },
+    {
+     "index": 153
+    },
+    {
+     "index": 162
+    },
+    {
+     "index": 252
+    },
+    {
+     "index": 314
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 1299,
+    "missing": 0,
+    "panics": 754,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2503
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4d489a0ce170ee9438a1dfa24adc5cf8152b10592bc6a63224da46e5b0b22899",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5301
+ }
+}

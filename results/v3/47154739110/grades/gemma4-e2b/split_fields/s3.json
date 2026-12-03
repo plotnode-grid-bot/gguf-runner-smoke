@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b0ddfc160b314e0e68f76abe831d6e221c2ee5d96781a565de2f6b2950fd352d",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: borrow of moved value: `current_field`\n  --> src/lib.rs:46:17\n   |\n 3 |     let mut current_field = String::new();\n   |         ----------------- move occurs because `current_field` has type `String`, which does not implement the `Copy` trait\n...\n 7 |     while let Some(c) = chars.next() {\n   |     -------------------------------- inside of this loop\n...\n42 |                 fields.push(current_field);\n   |                             ------------- value moved here, in previous iteration of loop\n...\n46 |                 current_field.push(c);\n   |                 ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider moving the expression out of the loop so it is only moved once\n   |\n 7 ~     let mut value = fields.push(current_field);\n 8 ~     while let Some(c) = chars.next() {\n 9 |         if in_quotes {\n...\n42 |                 // End of field\n43 ~                 value;\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n42 |                 fields.push(current_field.clone());\n   |                                          ++++++++",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut current_field = String::new();\n    let mut in_quotes = false;\n    let mut chars = line.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if in_quotes {\n            if c == '\"' {\n                if let Some(&next_c) = chars.peek() {\n                    if next_c == '\"' {\n                        // Escaped quote: \"\" inside a quoted field becomes \"\n                        current_field.push('\"');\n                        chars.next(); // Consume the second quote\n                    } else {\n                        // Closing quote\n                        in_quotes = false;\n                        chars.next(); // Consume the closing quote\n                    }\n                } else {\n                    // End of line before closing quote\n                    return None;\n                }\n            } else if c == ',' {\n                current_field.push(c);\n            } else {\n                current_field.push(c);\n            }\n        } else {\n            // Not in quotes\n            if c == '\"' {\n                if current_field.is_empty() {\n                    // Starts a quoted field\n                    in_quotes = true;\n                    chars.next(); // Consume the opening quote\n                } else {\n                    // Quote encountered in plain field, invalid\n                    return None;\n                }\n            } else if c == ',' {\n                // End of field\n                fields.push(current_field);\n                current_field.clear();\n            } else {\n                // Plain field character\n                current_field.push(c);\n            }\n        }\n    }\n\n    // After loop, handle the last field or the case where the line ends\n    if in_quotes {\n        // Line ended while inside quotes, invalid\n        return None;\n    }\n\n    // Push the last accumulated field\n    fields.push(current_field);\n\n    // Handle the case of an entirely empty line or a line ending with a comma\n    // If the line is empty, fields will contain one empty string, which is correct.\n    // If the last character processed was a comma, current_field would be empty and pushed.\n\n    Some(fields)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2268,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "e9715309752191c0e49af9ec1c64a25c1ee0f0807a82de74bd8eef69ef7262cf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 487
+ }
+}

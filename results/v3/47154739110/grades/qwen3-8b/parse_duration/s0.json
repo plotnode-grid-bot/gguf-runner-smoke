@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6ed97f5af1ce34c5fb5f00e09c5305ca558f96867bcda269b0bc9d4591b2909e",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:43:44\n   |\n43 |             0 => total = total.checked_add(num * 3600)?,\n   |                                ----------- ^^^^^^^^^^ expected `i32`, found `u64`\n   |                                |\n   |                                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:591:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u64` to an `i32` and panic if the converted value doesn't fit\n   |\n43 |             0 => total = total.checked_add((num * 3600).try_into().unwrap())?,\n   |                                            +          +++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:44:44\n   |\n44 |             1 => total = total.checked_add(num * 60)?,\n   |                                ----------- ^^^^^^^^ expected `i32`, found `u64`\n   |                                |\n   |                                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:591:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u64` to an `i32` and panic if the converted value doesn't fit\n   |\n44 |             1 => total = total.checked_add((num * 60).try_into().unwrap())?,\n   |                                            +        +++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:44\n   |\n45 |             2 => total = total.checked_add(num)?,\n   |                                ----------- ^^^ expected `i32`, found `u64`\n   |                                |\n   |                                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:591:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u64` to an `i32` and panic if the converted value doesn't fit\n   |\n45 |             2 => total = total.checked_add(num.try_into().unwrap())?,\n   |                                               ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:10\n   |\n54 |     Some(total)\n   |     ---- ^^^^^ expected `u64`, found `i32`\n   |     |\n   |     arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `i32` due to the type of the argument passed\n  --> src/lib.rs:54:5\n   |\n54 |     Some(total)\n   |     ^^^^^-----^\n   |          |\n   |          this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: you can convert an `i32` to a `u64` and panic if the converted value doesn't fit\n   |\n54 |     Some(total.try_into().unwrap())\n   |               ++++++++++++++++++++",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0689"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut total = 0;\n    let mut pos = 0;\n    let mut units = [false; 3]; // h, m, s\n\n    while pos < s.len() {\n        let mut num = 0;\n        let mut has_num = false;\n\n        // Parse number\n        while pos < s.len() && s.as_bytes()[pos] >= b'0' && s.as_bytes()[pos] <= b'9' {\n            num = num * 10 + (s.as_bytes()[pos] - b'0') as u64;\n            pos += 1;\n            has_num = true;\n        }\n\n        if !has_num {\n            return None;\n        }\n\n        // Parse unit\n        if pos >= s.len() {\n            return None;\n        }\n\n        let c = s.as_bytes()[pos];\n        let unit = match c {\n            b'h' => 0,\n            b'm' => 1,\n            b's' => 2,\n            _ => return None,\n        };\n\n        if units[unit] {\n            return None;\n        }\n\n        units[unit] = true;\n\n        pos += 1;\n\n        match unit {\n            0 => total = total.checked_add(num * 3600)?,\n            1 => total = total.checked_add(num * 60)?,\n            2 => total = total.checked_add(num)?,\n            _ => unreachable!(),\n        }\n    }\n\n    if !units[0] && !units[1] && !units[2] {\n        return None;\n    }\n\n    Some(total)\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut total: i32 = 0;\n    let mut pos = 0;\n    let mut units = [false; 3]; // h, m, s\n\n    while pos < s.len() {\n        let mut num = 0;\n        let mut has_num = false;\n\n        // Parse number\n        while pos < s.len() && s.as_bytes()[pos] >= b'0' && s.as_bytes()[pos] <= b'9' {\n            num = num * 10 + (s.as_bytes()[pos] - b'0') as u64;\n            pos += 1;\n            has_num = true;\n        }\n\n        if !has_num {\n            return None;\n        }\n\n        // Parse unit\n        if pos >= s.len() {\n            return None;\n        }\n\n        let c = s.as_bytes()[pos];\n        let unit = match c {\n            b'h' => 0,\n            b'm' => 1,\n            b's' => 2,\n            _ => return None,\n        };\n\n        if units[unit] {\n            return None;\n        }\n\n        units[unit] = true;\n\n        pos += 1;\n\n        match unit {\n            0 => total = total.checked_add(num * 3600)?,\n            1 => total = total.checked_add(num * 60)?,\n            2 => total = total.checked_add(num)?,\n            _ => unreachable!(),\n        }\n    }\n\n    if !units[0] && !units[1] && !units[2] {\n        return None;\n    }\n\n    Some(total)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1210,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0689"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 312
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 301
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:43:44\n   |\n43 |             0 => total = total.checked_add(num * 3600)?,\n   |                                ----------- ^^^^^^^^^^ expected `i32`, found `u64`\n   |                                |\n   |                                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:591:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u64` to an `i32` and panic if the converted value doesn't fit\n   |\n43 |             0 => total = total.checked_add((num * 3600).try_into().unwrap())?,\n   |                                            +          +++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:44:44\n   |\n44 |             1 => total = total.checked_add(num * 60)?,\n   |                                ----------- ^^^^^^^^ expected `i32`, found `u64`\n   |                                |\n   |                                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:591:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u64` to an `i32` and panic if the converted value doesn't fit\n   |\n44 |             1 => total = total.checked_add((num * 60).try_into().unwrap())?,\n   |                                            +        +++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:44\n   |\n45 |             2 => total = total.checked_add(num)?,\n   |                                ----------- ^^^ expected `i32`, found `u64`\n   |                                |\n   |                                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:591:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u64` to an `i32` and panic if the converted value doesn't fit\n   |\n45 |             2 => total = total.checked_add(num.try_into().unwrap())?,\n   |                                               ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:10\n   |\n54 |     Some(total)\n   |     ---- ^^^^^ expected `u64`, found `i32`\n   |     |\n   |     arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `i32` due to the type of the argument passed\n  --> src/lib.rs:54:5\n   |\n54 |     Some(total)\n   |     ^^^^^-----^\n   |          |\n   |          this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: you can convert an `i32` to a `u64` and panic if the converted value doesn't fit\n   |\n54 |     Some(total.try_into().unwrap())\n   |               ++++++++++++++++++++",
+   "diagnostics_before": "error[E0689]: can't call method `checked_add` on ambiguous numeric type `{integer}`\n  --> src/lib.rs:43:32\n   |\n43 |             0 => total = total.checked_add(num * 3600)?,\n   |                                ^^^^^^^^^^^\n   |\nhelp: you must specify a type for this binding, like `i32`\n   |\n 2 |     let mut total: i32 = 0;\n   |                  +++++\n\nerror[E0689]: can't call method `checked_add` on ambiguous numeric type `{integer}`\n  --> src/lib.rs:44:32\n   |\n44 |             1 => total = total.checked_add(num * 60)?,\n   |                                ^^^^^^^^^^^\n   |\nhelp: you must specify a type for this binding, like `i32`\n   |\n 2 |     let mut total: i32 = 0;\n   |                  +++++\n\nerror[E0689]: can't call method `checked_add` on ambiguous numeric type `{integer}`\n  --> src/lib.rs:45:32\n   |\n45 |             2 => total = total.checked_add(num)?,\n   |                                ^^^^^^^^^^^\n   |\nhelp: you must specify a type for this binding, like `i32`\n   |\n 2 |     let mut total: i32 = 0;\n   |                  +++++",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 315
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9d5c7af939f9a808f2d2b6180ef683bcdbfb0d899103951e7a68b9e1fd2fde4a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 935
+ }
+}

@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "8afcfd689d1a3165e6d1b06e1589d5046bbcb12c3ffd25d4512684fbe13cf57c",
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "43186a9e8c2a202f6920f04b4c1dee75e5962f73c2439c2ae3d63b63af7c16b0",
+  "run_id": "47154739110",
+  "sample_id": "s0",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:54:42\n   |\n54 |                 match a_tag.as_ref().cmp(b_tag.as_ref()) {\n   |                                      --- ^^^^^^^^^^^^^^ expected `&Option<&String>`, found `Option<&String>`\n   |                                      |\n   |                                      arguments to this method are incorrect\n   |\n   = note: expected reference `&Option<&String>`\n                   found enum `Option<&String>`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1000:7\nhelp: consider borrowing here\n   |\n54 |                 match a_tag.as_ref().cmp(&b_tag.as_ref()) {\n   |                                          +",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n        let parts: Vec<&str> = s.split('-').collect();\n        if parts.len() > 2 {\n            return None;\n        }\n        let (numeric, tag) = if parts.len() == 2 {\n            (parts[0], Some(parts[1].to_string()))\n        } else {\n            (parts[0], None)\n        };\n        let numeric_parts: Vec<&str> = numeric.split('.').collect();\n        if numeric_parts.is_empty() {\n            return None;\n        }\n        let mut nums = Vec::new();\n        for part in numeric_parts {\n            if part.is_empty() {\n                return None;\n            }\n            if part.starts_with(\"0\") && part.len() > 1 {\n                return None;\n            }\n            if let Ok(num) = part.parse::<u16>() {\n                if num > 65535 {\n                    return None;\n                }\n                nums.push(num);\n            } else {\n                return None;\n            }\n        }\n        Some((nums, tag))\n    }\n\n    let a_version = parse_version(a);\n    let b_version = parse_version(b);\n\n    match (a_version, b_version) {\n        (Some((a_nums, a_tag)), Some((b_nums, b_tag))) => {\n            let min_len = a_nums.len().min(b_nums.len());\n            for i in 0..min_len {\n                let a_num = a_nums[i];\n                let b_num = b_nums[i];\n                match a_num.cmp(&b_num) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => {}\n                }\n            }\n            let a_rest = &a_nums[min_len..];\n            let b_rest = &b_nums[min_len..];\n            if a_rest.is_empty() && b_rest.is_empty() {\n                match a_tag.as_ref().cmp(b_tag.as_ref()) {\n                    std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n                }\n            } else if a_rest.is_empty() {\n                Some(std::cmp::Ordering::Less)\n            } else if b_rest.is_empty() {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n        (Some(_), None) | (None, Some(_)) => None,\n        (None, None) => None,\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n        let parts: Vec<&str> = s.split('-').collect();\n        if parts.len() > 2 {\n            return None;\n        }\n        let (numeric, tag) = if parts.len() == 2 {\n            (parts[0], Some(parts[1].to_string()))\n        } else {\n            (parts[0], None)\n        };\n        let numeric_parts: Vec<&str> = numeric.split('.').collect();\n        if numeric_parts.is_empty() {\n            return None;\n        }\n        let mut nums = Vec::new();\n        for part in numeric_parts {\n            if part.is_empty() {\n                return None;\n            }\n            if part.starts_with(\"0\") && part.len() > 1 {\n                return None;\n            }\n            if let Ok(num) = part.parse::<u16>() {\n                if num > 65535 {\n                    return None;\n                }\n                nums.push(num);\n            } else {\n                return None;\n            }\n        }\n        Some((nums, tag))\n    }\n\n    let a_version = parse_version(a);\n    let b_version = parse_version(b);\n\n    match (a_version, b_version) {\n        (Some((a_nums, a_tag)), Some((b_nums, b_tag))) => {\n            let min_len = a_nums.len().min(b_nums.len());\n            for i in 0..min_len {\n                let a_num = a_nums[i];\n                let b_num = b_nums[i];\n                match a_num.cmp(&b_num) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => {}\n                }\n            }\n            let a_rest = &a_nums[min_len..];\n            let b_rest = &b_nums[min_len..];\n            if a_rest.is_empty() && b_rest.is_empty() {\n                match a_tag.as_ref().cmp(&b_tag.as_ref()) {\n                    std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n                }\n            } else if a_rest.is_empty() {\n                Some(std::cmp::Ordering::Less)\n            } else if b_rest.is_empty() {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n        (Some(_), None) | (None, Some(_)) => None,\n        (None, None) => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2567,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 292
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 291
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: comparison is useless due to type limits\n  --> src/lib.rs:25:20\n   |\n25 |                 if num > 65535 {\n   |                    ^^^^^^^^^^^\n   |\n   = note: `#[warn(unused_comparisons)]` on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:54:42\n   |\n54 |                 match a_tag.as_ref().cmp(b_tag.as_ref()) {\n   |                                      --- ^^^^^^^^^^^^^^ expected `&Option<&String>`, found `Option<&String>`\n   |                                      |\n   |                                      arguments to this method are incorrect\n   |\n   = note: expected reference `&Option<&String>`\n                   found enum `Option<&String>`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1000:7\nhelp: consider borrowing here\n   |\n54 |                 match a_tag.as_ref().cmp(&b_tag.as_ref()) {\n   |                                          +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 193
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 815
+   },
+   "wall_ms": 842
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(Greater)",
+     "index": 1,
+     "input": "compare_versions(\"2.0-rc\", \"2\")",
+     "want": "Some(Less)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 332
+  },
+  {
+   "failures": [
+    {
+     "index": 15
+    },
+    {
+     "index": 24
+    },
+    {
+     "index": 243
+    },
+    {
+     "index": 359
+    },
+    {
+     "index": 487
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 662,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2517
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4668
+ }
+}

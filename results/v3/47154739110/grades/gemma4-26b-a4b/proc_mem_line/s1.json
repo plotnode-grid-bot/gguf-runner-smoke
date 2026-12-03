@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8ee5c31335f21944df0907ce8f32ea019d4a9fb4dc963aa9fbb21445078b8016",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find value `unit` in this scope\n  --> src/lib.rs:74:29\n   |\n74 |         let pos = rest.find(unit.unwrap_or(\"kB\")).unwrap_or(0);\n   |                             ^^^^ not found in this scope",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let colon_pos = line.find(':')?;\n    let name_part = &line[..colon_pos];\n    \n    let (base, suffix) = if let Some(paren_start) = name_part.rfind('(') {\n        if paren_start > 0 && name_part.ends_with(')') {\n            let suffix_part = &name_part[paren_start + 1..name_part.len() - 1];\n            if !suffix_part.is_empty() && suffix_part.chars().all(|c| c.is_ascii_lowercase()) {\n                let base_part = &name_part[..paren_start];\n                (base_part, Some(suffix_part))\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    } else {\n        (name_part, None)\n    };\n\n    if base.is_empty() || !base.chars().next().unwrap().is_ascii_alphabetic() {\n        return None;\n    }\n    if !base.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {\n        return None;\n    }\n\n    let mut name = base.to_string();\n    if let Some(s) = suffix {\n        name.push('(');\n        name.push_str(s);\n        name.push(')');\n    }\n\n    let rest = &line[colon_pos + 1..];\n    let trimmed_rest = rest.trim_start();\n    if trimmed_rest.len() != rest.len() || !rest.chars().all(|c| c == ' ' || c == '\\t') {\n        if !rest.is_empty() && !rest.chars().all(|c| c == ' ' || c == '\\t') {\n            return None;\n        }\n    }\n    \n    let mut parts = trimmed_rest.split_whitespace();\n    let num_str = parts.next()?;\n    \n    if num_str.starts_with('0') && num_str.len() > 1 {\n        return None;\n    }\n    if !num_str.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    let val_base: u64 = num_str.parse().ok()?;\n\n    let remaining = parts.next();\n    let has_kb: bool;\n    let final_val: u64;\n\n    match remaining {\n        None => {\n            has_kb = false;\n            final_val = val_base;\n        }\n        Some(unit) => {\n            if unit == \"kB\" {\n                has_kb = true;\n                final_val = val_base.checked_mul(1024)?;\n            } else {\n                return None;\n            }\n        }\n    }\n\n    let tail = if has_kb {\n        let pos = rest.find(unit.unwrap_or(\"kB\")).unwrap_or(0);\n        &rest[colon_pos + 1 + rest.len() - pos..] // This logic is complex, let's simplify\n    } else { \"\" };\n    \n    // Re-verify the exact structure to ensure no trailing chars\n    let mut check_ptr = 0;\n    let mut chars = trimmed_rest.chars().peekable();\n    \n    let mut consumed = 0;\n    let mut n = 0;\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            n += 1;\n            chars.next();\n            consumed += c.len_utf8();\n        } else {\n            break;\n        }\n    }\n    \n    let after_num = &trimmed_rest[n..];\n    if after_num.is_empty() {\n        Some((name, final_val, false))\n    } else if after_num == \" kB\" {\n        Some((name, final_val, true))\n    } else {\n        None\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2921,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "wall_ms": 250
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 279
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 539
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 172.227
+ },
+ "gguf_sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e2b",
+ "prompt_sha256": "c435e77a70e065af127c13579d6f75068dca66ad237fe78f3df706bd95640c29",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let mut data_lines = Vec::new();\n    let mut signal_info: Option<u32> = None;\n    let mut has_exit_status = false;\n\n    for line in text.lines() {\n        let trimmed = line.trim();\n        if trimmed.is_empty() {\n            continue;\n        }\n\n        if !trimmed.starts_with('\\t') {\n            if trimmed.starts_with(\"Command terminated by signal \") {\n                if let Some(n_str) = trimmed.strip_prefix(\"Command terminated by signal \").and_then(|s| s.trim().parse::<u32>().ok()) {\n                    signal_info = Some(n_str);\n                }\n            } else {\n                // Any other non-tab line that isn't the first line is invalid\n                if !data_lines.is_empty() {\n                    return None;\n                }\n            }\n        } else {\n            if let Some(content) = trimmed.strip_prefix('\\t').map(|s| s.trim()) {\n                if content.starts_with(\"Maximum resident set size (kbytes):\") {\n                    data_lines.push(content.strip_prefix(\"Maximum resident set size (kbytes):\").unwrap_or(\"\").trim());\n                } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss):\") {\n                    data_lines.push(content.strip_prefix(\"Elapsed (wall clock) time (h:mm:ss or m:ss):\").unwrap_or(\"\").trim());\n                } else if content.starts_with(\"Exit status:\") {\n                    data_lines.push(content.strip_prefix(\"Exit status:\").unwrap_or(\"\").trim());\n                    has_exit_status = true;\n                }\n            }\n        }\n    }\n\n    let mut max_rss: Option<u64> = None;\n    let mut elapsed_time: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n\n    let mut rss_found = false;\n    let mut elapsed_found = false;\n    let mut exit_found = false;\n\n    for line in data_lines {\n        if line.starts_with('\\t') {\n            if let Some(content) = line.strip_prefix('\\t').map(|s| s.trim()) {\n                if content.starts_with(\"Maximum resident set size (kbytes):\") {\n                    if rss_found { return None; }\n                    if let Ok(rss) = content.parse::<u64>() {\n                        max_rss = Some(rss);\n                        rss_found = true;\n                    } else {\n                        return None;\n                    }\n                } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss):\") {\n                    if elapsed_found { return None; }\n                    if let Some(time_val) = parse_elapsed_time(content) {\n                        elapsed_time = Some(time_val);\n                        elapsed_found = true;\n                    } else {\n                        return None;\n                    }\n                } else if content.starts_with(\"Exit status:\") {\n                    if exit_found { return None; }\n                    if let Ok(status) = content.parse::<u32>() {\n                        exit_status = Some(status);\n                        exit_found = true;\n                    } else {\n                        return None;\n                    }\n                }\n            }\n        }\n    }\n\n    if !rss_found || !elapsed_found || !exit_found {\n        return None;\n    }\n\n    let final_exit_status = match (signal_info, exit_status) {\n        (Some(sig), Some(status)) => {\n            // Signal header present, fourth value is Some(N)\n            Some(sig)\n        }\n        (None, Some(status)) => {\n            // No signal header, exit status must be 0\n            if status == 0 {\n                Some(0)\n            } else {\n                None\n            }\n        }\n        (None, None) => {\n            // No signal header, exit status must be 0\n            if exit_status.unwrap_or(0) == 0 {\n                Some(0)\n",
+ "run_id": "47154739110",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 1041,
+  "predicted_ms": 171718.372,
+  "predicted_n": 1024,
+  "predicted_per_second": 5.957428946507832,
+  "prompt_ms": 357.423,
+  "prompt_n": 5,
+  "prompt_per_second": 13.98902700721554,
+  "wall_s": 172.227
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 1046
+ },
+ "wrapped_completion": null
+}

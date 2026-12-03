@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 502.858
+ },
+ "gguf_sha256": "120307ba529eb2439d6c430d94104dabd578497bc7bfe7e322b5d9933b449bd4",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen3-8b",
+ "prompt_sha256": "377af9fc30170da68c35e37cb72332f0722af13974d19feb1257dcbbfbeb7908",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let lines: Vec<&str> = text.lines().filter(|line| !line.is_empty()).collect();\n    if lines.is_empty() {\n        return None;\n    }\n\n    let header = if lines[0].starts_with('\\t') {\n        None\n    } else {\n        Some(lines[0])\n    };\n\n    let mut max_resident = None;\n    let mut elapsed = None;\n    let mut exit_status = None;\n    let mut signal = None;\n\n    for line in &lines[1..] {\n        if line.starts_with('\\t') {\n            let label = &line[1..line.find(':').unwrap_or(line.len())];\n            let value = &line[line.find(':').unwrap_or(line.len()) + 2..];\n\n            match label {\n                \"Maximum resident set size (kbytes)\" => {\n                    if let Some(n) = parse_number(value) {\n                        if n > u64::MAX {\n                            return None;\n                        }\n                        max_resident = Some(n);\n                    } else {\n                        return None;\n                    }\n                }\n                \"Elapsed (wall clock) time (h:mm:ss or m:ss)\" => {\n                    if let Some(n) = parse_elapsed(value) {\n                        elapsed = Some(n);\n                    } else {\n                        return None;\n                    }\n                }\n                \"Exit status:\" => {\n                    if let Some(n) = parse_number(value) {\n                        if n > 255 {\n                            return None;\n                        }\n                        exit_status = Some(n);\n                    } else {\n                        return None;\n                    }\n                }\n                _ => {}\n            }\n        }\n    }\n\n    if header.is_some() {\n        let header = header.unwrap();\n        if header.starts_with(\"Command terminated by signal \") {\n            let signal_str = &header[\"Command terminated by signal \".len()..];\n            if let Some(n) = signal_str.strip_suffix(')').and_then(|s| s.parse::<u32>().ok()) {\n                if n < 1 || n > 64 {\n                    return None;\n                }\n                signal = Some(n);\n            } else {\n                return None;\n            }\n        } else if header.starts_with(\"Command exited with non-zero status \") {\n            let status_str = &header[\"Command exited with non-zero status \".len()..];\n            if let Some(n) = status_str.strip_suffix(')').and_then(|s| s.parse::<u32>().ok()) {\n                if n < 1 || n > 255 {\n                    return None;\n                }\n                exit_status = Some(n);\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    } else {\n        if exit_status != Some(0) {\n            return None;\n        }\n    }\n\n    if max_resident.is_none() || elapsed.is_none() || exit_status.is_none() {\n        return None;\n    }\n\n    Some((max_resident.unwrap(), elapsed.unwrap(), exit_status.unwrap(), signal))\n}\n\nfn parse_number(s: &str) -> Option<u64> {\n    if s.starts_with('0') && s.len() > 1 {\n        return None;\n    }\n    s.parse().ok()\n}\n\nfn parse_elapsed(s: &str) -> Option<u64> {\n    if let Some((m, s, cs)) = s.split(':').collect::<Vec<_>>().as_slice().split_first() {\n        if m.len() == 1 && s.len() == 2 && cs.len() == 2 {\n            if let Ok(m) = m.parse::<u64>() {\n                if let Ok(s) = s.parse::<u64>() {\n                    if let Ok(cs) = cs.parse::<u64>() {\n                        return Some(m * 6000 + s * 100 + cs);\n                    }\n                }\n            }\n        }\n    }\n\n    if let Some((h, m, s)) = s.split(':').collect::<Vec<_>>().as_slice().split_first() {\n        if h.len() == 1 && m.len() == 2 && s.len() == 2 {\n            if let Ok(h) = h.parse::<u64>() {\n                if let Ok(m) = m.parse::<u64>() {\n                    if let Ok(s) = s.parse::<u64>() {\n                        return Some(h * 360000 + m * 6000 + s * 100);\n                    }\n                }\n            }\n        }\n    }\n\n    None\n}\n```",
+ "run_id": "47154739110",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "gnu_time_block",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 54,
+  "predicted_ms": 441073.031,
+  "predicted_n": 976,
+  "predicted_per_second": 2.2105182848959997,
+  "prompt_ms": 61295.316,
+  "prompt_n": 935,
+  "prompt_per_second": 15.25402038876837,
+  "wall_s": 502.858
+ },
+ "tokens": {
+  "generated": 976,
+  "prompt": 989
+ },
+ "wrapped_completion": null
+}

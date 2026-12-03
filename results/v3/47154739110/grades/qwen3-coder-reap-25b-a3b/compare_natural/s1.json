@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "3a5cf2684b17a622ee9f6ef1ff52033f487cfbd9523577c428fe49e03bda4e37",
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d5d853bcaa1d042dee26a930dd7aab70491c5f9e95feb539b0f6f5131ff3d354",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    // Check if strings contain only printable ASCII characters\n    if !a.chars().all(|c| c >= ' ' && c <= '~') || !b.chars().all(|c| c >= ' ' && c <= '~') {\n        return None;\n    }\n\n    let mut a_chunks = chunkify(a);\n    let mut b_chunks = chunkify(b);\n\n    loop {\n        match (a_chunks.next(), b_chunks.next()) {\n            (None, None) => return Some(std::cmp::Ordering::Equal),\n            (None, Some(_)) => return Some(std::cmp::Ordering::Less),\n            (Some(_), None) => return Some(std::cmp::Ordering::Greater),\n            (Some(a_chunk), Some(b_chunk)) => {\n                match compare_chunks(&a_chunk, &b_chunk) {\n                    std::cmp::Ordering::Equal => continue,\n                    result => return Some(result),\n                }\n            }\n        }\n    }\n}\n\nfn chunkify(s: &str) -> impl Iterator<Item = Chunk> + '_ {\n    let mut chars = s.chars().peekable();\n    std::iter::from_fn(move || {\n        if let Some(ch) = chars.next() {\n            if ch.is_ascii_digit() {\n                let mut chunk = String::new();\n                chunk.push(ch);\n                while let Some(next) = chars.peek() {\n                    if next.is_ascii_digit() {\n                        chunk.push(*next);\n                        chars.next();\n                    } else {\n                        break;\n                    }\n                }\n                Some(Chunk::Number(chunk))\n            } else {\n                Some(Chunk::Char(ch as u8))\n            }\n        } else {\n            None\n        }\n    })\n}\n\n#[derive(Debug, Clone)]\nenum Chunk {\n    Number(String),\n    Char(u8),\n}\n\nfn compare_chunks(a: &Chunk, b: &Chunk) -> std::cmp::Ordering {\n    match (a, b) {\n        (Chunk::Number(a_num), Chunk::Number(b_num)) => {\n            // Compare numeric values\n            let a_trimmed = a_num.trim_start_matches('0');\n            let b_trimmed = b_num.trim_start_matches('0');\n            \n            if a_trimmed.is_empty() && b_trimmed.is_empty() {\n                std::cmp::Ordering::Equal\n            } else if a_trimmed.is_empty() {\n                std::cmp::Ordering::Less\n            } else if b_trimmed.is_empty() {\n                std::cmp::Ordering::Greater\n            } else {\n                // Compare lengths first\n                match a_trimmed.len().cmp(&b_trimmed.len()) {\n                    std::cmp::Ordering::Equal => {\n                        // Compare digit by digit\n                        for (a_char, b_char) in a_trimmed.chars().zip(b_trimmed.chars()) {\n                            match a_char.cmp(&b_char) {\n                                std::cmp::Ordering::Equal => continue,\n                                result => return result,\n                            }\n                        }\n                        std::cmp::Ordering::Equal\n                    }\n                    result => result,\n                }\n            }\n        }\n        (Chunk::Number(_), Chunk::Char(_)) => std::cmp::Ordering::Less,\n        (Chunk::Char(_), Chunk::Number(_)) => std::cmp::Ordering::Greater,\n        (Chunk::Char(a_byte), Chunk::Char(b_byte)) => a_byte.cmp(b_byte),\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3222,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 314
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1127
+   },
+   "wall_ms": 1159
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(Equal)",
+     "index": 1,
+     "input": "compare_natural(\"x007y\", \"x7y\")",
+     "want": "Some(Greater)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 421
+  },
+  {
+   "failures": [
+    {
+     "index": 22
+    },
+    {
+     "index": 23
+    },
+    {
+     "index": 348
+    },
+    {
+     "index": 499
+    },
+    {
+     "index": 930
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 115
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2077,
+    "cases_run": 2077,
+    "mismatches": 295,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2403
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4466
+ }
+}

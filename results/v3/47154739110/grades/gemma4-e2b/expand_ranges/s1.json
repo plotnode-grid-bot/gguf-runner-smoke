@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "e8c4417c3505c0762c0e9f41702030c76ea08aaf11524e3c2b9243a5734526a9",
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8bd74821fde704a3c3a9381bd368c7c4c021c71720a20ba2f909e6a9d556e277",
+  "run_id": "47154739110",
+  "sample_id": "s1",
+  "task": "expand_ranges"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn expand_ranges(s: &str, max_len: usize) -> Option<Vec<u32>> {\n    if s.is_empty() {\n        return Some(vec![]);\n    }\n\n    let mut numbers = std::collections::HashSet::new();\n\n    let items = s.split(',').collect::<Vec<&str>>();\n\n    for item in items {\n        let trimmed = item.trim();\n        if trimmed.is_empty() {\n            return None;\n        }\n\n        let parts: Vec<&str> = trimmed.split_whitespace().collect();\n\n        if parts.len() == 1 {\n            // Case: Single number N\n            let num_str = parts[0];\n            if num_str.is_empty() {\n                return None;\n            }\n\n            if let Ok(n) = num_str.parse::<u32>() {\n                // Check for overflow implicitly handled by parse::<u32> returning an error if out of range for u32.\n                // However, we need to explicitly check if it fits within u32's max value for safety if we were using a larger type, \n                // but since we parse to u32, it's already checked. The requirement is that a number must be at most 4294967295.\n                numbers.insert(n);\n            } else {\n                return None;\n            }\n        } else if parts.len() == 2 {\n            // Case: Range N-M\n            let part1 = parts[0];\n            let part2 = parts[1];\n\n            if !part1.contains('-') {\n                return None;\n            }\n\n            let (n_str, m_str) = if let Some(dash_index) = part1.find('-') {\n                let n_part = &part1[..dash_index];\n                let m_part = &part1[dash_index + 1..];\n                (n_part, m_part)\n            } else {\n                return None; // Should not happen if parts.len() == 2 and we are checking for N-M format\n            };\n\n            if n_str.is_empty() || m_str.is_empty() {\n                return None;\n            }\n\n            if let (Ok(n), Ok(m)) = (n_str.parse::<u32>(), m_str.parse::<u32>()) {\n                // Range N-M. Swap if N > M.\n                let start = n.min(m);\n                let end = n.max(m);\n\n                if start > end {\n                    // This case should not happen if we handle N-M correctly, but the rule states:\n                    // \"When N is greater than M the two are swapped first, so \"5-3\" means 3, 4 and 5.\"\n                    // This implies we should always treat the input as N and M, and then sort them for expansion.\n                    // If the input is \"5-3\", N=5, M=3. We expand 3 to 5.\n                }\n\n                for i in start..=end {\n                    numbers.insert(i);\n                }\n            } else {\n                return None;\n            }\n        } else {\n            // Invalid format (too many parts or something unexpected)\n            return None;\n        }\n    }\n\n    let mut sorted_numbers: Vec<u32> = numbers.into_iter().collect();\n    sorted_numbers.sort_unstable();\n\n    if sorted_numbers.len() > max_len {\n        return None;\n    }\n\n    Some(sorted_numbers)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2963,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 291
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1518
+   },
+   "wall_ms": 1565
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "expand_ranges(\"5-3, 4,4\", 3)",
+     "want": "Some([3, 4, 5])"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "expand_ranges(\"1-3,7,10-12\", 100)",
+     "want": "Some([1, 2, 3, 7, 10, 11, 12])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 167
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 416
+  },
+  {
+   "failures": [
+    {
+     "index": 16
+    },
+    {
+     "index": 11
+    },
+    {
+     "index": 13
+    },
+    {
+     "index": 26
+    },
+    {
+     "index": 1547
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2053,
+    "cases_run": 2053,
+    "mismatches": 569,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2786
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "e0c1d02c8fee0309a7ce52fcf267315a0ca4b46d39008705f0d583096909bf73",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5265
+ }
+}

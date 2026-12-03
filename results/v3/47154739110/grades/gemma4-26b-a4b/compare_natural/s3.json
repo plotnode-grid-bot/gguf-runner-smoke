@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f471670bfcc24623e87d89bf41b56fa9c784b43b468280df189555f6293550a4",
+  "run_id": "47154739110",
+  "sample_id": "s3",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no variant, associated function, or constant named `compare` found for enum `std::cmp::Ordering` in the current scope\n  --> src/lib.rs:57:53\n   |\n57 |                     return Some(std::cmp::Ordering::compare(&v1.len(), &v2.len()));\n   |                                                     ^^^^^^^ variant, associated function, or constant not found in `std::cmp::Ordering`\n\nerror[E0599]: no variant, associated function, or constant named `compare` found for enum `std::cmp::Ordering` in the current scope\n  --> src/lib.rs:75:41\n   |\n75 |         return Some(std::cmp::Ordering::compare(&chunks_a.len(), &chunks_b.len()));\n   |                                         ^^^^^^^ variant, associated function, or constant not found in `std::cmp::Ordering`\n\nerror[E0599]: no variant, associated function, or constant named `compare` found for enum `std::cmp::Ordering` in the current scope\n  --> src/lib.rs:81:49\n   |\n81 |                 return Some(std::cmp::Ordering::compare(&n1.len(), &n2.len()));\n   |                                                 ^^^^^^^ variant, associated function, or constant not found in `std::cmp::Ordering`",
+ "evaluator_hash": "02fa3bf37f8e61419110a7efbebcb4d4a42359be1dd8724fd35a1b3dc5eb32ae",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 2066419599697727917,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn is_valid(s: &str) -> bool {\n        s.bytes().all(|c| c >= b' ' && c <= b'~')\n    }\n\n    if !is_valid(a) || !is_valid(b) {\n        return None;\n    }\n\n    enum Chunk<'a> {\n        Num(&'a [u8]),\n        Char(u8),\n    }\n\n    fn get_chunks(s: &str) -> Vec<Chunk> {\n        let bytes = s.as_bytes();\n        let mut chunks = Vec::new();\n        let mut i = 0;\n        while i < bytes.len() {\n            if bytes[i].is_ascii_digit() {\n                let start = i;\n                while i < bytes.len() && bytes[i].is_ascii_digit() {\n                    i += 1;\n                }\n                chunks.push(Chunk::Num(&bytes[start..i]));\n            } else {\n                chunks.push(Chunk::Char(bytes[i]));\n                i += 1;\n            }\n        }\n        chunks\n    }\n\n    fn get_val(s: &[u8]) -> &[u8] {\n        let mut start = 0;\n        while start < s.len() && s[start] == b'0' {\n            start += 1;\n        }\n        if start == s.len() {\n            &[b'0']\n        } else {\n            &s[start..]\n        }\n    }\n\n    let chunks_a = get_chunks(a);\n    let chunks_b = get_chunks(b);\n\n    let len = std::cmp::min(chunks_a.len(), chunks_b.len());\n\n    for i in 0..len {\n        match (&chunks_a[i], &chunks_b[i]) {\n            (Chunk::Num(n1), Chunk::Num(n2)) => {\n                let v1 = get_val(n1);\n                let v2 = get_val(n2);\n                if v1.len() != v2.len() {\n                    return Some(std::cmp::Ordering::compare(&v1.len(), &v2.len()));\n                }\n                match v1.cmp(v2) {\n                    std::cmp::Ordering::Equal => continue,\n                    ord => return Some(ord),\n                }\n            }\n            (Chunk::Char(c1), Chunk::Char(c2)) => {\n                if c1 != c2 {\n                    return Some(c1.cmp(c2));\n                }\n            }\n            (Chunk::Num(_), Chunk::Char(_)) => return Some(std::cmp::Ordering::Less),\n            (Chunk::Char(_), Chunk::Num(_)) => return Some(std::cmp::Ordering::Greater),\n        }\n    }\n\n    if chunks_a.len() != chunks_b.len() {\n        return Some(std::cmp::Ordering::compare(&chunks_a.len(), &chunks_b.len()));\n    }\n\n    for i in 0..len {\n        if let (Chunk::Num(n1), Chunk::Num(n2)) = (&chunks_a[i], &chunks_b[i]) {\n            if n1.len() != n2.len() {\n                return Some(std::cmp::Ordering::compare(&n1.len(), &n2.len()));\n            }\n        }\n    }\n\n    Some(std::cmp::Ordering::Equal)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2530,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 270
+   },
+   "wall_ms": 316
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 300
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 622
+ }
+}
