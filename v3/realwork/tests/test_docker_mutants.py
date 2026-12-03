@@ -86,6 +86,62 @@ class DockerMutants(unittest.TestCase):
         self.assertLess(g["timing"]["total_ms"], 60_000)
 
 
+# Scratch files under Cargo's target tmp dir: that is inside the read-only tree in the suite sandbox.
+NEEDS_WRITABLE_TREE = """use std::fs;
+use std::path::Path;
+
+#[test]
+fn scratch_dir_under_the_target_dir() {
+    let p = Path::new(env!("CARGO_TARGET_TMPDIR")).join("scratch");
+    fs::create_dir_all(&p).unwrap();
+}
+
+#[test]
+fn needs_nothing() {}
+"""
+
+
+@unittest.skipUnless(ENABLED, "set V3_DOCKER_TESTS=1 to run the Docker tests of the mutant evaluator")
+class DockerExcludedTarget(unittest.TestCase):
+    """A target whose tests write under the read-only tree fails at baseline: excluded, not a verdict."""
+
+    @classmethod
+    def setUpClass(cls):
+        if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
+            raise RuntimeError("V3_DOCKER_TESTS=1 but the docker daemon is not usable")
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.src = Path(cls.tmp.name) / "tiny"
+        cls.records, _ = FX.make_target(cls.src)
+        (cls.src / "tests" / "scratch.rs").write_text(NEEDS_WRITABLE_TREE)
+        FX.git(cls.src, "add", "-A")
+        FX.git(cls.src, "commit", "-q", "-m", "scratch test")
+        commit = FX.git(cls.src, "rev-parse", "HEAD").strip()
+        sandbox = EM.make_docker_sandbox()
+        sandbox.ensure_images()
+        cls.ev = EM.MutantEvaluator(cls.records, cls.src, Path(cls.tmp.name) / "work", sandbox, None,
+                                    commit=commit, run_timeout=10)
+        cls.ev.prepare(sorted(cls.records))
+
+    @classmethod
+    def tearDownClass(cls):
+        subprocess.run(["chmod", "-R", "u+rwX", cls.tmp.name])
+        cls.tmp.cleanup()
+
+    def test_excluded_and_graded(self):
+        base = self.ev.baseline["tiny"]
+        self.assertTrue(base["ok"], base)
+        self.assertEqual([e["target"] for e in base["excluded"]], ["test:scratch"])
+        self.assertEqual(base["excluded"][0]["failed"], ["scratch_dir_under_the_target_dir"])
+        for task in ("tiny-inline", "tiny-file"):
+            grade, trace = self.ev.evaluate(FX.candidate(task, FX.KILL))
+            validate_grade(grade)
+            self.assertEqual(grade["status"], "accepted", (grade["detail"], trace.get("exception")))
+            self.assertEqual([e["target"] for e in grade["suite_excluded"]], ["test:scratch"])
+            suite = [s for s in grade["stages"] if s["name"] == "suite"][0]
+            self.assertNotIn("test:scratch", [r["target"] for r in suite["runs"]])
+        self.assertEqual(leftovers(), [])
+
+
 @unittest.skipUnless(ENABLED, "set V3_DOCKER_TESTS=1 to run the Docker tests of the mutant evaluator")
 class DockerConstFn(unittest.TestCase):
     """Mutants in const fns through the real sandboxes: the accept.py method (demoted probe build)."""

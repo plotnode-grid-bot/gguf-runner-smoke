@@ -101,6 +101,7 @@ def build(grades_dir, cand_dir, gen_dir, expected, evaluation, run_id=None, sha=
     k_max = len(samples)
     board = {"schema": "v3-mutant-board-1", "run_id": run_id, "sha": sha, "models": {}, "incomplete": {},
              "tasks": tasks, "samples": samples, "not_checkable": {},
+             "suite_excluded": suite_excluded_summary(evaluation),
              "target_commit": evaluation.get("target_commit"), "evaluator_hash": evaluation.get("evaluator_hash"),
              "evaluate_s": evaluation.get("evaluate_s"), "candidate_ms": evaluation.get("candidate_ms")}
     accepted_files = []
@@ -182,6 +183,19 @@ def build(grades_dir, cand_dir, gen_dir, expected, evaluation, run_id=None, sha=
     return board, accepted_files
 
 
+def suite_excluded_summary(evaluation):
+    """Per package: how many test targets were excluded at baseline, which, and which ones were kept."""
+    base = ((evaluation or {}).get("prepare") or {}).get("baseline") or {}
+    out = {}
+    for pkg, b in sorted(base.items()):
+        excluded = b.get("excluded") or []
+        kept = b.get("kept") or []
+        out[pkg] = {"excluded": len(excluded), "of": len(excluded) + len(kept),
+                    "excluded_targets": [e.get("target") for e in excluded], "kept_targets": kept,
+                    "failed_tests": {e.get("target"): len(e.get("failed") or []) for e in excluded}}
+    return out
+
+
 def render(board):
     k = len(board["samples"])
     out = [f"# Mutant killers: run {board.get('run_id') or 'local'}", ""]
@@ -232,9 +246,18 @@ def render(board):
             row = board["models"][m]["per_task"].get(t, [])
             cells.append(f"{sum(1 for x in row if x)}/{len(row)}")
         out.append(f"| {t} | " + " | ".join(cells) + " |")
+    if board.get("suite_excluded"):
+        out.append("\n## Test targets excluded at baseline (they fail on the unmodified code)\n")
+        out.append("| Package | excluded / targets | excluded targets | kept targets |")
+        out.append("| --- | --- | --- | --- |")
+        for pkg, e in board["suite_excluded"].items():
+            out.append(f"| {pkg} | {e['excluded']} / {e['of']} | {', '.join(e['excluded_targets']) or 'none'} | "
+                       f"{', '.join(e['kept_targets']) or 'none'} |")
+        out.append("\nAn excluded target is never run again for that package and never counts as a regression or a kill.")
     if board.get("not_checkable"):
         out.append("\n## Not checkable (counted as not killed)\n")
-        out.append("Reach cannot be proven: the mutant is in a const fn and the probe build does not compile. "
+        out.append("Reach cannot be proven (the mutant is in a const fn and the probe build does not compile), "
+                   "or every test target that covers the mutated file fails on the unmodified code. "
                    "Not a verdict on the test.\n")
         for t, who in sorted(board["not_checkable"].items()):
             out.append(f"- {t}: {len(who)} samples ({', '.join(who[:6])})")

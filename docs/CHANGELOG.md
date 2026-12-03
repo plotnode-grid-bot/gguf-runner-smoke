@@ -2,6 +2,10 @@
 
 Newest first. Dates are UTC days.
 
+## Mutant evaluator: baseline exclusions
+
+- The mutant evaluator no longer calls a whole package `infra` when one of its test targets fails on the unmodified code. Such a target is excluded from every later suite run of that package, listed in the evaluation record, in each grade (`suite_excluded`) and on the board; a repository check that fails at baseline is still `infra`. If no passing target covers the mutated file, the grade is `not_checkable`. Cause in run 47047548090: the privacy-gate `test:cli` tests write scratch dirs under the read-only tree of the suite sandbox.
+
 ## Generation shards
 
 - `v3-run.yml` has a `shards` input (`auto` or 1 to 8) that splits a model's tasks over several generate jobs, sorted and dealt round robin. `auto` sizes it from a new optional `seconds_per_attempt` hint in `v3/models.json`. Shards are joined by `v3/gen/shards.py fold` before grading; a missing shard makes the model incomplete. One shard is unchanged.

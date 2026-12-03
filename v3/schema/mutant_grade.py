@@ -23,7 +23,7 @@ STATUSES = {
     "flaky": "The test passed on the real code in some runs and failed in others.",
     "mutant_build_error": "The test compiled on the real code but not on the mutant. Not a kill.",
     "does_not_kill": "The test also passes on the mutant, or fails there only by timeout, crash, or without entering the mutated function.",
-    "not_checkable": "The mutant is in a const fn that a const context needs, so no probe build compiles and reach cannot be proven. Never accepted, and not a verdict on the test.",
+    "not_checkable": "Never accepted, and not a verdict on the test. Either the mutant is in a const fn that a const context needs, so no probe build compiles and reach cannot be proven; or every test target that covers the mutated file fails on the unmodified code (excluded at baseline), so the suite cannot judge it.",
     "suite_regression": "The test kills the mutant, but the crate's suite or a repository check (such as the privacy self-scan) fails with it added.",
 }
 
@@ -68,6 +68,9 @@ def validate_grade(obj) -> dict:
     _need(ext is None or isinstance(ext, str), "bad sources.extracted")
     _need(isinstance(obj.get("rustc_codes"), list), "rustc_codes missing")
     _need(isinstance(obj.get("timing"), dict), "timing missing")
+    excl = obj.get("suite_excluded", [])
+    _need(isinstance(excl, list) and all(isinstance(e, dict) and isinstance(e.get("target"), str) for e in excl),
+          "bad suite_excluded")
     reach = obj.get("reach")
     _need(reach is None or reach in REACH, "bad reach")
     if obj["status"] == "not_checkable":
