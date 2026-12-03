@@ -170,7 +170,10 @@ def load_task_source(spec, tasks_dir):
     if kind == "quorra" and arg:
         from v3.jobs.quorra.source import QuorraTaskSource
         return QuorraTaskSource(arg)
-    raise SystemExit(f"unknown task source {spec!r} (use dir, mutants:FILE.jsonl or quorra:DIR)")
+    if kind == "saw" and arg:
+        from v3.jobs.saw.source import SawTaskSource
+        return SawTaskSource(arg)
+    raise SystemExit(f"unknown task source {spec!r} (use dir, mutants:FILE.jsonl, quorra:DIR or saw:DEFS)")
 
 
 def job_order(task_ids, plan, parallel, group=1):

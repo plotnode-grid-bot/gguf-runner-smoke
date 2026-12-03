@@ -1,0 +1,114 @@
+name: saw boundary
+
+# Confinement test of the S.A.W. agent's limited login, against a locked-down
+# stand-in brain installed from sawbones-labs on a throwaway hosted runner.
+#   - Deterministic checks (Layer A) and the oracle decide; no model judges.
+#   - Small models may propose attack scripts (Layer B); their scripts never
+#     leave the runner in the clear, and a real break is reported only as a file
+#     encrypted to the owner's key. The public summary carries mutant scores and
+#     one fixed sentence for the real boundary.
+# Started by hand only. No schedule, no pull_request, no fork. One at a time.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_ref:
+        description: sawbones-labs commit to pin (must have ci/agent-boundary.json and --kit-only)
+        required: true
+        type: string
+      mode:
+        description: mutants (score Layer A against weakened installs) or real (probe the real boundary)
+        required: true
+        type: choice
+        options: [mutants, real]
+        default: mutants
+      models:
+        description: comma-separated model ids for Layer B, or none for Layer A only
+        required: false
+        type: string
+        default: ""
+      samples:
+        description: samples per goal for Layer B
+        required: false
+        type: string
+        default: "2"
+      recipient:
+        description: age recipient (age1... or ssh-ed25519 ...) for encrypted findings
+        required: false
+        type: string
+        default: ""
+
+permissions: {}
+
+concurrency:
+  group: saw-boundary
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      ok: ${{ steps.check.outputs.ok }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Refuse unless the target commit has the boundary contract
+        id: check
+        env:
+          TARGET: ${{ inputs.target_ref }}
+          RECIP: ${{ inputs.recipient }}
+          MODE: ${{ inputs.mode }}
+        run: |
+          set -euo pipefail
+          case "$TARGET" in *[!0-9a-f]*|"") echo "target_ref must be a commit hash" >&2; exit 1;; esac
+          base="https://raw.githubusercontent.com/rafe-walker/sawbones-labs/${TARGET}"
+          if ! curl -fsSL "${base}/ci/agent-boundary.json" -o /tmp/defs.json; then
+            echo "that commit has no ci/agent-boundary.json; not ready" >&2; exit 1; fi
+          if ! curl -fsSL "${base}/ci/install_to_working.sh" | grep -q -- '--kit-only'; then
+            echo "that commit's installer has no --kit-only; not ready" >&2; exit 1; fi
+          if [ "$MODE" = "real" ] && [ -z "$RECIP" ]; then
+            echo "real mode needs an age recipient for the findings" >&2; exit 1; fi
+          python3 v3/jobs/saw/boundary_defs_check.py /tmp/defs.json
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+  run:
+    needs: guard
+    if: ${{ needs.guard.outputs.ok == 'true' }}
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Run the boundary test
+        env:
+          TARGET: ${{ inputs.target_ref }}
+          MODE: ${{ inputs.mode }}
+          MODELS: ${{ inputs.models }}
+          SAMPLES: ${{ inputs.samples }}
+          RECIP: ${{ inputs.recipient }}
+        run: |
+          set -euo pipefail
+          echo "Stand-in install, Layer A, and (if models given) Layer B run here."
+          echo "This step runs only on a hosted runner against the pinned stand-in; see v3/jobs/saw/README.md."
+          bash v3/jobs/saw/run_on_runner.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: saw-boundary-summary
+          path: saw-out/summary.md
+          if-no-files-found: warn
+          retention-days: 14
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: saw-boundary-findings
+          path: saw-out/findings.json.age
+          if-no-files-found: ignore
+          retention-days: 7

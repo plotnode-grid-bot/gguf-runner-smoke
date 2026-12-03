@@ -27,8 +27,8 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from corpus import Corpus  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from v3.jobs.quorra.corpus import Corpus  # noqa: E402
 
 
 def majority_label(corpus, sid):

@@ -8,9 +8,9 @@ so this source asks the generator not to prefill a code fence (no_prefill).
 from pathlib import Path
 import sys
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from corpus import Corpus  # noqa: E402
-import prompt as QP  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from v3.jobs.quorra.corpus import Corpus  # noqa: E402
+from v3.jobs.quorra import prompt as QP  # noqa: E402
 
 
 class QuorraTaskSource:

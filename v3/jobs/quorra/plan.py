@@ -9,9 +9,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
-sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 from v3.gen import plan as GP  # noqa: E402
-from corpus import Corpus  # noqa: E402
+from v3.jobs.quorra.corpus import Corpus  # noqa: E402
 
 CORPORA = Path(__file__).resolve().parent / "corpora"
 
