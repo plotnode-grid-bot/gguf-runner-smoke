@@ -3,8 +3,10 @@ import difflib
 import json
 import os
 import shutil
+import subprocess
 import tempfile
 import unittest
+from unittest import mock
 from pathlib import Path
 
 from v3.realwork import plan_mutants as PM
@@ -164,6 +166,7 @@ class Units(unittest.TestCase):
         self.assertEqual(r["counts"]["likely_equivalent"], 1)
         self.assertEqual(r["counts"]["kept"], 2)
         self.assertEqual(r["counts"]["differential"], {"differs": 1, "no_difference": 1, "insensitive": 0,
+                                                       "sensitivity_unchecked": 0,
                                                        "not_drivable": 1})
         self.assertEqual([d["id"] for d in r["dropped"]], ["a", "b"])
 
@@ -207,6 +210,42 @@ class PlanUsesPrefilter(unittest.TestCase):
             self.plan(prefilter=self.pf(ids={"privacy-gate-0"}))
 
 
+def have_cargo_mutants():
+    """True when `cargo mutants --list` can actually be run on this machine."""
+    try:
+        r = subprocess.run(["cargo", "mutants", "--version"], capture_output=True, text=True, timeout=120)
+    except (OSError, subprocess.SubprocessError):
+        return False
+    return r.returncode == 0
+
+
+class SensitivityUnchecked(unittest.TestCase):
+    """A missing cargo-mutants must read as "not measured", never as "not sensitive"."""
+
+    def test_listing_failure_gets_its_own_result_and_is_never_dropped(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        root = tmp / "eqfix"
+        eq = eq_project(root)
+        pf = P.Prefilter({}, root, tmp / "target", cases=500, timeout=300)
+
+        def unavailable(workdir, rec, cache):
+            raise P.ListingUnavailable("cargo mutants --list exited 101: no such subcommand")
+
+        with mock.patch.object(P, "same_line_mutants", unavailable):
+            entry = pf.one(eq["eqfix-equivalent"], None)
+
+        diff = entry["differential"]
+        self.assertEqual(diff["result"], "sensitivity_unchecked")
+        self.assertIn("no such subcommand", diff["why"])
+        # The old behaviour called this "insensitive", which claimed a measurement
+        # that was never made.
+        self.assertNotEqual(diff["result"], "insensitive")
+        # An unmade measurement never drops a mutant.
+        self.assertNotIn("drop", entry)
+        self.assertEqual(entry["label"], "survived_the_suite")
+
+
 class EndToEnd(unittest.TestCase):
     """Real cargo runs: a killable, an equivalent and an unprovable mutant."""
 
@@ -226,6 +265,8 @@ class EndToEnd(unittest.TestCase):
     def pf(self, root):
         return P.Prefilter({}, root, self.target, cases=5000, timeout=300)
 
+    @unittest.skipUnless(have_cargo_mutants(),
+                         "needs cargo-mutants: the sensitivity check calls `cargo mutants --list`")
     def test_equivalent_killable_and_suite(self):
         before = (self.eq_root / "src" / "lib.rs").read_text()
         pf = self.pf(self.eq_root)

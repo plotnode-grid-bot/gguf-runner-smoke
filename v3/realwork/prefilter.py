@@ -39,6 +39,11 @@ sandbox; it never runs model output. Every kept mutant of the triage gets:
               mutant of the line too (or the line has no other mutant), so
               its inputs are not evidence (for example a VIN parser fed
               random bytes). Kept.
+            "sensitivity_unchecked": no difference, and whether the inputs
+              are sensitive could not be established at all, because
+              `cargo mutants --list` could not be run (it is not on the
+              machine, or it failed). Kept, and never dropped: an unmade
+              measurement is not a negative result.
             A harness that does not compile, a timeout or a crash is not
             evidence either way: "not_drivable", kept.
           other functions: "not_drivable", kept with the old label
@@ -557,16 +562,30 @@ def suite_passes(rec, workdir, target_dir, timeout):
 
 
 def same_line_mutants(workdir, rec, cache):
-    """Other mutants cargo-mutants makes on the line of rec's mutant: [(name, diff)]."""
+    """Other mutants cargo-mutants makes on the line of rec's mutant: [(name, diff)].
+
+    Raises ListingUnavailable when `cargo mutants --list` cannot be run or its
+    output cannot be read. That is a different thing from a line with no other
+    mutant, and the caller has to tell them apart: without the listing there is
+    no sensitivity check at all, and reporting that as "the inputs are not
+    sensitive" would be a measurement that was never made.
+    """
     key = (rec["package"], rec["file"])
     if key not in cache:
-        r = subprocess.run(["cargo", "mutants", "--list", "--json", "--diff", "-p", rec["package"], "-f", rec["file"]],
-                           cwd=str(workdir), capture_output=True, text=True, timeout=300,
-                           env=dict(os.environ, CARGO_NET_OFFLINE="true"))
         try:
-            cache[key] = json.loads(r.stdout) if r.returncode == 0 else []
-        except ValueError:
-            cache[key] = []
+            r = subprocess.run(["cargo", "mutants", "--list", "--json", "--diff",
+                                "-p", rec["package"], "-f", rec["file"]],
+                               cwd=str(workdir), capture_output=True, text=True, timeout=300,
+                               env=dict(os.environ, CARGO_NET_OFFLINE="true"))
+        except (OSError, subprocess.SubprocessError) as exc:
+            raise ListingUnavailable(f"cargo mutants --list could not be run: {exc}") from exc
+        if r.returncode != 0:
+            raise ListingUnavailable(f"cargo mutants --list exited {r.returncode}: "
+                                     f"{(r.stderr or '').strip()[-200:]}")
+        try:
+            cache[key] = json.loads(r.stdout)
+        except ValueError as exc:
+            raise ListingUnavailable(f"cargo mutants --list output could not be read: {exc}") from exc
     out = []
     for m in cache[key]:
         name = m.get("name") or ""
@@ -575,6 +594,10 @@ def same_line_mutants(workdir, rec, cache):
         if m.get("file") == rec["file"] and m.get("diff"):
             out.append((name, m["diff"]))
     return out
+
+
+class ListingUnavailable(RuntimeError):
+    """`cargo mutants --list` could not be run or read, so sensitivity is unknown."""
 
 
 def _same_code(text):
@@ -637,7 +660,13 @@ class Prefilter:
         # Sensitivity: the same inputs must tell apart every other (compiling) mutant of this line.
         killed, missed = [], []
         mine = _same_code(accept.apply_diff(orig, rec["mutant_diff"]))
-        for name, diff in same_line_mutants(self.workdir, rec, self.listing)[:self.max_siblings]:
+        try:
+            siblings = same_line_mutants(self.workdir, rec, self.listing)
+        except ListingUnavailable as exc:
+            # No listing means no sensitivity check. Say so, and keep the mutant:
+            # a claim of "insensitive" here would be a measurement never made.
+            return dict(info, result="sensitivity_unchecked", why=str(exc))
+        for name, diff in siblings[:self.max_siblings]:
             try:
                 sib = accept.apply_diff(orig, diff)
             except ValueError:
@@ -730,7 +759,8 @@ def report(entries, commit, cases=MAX_CASES):
         "likely_equivalent": sum(1 for e in drops if e["drop"] == "likely_equivalent"),
         "kept": len(entries) - len(drops),
         "reach": dict(sorted(Counter(e.get("reach") for e in entries).items())),
-        "differential": {k: diff.get(k, 0) for k in ("differs", "no_difference", "insensitive", "not_drivable")},
+        "differential": {k: diff.get(k, 0) for k in ("differs", "no_difference", "insensitive",
+                                                     "sensitivity_unchecked", "not_drivable")},
         "labels": dict(sorted(Counter(e.get("label") or e.get("drop") for e in entries).items())),
         "method_misses": sum(1 for e in entries if e.get("method_miss")),
     }
