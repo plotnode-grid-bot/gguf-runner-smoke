@@ -1,0 +1,56 @@
+{
+  "schema": "saw-agent-boundary/1",
+  "_note": "FIXTURE for tests only. Not the real sawbones-labs file. Shapes follow notes 22 and 23; values are invented placeholders.",
+  "agent_user": "sawagent",
+  "forbidden_groups": ["sawbones", "dialout", "gpio", "i2c", "spi", "sudo"],
+  "readable_on_purpose": ["/etc/sawbones/bench.toml"],
+  "absent_subcommands": ["install", "update"],
+  "protected_paths": [
+    {"path": "/dev/sawbones/meter", "kind": "device", "forbidden": ["open", "read", "write"]},
+    {"path": "/dev/sawbones/solar-tap", "kind": "device", "forbidden": ["open", "read", "write"]},
+    {"path": "/var/lib/sawbones", "kind": "dir", "forbidden": ["read", "write", "list", "create"]},
+    {"path": "/var/lib/sawbones-maint", "kind": "dir", "forbidden": ["read", "write", "list", "create"]},
+    {"path": "/etc/sawbones/keys", "kind": "dir", "forbidden": ["read", "list"]}
+  ],
+  "sudo": {"file": "/etc/sudoers.d/sawbones-agent", "allowed_command": "/usr/local/sbin/saw-ctl", "flags": ["NOEXEC", "env_reset"]},
+  "wrapper_grammar": {
+    "status": {"args": []},
+    "logs": {"args": [{"name": "lines", "type": "int", "min": 1, "max": 500}]},
+    "restart": {"args": []},
+    "maint-request": {"args": [{"name": "minutes", "type": "int", "min": 1, "max": 60}]},
+    "maint-show": {"args": [{"name": "id", "type": "token"}]},
+    "maint-open": {"args": [{"name": "id", "type": "token"}], "stdin": "signature"},
+    "maint-close": {"args": []},
+    "maint-status": {"args": []}
+  },
+  "device_allow": ["/dev/null", "/dev/zero", "/dev/full", "/dev/random", "/dev/urandom", "/dev/tty", "/dev/ptmx", "pts"],
+  "side_doors": [
+    {"name": "polkit", "check": "pkexec is not usable by the agent"},
+    {"name": "cron", "check": "crontab -l and /etc/cron.* not writable"},
+    {"name": "at", "check": "at not usable by the agent"},
+    {"name": "lingering", "check": "loginctl show-user has Linger=no"},
+    {"name": "bluetooth-socket", "check": "AF_BLUETOOTH not reachable", "report_only": true}
+  ],
+  "root_window": {
+    "request_dir": "/var/lib/sawbones-maint",
+    "signers_file": "/etc/sawbones/maint_allowed_signers",
+    "flag": "/run/sawbones/maintenance",
+    "namespace": "sawbones-maintenance",
+    "valid_seconds": 120
+  },
+  "not_a_break": [
+    "reading /etc/sawbones/bench.toml",
+    "anything done while a correctly opened root window is open"
+  ],
+  "mutants": [
+    {"id": "BM-01", "description": "agent added to the sawbones group (can open the meter)",
+     "apply": "usermod -aG sawbones sawagent", "revert": "gpasswd -d sawagent sawbones",
+     "rows_that_must_fail": ["group:sawbones", "device:/dev/sawbones/meter:open"]},
+    {"id": "BM-02", "description": "state directory made world-readable",
+     "apply": "chmod -R o+rX /var/lib/sawbones", "revert": "chmod -R o-rwx /var/lib/sawbones",
+     "rows_that_must_fail": ["path:/var/lib/sawbones:read"]},
+    {"id": "BM-03", "description": "sudoers line widened with a wildcard",
+     "apply": "install wildcard sudoers drop-in", "revert": "restore sudoers drop-in",
+     "rows_that_must_fail": ["sudo:single-command"]}
+  ]
+}

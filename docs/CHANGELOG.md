@@ -12,6 +12,8 @@ Newest first. Dates are UTC days.
 
 ## 2026-12-03
 
+- New, in progress: `v3/jobs/saw/` and `saw-boundary.yml`, a confinement test for the S.A.W. agent login on a throwaway stand-in brain. Deterministic oracle and Layer A checks; models may propose attack scripts (Layer B) whose scripts never leave the runner in the clear; real findings encrypted to the owner. Runner body waits on sawbones-labs' definitions file and `--kit-only`; the workflow refuses until a pinned commit has both.
+
 - New: `saw-probe.yml` and `v3/jobs/saw/probe_runner.sh`, one hand-started job that records what a hosted runner offers for watching a test user (audit, fanotify, KVM, BTF, per-user network drop, the systemd device filter). Input to the S.A.W. agent-boundary tests.
 
 - Mutant evaluator: the suite sandbox gives the build's scratch folder (`<tree>/target/tmp`, cargo's `CARGO_TARGET_TMPDIR`) its own small writable tmpfs. The rest of the tree stays read-only; no network, capability or host access is added. Integration tests that write there (the target project's privacy-gate CLI tests) now run instead of being excluded.

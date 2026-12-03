@@ -16,10 +16,10 @@ import json
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from corpus import Corpus  # noqa: E402
-import prompt as QP  # noqa: E402
-import score as S  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from v3.jobs.quorra.corpus import Corpus  # noqa: E402
+from v3.jobs.quorra import prompt as QP  # noqa: E402
+from v3.jobs.quorra import score as S  # noqa: E402
 
 
 def reply_text(rec):
