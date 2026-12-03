@@ -5,7 +5,7 @@ from v3.realwork import mutscan as MS
 from v3.realwork import prompts as PR
 
 DATA = Path(__file__).resolve().parents[1] / "data"
-RECS = PR.load_records(DATA / "tasks.jsonl")
+RECS = PR.load_records(DATA / "sample_tasks.jsonl")  # frozen records (target commit 26bd664)
 LUHN = RECS["privacy-gate-7ad283ce92"]      # inline, existing mod tests
 CLEAN = RECS["flynn-eddd2b8119"]            # tests file
 
@@ -92,6 +92,8 @@ class Scan(unittest.TestCase):
         import json
         ex_dir = DATA.parent / "examples"
         for case in json.loads((ex_dir / "manifest.json").read_text()):
+            if case["expect"] != "accepted":
+                continue
             rec = [r for r in RECS.values() if case["mutant"] in r["mutant_name"]][0]
             hit, name = MS.scan_test((ex_dir / case["test"]).read_text(), rec)
             self.assertIsNone(hit, case["test"])

@@ -12,6 +12,7 @@ from pathlib import Path
 
 from v3.eval.sandbox import SandboxResult
 from v3.realwork import evaluate_mutant as EM
+import accept  # noqa: E402  (flat module through v3.realwork)
 from v3.realwork.tests import mkfixture as FX
 from v3.schema.mutant_grade import validate_grade
 
@@ -21,19 +22,28 @@ def res(code=0, out="", err="", timed_out=False):
 
 
 class FakeSandbox:
-    def __init__(self):
+    """Mutant builds count up per case: the first is build_mutant, a second one
+    (const fn mutants only) is build_probe. Script keys of the same names
+    replace the build result; "mutant" and "probe_run" set the run outcomes."""
+
+    def __init__(self, crate="tiny"):
+        self.crate = crate
         self.script = {}
         self.calls = []
         self.slot_tree = None
         self.nonce = ""
+        self.sources = []
+        self.mutant_builds = 0
 
     def set(self, **kw):
         self.script = dict(kw)
+        self.sources = []
+        self.mutant_builds = 0
 
     def _artifacts(self, mutant, crate_dir="."):
         root = "/mtarget" if mutant else "/work/target"
         lines = []
-        for kind, name in (("lib", "tiny"), ("test", "basic"), ("test", "mk_tiny")):
+        for kind, name in (("lib", self.crate), ("test", "basic"), ("test", "mk_tiny")):
             lines.append(json.dumps({"reason": "compiler-artifact", "manifest_path": "/work/Cargo.toml",
                                      "profile": {"test": True}, "target": {"kind": [kind], "name": name},
                                      "executable": f"{root}/debug/deps/{name}-0123"}))
@@ -50,12 +60,16 @@ class FakeSandbox:
                 (Path(m[0]) / "debug" / "deps").mkdir(parents=True, exist_ok=True)
         base = Path(workspace) / "target" / "debug" / "deps" if not mutant else \
             Path([m[0] for m in mounts if m[1] == "/mtarget"][0]) / "debug" / "deps"
-        for name in ("tiny", "basic", "mk_tiny"):
+        for name in (self.crate, "basic", "mk_tiny"):
             (base / f"{name}-0123").write_bytes(b"\x7fELF fake")
+        key = "build_original"
         if mutant:
-            m = re.search(r"MKPROBE[0-9a-f]+", (Path(workspace) / "src" / "lib.rs").read_text())
+            text = (Path(workspace) / "src" / "lib.rs").read_text()
+            self.sources.append(text)
+            m = re.search(r"MKPROBE[0-9a-f]+", text)
             self.nonce = m.group(0) if m else ""
-        key = "build_mutant" if mutant else "build_original"
+            self.mutant_builds += 1
+            key = "build_mutant" if self.mutant_builds == 1 else "build_probe"
         if key in self.script:
             return self.script[key]
         return res(0, self._artifacts(mutant))
@@ -67,7 +81,7 @@ class FakeSandbox:
         mutant = "--nocapture" in args
         self.calls.append(("run", "mutant" if mutant else "original"))
         if mutant:
-            outcome = self.script.get("mutant", "fail")
+            outcome = self.script.get("mutant" if self.mutant_builds == 1 else "probe_run", "fail")
             nonce = self.nonce if self.script.get("probe", True) else ""
             return {"fail": res(101, "", nonce), "pass": res(0, "", nonce), "timeout": res(137, "", "", True),
                     "crash": res(134)}[outcome]
@@ -122,6 +136,8 @@ class FakeFlow(unittest.TestCase):
             self.assertEqual(g["status"], "accepted", g["detail"])
             self.assertEqual([s["name"] for s in g["stages"]][-1], "suite")
             self.assertEqual(g["probe"], "inserted")
+            self.assertEqual(g["reach"], "probe")
+            self.assertNotIn("build_probe", [s["name"] for s in g["stages"]])
 
     def test_full_names(self):
         self.assertEqual(self.ev._full_name(self.records["tiny-inline"], "x"), "tests::x")
@@ -196,6 +212,118 @@ class FakeFlow(unittest.TestCase):
         self.assertIn("tiny-file", ev.check_records(["tiny-file"]))
 
 
+COMPILE_ERR = json.dumps({"reason": "compiler-message", "message": {
+    "level": "error", "message": "cannot call non-const function in constants", "code": {"code": "E0015"},
+    "rendered": "error[E0015]: cannot call non-const fn `scale` in constants", "spans": [], "children": []}})
+
+
+class FakeConstFlow(unittest.TestCase):
+    """Mutants in const fns: the method and the statuses of accept.py."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.src = Path(cls.tmp.name) / "constfn"
+        cls.records, cls.commit = FX.make_const_target(cls.src)
+        cls.sb = FakeSandbox("constfn")
+        cls.ev = EM.MutantEvaluator(cls.records, cls.src, Path(cls.tmp.name) / "work", cls.sb, None,
+                                    commit=cls.commit, reps=2)
+        cls.ev.prepare(sorted(cls.records))
+        cls.lib = (cls.src / "src" / "lib.rs").read_text()
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def run_case(self, task, src, **script):
+        self.sb.set(**script)
+        grade, trace = self.ev.evaluate(FX.candidate(task, src))
+        if grade["status"] == "infra":
+            print(trace.get("exception"))
+        validate_grade(grade)
+        self.assertEqual((self.ev.slots[0].tree / "src" / "lib.rs").read_text(), self.lib, "source restored")
+        return grade
+
+    def test_const_fn_kill_needs_both_builds(self):
+        g = self.run_case("constfn-is_big", FX.CONST_KILL)
+        self.assertEqual(g["status"], "accepted", g["detail"])
+        self.assertEqual(g["reach"], "const_fn_demoted_probe")
+        self.assertEqual(g["probe"], "demoted_const_fn")
+        names = [s["name"] for s in g["stages"]]
+        self.assertEqual(names[-5:], ["build_mutant", "run_mutant", "build_probe", "run_probe", "suite"])
+        exact, probe = self.sb.sources
+        # the exact mutant: still `const`, no probe; the probe build: `const` blanked, probe in
+        self.assertIn("pub const fn is_big", exact)
+        self.assertNotIn("MKPROBE", exact)
+        self.assertNotIn("const fn is_big", probe)
+        self.assertRegex(probe, r"pub\s+fn is_big\(n: u32\) -> bool \{ ::std::eprintln!\(\"MKPROBE")
+        self.assertIn("pub const fn scale", probe)  # only that one fn
+        self.assertEqual(exact.count("\n"), probe.count("\n"))
+
+    def test_const_unsafe_fn_is_a_const_fn(self):
+        """The old check (`const\\s+fn`) missed `const unsafe fn` and probed it, which cannot compile."""
+        rec = self.records["constfn-peek"]
+        mbase = accept.apply_diff(self.lib, rec["mutant_diff"])
+        self.assertTrue(EM.is_const_fn(EM.mutated_fn(mbase, rec["line"])))
+
+    def test_not_checkable_when_probe_build_fails(self):
+        g = self.run_case("constfn-scale", FX.SCALE_KILL, build_probe=res(101, COMPILE_ERR + "\n"))
+        self.assertEqual(g["status"], "not_checkable")
+        self.assertIsNone(g["reach"])
+        self.assertIn("not a verdict on the test", g["detail"])
+        self.assertEqual(g["rustc_codes"], ["E0015"])
+        self.assertNotIn("suite", [s["name"] for s in g["stages"]])
+
+    def test_no_fail_on_exact_mutant_is_no_kill(self):
+        g = self.run_case("constfn-is_big", FX.CONST_BOTH_PASS, mutant="pass")
+        self.assertEqual(g["status"], "does_not_kill")
+        self.assertEqual(self.sb.mutant_builds, 1, "no probe build after a pass")
+
+    def test_probe_build_must_fail_and_show_the_probe(self):
+        g = self.run_case("constfn-is_big", FX.CONST_KILL, probe=False)
+        self.assertEqual(g["status"], "does_not_kill")
+        self.assertIn("without entering", g["detail"])
+        g = self.run_case("constfn-is_big", FX.CONST_KILL, probe_run="pass")
+        self.assertEqual(g["status"], "does_not_kill")
+        self.assertIn("probe build", g["detail"])
+
+    def test_exact_mutant_compile_error_is_not_a_kill(self):
+        g = self.run_case("constfn-twice", FX.TWICE_TEST, build_mutant=res(101, COMPILE_ERR + "\n"))
+        self.assertEqual(g["status"], "mutant_build_error")
+
+    def test_probe_build_timeout(self):
+        g = self.run_case("constfn-is_big", FX.CONST_KILL, build_probe=res(137, timed_out=True))
+        self.assertEqual(g["status"], "timeout")
+
+    def test_plain_fn_in_the_same_crate_keeps_the_probe(self):
+        g = self.run_case("constfn-cap", FX.CAP_KILL)
+        self.assertEqual(g["status"], "accepted", g["detail"])
+        self.assertEqual(g["reach"], "probe")
+        self.assertEqual(self.sb.mutant_builds, 1)
+
+
+class SchemaReach(unittest.TestCase):
+    def _accepted(self, reach, stages):
+        from v3.schema.mutant_grade import SCHEMA
+        return {"schema": SCHEMA, "candidate": {"model": "m", "task": "t", "sample_id": "s0", "raw_sha256": "0" * 64},
+                "task": {"id": "t"}, "task_hash": "1" * 64, "evaluator_hash": "2" * 64, "target_commit": "3" * 40,
+                "status": "accepted", "reach": reach, "detail": None, "sources": {"extracted": "x"},
+                "stages": [{"name": n, "ok": True} for n in stages], "rustc_codes": [], "timing": {}}
+
+    def test_accepted_needs_the_stages_of_its_method(self):
+        from v3.schema.mutant_grade import STAGES, GradeError
+        plain = [n for n in STAGES if n not in ("build_probe", "run_probe")]
+        validate_grade(self._accepted("probe", plain))
+        validate_grade(self._accepted("const_fn_demoted_probe", STAGES))
+        for reach, stages in ((None, STAGES), ("const_fn_demoted_probe", plain), ("skipped", STAGES)):
+            with self.assertRaises(GradeError, msg=(reach, stages)):
+                validate_grade(self._accepted(reach, stages))
+        g = dict(self._accepted("probe", plain), status="not_checkable")
+        with self.assertRaises(GradeError):
+            validate_grade(g)
+        validate_grade(dict(g, reach=None))
+
+
 class Units(unittest.TestCase):
     def test_classify_run(self):
         self.assertEqual(EM.classify_run(res(0)), "pass")
@@ -205,12 +333,36 @@ class Units(unittest.TestCase):
 
     def test_probe_keeps_line_numbers(self):
         text = "pub fn f(a: u32) -> u32 {\n    a + 1\n}\n"
-        out, ok = EM.insert_probe(text, 2, "MKPROBEabc")
-        self.assertTrue(ok)
+        out = EM.insert_probe(text, 2, "MKPROBEabc")
         self.assertEqual(out.count("\n"), text.count("\n"))
         self.assertIn('eprintln!("MKPROBEabc")', out.split("\n")[0])
-        out, ok = EM.insert_probe("pub const fn g() -> u32 {\n    1\n}\n", 2, "MKPROBEabc")
-        self.assertFalse(ok)
+        self.assertEqual(out, EM.insert_probe(text, 2, "MKPROBEabc", demote_const=True))
+
+    def test_const_fn_detection_matches_accept(self):
+        """Every const fn form accept.py knows, including the `const unsafe fn` the old regex missed."""
+        src = ("pub const fn a() -> u32 {\n    1\n}\n"
+               "const unsafe fn b() -> u32 {\n    2\n}\n"
+               "pub(crate) const fn c() -> u32 {\n    3\n}\n"
+               "impl S {\n    pub const unsafe fn d(&self) -> u32 {\n        4\n    }\n}\n"
+               "pub fn e() -> u32 {\n    5\n}\n"
+               "pub const F: u32 = 6;\n"
+               "/* const fn */ pub unsafe fn g() -> u32 {\n    7\n}\n")
+        lines = src.split("\n")
+        for body, want in (("    1", True), ("    2", True), ("    3", True), ("        4", True), ("    5", False),
+                           ("    7", False)):
+            line = lines.index(body) + 1
+            item = EM.mutated_fn(src, line)
+            self.assertEqual(EM.is_const_fn(item), want, body)
+            self.assertEqual(EM.is_const_fn(item), accept.fn_is_const(accept.locate_fn(src, line)), body)
+            if want:
+                with self.assertRaises(EM.InfraError):
+                    EM.insert_probe(src, line, "MKPROBEabc")
+                out = EM.insert_probe(src, line, "MKPROBEabc", demote_const=True)
+                self.assertEqual(out.count("\n"), src.count("\n"))
+                self.assertFalse(EM.is_const_fn(EM.mutated_fn(out, line)), body)
+                # only that one fn lost `const`
+                self.assertEqual(out.count("const fn") + out.count("const unsafe fn"),
+                                 src.count("const fn") + src.count("const unsafe fn") - 1)
 
     def test_module_path(self):
         rec = {"file": "crates/p/src/rules.rs", "crate_dir": "crates/p",

@@ -10,8 +10,11 @@ from v3.realwork import triage as T
 DATA = Path(__file__).resolve().parents[1] / "data"
 
 
-def records():
-    return PR.load_records(DATA / "tasks.jsonl")
+SAMPLE = DATA / "sample_tasks.jsonl"  # frozen records of the ten hand-proven mutants (target commit 26bd664)
+
+
+def records(path=SAMPLE):
+    return PR.load_records(path)
 
 
 class PromptTests(unittest.TestCase):
@@ -36,7 +39,7 @@ class PromptTests(unittest.TestCase):
         self.assertIn("format!", text)  # the privacy-gate rule
 
     def test_every_record_fits_the_budget(self):
-        for rec in self.recs.values():
+        for rec in list(self.recs.values()) + list(records(DATA / "tasks.jsonl").values()):
             msgs = PR.build_messages(rec)
             size = sum(PR.est_tokens(m["content"]) for m in msgs)
             self.assertLessEqual(size, PR.BUDGET, rec["id"])
@@ -56,7 +59,7 @@ class PromptTests(unittest.TestCase):
         self.assertIn("use flynn::util::clean;", lines)
 
     def test_task_source(self):
-        src = G.load_task_source("mutants:" + str(DATA / "tasks.jsonl"), None)
+        src = G.load_task_source("mutants:" + str(SAMPLE), None)
         self.assertEqual(src.protocols, (PR.PROTOCOL,))
         ids = src.resolve("sshsig-426cc04c6c")
         task = src.load(ids[0])
@@ -77,7 +80,7 @@ class PromptTests(unittest.TestCase):
     def test_dry_run_with_mutant_source(self):
         with tempfile.TemporaryDirectory() as tmp:
             rc = G.main(["--model", "qwen35-4b", "--out", tmp, "--dry-run", "--samples", "2",
-                         "--task-source", "mutants:" + str(DATA / "tasks.jsonl"), "--tasks", "flynn-eddd2b8119"])
+                         "--task-source", "mutants:" + str(SAMPLE), "--tasks", "flynn-eddd2b8119"])
             self.assertEqual(rc, 0)
             doc = json.loads((Path(tmp) / "dry-run" / "qwen35-4b" / "flynn-eddd2b8119.json").read_text())
             self.assertIn("clean", doc["messages"][1]["content"])
@@ -94,15 +97,18 @@ class TriageTests(unittest.TestCase):
         return {r["file"]: {"blob", "ls_files", "load", "read_opt", "now_unix"} for r in self.recs}
 
     def test_drop_reasons(self):
-        missed = [r["mutant_name"] for r in self.recs] + ["crates/x/src/a.rs:1:1: replace * with + "]
-        eq = {"privacy-gate-16fb8e451f": "even"}
-        out = T.triage(self.recs, "/nonexistent", missed, eq, io_by_file=self._io())
+        main_rs = dict(self.recs[0], id="flynn-main", file="crates/flynn/src/main.rs",
+                       features=dict(self.recs[0]["features"], in_main_rs=True))
+        recs = self.recs + [main_rs]
+        missed = [r["mutant_name"] for r in recs] + ["crates/x/src/a.rs:1:1: replace * with + "]
+        eq = {"privacy-gate-631aca56bf": "stand-in"}
+        out = T.triage(recs, "/nonexistent", missed, eq, io_by_file=self._io())
         by = {d.get("id"): d["reason"] for d in out["dropped"]}
-        self.assertEqual(by.get("privacy-gate-16fb8e451f"), "equivalent")
+        self.assertEqual(by.get("privacy-gate-631aca56bf"), "equivalent")
         self.assertEqual(out["counts"]["const_initialiser"], 1)
         self.assertTrue(any(d["reason"] == "needs_io" and "main.rs" in d["detail"] for d in out["dropped"]))
         kept = {k["id"] for k in out["kept"]}
-        self.assertEqual(len(kept) + len(out["dropped"]) - 1, len(self.recs))
+        self.assertEqual(len(kept) + len(out["dropped"]) - 1, len(recs))
         self.assertIn("privacy-gate-7ad283ce92", kept)
         self.assertEqual({k["id"]: k["proven_by"] for k in out["kept"]}["privacy-gate-7ad283ce92"], "luhn.rs")
 
@@ -115,9 +121,17 @@ class TriageTests(unittest.TestCase):
         rec = dict(rec, mutated_before=['    f("a b")'], mutated_after=['    f("a  b")'])
         self.assertFalse(T.comment_or_format_only(rec))
 
+    def test_proven_needs_the_test_to_call_the_function(self):
+        """A manifest entry names a mutant by file:line:col text; on another commit that text can match
+        another mutant. It only counts when the hand-written test calls the record's function."""
+        rec = next(r for r in self.recs if r["id"] == "privacy-gate-7ad283ce92")
+        self.assertEqual(T.proven_ids([rec]), {"privacy-gate-7ad283ce92": "luhn.rs"})
+        other = dict(rec, id="x-1", function_short_name="phone_hit")
+        self.assertEqual(T.proven_ids([other]), {})
+
     def test_committed_triage_matches_the_records(self):
         tri = json.loads((DATA / "triage.json").read_text())
-        ids = {r["id"] for r in self.recs}
+        ids = set(records(DATA / "tasks.jsonl"))
         self.assertTrue({k["id"] for k in tri["kept"]} <= ids)
         self.assertEqual(tri["counts"]["kept"], len(tri["kept"]))
         target = json.loads((DATA / "target.json").read_text())

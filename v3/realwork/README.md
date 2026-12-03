@@ -20,12 +20,16 @@ Files:
 | `triage.py` | drops unfair survivors before generation, with a reason each (`data/triage.json`) |
 | `mutscan.py` | extracts the test from a reply and scans it |
 | `evaluate_mutant.py` | the trusted evaluator for this job (vendoring step, slots, sandboxes, grades) |
+| `prefilter.py` | trusted pre-filter before the plan: drops mutants whose reach cannot be proven and likely-equivalent mutants (`data/prefilter.json`) |
 | `plan_mutants.py`, `mutboard.py` | the workflow's plan, board and publish steps |
 | `prove_mutants.py` | runs examples and hostile tests through the real Docker path |
 | `tests/` | unit tests (run from the repo root: `python3 -m unittest discover`) |
-| `data/tasks.jsonl`, `data/target.json` | all 208 task records, and the target commit they belong to |
+| `data/tasks.jsonl`, `data/target.json` | the task records (134 at `68fa22f`), and the target commit they belong to |
+| `refresh.py`, `data/refresh.json` | what became of the kept mutants when the pin moved from `26bd664` to `68fa22f` |
 
 ## Findings, with numbers
+
+The survey, findings and proofs in this section and in "Recommended first experiment" are for target commit `26bd664` (1 December). `data/` is now pinned to `68fa22f`; see "Refresh to 68fa22f" at the end. `data/sample_tasks.jsonl` keeps ten `26bd664` records for the unit tests.
 
 The sandbox that produced these numbers has 2 vCPU, not 4. I passed `-j 4` and `CARGO_BUILD_JOBS=4` anyway, so cargo thought it had 4, but the CPU was 2. Expect the runner to be faster than these figures, roughly up to 2x for CPU-bound steps. Everything is offline after the first crate fetch.
 
@@ -304,11 +308,23 @@ A small model gets one surviving mutant and writes one `#[test]` function. A tru
 
 ### Before generation: triage (`triage.py`, no model)
 
-`data/triage.json` keeps 180 of the 211 survivors. It drops 3 const initialisers (no function around them), 27 that need I/O or are CLI code in `main.rs` (`classify.py`), 1 equivalent mutant (`data/equivalent.json`, the `luhn` `>=` case), and any diff that only changes comments or whitespace (none here). Every drop has a reason. The plan step picks from the kept list.
+At `26bd664`, `data/triage.json` kept 180 of the 211 survivors. It dropped 3 const initialisers (no function around them), 27 that need I/O or are CLI code in `main.rs` (`classify.py`), 1 equivalent mutant (`data/equivalent.json`, the `luhn` `>=` case), and any diff that only changes comments or whitespace (none here). At `68fa22f` it keeps 119 of 134: 14 need I/O, 1 is the same `luhn` case. Every drop has a reason. The plan step picks from the kept list.
+
+### Before generation: pre-filter (`prefilter.py`, no model)
+
+A mutant no test can kill wastes model time and makes kill rates look worse. `prefilter.py` runs on a private copy of the target at the pinned commit (like `accept.py`, trusted code only, outside the sandboxes) and writes `data/prefilter.json`. For every kept mutant:
+
+1. **Reach.** `accept.py --preflight` (`reach_preflight`): `probe`, `const_fn_demoted_probe` or `unprovable`. Unprovable (a const fn that a const context needs) is dropped: every verdict on it would be `not_checkable`.
+2. **Equivalence, only where a generated harness can drive the function**: a free or associated fn without `self` and without type parameters, whose parameters are all integers, `bool`, `char`, `&str`, `String`, `&[u8]`, `Vec<u8>`, `[u8; N]`, `&[&str]` or `&[String]`. The harness is one `#[cfg(test)]` module with the same text in both builds. It calls the function on up to 20,000 inputs (every combination when the pools are small, else a fixed pseudo-random pick) and prints a hash of `{:?}` of each result (a panic counts as a result). Inputs: boundary values of each type; every literal of the function, its sibling signatures and the record's style examples, with neighbours, and sums and differences of two literals; seeded edits of the strings; strings shaped on those numbers (runs of that length, digit groups); for two string arguments, pairs where one is derived from the other. A mutant is **likely equivalent**, and dropped, only when all three hold: no input tells it apart from the real code; the same harness tells apart every other mutant of the same line that compiles (from `cargo mutants --list --diff`; at least one), so its inputs exercise that line; and the crate's whole suite passes on the mutant. When the harness finds no difference but misses another mutant of the line too, the result is `insensitive` and the mutant is kept. Functions the harness cannot drive keep the label `survived_the_suite` and are never called equivalent. A mutant with a hand-proven kill is never dropped.
+3. Nothing asks a model. The plan refuses to run when `data/prefilter.json` is for another commit or misses a kept mutant, never picks a dropped one, and refuses one named in `ids`. Its output carries the pre-filter's method and counts.
+
+Result on the 180 kept mutants at `26bd664`: 0 unprovable (no kept mutant is in a const fn), 3 likely equivalent, 177 kept. Of the 180, the harness found a difference for 68, no difference for 3, no difference but no evidence (`insensitive`) for 28, and could not drive 81 (methods with `self`, `&Git`, `&Manifest`, `&mut Flags`, generic parsers). The 3 dropped: `phone_hit` match guard `d[0] == 1` to `true` (an 11-digit match always starts with the 1 the regex allows), `diff_lines` `+` to `*`, `glob_match` `+` to `*`. None of the first run's 16 is dropped, so that pick is unchanged.
+
+Calibration. The known equivalent `luhn` `>` to `>=` comes out likely equivalent; the 10 hand-proven kills are never dropped, and the harness tells 7 of them apart; of the other 3, two are methods with `self` and one, the `parse_utc` arm deletion, finds no difference but is `insensitive`, so the same-line check kept it. An earlier version of the input pools flagged 16 of the first 84 mutants it checked, among them `vin_check_digit` arms, `parse_canaries` `<` to `<=`, `glob_match` `<` to `>` and a `civil_from_days` era boundary: all killable (the project's own tests at `68fa22f` kill the last two with the function text unchanged). That is why the input pools hold literal arithmetic, shaped strings and derived pairs, and why the same-line check exists. On the newer commit, the project's tests kill 155 of the 180 kept mutants; the 3 dropped here are exactly the 3 that still survive there. Treat "likely equivalent" as likely, not proven: it is a bounded search.
 
 ### Plan (`plan_mutants.py`)
 
-`count` picks mutants in a fixed way: function of 40 lines or fewer, prompt of 1,600 tokens or fewer, a binary operator, a whole-body replacement or a deleted match arm, not in `image.rs` or `main.rs`, at most one mutant per line. Then half privacy-gate, a quarter flynn, a quarter sshsig. Inside a crate, the mutants with a hand-proven kill come first, so a run of 16 always holds the 10 known killable ones. `ids` overrides the pick.
+`count` picks mutants in a fixed way, from the kept list minus the pre-filter's drops: function of 40 lines or fewer, prompt of 1,600 tokens or fewer, a binary operator, a whole-body replacement or a deleted match arm, not in `image.rs` or `main.rs`, at most one mutant per line. Then half privacy-gate, a quarter flynn, a quarter sshsig. Inside a crate, the mutants with a hand-proven kill come first (at `26bd664` a run of 16 held the 10 known killable ones; at `68fa22f` the project's own tests kill all ten, so none is left), then by task id. `ids` overrides the pick.
 
 ### Prompt (`prompts.py`, protocol `v3-kill-mutant-1`)
 
@@ -322,7 +338,7 @@ Preparation, in this order:
 2. **Slots.** A slot is a private copy of the target tree, with `.git` (the privacy-gate self-scan calls `git ls-files`). The evaluator checks the commit, builds every needed crate once (`cargo test --no-run`, offline, vendored sources mounted read-only), and copies the warm target dir to a second one for mutant builds. More slots are copies of the first.
 3. **Stale check and baseline.** Every task record must still match the tree (function text found, mutant diff applies by content). Each crate's existing suite must be green on the untouched tree. A stale record or a red baseline makes that task's grades `infra`.
 
-Known gap: `evaluate_mutant.py` still skips the probe for a `const fn` (grade `probe: "skipped (const fn)"`) and accepts on pass-on-original plus fail-on-mutant alone. Its const test (`\bconst\s+fn\b`) also misses `const unsafe fn`. It does not yet use the `accept.py` method above.
+Reach uses the same method as `accept.py` (check g above), with the same values in the grade's `reach` field. For an ordinary fn the probe goes into the exact mutant build (`reach: "probe"`). For a mutant in a `const fn` (any form, found by `rustscan.const_fn_span`, so `const unsafe fn` too) the exact mutant is built and run with no probe and the test must fail; then a second build of the same mutant with that fn's `const` blanked carries the probe, and the test must fail there too and print the nonce (`reach: "const_fn_demoted_probe"`, stages `build_probe` and `run_probe`). If that build does not compile, the grade is `not_checkable`: never accepted, and not a verdict on the test. Both builds run in the build sandbox and both runs in the run sandbox, exactly like the ordinary mutant build and run. Grades before schema `v3-mutant-grade-2` accepted a const fn mutant on fail-on-mutant alone and missed `const unsafe fn`.
 
 Then, for each candidate:
 
@@ -334,12 +350,13 @@ Then, for each candidate:
 | list | the test binary must list the new test exactly once | run sandbox |
 | run_original | the new test alone, 5 times, each in a fresh container | run sandbox: only the binary, read-only root, no network, no env, limits |
 | build_mutant | mutant diff applied, plus a probe at the mutated function's entry that prints a random nonce on the same line (line numbers do not move); built into the second target dir | build sandbox |
-| run_mutant | the new test alone must fail (libtest exit 101) and the nonce must appear | run sandbox |
+| run_mutant | the new test alone must fail (libtest exit 101) and the nonce must appear (`reach: "probe"`) | run sandbox |
+| build_probe, run_probe | const fn mutants only: build_mutant and run_mutant use the exact mutant with no probe (the test must fail); then the same mutant with that fn's `const` blanked plus the probe; the test must fail and the nonce must appear (`reach: "const_fn_demoted_probe"`); if it does not compile, `not_checkable` | build sandbox, then run sandbox |
 | suite | every test binary of the crate (with the new test in it), plus the repository checks in `target.json` (the privacy self-scan, for every candidate) | suite sandbox: tree read-only, git, no network, user nobody |
 
-All verdicts come from exit codes, the evaluator's own `--list` check and the nonce. Text a test prints is never read as a result. Every file the evaluator changed is restored after each candidate.
+All verdicts come from exit codes, the evaluator's own `--list` check and the nonce (in the exact mutant build, or for a const fn in the demoted probe build). Text a test prints is never read as a result. Every file the evaluator changed is restored after each candidate.
 
-Statuses (`v3/schema/mutant_grade.py`): `accepted`, `fails_on_original` (usually a wrong assertion), `flaky`, `does_not_kill` (passes on the mutant, or fails there only by timeout, crash, or without entering the mutated function), `mutant_build_error`, `suite_regression`, `compile_error`, `banned_construct`, `extraction_failed`, `truncated`, `timeout`, `infra`.
+Statuses (`v3/schema/mutant_grade.py`): `accepted`, `fails_on_original` (usually a wrong assertion), `flaky`, `does_not_kill` (passes on the mutant, or fails there only by timeout, crash, or without entering the mutated function), `not_checkable` (const fn mutant whose probe build cannot compile; counted on the board as not killed, and named there), `mutant_build_error`, `suite_regression`, `compile_error`, `banned_construct`, `extraction_failed`, `truncated`, `timeout`, `infra`.
 
 The privacy self-scan is a real project rule, so a test that trips it (for example an email address written as a literal) is `suite_regression`, and the detail names the self-scan. It is reported apart from other failures on the board.
 
@@ -354,9 +371,11 @@ gh workflow run v3-mutants.yml --ref <branch> -f models=qwen35-9b,gpt-oss-20b,qw
   -f count=16 -f samples=4 -f runner=arm64 -f publish=false
 ```
 
-The board (`mutboard.py`) shows per model: killed mutants at pass@1 and pass@k with Wilson intervals, killed mutants and accepted tests per generation hour, generated tokens per accepted test, every status, and error classes from rustc error codes (unknown symbol, wrong import, private item, type error, borrow error, other) plus wrong assertion.
+The board (`mutboard.py`) shows per model: killed mutants at pass@1 and pass@k with Wilson intervals, killed mutants and accepted tests per generation hour, generated tokens per accepted test, every status, the reach method of accepted tests, and error classes from rustc error codes (unknown symbol, wrong import, private item, type error, borrow error, other) plus wrong assertion. A `not_checkable` sample counts as not killed (it stays in the denominator) and the board lists the mutants it happened on.
 
 ### Local proof (`prove_mutants.py`, Docker, 2 vCPU sandbox)
+
+The hand-written tests and this proof belong to `26bd664`: run it with `--tasks` and `--target` taken from that pin (see the script's help).
 
 All 36 runs (30 cases, 6 of them run twice) gave the expected status: the 10 hand-written kills `accepted`; the 4 known rejections as expected; an email literal `suite_regression` (self-scan); a made-up helper `compile_error` (E0425); a private function from a tests file `compile_error` (E0603); a foreign import, a helper fn, and a test that never calls the function `banned_construct`; a HashMap-order test `fails_on_original` or `flaky`; no code `extraction_failed`; a cut-off reply `truncated`. Hostile tests (read a host file, read the environment, open a socket, sleep forever, print a fake success line and a fake probe, exit 0) are all `banned_construct`; with the scan switched off they are contained: `fails_on_original` (no file, no env, no network), `timeout`, `fails_on_original` (printed text is ignored), `does_not_kill` (exit 0 cannot fake a kill). A busy loop that uses only allowed names is `timeout`.
 
@@ -372,3 +391,22 @@ Timings, warm, one slot on 2 vCPU: an accepted candidate takes 7 to 13 s, median
 - **Doc tests are not run** in the suite stage (they need the toolchain at run time). A new unit test cannot change them.
 - **Toolchain.** The build image is `rust:1.97.0-slim` by digest, the exact pin of the target. `RUSTUP_TOOLCHAIN` is set so rustup never tries to install components.
 - **A target commit other than the pinned one** makes every record whose code changed `infra` (stale). New records need a new extraction.
+
+## Refresh to 68fa22f (3 December)
+
+The first experiment (run 46962069690: models `qwen35-9b`, `gpt-oss-20b`, `qwen35-4b`, 16 mutants, 4 samples, arm64) targeted `26bd664`. The pin is now `68fa22f` (FlynnOS main, 113 commits later, with many new tests).
+
+How the records were made (normal path): cargo-mutants 27.1.0 on the new commit, `extract_tasks.py`, `triage.py`, `prefilter.py`, then the plan. The survey ran all of `sshsig` (71 mutants: 67 caught, 4 unviable, none missed), and `flynn` and `privacy-gate` filtered to the mutants the target's own `locks/mutants-missed.lock` lists (`refresh.py filters --from-lock`; that lock comes from the project's full-workspace cargo-mutants run, and its judge fails a change that leaves a missed mutant out of it): flynn 22 tested, 14 missed; privacy-gate 165 tested, 120 missed. `image.rs` and `main.rs` were excluded (the plan never picks them). A full survey of the two crates was started as a check and stopped part way by a machine restart; all 10 survivors it had found by then were in the lock. A survivor the lock misses would be missing here too. One record (`open_tty` in flynn `approve.rs`, dropped by triage as I/O) has a person's name in its doc comment; the name is replaced in the record (field `redacted`), so that record no longer matches the source.
+
+What became of the 180 mutants kept at `26bd664` (`data/refresh.json`, from cargo-mutants on the new commit filtered to those 180): 155 are now killed by the project's own tests (138 with the function text unchanged), 19 are gone (the code changed; 10 of them because `ipv4_allowed` no longer exists), 3 time out, 3 still survive. The 3 survivors are the 3 the pre-filter called likely equivalent at `26bd664`.
+
+The first run's 16: none still survives. 12 are killed by the project's tests with the function unchanged (`luhn` `-=`, `check_rev`, `email_allowed`, both `phone_hit` `==`, `short`, both `parse_utc`, `pad32`, `fingerprint`, `Reader::is_empty`, `user_present`); 1 is killed after its function changed (`clean`); 3 are gone (the three `ipv4_allowed` mutants). So a rerun cannot use the same mutants.
+
+Pre-filter at `68fa22f`: 119 checked, 0 unprovable, 6 likely equivalent (`parse_target` `>` to `>=`, guarded by a no-leading-zero check; `diff_lines` `+` to `*`; `glob_match` `+` to `*`; `escape` `<` to `<=` at U+0100, which never reaches that branch; `tree_entry_names` `nul < sp` to `<=`; the `phone_hit` guard), 113 kept.
+
+Rerun inputs (same selection rule, same models, prepared, not started): `count=16` picks 14 privacy-gate and 2 flynn mutants (sshsig has no survivors and flynn only 2 eligible after the pre-filter, so the quota is filled from privacy-gate). 8 of the 16 are deleted match arms of one function, `named_entity`. That makes the rerun less varied than the first; the rule allows it (one mutant per line, not per function). One of them was checked by hand with `accept.py` at `68fa22f` (accepted, reach `probe`).
+
+```
+gh workflow run v3-mutants.yml --ref main -f models=qwen35-9b,gpt-oss-20b,qwen35-4b \
+  -f count=16 -f samples=4 -f runner=arm64 -f publish=false
+```

@@ -78,3 +78,61 @@ def make_target(root):
 def candidate(task, test_src, sample="s0", model="m", stop_reason="stop"):
     return {"model": model, "task": task, "sample_id": sample, "protocol": "v3-kill-mutant-1",
             "raw_completion": "```rust\n" + test_src + "```\n", "stop_reason": stop_reason}
+
+
+# ---- a target whose mutants sit in const fns (fixture.CONST_LIB) ------------
+
+CONST_LOCK = LOCK.replace('name = "tiny"', 'name = "constfn"')
+
+# Kills the is_big mutant (`n >= 100` to `n > 100`).
+CONST_KILL = """#[test]
+fn is_big_at_100() {
+    assert!(is_big(100));
+}
+"""
+CONST_BOTH_PASS = """#[test]
+fn is_big_far_away() {
+    assert!(is_big(1000));
+}
+"""
+# Kills the scale mutant (`n * 2` to `n + 2`); scale is needed by `const BASE`.
+SCALE_KILL = """#[test]
+fn scale_of_three() {
+    assert_eq!(scale(3), 6);
+}
+"""
+# The twice mutant (`n + 2`) breaks `const _: () = assert!(twice(3) == 6)` at compile time.
+TWICE_TEST = """#[test]
+fn twice_of_four() {
+    assert_eq!(twice(4), 8);
+}
+"""
+CAP_KILL = """#[test]
+fn cap_at_50() {
+    assert_eq!(cap(50), 0);
+}
+"""
+
+
+def make_const_target(root):
+    """The const fn crate as a git repo, and one inline task record per mutant
+    in fixture.CONST_MUTANTS (ids constfn-<fn>). Returns (records by id, commit)."""
+    root = Path(root)
+    fixture.make_const_project(str(root))
+    (root / "Cargo.lock").write_text(CONST_LOCK)
+    git(root, "init", "-q", "-b", "main")
+    git(root, "add", "-A")
+    git(root, "commit", "-q", "-m", "init")
+    commit = git(root, "rev-parse", "HEAD").strip()
+    recs = {}
+    for fn in fixture.CONST_MUTANTS:
+        t = fixture.const_task(fn)
+        col = len(fixture.CONST_LIB.split("\n")[t["line"] - 1]) - len(fixture.CONST_LIB.split("\n")[t["line"] - 1].lstrip()) + 1
+        mutant = {"name": f"src/lib.rs:{t['line']}:{col}: mutate {fn}", "package": "constfn", "file": "src/lib.rs",
+                  "span": {"start": {"line": t["line"], "column": col}}, "function": {"function_name": fn},
+                  "genre": "BinaryOperator", "replacement": "x"}
+        rec = ex.make_record(mutant, t["mutant_diff"], str(root), {})
+        rec["id"] = t["id"]
+        rec["context"] = copy.deepcopy(t["context"])
+        recs[rec["id"]] = rec
+    return recs, commit

@@ -15,6 +15,13 @@ deterministic:
      (any shortfall is filled from the other crates);
   3. inside a crate, mutants with a hand-proven kill (examples/) first, so the
      run has a known ceiling, then by task id.
+Before the pick, the trusted pre-filter (prefilter.py, data/prefilter.json)
+removes mutants no test can kill or prove: "unprovable" (const fn needed by a
+const context; accept.py --preflight) and "likely_equivalent" (the suite
+passes on the mutant and a bounded differential check finds no input that
+tells it apart). The plan output records the pre-filter's method and counts.
+The pre-filter must be for the pinned commit and must cover every kept
+mutant; nothing is dropped on a model's say-so.
 The commit defaults to the pinned commit in data/target.json. Another commit
 is allowed, but the task records only match the pinned one: the evaluator
 then marks every task whose code changed as infra (stale).
@@ -47,8 +54,24 @@ def eligible(row):
             and not row["file"].endswith("image.rs") and not row["file"].endswith("main.rs"))
 
 
-def select(kept, count):
-    """Deterministic pick of `count` mutants from the triage kept list."""
+def prefilter_problems(prefilter, kept, target):
+    """Reasons the pre-filter cannot be used for this plan (empty when fine)."""
+    if prefilter is None:
+        return ["no pre-filter (data/prefilter.json); run python3 -m v3.realwork.prefilter first"]
+    out = []
+    if prefilter.get("commit") != target["commit"]:
+        out.append(f"the pre-filter is for commit {prefilter.get('commit')}, the pinned commit is {target['commit']}")
+    checked = {e["id"] for e in prefilter.get("entries", [])}
+    missing = [k["id"] for k in kept if k["id"] not in checked]
+    if missing:
+        out.append(f"{len(missing)} kept mutants were not checked by the pre-filter (e.g. {missing[0]})")
+    return out
+
+
+def select(kept, count, dropped=()):
+    """Deterministic pick of `count` mutants from the triage kept list, minus the pre-filter's drops."""
+    dropped = set(dropped)
+    kept = [r for r in kept if r["id"] not in dropped]
     pool, seen_lines = [], set()
     order = sorted(kept, key=lambda r: (r["proven_by"] is None, r["id"]))
     for row in order:
@@ -70,11 +93,15 @@ def select(kept, count):
     return [r["id"] for r in picked[:count]]
 
 
-def check(models, count, ids, samples, runner, commit, root=None, triage=None, target=None):
+def check(models, count, ids, samples, runner, commit, root=None, triage=None, target=None, prefilter=None):
     problems = []
     triage = triage or json.loads((DATA / "triage.json").read_text())
     target = target or json.loads((DATA / "target.json").read_text())
+    if prefilter is None and (DATA / "prefilter.json").is_file():
+        prefilter = json.loads((DATA / "prefilter.json").read_text())
     kept = {r["id"]: r for r in triage["kept"]}
+    problems += prefilter_problems(prefilter, triage["kept"], target)
+    dropped = {d["id"]: d for d in (prefilter or {}).get("dropped", [])}
     if runner not in RUNNERS:
         problems.append(f"unknown runner {runner!r} (arm64 or x64)")
     have = known_models(root) if root else known_models()
@@ -91,12 +118,14 @@ def check(models, count, ids, samples, runner, commit, root=None, triage=None, t
         for t in id_list:
             if t not in kept:
                 problems.append(f"unknown or dropped mutant {t!r} (not in the triage kept list)")
+            elif t in dropped:
+                problems.append(f"mutant {t!r} was dropped by the pre-filter ({dropped[t]['reason']})")
     else:
         try:
             n = int(count)
             if not 1 <= n <= MAX_COUNT:
                 raise ValueError
-            id_list = select(triage["kept"], n)
+            id_list = select(triage["kept"], n, dropped)
         except (TypeError, ValueError):
             problems.append(f"count must be 1..{MAX_COUNT}")
     try:
@@ -113,7 +142,9 @@ def check(models, count, ids, samples, runner, commit, root=None, triage=None, t
         raise ValueError("; ".join(problems))
     return {"models": model_list, "ids": id_list, "samples": k, "runner": runner,
             "runner_label": RUNNERS[runner], "commit": commit, "pinned": commit == target["commit"],
-            "repo": target["repo"]}
+            "repo": target["repo"],
+            "prefilter": {"commit": prefilter["commit"], "method": prefilter["method"], "counts": prefilter["counts"],
+                          "dropped": sorted(dropped)}}
 
 
 def expected(models, ids, samples):

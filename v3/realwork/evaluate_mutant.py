@@ -29,7 +29,15 @@ Pipeline for one candidate (stage names in the grade):
              a second target dir
   run_mutant the new test alone on the mutant: it must FAIL (libtest exit 101,
              a failed assertion or a panic) and the nonce must show it went
-             through the mutated function
+             through the mutated function (reach "probe")
+  build_probe, run_probe   only for a mutant in a `const fn` (any form, found
+             by rustscan.const_fn_span), where a print is illegal: build_mutant
+             and run_mutant use the exact mutant with no probe, then a second
+             build blanks that fn's `const` and adds the probe; the test must
+             fail there too and print the nonce (reach
+             "const_fn_demoted_probe"). If that build does not compile, a const
+             context needs the fn: status not_checkable, never accepted. This
+             is the method of accept.py (check g).
   suite      every test binary of the crate (from build_original, so the new
              test is in it) plus the repo checks of target.json, in the suite
              sandbox: the tree read-only, git available, no network
@@ -219,20 +227,37 @@ def module_path(rec):
     return "::".join(parts + [pl["module"]])
 
 
-def insert_probe(text, line, nonce):
-    """Print the nonce at the entry of the fn containing `line`, on the same line (line numbers unchanged)."""
-    m = rs.mask(text)
-    best = None
-    for _owner, it, _t in rs.walk_functions(text, m):
-        a, b = rs.line_of(text, it["start"]), rs.line_of(text, it["end"] - 1)
-        if a <= line <= b and it["body"] and (best is None or it["start"] > best["start"]):
-            best = it
+def mutated_fn(text, line):
+    """The innermost fn that holds `line` (same lookup as accept.locate_fn)."""
+    best = accept.locate_fn(text, line)
     if best is None:
         raise InfraError("cannot find the mutated function for the probe")
-    if re.search(r"\bconst\s+fn\b", best["header"]):
-        return text, False
+    return best
+
+
+def is_const_fn(item):
+    """True for any `const fn` form: `pub const fn`, `const unsafe fn`, `pub(crate) const fn`, in an impl too.
+    Same test as accept.fn_is_const (rustscan.const_fn_span)."""
+    return rs.const_fn_span(item["header"]) is not None
+
+
+def insert_probe(text, line, nonce, demote_const=False):
+    """Print the nonce at the entry of the fn containing `line`, on the same line (line numbers unchanged).
+
+    Printing is illegal in a const fn (E0015). For a const fn, demote_const=True
+    first blanks that one fn's `const` keyword (same length, so no offset or
+    line moves), as accept.insert_probe does. The result compiles only when no
+    const context uses the fn. Without demote_const a const fn is an error here:
+    the caller must choose the method."""
+    best = mutated_fn(text, line)
+    span = rs.const_fn_span(best["header"])
+    if span and not demote_const:
+        raise InfraError("probe asked for a const fn without demoting it")
+    if span:
+        a, b = best["header_at"] + span[0], best["header_at"] + span[1]
+        text = text[:a] + " " * (b - a) + text[b:]
     at = best["body"][0]
-    return text[:at] + f' ::std::eprintln!("{nonce}"); ' + text[at:], True
+    return text[:at] + f' ::std::eprintln!("{nonce}"); ' + text[at:]
 
 
 def test_text(rec, source):
@@ -453,7 +478,7 @@ class MutantEvaluator:
             "evaluator_hash": self.ev_hash,
             "status": "infra", "detail": None, "stages": [],
             "sources": {"extracted": None}, "test_name": None,
-            "rustc_codes": [], "diagnostics": None, "suite_failed": [], "probe": None,
+            "rustc_codes": [], "diagnostics": None, "suite_failed": [], "probe": None, "reach": None,
             "timing": {},
         }
 
@@ -624,54 +649,97 @@ class MutantEvaluator:
                         return self._end(grade, "fails_on_original", "crashed on a repeat run")
                     return self._end(grade, "flaky", f"passed {outcomes.count('pass')} of {len(outcomes)} runs")
 
-            # mutant
-            started = time.monotonic()
-            mtext = accept.apply_diff(mutated_orig, rec["mutant_diff"])
-            mtext, probed = insert_probe(mtext, rec["line"], nonce)
-            if pl["kind"] == "inline":
-                mtext = inline_text(rec, mtext, source)
-            mutated_path.write_text(mtext, encoding="utf-8")
-            grade["probe"] = "inserted" if probed else "skipped (const fn)"
+            # mutant, then reach. The same two methods as accept.py (check g):
+            #   probe: the probe goes into the exact mutant build; the test must
+            #     fail there and print the nonce.
+            #   const_fn_demoted_probe: the mutant is in a const fn, where printing
+            #     is illegal (E0015). The exact mutant is built and run without a
+            #     probe and the test must fail. A second build takes the same
+            #     mutant, blanks that fn's `const` and adds the probe; the test
+            #     must fail there too and print the nonce. If that build does not
+            #     compile, a const context needs the fn, reach cannot be proven,
+            #     and the grade is not_checkable (never accepted).
+            mbase = accept.apply_diff(mutated_orig, rec["mutant_diff"])
+            const_holder = is_const_fn(mutated_fn(mbase, rec["line"]))
             tgt = rec["context"]["target"]
             target_args = ["--lib"] if tgt["kind"] == "lib" else ["--test", tgt["name"]] if tgt["kind"] == "test" \
                 else ["--bin", tgt["name"] or rec["package"]]
-            res = self._cargo_build(slot, rec["package"], target_args, mutant=True)
-            trace["build_mutant"] = res
-            msum = diagnostics.summarize(res.stdout)
-            self._stage(grade, "build_mutant", res.exit_code == 0 and not res.timed_out, started,
-                        sandbox=res.summary(), errors=msum["errors"], codes=msum["codes"])
-            if res.timed_out:
-                return self._end(grade, "timeout", "the mutant build hit the wall clock limit")
-            if res.exit_code != 0:
-                if msum["errors"] == 0:
-                    raise InfraError(f"mutant build failed without compiler errors (exit {res.exit_code})")
-                grade["rustc_codes"] = msum["codes"]
-                grade["diagnostics"] = msum["text"]
-                return self._end(grade, "mutant_build_error",
-                                 "the test does not compile against the mutant (not a kill)")
-            mexe = self._pick(test_artifacts(res.stdout, rec["crate_dir"]), rec)
-            # restore the original+test text now: the suite reads the tree
-            if pl["kind"] == "inline":
-                mutated_path.write_text(placed, encoding="utf-8")
-            else:
-                mutated_path.write_text(mutated_orig, encoding="utf-8")
-            with RunBox(slot.host_path(mexe)) as box:
+
+            def build_and_run(mtext, build_stage, run_stage):
+                """Build mtext (+ the test) into the mutant target dir and run the new test alone.
+                Returns (end grade or None, outcome, probe seen)."""
                 started = time.monotonic()
-                r = self.sandbox.run_box(box.dir, box.name, [full, "--exact", "--test-threads", "1", "--nocapture"],
-                                         self.run_timeout)
-                trace["run_mutant"] = r
-                outcome = classify_run(r)
-                hit = nonce in r.stderr or nonce in r.stdout
-                killed = outcome == "fail" and (hit or not probed)
-                self._stage(grade, "run_mutant", killed, started, outcome=outcome, probe_seen=hit,
-                            sandbox=r.summary())
-            if not killed:
-                why = {"pass": "the test passes on the mutant",
-                       "timeout": "the test hit the wall clock limit on the mutant (not a kill)",
-                       "crash": "the test crashed on the mutant (not a clean failure)"}.get(outcome)
-                if outcome == "fail":
-                    why = "the test failed on the mutant without entering the mutated function"
+                if pl["kind"] == "inline":
+                    mtext = inline_text(rec, mtext, source)
+                mutated_path.write_text(mtext, encoding="utf-8")
+                try:
+                    res = self._cargo_build(slot, rec["package"], target_args, mutant=True)
+                finally:
+                    # restore the original+test text now: the suite reads the tree
+                    mutated_path.write_text(placed if pl["kind"] == "inline" else mutated_orig, encoding="utf-8")
+                trace[build_stage] = res
+                msum = diagnostics.summarize(res.stdout)
+                self._stage(grade, build_stage, res.exit_code == 0 and not res.timed_out, started,
+                            sandbox=res.summary(), errors=msum["errors"], codes=msum["codes"])
+                if res.timed_out:
+                    what = "the mutant build" if build_stage == "build_mutant" else "the probe build"
+                    return self._end(grade, "timeout", f"{what} hit the wall clock limit"), None, False
+                if res.exit_code != 0:
+                    if msum["errors"] == 0:
+                        raise InfraError(f"{build_stage} failed without compiler errors (exit {res.exit_code})")
+                    grade["rustc_codes"] = msum["codes"]
+                    grade["diagnostics"] = msum["text"]
+                    if build_stage == "build_probe":
+                        return self._end(grade, "not_checkable",
+                                         "the mutant is in a const fn that a const context needs, so the probe "
+                                         "build does not compile and reach cannot be proven. This is not a verdict "
+                                         "on the test."), None, False
+                    return self._end(grade, "mutant_build_error",
+                                     "the test does not compile against the mutant (not a kill)"), None, False
+                mexe = self._pick(test_artifacts(res.stdout, rec["crate_dir"]), rec)
+                with RunBox(slot.host_path(mexe)) as box:
+                    started = time.monotonic()
+                    r = self.sandbox.run_box(box.dir, box.name,
+                                             [full, "--exact", "--test-threads", "1", "--nocapture"],
+                                             self.run_timeout)
+                    trace[run_stage] = r
+                    outcome = classify_run(r)
+                    hit = nonce in r.stderr or nonce in r.stdout
+                    ok = outcome == "fail" and (hit or run_stage == "run_mutant" and const_holder)
+                    self._stage(grade, run_stage, ok, started, outcome=outcome, probe_seen=hit,
+                                sandbox=r.summary())
+                return None, outcome, hit
+
+            def no_kill(outcome, where):
+                why = {"pass": f"the test passes on the {where}",
+                       "timeout": f"the test hit the wall clock limit on the {where} (not a kill)",
+                       "crash": f"the test crashed on the {where} (not a clean failure)",
+                       "fail": f"the test failed on the {where} without entering the mutated function"}[outcome]
                 return self._end(grade, "does_not_kill", why)
+
+            if not const_holder:
+                grade["probe"] = "inserted"
+                end, outcome, hit = build_and_run(insert_probe(mbase, rec["line"], nonce), "build_mutant",
+                                                  "run_mutant")
+                if end is not None:
+                    return end
+                if not (outcome == "fail" and hit):
+                    return no_kill(outcome, "mutant")
+                grade["reach"] = "probe"
+            else:
+                grade["probe"] = "demoted_const_fn"
+                end, outcome, _hit = build_and_run(mbase, "build_mutant", "run_mutant")
+                if end is not None:
+                    return end
+                if outcome != "fail":
+                    return no_kill(outcome, "mutant")
+                end, outcome, hit = build_and_run(insert_probe(mbase, rec["line"], nonce, demote_const=True),
+                                                  "build_probe", "run_probe")
+                if end is not None:
+                    return end
+                if not (outcome == "fail" and hit):
+                    return no_kill(outcome, "probe build of the const fn mutant")
+                grade["reach"] = "const_fn_demoted_probe"
 
             # suite, with the new test in it, on the original code
             started = time.monotonic()
