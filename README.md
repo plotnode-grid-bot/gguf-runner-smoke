@@ -113,3 +113,7 @@ The first version of this repo (the arena, harness, search, bench and smoke work
 | [v3/realwork/README.md](v3/realwork/README.md) | The mutant-killer survey |
 | [lab/README.md](lab/README.md) | The lab experiments and their flags |
 | [docs/LOOP.md](docs/LOOP.md), [docs/SUITES.md](docs/SUITES.md), [docs/SCORING.md](docs/SCORING.md), [docs/METRICS.md](docs/METRICS.md) | Frozen baseline documents, kept as written |
+
+## Project state
+
+The full current state of the project is in [docs/HANDOFF.md](docs/HANDOFF.md).
