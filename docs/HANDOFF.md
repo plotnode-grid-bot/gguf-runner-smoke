@@ -283,6 +283,12 @@ Parked by the owner: D-085 (training a small attacker model on caught cheats).
   triggers `ci` or `v3-admit` queues behind a saturated round).
 - No model is ever a judge or a voter; nothing a model writes is trusted or run
   outside a sandbox; hidden test material is never shown to a model.
+- If a model is ever trained on this system's own accepted answers, the labels
+  are free of cost but not free of error: the model learns the filter's blind
+  spots, and no board can detect that, because every board uses the same filter.
+  The held-out split gives no protection either, being graded by the same judge.
+  So a tuned model is never reported as better on board numbers alone: a person
+  reads a sample of the accepted answers it was trained on first.
 - Public repo: nothing personal or private, no names of people. Private findings about
   a security weakness go to the owner encrypted, never to a public repo, until fixed.
 - No paid compute without the owner's OK (rule P9: no recurring bills). All runs are
