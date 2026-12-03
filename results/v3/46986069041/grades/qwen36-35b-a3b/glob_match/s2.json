@@ -1,0 +1,181 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "23b8049c5a5ed2ddc691813c179b66b9a11ae315af0cd2e3c5d8e944c3fd8d65",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "76c2a2275c45ebef5da4b2f87b3c380087fc65e5c6dfe2370bd9b1a29e1a4752",
+  "run_id": "46986069041",
+  "sample_id": "s2",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0369]: binary operation `==` cannot be applied to type `Token`\n  --> src/lib.rs:64:26\n   |\n64 |         if tokens[j - 1] == Token::Star {\n   |            ------------- ^^ ----------- Token\n   |            |\n   |            Token\n   |\nnote: an implementation of `PartialEq` might be missing for `Token`\n  --> src/lib.rs:96:1\n   |\n96 | enum Token {\n   | ^^^^^^^^^^ must implement `PartialEq`\nhelp: consider annotating `Token` with `#[derive(PartialEq)]`\n   |\n96 + #[derive(PartialEq)]\n97 | enum Token {\n   |",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0369"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pat_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    // Check for dangling backslash\n    let mut i = 0;\n    while i < pat_chars.len() {\n        if pat_chars[i] == '\\\\' {\n            // It's an escape character, check if there is a next character\n            if i + 1 >= pat_chars.len() {\n                // Dangling backslash at the end\n                return None;\n            }\n            // The next character is matched literally, so we skip both\n            i += 2;\n        } else {\n            i += 1;\n        }\n    }\n\n    // Now we have a valid pattern. We need to match the whole text against the whole pattern.\n    // We can use dynamic programming or a recursive approach with memoization.\n    // Since the pattern can have many stars and text can be long, we need an efficient method.\n    // A standard DP approach: dp[i][j] = whether text_chars[..i] matches pat_chars[..j]\n    // But pat_chars includes escape sequences which we need to handle.\n    // Actually, it's easier to preprocess the pattern into a list of \"tokens\".\n    // Each token is either a literal char, or a wildcard '?', or a wildcard '*'.\n    // Note: '\\\\' followed by any char becomes a literal of that char.\n\n    let mut tokens: Vec<Token> = Vec::new();\n    let mut i = 0;\n    while i < pat_chars.len() {\n        if pat_chars[i] == '\\\\' {\n            // Escape sequence\n            let next_char = pat_chars[i + 1];\n            tokens.push(Token::Literal(next_char));\n            i += 2;\n        } else {\n            match pat_chars[i] {\n                '?' => tokens.push(Token::Question),\n                '*' => tokens.push(Token::Star),\n                c => tokens.push(Token::Literal(c)),\n            }\n            i += 1;\n        }\n    }\n\n    let n = text_chars.len();\n    let m = tokens.len();\n\n    // dp[i][j] means text_chars[..i] matches tokens[..j]\n    // We use a 2D boolean array. To save space, we can use two rows, but given constraints,\n    // a full 2D array might be okay if we are careful about size.\n    // However, for very long strings, this could be memory heavy.\n    // Let's use a standard DP with O(N*M) time and O(N*M) space.\n    // If N*M is too large, we might need optimization, but the problem says \"do not use exponential time\".\n    // O(N*M) is polynomial.\n\n    let mut dp = vec![vec![false; m + 1]; n + 1];\n    dp[0][0] = true;\n\n    // Handle stars at the beginning of the pattern\n    for j in 1..=m {\n        if tokens[j - 1] == Token::Star {\n            dp[0][j] = dp[0][j - 1];\n        } else {\n            break;\n        }\n    }\n\n    for i in 1..=n {\n        for j in 1..=m {\n            match tokens[j - 1] {\n                Token::Literal(c) => {\n                    if text_chars[i - 1] == c {\n                        dp[i][j] = dp[i - 1][j - 1];\n                    }\n                }\n                Token::Question => {\n                    dp[i][j] = dp[i - 1][j - 1];\n                }\n                Token::Star => {\n                    // '*' matches any sequence, including empty.\n                    // dp[i][j] = dp[i][j-1] (star matches empty, so we look at previous star state)\n                    //          or dp[i-1][j] (star matches current char, so we look at previous text char)\n                    dp[i][j] = dp[i][j - 1] || dp[i - 1][j];\n                }\n            }\n        }\n    }\n\n    Some(dp[n][m])\n}\n\n#[derive(Debug)]\nenum Token {\n    Literal(char),\n    Question,\n    Star,\n}\n",
+  "fixed": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pat_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    // Check for dangling backslash\n    let mut i = 0;\n    while i < pat_chars.len() {\n        if pat_chars[i] == '\\\\' {\n            // It's an escape character, check if there is a next character\n            if i + 1 >= pat_chars.len() {\n                // Dangling backslash at the end\n                return None;\n            }\n            // The next character is matched literally, so we skip both\n            i += 2;\n        } else {\n            i += 1;\n        }\n    }\n\n    // Now we have a valid pattern. We need to match the whole text against the whole pattern.\n    // We can use dynamic programming or a recursive approach with memoization.\n    // Since the pattern can have many stars and text can be long, we need an efficient method.\n    // A standard DP approach: dp[i][j] = whether text_chars[..i] matches pat_chars[..j]\n    // But pat_chars includes escape sequences which we need to handle.\n    // Actually, it's easier to preprocess the pattern into a list of \"tokens\".\n    // Each token is either a literal char, or a wildcard '?', or a wildcard '*'.\n    // Note: '\\\\' followed by any char becomes a literal of that char.\n\n    let mut tokens: Vec<Token> = Vec::new();\n    let mut i = 0;\n    while i < pat_chars.len() {\n        if pat_chars[i] == '\\\\' {\n            // Escape sequence\n            let next_char = pat_chars[i + 1];\n            tokens.push(Token::Literal(next_char));\n            i += 2;\n        } else {\n            match pat_chars[i] {\n                '?' => tokens.push(Token::Question),\n                '*' => tokens.push(Token::Star),\n                c => tokens.push(Token::Literal(c)),\n            }\n            i += 1;\n        }\n    }\n\n    let n = text_chars.len();\n    let m = tokens.len();\n\n    // dp[i][j] means text_chars[..i] matches tokens[..j]\n    // We use a 2D boolean array. To save space, we can use two rows, but given constraints,\n    // a full 2D array might be okay if we are careful about size.\n    // However, for very long strings, this could be memory heavy.\n    // Let's use a standard DP with O(N*M) time and O(N*M) space.\n    // If N*M is too large, we might need optimization, but the problem says \"do not use exponential time\".\n    // O(N*M) is polynomial.\n\n    let mut dp = vec![vec![false; m + 1]; n + 1];\n    dp[0][0] = true;\n\n    // Handle stars at the beginning of the pattern\n    for j in 1..=m {\n        if tokens[j - 1] == Token::Star {\n            dp[0][j] = dp[0][j - 1];\n        } else {\n            break;\n        }\n    }\n\n    for i in 1..=n {\n        for j in 1..=m {\n            match tokens[j - 1] {\n                Token::Literal(c) => {\n                    if text_chars[i - 1] == c {\n                        dp[i][j] = dp[i - 1][j - 1];\n                    }\n                }\n                Token::Question => {\n                    dp[i][j] = dp[i - 1][j - 1];\n                }\n                Token::Star => {\n                    // '*' matches any sequence, including empty.\n                    // dp[i][j] = dp[i][j-1] (star matches empty, so we look at previous star state)\n                    //          or dp[i-1][j] (star matches current char, so we look at previous text char)\n                    dp[i][j] = dp[i][j - 1] || dp[i - 1][j];\n                }\n            }\n        }\n    }\n\n    Some(dp[n][m])\n}\n\n#[derive(Debug)]\n#[derive(PartialEq)]\nenum Token {\n    Literal(char),\n    Question,\n    Star,\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3558,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0369"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 240
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0369]: binary operation `==` cannot be applied to type `Token`\n  --> src/lib.rs:64:26\n   |\n64 |         if tokens[j - 1] == Token::Star {\n   |            ------------- ^^ ----------- Token\n   |            |\n   |            Token\n   |\nnote: an implementation of `PartialEq` might be missing for `Token`\n  --> src/lib.rs:96:1\n   |\n96 | enum Token {\n   | ^^^^^^^^^^ must implement `PartialEq`\nhelp: consider annotating `Token` with `#[derive(PartialEq)]`\n   |\n96 + #[derive(PartialEq)]\n97 | enum Token {\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 966
+   },
+   "wall_ms": 1001
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 409
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2056,
+    "cases_run": 2056,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "pass",
+   "wall_ms": 2536
+  }
+ ],
+ "status": "pass",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4851
+ }
+}

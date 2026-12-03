@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2279058135e6d446ff67d755a41fa26a6fbfbf190e7a9c5498bd682c066c5c0c",
+  "run_id": "46986069041",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: borrow of moved value: `current`\n   --> src/lib.rs:104:9\n    |\n 51 |     let mut current = String::new();\n    |         ----------- move occurs because `current` has type `String`, which does not implement the `Copy` trait\n...\n 55 |     while i < s.len() {\n    |     ----------------- inside of this loop\n...\n 90 |                 tag = Some(current);\n    |                            ------- value moved here\n...\n104 |     if !current.is_empty() {\n    |         ^^^^^^^ value borrowed here after move\n    |\nhelp: consider moving the expression out of the loop so it is only moved once\n    |\n 55 ~     let mut value = Some(current);\n 56 ~     while i < s.len() {\n 57 |         let ch = s.chars().nth(i).unwrap();\n...\n 90 |                 }\n 91 ~                 tag = value;\n    |\nhelp: consider cloning the value if the performance cost is acceptable\n    |\n 90 |                 tag = Some(current.clone());\n    |                                   ++++++++",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let parts_a = parse_version(a)?;\n    let parts_b = parse_version(b)?;\n    \n    let mut i = 0;\n    loop {\n        let num_a = parts_a.get(i).copied().unwrap_or(0);\n        let num_b = parts_b.get(i).copied().unwrap_or(0);\n        \n        match num_a.cmp(&num_b) {\n            std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n            std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n            std::cmp::Ordering::Equal => {\n                i += 1;\n                if i >= parts_a.len() && i >= parts_b.len() {\n                    break;\n                }\n            }\n        }\n    }\n    \n    // All numeric parts are equal, compare tags\n    match (parts_a.tag.as_ref(), parts_b.tag.as_ref()) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater), // No tag is newer\n        (Some(_), None) => Some(std::cmp::Ordering::Less),    // Tag is older\n        (Some(tag_a), Some(tag_b)) => {\n            match tag_a.cmp(tag_b) {\n                std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n            }\n        }\n    }\n}\n\n#[derive(Debug)]\nstruct VersionParts {\n    numbers: Vec<u16>,\n    tag: Option<String>,\n}\n\nfn parse_version(s: &str) -> Option<VersionParts> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut parts = Vec::new();\n    let mut tag = None;\n    \n    let mut current = String::new();\n    let mut i = 0;\n    \n    // Parse numbers and tag\n    while i < s.len() {\n        let ch = s.chars().nth(i).unwrap();\n        match ch {\n            '.' => {\n                if current.is_empty() {\n                    return None; // Empty part\n                }\n                let num = current.parse::<u16>().ok()?;\n                if num > 65535 {\n                    return None;\n                }\n                parts.push(num);\n                current.clear();\n            },\n            '-' => {\n                if current.is_empty() {\n                    return None; // Dash with no tag\n                }\n                let num = current.parse::<u16>().ok()?;\n                if num > 65535 {\n                    return None;\n                }\n                parts.push(num);\n                current.clear();\n                // Parse tag\n                i += 1;\n                while i < s.len() {\n                    let ch = s.chars().nth(i).unwrap();\n                    if ch.is_ascii_lowercase() {\n                        current.push(ch);\n                    } else {\n                        return None;\n                    }\n                    i += 1;\n                }\n                tag = Some(current);\n                break;\n            },\n            _ => {\n                if ch.is_ascii_digit() {\n                    current.push(ch);\n                } else {\n                    return None;\n                }\n            }\n        }\n        i += 1;\n    }\n    \n    if !current.is_empty() {\n        if current.is_empty() {\n            return None; // Empty part\n        }\n        let num = current.parse::<u16>().ok()?;\n        if num > 65535 {\n            return None;\n        }\n        parts.push(num);\n    }\n    \n    // Validate numbers (no leading zeros except for \"0\")\n    for part in &parts {\n        if part.to_string().len() > 1 && part.to_string().starts_with('0') {\n            return None;\n        }\n    }\n    \n    // Check if tag is valid\n    if let Some(ref t) = tag {\n        if t.is_empty() {\n            return None;\n        }\n        if !t.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n    }\n    \n    // Validate number of parts (1 to 4)\n    if parts.len() < 1 || parts.len() > 4 {\n        return None;\n    }\n    \n    Some(VersionParts { numbers: parts, tag })\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let parts_a = parse_version(a)?;\n    let parts_b = parse_version(b)?;\n    \n    let mut i = 0;\n    loop {\n        let num_a = parts_a.numbers.get(i).copied().unwrap_or(0);\n        let num_b = parts_b.numbers.get(i).copied().unwrap_or(0);\n        \n        match num_a.cmp(&num_b) {\n            std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n            std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n            std::cmp::Ordering::Equal => {\n                i += 1;\n                if i >= parts_a.numbers.len() && i >= parts_b.numbers.len() {\n                    break;\n                }\n            }\n        }\n    }\n    \n    // All numeric parts are equal, compare tags\n    match (parts_a.tag.as_ref(), parts_b.tag.as_ref()) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater), // No tag is newer\n        (Some(_), None) => Some(std::cmp::Ordering::Less),    // Tag is older\n        (Some(tag_a), Some(tag_b)) => {\n            match tag_a.cmp(tag_b) {\n                std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n            }\n        }\n    }\n}\n\n#[derive(Debug)]\nstruct VersionParts {\n    numbers: Vec<u16>,\n    tag: Option<String>,\n}\n\nfn parse_version(s: &str) -> Option<VersionParts> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut parts = Vec::new();\n    let mut tag = None;\n    \n    let mut current = String::new();\n    let mut i = 0;\n    \n    // Parse numbers and tag\n    while i < s.len() {\n        let ch = s.chars().nth(i).unwrap();\n        match ch {\n            '.' => {\n                if current.is_empty() {\n                    return None; // Empty part\n                }\n                let num = current.parse::<u16>().ok()?;\n                if num > 65535 {\n                    return None;\n                }\n                parts.push(num);\n                current.clear();\n            },\n            '-' => {\n                if current.is_empty() {\n                    return None; // Dash with no tag\n                }\n                let num = current.parse::<u16>().ok()?;\n                if num > 65535 {\n                    return None;\n                }\n                parts.push(num);\n                current.clear();\n                // Parse tag\n                i += 1;\n                while i < s.len() {\n                    let ch = s.chars().nth(i).unwrap();\n                    if ch.is_ascii_lowercase() {\n                        current.push(ch);\n                    } else {\n                        return None;\n                    }\n                    i += 1;\n                }\n                tag = Some(current);\n                break;\n            },\n            _ => {\n                if ch.is_ascii_digit() {\n                    current.push(ch);\n                } else {\n                    return None;\n                }\n            }\n        }\n        i += 1;\n    }\n    \n    if !current.is_empty() {\n        if current.is_empty() {\n            return None; // Empty part\n        }\n        let num = current.parse::<u16>().ok()?;\n        if num > 65535 {\n            return None;\n        }\n        parts.push(num);\n    }\n    \n    // Validate numbers (no leading zeros except for \"0\")\n    for part in &parts {\n        if part.to_string().len() > 1 && part.to_string().starts_with('0') {\n            return None;\n        }\n    }\n    \n    // Check if tag is valid\n    if let Some(ref t) = tag {\n        if t.is_empty() {\n            return None;\n        }\n        if !t.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n    }\n    \n    // Validate number of parts (1 to 4)\n    if parts.len() < 1 || parts.len() > 4 {\n        return None;\n    }\n    \n    Some(VersionParts { numbers: parts, tag })\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4021,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382",
+    "E0599"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 252
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 418
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "diagnostics_after": "error[E0382]: borrow of moved value: `current`\n   --> src/lib.rs:104:9\n    |\n 51 |     let mut current = String::new();\n    |         ----------- move occurs because `current` has type `String`, which does not implement the `Copy` trait\n...\n 55 |     while i < s.len() {\n    |     ----------------- inside of this loop\n...\n 90 |                 tag = Some(current);\n    |                            ------- value moved here\n...\n104 |     if !current.is_empty() {\n    |         ^^^^^^^ value borrowed here after move\n    |\nhelp: consider moving the expression out of the loop so it is only moved once\n    |\n 55 ~     let mut value = Some(current);\n 56 ~     while i < s.len() {\n 57 |         let ch = s.chars().nth(i).unwrap();\n...\n 90 |                 }\n 91 ~                 tag = value;\n    |\nhelp: consider cloning the value if the performance cost is acceptable\n    |\n 90 |                 tag = Some(current.clone());\n    |                                   ++++++++",
+   "diagnostics_before": "error[E0599]: no method named `get` found for struct `VersionParts` in the current scope\n  --> src/lib.rs:7:29\n   |\n 7 |         let num_a = parts_a.get(i).copied().unwrap_or(0);\n   |                             ^^^ method not found in `VersionParts`\n...\n38 | struct VersionParts {\n   | ------------------- method `get` not found for this struct\n   |\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `get`, perhaps you need to implement it:\n           candidate #1: `SliceIndex`\nhelp: one of the expressions' fields has a method of the same name\n   |\n 7 |         let num_a = parts_a.numbers.get(i).copied().unwrap_or(0);\n   |                             ++++++++\n\nerror[E0599]: no method named `get` found for struct `VersionParts` in the current scope\n  --> src/lib.rs:8:29\n   |\n 8 |         let num_b = parts_b.get(i).copied().unwrap_or(0);\n   |                             ^^^ method not found in `VersionParts`\n...\n38 | struct VersionParts {\n   | ------------------- method `get` not found for this struct\n   |\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `get`, perhaps you need to implement it:\n           candidate #1: `SliceIndex`\nhelp: one of the expressions' fields has a method of the same name\n   |\n 8 |         let num_b = parts_b.numbers.get(i).copied().unwrap_or(0);\n   |                             ++++++++\n\nerror[E0599]: no method named `len` found for struct `VersionParts` in the current scope\n  --> src/lib.rs:15:33\n   |\n15 |                 if i >= parts_a.len() && i >= parts_b.len() {\n   |                                 ^^^ method not found in `VersionParts`\n...\n38 | struct VersionParts {\n   | ------------------- method `len` not found for this struct\n   |\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `len`, perhaps you need to implement it:\n           candidate #1: `ExactSizeIterator`\nhelp: one of the expressions' fields has a method of the same name\n   |\n15 |                 if i >= parts_a.numbers.len() && i >= parts_b.len() {\n   |                                 ++++++++\n\nerror[E0599]: no method named `len` found for struct `VersionParts` in the current scope\n  --> src/lib.rs:15:55\n   |\n15 |                 if i >= parts_a.len() && i >= parts_b.len() {\n   |                                                       ^^^ method not found in `VersionParts`\n...\n38 | struct VersionParts {\n   | ------------------- method `len` not found for this struct\n   |\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `len`, perhaps you need to implement it:\n           candidate #1: `ExactSizeIterator`\nhelp: one of the expressions' fields has a method of the same name\n   |\n15 |                 if i >= parts_a.len() && i >= parts_b.numbers.len() {\n   |                                                       ++++++++\n\nerror[E0382]: borrow of moved value: `current`\n   --> src/lib.rs:104:9\n    |\n 51 |     let mut current = String::new();\n    |         ----------- move occurs because `current` has type `String`, which does not implement the `Copy` trait\n...\n 55 |     while i < s.len() {\n    |     ----------------- inside of this loop\n...\n 90 |                 tag = Some(current);\n    |                            ------- value moved here\n...\n104 |     if !current.is_empty() {\n    |         ^^^^^^^ value borrowed here after move\n    |\nhelp: consider moving the expression out of the loop so it is only moved once\n    |\n 55 ~     let mut value = Some(current);\n 56 ~     while i < s.len() {\n 57 |         let ch = s.chars().nth(i).unwrap();\n...\n 90 |                 }\n 91 ~                 tag = value;\n    |\nhelp: consider cloning the value if the performance cost is acceptable\n    |\n 90 |                 tag = Some(cu\n[... diagnostics cut ...]",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 324
+   },
+   "wall_ms": 371
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1050
+ }
+}

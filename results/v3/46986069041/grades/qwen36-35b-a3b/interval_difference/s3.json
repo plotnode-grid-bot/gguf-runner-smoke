@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "5b5a4eb86486fcf23fc06f208309a6cfc7cdcfb71cd3a7f0b78e133060051baa",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4e42137a5d5da6b065c8175ad6cb75ebe697d9f47084300a2b62472e9ffa5618",
+  "run_id": "46986069041",
+  "sample_id": "s3",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 1 panics",
+ "diagnostics": null,
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut keep_ranges: Vec<(i32, i32)> = Vec::new();\n    for &(s, e) in keep {\n        if s < e {\n            keep_ranges.push((s, e));\n        }\n    }\n    keep_ranges.sort_by(|a, b| a.0.cmp(&b.0));\n\n    let mut remove_ranges: Vec<(i32, i32)> = Vec::new();\n    for &(s, e) in remove {\n        if s < e {\n            remove_ranges.push((s, e));\n        }\n    }\n    remove_ranges.sort_by(|a, b| a.0.cmp(&b.0));\n\n    // Merge remove ranges\n    let mut merged_remove: Vec<(i32, i32)> = Vec::new();\n    if !remove_ranges.is_empty() {\n        let mut iter = remove_ranges.into_iter().peekable();\n        let mut current_start = iter.next().unwrap().0;\n        let mut current_end = iter.next().unwrap().1;\n        \n        while let Some(&(s, e)) = iter.peek() {\n            if s < current_end {\n                // Overlapping or touching, merge\n                current_end = current_end.max(e);\n            } else {\n                merged_remove.push((current_start, current_end));\n                current_start = s;\n                current_end = e;\n            }\n        }\n        merged_remove.push((current_start, current_end));\n    }\n\n    let mut result: Vec<(i32, i32)> = Vec::new();\n\n    for &(ks, ke) in &keep_ranges {\n        let mut current_start = ks;\n        let mut current_end = ke;\n\n        for &(rs, re) in &merged_remove {\n            // If the current keep segment is completely after this remove segment, no overlap\n            if current_start >= re {\n                continue;\n            }\n            // If the current keep segment is completely before this remove segment, no overlap\n            if current_end <= rs {\n                break;\n            }\n            \n            // Overlap exists. Subtract the remove segment from the current keep segment.\n            // The keep segment is [current_start, current_end).\n            // The remove segment is [rs, re).\n            \n            // If the remove segment starts before the current start, trim the start\n            if rs > current_start {\n                result.push((current_start, rs));\n                current_start = rs;\n            }\n            \n            // If the remove segment ends after the current end, trim the end (but we handle it by just not adding the rest)\n            if re < current_end {\n                current_end = re;\n            }\n            \n            // If current_start >= current_end, the entire segment is removed\n            if current_start >= current_end {\n                break;\n            }\n        }\n        \n        if current_start < current_end {\n            result.push((current_start, current_end));\n        }\n    }\n\n    // Merge overlapping or touching ranges in the result\n    if result.is_empty() {\n        return result;\n    }\n    \n    let mut final_result: Vec<(i32, i32)> = Vec::new();\n    final_result.push(result[0]);\n    \n    for i in 1..result.len() {\n        let last = final_result.last_mut().unwrap();\n        let curr = &result[i];\n        \n        // If they touch or overlap, merge them\n        if curr.0 <= last.1 {\n            last.1 = last.1.max(curr.1);\n        } else {\n            final_result.push((curr.0, curr.1));\n        }\n    }\n    \n    final_result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3306,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 245
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1069
+   },
+   "wall_ms": 1095
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 0,
+     "input": "interval_difference([(0, 10)], [(3, 5)])",
+     "want": "[(0, 3), (5, 10)]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 404
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 6
+    },
+    {
+     "index": 8
+    },
+    {
+     "index": 10
+    },
+    {
+     "index": 11
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2031,
+    "cases_run": 34,
+    "mismatches": 22,
+    "missing": 1997,
+    "panics": 17,
+    "timed_out": true
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2221
+   },
+   "status": "wrong_answer",
+   "wall_ms": 4605
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6532
+ }
+}

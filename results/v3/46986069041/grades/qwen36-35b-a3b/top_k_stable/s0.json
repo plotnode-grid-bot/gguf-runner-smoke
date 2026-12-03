@@ -1,0 +1,142 @@
+{
+ "behaviour_hash": "495aa9ad03eba0b3c3a988b57b9fbbd783b08457d3484aaf0c6d80cc6bae6149",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3ad3dba7001e68a32784e8f5a4d0460473d6853ad57e0947b72c86fecf1865e8",
+  "run_id": "46986069041",
+  "sample_id": "s0",
+  "task": "top_k_stable"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return Vec::new();\n    }\n\n    let n = values.len();\n    let k = k.min(n);\n\n    // Create a list of (index, value) pairs\n    let mut items: Vec<(usize, i64)> = Vec::with_capacity(n);\n    for (i, &v) in values.iter().enumerate() {\n        items.push((i, v));\n    }\n\n    // We need to find the top k elements based on value (descending),\n    // then index (ascending) for ties.\n    // We can use a selection algorithm or sort. Since k can be up to n,\n    // and n can be large, partial_sort is efficient.\n    // We want the \"best\" k elements. The comparison for \"best\" is:\n    // larger value is better, smaller index is better for ties.\n    // So we can sort with a custom comparator and take the first k.\n    // But partial_sort is O(n log k) which is good.\n    // However, partial_sort requires a comparator that defines the order.\n    // We want the largest elements first. So we can sort in descending order of (value, -index)\n    // but since index is usize, we can't negate it easily in a way that works for all.\n    // Instead, we can use a custom comparator for partial_sort.\n    // partial_sort will put the first k elements in sorted order according to the comparator.\n    // We want the comparator to define \"a is better than b\" as a < b in the sorted order?\n    // No, partial_sort sorts the first k elements in the order defined by the comparator.\n    // If we want the \"best\" k elements, we want them to be the ones that would be at the beginning\n    // if we sorted the entire array in descending order of quality.\n    // So we can define a comparator where a < b means a is \"better\" than b?\n    // Actually, partial_sort sorts in ascending order according to the comparator.\n    // So if we want the best elements first, we need the comparator to return true when a is \"less than\" b\n    // in the sense that a should come before b.\n    // So we want: a comes before b if a.value > b.value, or (a.value == b.value and a.index < b.index).\n    // So the comparator should return true if a is \"better\" than b.\n    // But partial_sort uses the comparator to sort in ascending order.\n    // So if we define cmp(a, b) to return true when a is \"better\" than b, then partial_sort will put\n    // the best elements first.\n    // Let's define a helper struct or just use a closure.\n\n    // We'll use Vec::sort_by with a custom comparator and then take the first k.\n    // This is O(n log n) which is acceptable for most cases.\n    // Alternatively, we can use a min-heap of size k to track the top k, which is O(n log k).\n    // But implementing a heap from scratch is tedious.\n    // Let's use sort_by and take the first k.\n\n    items.sort_by(|a, b| {\n        // We want larger values first. If values are equal, smaller index first.\n        // So if a.value > b.value, a should come before b -> return Ordering::Less\n        // if a.value < b.value, a should come after b -> return Ordering::Greater\n        // if a.value == b.value, if a.index < b.index, a should come before b -> return Ordering::Less\n        // if a.index > b.index, a should come after b -> return Ordering::Greater\n        match a.1.cmp(&b.1) {\n            std::cmp::Ordering::Equal => a.0.cmp(&b.0),\n            other => other.reverse(),\n        }\n    });\n\n    // Now the first k elements are the top k ranked.\n    let top_k: Vec<(usize, i64)> = items.into_iter().take(k).collect();\n\n    // Sort by index\n    let mut result = top_k;\n    result.sort_by(|a, b| a.0.cmp(&b.0));\n\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3581,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 350
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1073
+   },
+   "wall_ms": 1099
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 279
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2023,
+    "cases_run": 2023,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 2460
+  }
+ ],
+ "status": "pass",
+ "task_hash": "432294bbe60bfa55ef1f15301f1d5cf44e3c4505e1951e282069a3fc76c1473a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4430
+ }
+}

@@ -1,0 +1,83 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e28758668610365020bbcb79cd6401659fa371a48016ee22ac8e1bff18a0ea8f",
+  "run_id": "46986069041",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: lifetime may not live long enough\n  --> src/lib.rs:59:27\n   |\n15 | fn parse_version(s: &str) -> Option<Version> {\n   |                     - let's call the lifetime of this reference `'1`\n...\n59 |     Some(Version { parts, tag })\n   |                           ^^^ this usage requires that `'1` must outlive `'static`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    parse_version(a).and_then(|pa| {\n        parse_version(b).map(|pb| {\n            compare_parsed(pa, pb)\n        })\n    })\n}\n\n#[derive(Clone, Copy)]\nstruct Version {\n    parts: [u16; 4],\n    tag: Option<&'static str>,\n}\n\nfn parse_version(s: &str) -> Option<Version> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let (parts, tag) = if let Some(dash_pos) = s.find('-') {\n        let tag_str = &s[dash_pos + 1..];\n        // Tag must be non-empty and only lowercase letters\n        if tag_str.is_empty() {\n            return None;\n        }\n        if !tag_str.chars().all(|c| c >= 'a' && c <= 'z') {\n            return None;\n        }\n        let part_str = &s[..dash_pos];\n        if part_str.is_empty() {\n            return None;\n        }\n        if part_str.starts_with('.') || part_str.ends_with('.') {\n            return None;\n        }\n        if part_str.starts_with(\"v\") || part_str.starts_with(\"V\") {\n            return None;\n        }\n        if part_str.contains(' ') {\n            return None;\n        }\n\n        let parts = parse_parts(part_str)?;\n        (parts, Some(tag_str))\n    } else {\n        if s.starts_with('.') || s.ends_with('.') {\n            return None;\n        }\n        if s.starts_with(\"v\") || s.starts_with(\"V\") {\n            return None;\n        }\n        if s.contains(' ') {\n            return None;\n        }\n        let parts = parse_parts(s)?;\n        (parts, None)\n    };\n\n    Some(Version { parts, tag })\n}\n\nfn parse_parts(s: &str) -> Option<[u16; 4]> {\n    let mut parts = [0u16; 4];\n    let mut remaining = s;\n    let mut count = 0;\n\n    while !remaining.is_empty() {\n        let dot_pos = remaining.find('.');\n        let part_str = match dot_pos {\n            Some(pos) => &remaining[..pos],\n            None => {\n                // Last part\n                remaining\n            }\n        };\n\n        // Check for leading zero\n        if part_str.len() > 1 && part_str.starts_with('0') {\n            return None;\n        }\n\n        // Parse the number\n        let val: u16 = part_str.parse().ok()?;\n        if val > 65535 {\n            return None;\n        }\n\n        if count >= 4 {\n            return None;\n        }\n        parts[count] = val;\n        count += 1;\n\n        match dot_pos {\n            Some(pos) => {\n                remaining = &remaining[pos + 1..];\n                if remaining.is_empty() {\n                    return None; // Trailing dot\n                }\n            }\n            None => break,\n        }\n    }\n\n    if count == 0 {\n        return None;\n    }\n\n    Some(parts)\n}\n\nfn compare_parsed(a: Version, b: Version) -> std::cmp::Ordering {\n    for i in 0..4 {\n        let pa = a.parts[i];\n        let pb = b.parts[i];\n        if pa < pb {\n            return std::cmp::Ordering::Less;\n        }\n        if pa > pb {\n            return std::cmp::Ordering::Greater;\n        }\n    }\n\n    // Numbers are equal, compare tags\n    match (a.tag, b.tag) {\n        (None, None) => std::cmp::Ordering::Equal,\n        (None, Some(_)) => std::cmp::Ordering::Greater, // No tag is newer\n        (Some(_), None) => std::cmp::Ordering::Less,    // Has tag is older\n        (Some(ta), Some(tb)) => ta.cmp(tb),\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3262,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 321
+   },
+   "wall_ms": 355
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 309
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 673
+ }
+}

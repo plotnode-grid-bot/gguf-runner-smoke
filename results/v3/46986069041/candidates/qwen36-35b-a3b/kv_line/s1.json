@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "7b21097bacf0a8ddb7e2767c130beec624d53f67dc8988628b07eb495798c5b8",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 272.241
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "3c4c4462f990d019ebab39de9179a3c7074fb412065a594df1822ace9dd0bb39",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut keys_order: Vec<String> = Vec::new();\n    let mut values: Vec<String> = Vec::new();\n\n    for line_raw in text.split('\\n') {\n        // Step 1: Remove blank characters from the start\n        let line = line_raw.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        \n        // If nothing left or starts with #\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        // Step 2: Find the first equals sign\n        let eq_pos = line.find('=');\n        let eq_pos = match eq_pos {\n            Some(p) => p,\n            None => return None,\n        };\n\n        let key_raw = &line[..eq_pos];\n        \n        // Remove blank characters from the end of the key\n        let key = key_raw.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n        \n        // Key must not be empty\n        if key.is_empty() {\n            return None;\n        }\n        \n        // Key may contain only ASCII letters, ASCII digits, underscore, dot and hyphen\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        // Step 3: Value starts after the first equals sign\n        let value_raw = &line[eq_pos + 1..];\n        \n        // Remove blank characters from the start of the value\n        let value_start = value_raw.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n\n        // Step 4 & 5: Process value\n        let value = if value_start.starts_with('\"') {\n            // Quoted value\n            let rest = &value_start[1..];\n            let mut result = String::new();\n            let mut chars = rest.chars();\n            \n            loop {\n                match chars.next() {\n                    None => return None, // End of line before closing quote\n                    Some('\"') => {\n                        // Closing quote found\n                        // After the closing quote, only blank characters may follow, optionally followed by # and comment\n                        let after_quote = chars.as_str();\n                        let after_quote_trimmed = after_quote.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n                        if !after_quote_trimmed.is_empty() && !after_quote_trimmed.starts_with('#') {\n                            return None; // Any other text after closing quote is an error\n                        }\n                        break;\n                    }\n                    Some('\\\\') => {\n                        // Backslash must be followed by double quote or another backslash\n                        match chars.next() {\n                            Some('\"') => result.push('\"'),\n                            Some('\\\\') => result.push('\\\\'),\n                            Some(_) => return None, // Backslash followed by anything else\n                            None => return None, // Backslash at end of line\n                        }\n                    }\n                    Some(c) => {\n                        result.push(c);\n                    }\n                }\n            }\n            result\n        } else {\n            // Plain value\n            // Ends at the first # or at the end of the line\n            let hash_pos = value_start.find('#');\n            let plain_val = match hash_pos {\n                Some(p) => &value_start[..p],\n                None => value_start,\n            };\n            \n            // A double quote anywhere inside a plain value is an error\n            if plain_val.contains('\"') {\n                return None;\n            }\n            \n            // Remove blank characters from its end\n            plain_val.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string()\n        };\n\n        // Store key-value pair\n        let key_index = keys_order.iter().position(|k| k == key);\n        match key_index {\n            Some(idx) => {\n                values[idx] = value;\n            }\n            None => {\n                keys_order.push(key.to_string());\n                values.push(value);\n            }\n        }\n    }\n\n    Some(values.into_iter().zip(keys_order).map(|(v, k)| (k, v)).collect())\n}\n```",
+ "run_id": "46986069041",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "kv_line",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 683,
+  "predicted_ms": 271410.013,
+  "predicted_n": 944,
+  "predicted_per_second": 3.4744480853033233,
+  "prompt_ms": 574.712,
+  "prompt_n": 4,
+  "prompt_per_second": 6.960007795208731,
+  "wall_s": 272.241
+ },
+ "tokens": {
+  "generated": 944,
+  "prompt": 687
+ },
+ "wrapped_completion": null
+}

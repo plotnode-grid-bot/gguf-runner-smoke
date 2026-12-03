@@ -1,0 +1,210 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "68f2209f9dc31ce841a1622c4904de2585c932861c986fd996ca032f0a119292",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2b3cba4ad1b6dc72510b39d0727c8d5e27a1502f6a62b666e07c8744f45773f2",
+  "run_id": "46986069041",
+  "sample_id": "s0",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:77:33\n   |\n77 |                     if let Some(&n) = next {\n   |                                 ^^    ---- this expression has type `Option<char>`\n   |                                 |\n   |                                 expected `char`, found `&_`\n   |\n   = note:   expected type `char`\n           found reference `&_`\nhelp: consider removing `&` from the pattern\n   |\n77 -                     if let Some(&n) = next {\n77 +                     if let Some(n) = next {\n   |",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut chars = src.chars().peekable();\n    let mut offset = 0;\n\n    while let Some(&c) = chars.peek() {\n        match c {\n            ' ' => {\n                chars.next();\n                offset += 1;\n            }\n            c if c.is_ascii_digit() => {\n                let start = offset;\n                let mut digits = String::new();\n                let mut len = 0;\n                while let Some(&d) = chars.peek() {\n                    if d.is_ascii_digit() {\n                        digits.push(d);\n                        chars.next();\n                        len += 1;\n                        offset += 1;\n                    } else {\n                        break;\n                    }\n                }\n\n                // Check for leading zero with more than one digit\n                if digits.len() > 1 && digits.starts_with('0') {\n                    return Err(start);\n                }\n\n                // Check for value > 65535\n                // Since runs can be very long, we need to be careful about overflow.\n                // We can check length first: if more than 5 digits, it's definitely > 65535\n                // (since 65535 is 5 digits). But wait, 65536 is 5 digits and > 65535.\n                // So we need to parse carefully.\n                if digits.len() > 5 {\n                    return Err(start);\n                }\n                let val: u32 = digits.parse().unwrap();\n                if val > 65535 {\n                    return Err(start);\n                }\n\n                // Check if next character is an ASCII letter or underscore\n                if let Some(&next) = chars.peek() {\n                    if next.is_ascii_alphanumeric() || next == '_' {\n                        return Err(start);\n                    }\n                }\n\n                tokens.push(format!(\"num:{}\", digits));\n            }\n            c if c.is_ascii_alphabetic() || c == '_' => {\n                let start = offset;\n                let mut word = String::new();\n                while let Some(&d) = chars.peek() {\n                    if d.is_ascii_alphanumeric() || d == '_' {\n                        word.push(d);\n                        chars.next();\n                        offset += 1;\n                    } else {\n                        break;\n                    }\n                }\n\n                let token = match word.as_str() {\n                    \"let\" | \"fn\" | \"return\" => format!(\"key:{}\", word),\n                    _ => format!(\"name:{}\", word),\n                };\n                tokens.push(token);\n            }\n            c => {\n                // Try two-character operators\n                if c == '=' || c == '!' || c == '<' || c == '>' || c == '-' {\n                    let next = chars.peek().copied();\n                    if let Some(&n) = next {\n                        let two = format!(\"{}{}\", c, n);\n                        match two.as_str() {\n                            \"==\" | \"!=\" | \"<=\" | \">=\" | \"->\" => {\n                                chars.next(); // consume first char\n                                chars.next(); // consume second char\n                                offset += 2;\n                                tokens.push(format!(\"op:{}\", two));\n                                continue;\n                            }\n                            _ => {}\n                        }\n                    }\n                }\n\n                // Try single-character operators\n                if c == '+' || c == '-' || c == '*' || c == '/' || c == '<' || c == '>' || c == '=' || c == '(' || c == ')' || c == '{' || c == '}' || c == ';' || c == ',' {\n                    chars.next();\n                    offset += 1;\n                    tokens.push(format!(\"op:{}\", c));\n                } else {\n                    return Err(offset);\n                }\n            }\n        }\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut chars = src.chars().peekable();\n    let mut offset = 0;\n\n    while let Some(&c) = chars.peek() {\n        match c {\n            ' ' => {\n                chars.next();\n                offset += 1;\n            }\n            c if c.is_ascii_digit() => {\n                let start = offset;\n                let mut digits = String::new();\n                let mut len = 0;\n                while let Some(&d) = chars.peek() {\n                    if d.is_ascii_digit() {\n                        digits.push(d);\n                        chars.next();\n                        len += 1;\n                        offset += 1;\n                    } else {\n                        break;\n                    }\n                }\n\n                // Check for leading zero with more than one digit\n                if digits.len() > 1 && digits.starts_with('0') {\n                    return Err(start);\n                }\n\n                // Check for value > 65535\n                // Since runs can be very long, we need to be careful about overflow.\n                // We can check length first: if more than 5 digits, it's definitely > 65535\n                // (since 65535 is 5 digits). But wait, 65536 is 5 digits and > 65535.\n                // So we need to parse carefully.\n                if digits.len() > 5 {\n                    return Err(start);\n                }\n                let val: u32 = digits.parse().unwrap();\n                if val > 65535 {\n                    return Err(start);\n                }\n\n                // Check if next character is an ASCII letter or underscore\n                if let Some(&next) = chars.peek() {\n                    if next.is_ascii_alphanumeric() || next == '_' {\n                        return Err(start);\n                    }\n                }\n\n                tokens.push(format!(\"num:{}\", digits));\n            }\n            c if c.is_ascii_alphabetic() || c == '_' => {\n                let start = offset;\n                let mut word = String::new();\n                while let Some(&d) = chars.peek() {\n                    if d.is_ascii_alphanumeric() || d == '_' {\n                        word.push(d);\n                        chars.next();\n                        offset += 1;\n                    } else {\n                        break;\n                    }\n                }\n\n                let token = match word.as_str() {\n                    \"let\" | \"fn\" | \"return\" => format!(\"key:{}\", word),\n                    _ => format!(\"name:{}\", word),\n                };\n                tokens.push(token);\n            }\n            c => {\n                // Try two-character operators\n                if c == '=' || c == '!' || c == '<' || c == '>' || c == '-' {\n                    let next = chars.peek().copied();\n                    if let Some(n) = next {\n                        let two = format!(\"{}{}\", c, n);\n                        match two.as_str() {\n                            \"==\" | \"!=\" | \"<=\" | \">=\" | \"->\" => {\n                                chars.next(); // consume first char\n                                chars.next(); // consume second char\n                                offset += 2;\n                                tokens.push(format!(\"op:{}\", two));\n                                continue;\n                            }\n                            _ => {}\n                        }\n                    }\n                }\n\n                // Try single-character operators\n                if c == '+' || c == '-' || c == '*' || c == '/' || c == '<' || c == '>' || c == '=' || c == '(' || c == ')' || c == '{' || c == '}' || c == ';' || c == ',' {\n                    chars.next();\n                    offset += 1;\n                    tokens.push(format!(\"op:{}\", c));\n                } else {\n                    return Err(offset);\n                }\n            }\n        }\n    }\n\n    Ok(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3982,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 475
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 424
+   },
+   "wall_ms": 459
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable `len` is assigned to, but never used\n  --> src/lib.rs:15:21\n   |\n15 |                 let mut len = 0;\n   |                     ^^^^^^^\n   |\n   = note: consider using `_len` instead\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `start`\n  --> src/lib.rs:55:21\n   |\n55 |                 let start = offset;\n   |                     ^^^^^ help: if this is intentional, prefix it with an underscore: `_start`\n\nwarning: value assigned to `len` is never read\n  --> src/lib.rs:20:25\n   |\n20 |                         len += 1;\n   |                         ^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:77:33\n   |\n77 |                     if let Some(&n) = next {\n   |                                 ^^    ---- this expression has type `Option<char>`\n   |                                 |\n   |                                 expected `char`, found `&_`\n   |\n   = note:   expected type `char`\n           found reference `&_`\nhelp: consider removing `&` from the pattern\n   |\n77 -                     if let Some(&n) = next {\n77 +                     if let Some(n) = next {\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 247
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 966
+   },
+   "wall_ms": 992
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Ok([\"name:a\", \"op:>\", \"op:==\"])",
+     "index": 1,
+     "input": "tokenize(\"a>=b\")",
+     "want": "Ok([\"name:a\", \"op:>=\", \"name:b\"])"
+    },
+    {
+     "got": "Ok([\"key:let\", \"name:x1\", \"op:==\", \"num:42\", \"op:;\"])",
+     "index": 0,
+     "input": "tokenize(\"let x1 = 42;\")",
+     "want": "Ok([\"key:let\", \"name:x1\", \"op:=\", \"num:42\", \"op:;\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 279
+  },
+  {
+   "failures": [
+    {
+     "index": 549
+    },
+    {
+     "index": 26
+    },
+    {
+     "index": 29
+    },
+    {
+     "index": 87
+    },
+    {
+     "index": 336
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 291,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2518
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5222
+ }
+}

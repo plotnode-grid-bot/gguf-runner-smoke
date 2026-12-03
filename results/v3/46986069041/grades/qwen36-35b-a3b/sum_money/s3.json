@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7c57dcca0561e3b106df9128e29610b46cb7b52ce8e3657d0aa899cea53304ec",
+  "run_id": "46986069041",
+  "sample_id": "s3",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error: argument never used\n   --> src/lib.rs:118:33\n    |\n118 |         format!(\"{}.02\", whole, cents)\n    |                 -------         ^^^^^ argument never used\n    |                 |\n    |                 formatting specifier missing\n\nerror: argument never used\n   --> src/lib.rs:123:34\n    |\n123 |         format!(\"-{}.02\", whole, cents)\n    |                 --------         ^^^^^ argument never used\n    |                 |\n    |                 formatting specifier missing\n\nerror[E0308]: mismatched types\n --> src/lib.rs:7:16\n  |\n7 |         if let Err(_) = total_cents.checked_add(cents) {\n  |                ^^^^^^   ------------------------------ this expression has type `Option<i64>`\n  |                |\n  |                expected `Option<i64>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<i64>`\n             found enum `Result<_, _>`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_money(item)?;\n        // Check for overflow before adding\n        if let Err(_) = total_cents.checked_add(cents) {\n            return None;\n        }\n        total_cents += cents;\n    }\n\n    format_total(total_cents)\n}\n\nfn parse_money(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n    let mut idx = 0;\n\n    // Check for minus sign\n    let negative = if bytes[idx] == b'-' {\n        idx += 1;\n        true\n    } else {\n        false\n    };\n\n    // Check if there is a whole part\n    if idx >= len {\n        return None;\n    }\n\n    // Find the dot\n    let dot_pos = idx;\n    while dot_pos < len && bytes[dot_pos] != b'.' {\n        if !bytes[dot_pos].is_ascii_digit() {\n            return None;\n        }\n        if dot_pos == idx && bytes[dot_pos] == b'0' {\n            // Leading zero, check if it's the only digit before dot\n            // We need to ensure no other digits follow before the dot\n            // Actually, the rule is: no leading zero except for \"0\"\n            // So if we have \"0\" followed by another digit, it's invalid.\n            // But we haven't seen the dot yet.\n        }\n        idx += 1;\n        if idx == len {\n            return None; // No dot found\n        }\n    }\n\n    // We should be at a dot now\n    if idx >= len || bytes[idx] != b'.' {\n        return None;\n    }\n\n    // Count digits in whole part\n    let whole_len = idx - (if negative { 1 } else { 0 });\n    if whole_len == 0 {\n        return None;\n    }\n\n    // Check for leading zero\n    if whole_len > 1 {\n        let first_digit = if negative { 1 } else { 0 };\n        if bytes[first_digit] == b'0' {\n            return None;\n        }\n    }\n\n    // Parse whole part\n    let whole_str = &s[if negative { 1 } else { 0 }..idx];\n    let whole_part: i64 = whole_str.parse().ok()?;\n\n    // Move past dot\n    idx += 1;\n\n    // Check for exactly two cents digits\n    if idx + 2 != len {\n        return None;\n    }\n\n    let cents_str = &s[idx..];\n    if !cents_str.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n\n    let cents_part: u32 = cents_str.parse().ok()?;\n\n    let total_cents = whole_part * 100 + cents_part as i64;\n    if negative {\n        -total_cents\n    } else {\n        total_cents\n    }\n}\n\nfn format_total(total_cents: i64) -> Option<String> {\n    let s = if total_cents >= 0 {\n        format!(\"{}.02\", total_cents / 100)\n    } else {\n        let abs = -total_cents;\n        let whole = abs / 100;\n        let cents = abs % 100;\n        format!(\"-{}.02\", whole)\n    };\n    // Correct formatting\n    let s = if total_cents == 0 {\n        \"0.00\".to_string()\n    } else if total_cents > 0 {\n        let whole = total_cents / 100;\n        let cents = total_cents % 100;\n        format!(\"{}.02\", whole, cents)\n    } else {\n        let abs = -total_cents;\n        let whole = abs / 100;\n        let cents = abs % 100;\n        format!(\"-{}.02\", whole, cents)\n    };\n    Some(s)\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_money(item)?;\n        // Check for overflow before adding\n        if let Err(_) = total_cents.checked_add(cents) {\n            return None;\n        }\n        total_cents += cents;\n    }\n\n    format_total(total_cents)\n}\n\nfn parse_money(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n    let mut idx = 0;\n\n    // Check for minus sign\n    let negative = if bytes[idx] == b'-' {\n        idx += 1;\n        true\n    } else {\n        false\n    };\n\n    // Check if there is a whole part\n    if idx >= len {\n        return None;\n    }\n\n    // Find the dot\n    let dot_pos = idx;\n    while dot_pos < len && bytes[dot_pos] != b'.' {\n        if !bytes[dot_pos].is_ascii_digit() {\n            return None;\n        }\n        if dot_pos == idx && bytes[dot_pos] == b'0' {\n            // Leading zero, check if it's the only digit before dot\n            // We need to ensure no other digits follow before the dot\n            // Actually, the rule is: no leading zero except for \"0\"\n            // So if we have \"0\" followed by another digit, it's invalid.\n            // But we haven't seen the dot yet.\n        }\n        idx += 1;\n        if idx == len {\n            return None; // No dot found\n        }\n    }\n\n    // We should be at a dot now\n    if idx >= len || bytes[idx] != b'.' {\n        return None;\n    }\n\n    // Count digits in whole part\n    let whole_len = idx - (if negative { 1 } else { 0 });\n    if whole_len == 0 {\n        return None;\n    }\n\n    // Check for leading zero\n    if whole_len > 1 {\n        let first_digit = if negative { 1 } else { 0 };\n        if bytes[first_digit] == b'0' {\n            return None;\n        }\n    }\n\n    // Parse whole part\n    let whole_str = &s[if negative { 1 } else { 0 }..idx];\n    let whole_part: i64 = whole_str.parse().ok()?;\n\n    // Move past dot\n    idx += 1;\n\n    // Check for exactly two cents digits\n    if idx + 2 != len {\n        return None;\n    }\n\n    let cents_str = &s[idx..];\n    if !cents_str.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n\n    let cents_part: u32 = cents_str.parse().ok()?;\n\n    let total_cents = whole_part * 100 + cents_part as i64;\n    if negative {\n        Some(-total_cents)\n    } else {\n        Some(total_cents)\n    }\n}\n\nfn format_total(total_cents: i64) -> Option<String> {\n    let _s = if total_cents >= 0 {\n        format!(\"{}.02\", total_cents / 100)\n    } else {\n        let abs = -total_cents;\n        let whole = abs / 100;\n        let _cents = abs % 100;\n        format!(\"-{}.02\", whole)\n    };\n    // Correct formatting\n    let s = if total_cents == 0 {\n        \"0.00\".to_string()\n    } else if total_cents > 0 {\n        let whole = total_cents / 100;\n        let cents = total_cents % 100;\n        format!(\"{}.02\", whole, cents)\n    } else {\n        let abs = -total_cents;\n        let whole = abs / 100;\n        let cents = abs % 100;\n        format!(\"-{}.02\", whole, cents)\n    };\n    Some(s)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3117,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 293
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error: argument never used\n   --> src/lib.rs:118:33\n    |\n118 |         format!(\"{}.02\", whole, cents)\n    |                 -------         ^^^^^ argument never used\n    |                 |\n    |                 formatting specifier missing\n\nerror: argument never used\n   --> src/lib.rs:123:34\n    |\n123 |         format!(\"-{}.02\", whole, cents)\n    |                 --------         ^^^^^ argument never used\n    |                 |\n    |                 formatting specifier missing\n\nerror[E0308]: mismatched types\n --> src/lib.rs:7:16\n  |\n7 |         if let Err(_) = total_cents.checked_add(cents) {\n  |                ^^^^^^   ------------------------------ this expression has type `Option<i64>`\n  |                |\n  |                expected `Option<i64>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<i64>`\n             found enum `Result<_, _>`",
+   "diagnostics_before": "error: argument never used\n   --> src/lib.rs:118:33\n    |\n118 |         format!(\"{}.02\", whole, cents)\n    |                 -------         ^^^^^ argument never used\n    |                 |\n    |                 formatting specifier missing\n\nerror: argument never used\n   --> src/lib.rs:123:34\n    |\n123 |         format!(\"-{}.02\", whole, cents)\n    |                 --------         ^^^^^ argument never used\n    |                 |\n    |                 formatting specifier missing\n\nerror[E0308]: mismatched types\n --> src/lib.rs:7:16\n  |\n7 |         if let Err(_) = total_cents.checked_add(cents) {\n  |                ^^^^^^   ------------------------------ this expression has type `Option<i64>`\n  |                |\n  |                expected `Option<i64>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<i64>`\n             found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:97:9\n   |\n16 | fn parse_money(s: &str) -> Option<i64> {\n   |                            ----------- expected `Option<i64>` because of return type\n...\n97 |         -total_cents\n   |         ^^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n   |\n   = note: expected enum `Option<i64>`\n              found type `i64`\nhelp: try wrapping the expression in `Some`\n   |\n97 |         Some(-total_cents)\n   |         +++++            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:99:9\n   |\n16 | fn parse_money(s: &str) -> Option<i64> {\n   |                            ----------- expected `Option<i64>` because of return type\n...\n99 |         total_cents\n   |         ^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n   |\n   = note: expected enum `Option<i64>`\n              found type `i64`\nhelp: try wrapping the expression in `Some`\n   |\n99 |         Some(total_cents)\n   |         +++++           +\n\nwarning: unused variable: `s`\n   --> src/lib.rs:104:9\n    |\n104 |     let s = if total_cents >= 0 {\n    |         ^ help: if this is intentional, prefix it with an underscore: `_s`\n    |\n    = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `cents`\n   --> src/lib.rs:109:13\n    |\n109 |         let cents = abs % 100;\n    |             ^^^^^ help: if this is intentional, prefix it with an underscore: `_cents`",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 192
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1c7cf3c400e1f994b9cb16755b47550e3065d982e8bbc6cda09aca82b66f8cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 735
+ }
+}

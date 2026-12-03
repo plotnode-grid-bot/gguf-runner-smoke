@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0656292a78feb7cd0cc8e381d192dcc2dee229f93408839b30ae56422dc9e40a",
+  "run_id": "46986069041",
+  "sample_id": "s3",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:67:30\n   |\n67 |             let rest = chars.as_str();\n   |                              ^^^^^^ method not found in `Peekable<Chars<'_>>`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    let mut key_positions = std::collections::HashMap::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let mut iter = line.chars().peekable();\n        let mut key_end = 0;\n        let mut found_equals = false;\n        \n        // Find the first equals sign\n        for (i, ch) in line.chars().enumerate() {\n            if ch == '=' {\n                found_equals = true;\n                key_end = i;\n                break;\n            }\n        }\n        \n        if !found_equals {\n            return None;\n        }\n        \n        let key = &line[..key_end];\n        let key = key.trim_end();\n        \n        // Validate key\n        if key.is_empty() {\n            return None;\n        }\n        \n        for ch in key.chars() {\n            if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '.' && ch != '-' {\n                return None;\n            }\n        }\n        \n        // Find value start\n        let value_start = key_end + 1;\n        let value_line = &line[value_start..];\n        \n        let value = if value_line.starts_with('\"') {\n            // Handle quoted value\n            let mut chars = value_line[1..].chars().peekable();\n            let mut result_value = String::new();\n            \n            loop {\n                match chars.next() {\n                    Some('\"') => break,\n                    Some('\\\\') => {\n                        match chars.next() {\n                            Some('\"') => result_value.push('\"'),\n                            Some('\\\\') => result_value.push('\\\\'),\n                            _ => return None,\n                        }\n                    }\n                    Some(ch) => result_value.push(ch),\n                    None => return None,\n                }\n            }\n            \n            // Check for trailing whitespace and comments\n            let rest = chars.as_str();\n            let rest = rest.trim_start();\n            if !rest.is_empty() && !rest.starts_with('#') {\n                return None;\n            }\n            \n            result_value\n        } else {\n            // Handle plain value\n            let mut value = String::new();\n            let mut chars = value_line.chars().peekable();\n            \n            while let Some(ch) = chars.next() {\n                if ch == '#' {\n                    break;\n                }\n                value.push(ch);\n            }\n            \n            value.trim_end().to_string()\n        };\n        \n        // Add key-value pair\n        if let Some(&pos) = key_positions.get(key) {\n            result[pos].1 = value;\n        } else {\n            key_positions.insert(key.to_string(), result.len());\n            result.push((key.to_string(), value));\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2974,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 495
+ }
+}

@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "fe705ccd4bd1e3cfce196631d35253bf5d512e9cb692d5d0eefc7d2466271f9d",
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a5ef7134a00bbdac86a8c1ade01c90f9b9e160b045ce6109b5ac253be162fc95",
+  "run_id": "46986069041",
+  "sample_id": "s0",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pattern_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n    \n    // Check for dangling backslash\n    if pattern_chars.last() == Some(&'\\\\') {\n        return None;\n    }\n    \n    // Helper function for recursive matching with memoization\n    fn match_helper(\n        pattern: &[char],\n        text: &[char],\n        p_idx: usize,\n        t_idx: usize,\n        memo: &mut std::collections::HashMap<(usize, usize), bool>\n    ) -> bool {\n        if let Some(&cached) = memo.get(&(p_idx, t_idx)) {\n            return cached;\n        }\n        \n        let result = match (p_idx, t_idx) {\n            // Both exhausted - match successful\n            (_, _) if p_idx == pattern.len() && t_idx == text.len() => true,\n            // Pattern exhausted but text not - no match\n            (_, _) if p_idx == pattern.len() => false,\n            // Text exhausted but pattern not - check if remaining pattern is all stars\n            (_, _) if t_idx == text.len() => {\n                pattern[p_idx..].iter().all(|&c| c == '*')\n            },\n            // Current pattern char is '*'\n            (_, _) if pattern[p_idx] == '*' => {\n                // Match zero or more characters\n                match_helper(pattern, text, p_idx + 1, t_idx, memo) || \n                match_helper(pattern, text, p_idx, t_idx + 1, memo)\n            },\n            // Current pattern char is '?' or matching character\n            (_, _) => {\n                pattern[p_idx] == '?' || pattern[p_idx] == text[t_idx]\n            }\n        };\n        \n        memo.insert((p_idx, t_idx), result);\n        result\n    }\n    \n    // Handle special case of empty pattern\n    if pattern_chars.is_empty() {\n        return Some(text_chars.is_empty());\n    }\n    \n    // Handle special case of empty text\n    if text_chars.is_empty() {\n        return Some(pattern_chars.iter().all(|&c| c == '*'));\n    }\n    \n    // Check for invalid patterns (dangling backslash already handled)\n    let mut i = 0;\n    while i < pattern_chars.len() - 1 {\n        if pattern_chars[i] == '\\\\' && pattern_chars[i + 1] == '\\\\' {\n            i += 2;\n        } else if pattern_chars[i] == '\\\\' {\n            // This is a dangling backslash, but we already checked for it\n            // So we should not reach here\n            return None;\n        } else {\n            i += 1;\n        }\n    }\n    \n    // Perform matching\n    let mut memo = std::collections::HashMap::new();\n    let result = match_helper(&pattern_chars, &text_chars, 0, 0, &mut memo);\n    \n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2638,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 241
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 916
+   },
+   "wall_ms": 955
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(true)",
+     "index": 1,
+     "input": "glob_match(\"a?c\", \"ac\")",
+     "want": "Some(false)"
+    },
+    {
+     "got": "None",
+     "index": 2,
+     "input": "glob_match(\"\\\\*x\", \"*x\")",
+     "want": "Some(true)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 398
+  },
+  {
+   "failures": [
+    {
+     "index": 8
+    },
+    {
+     "index": 9
+    },
+    {
+     "index": 122
+    },
+    {
+     "index": 294
+    },
+    {
+     "index": 498
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2056,
+    "cases_run": 2056,
+    "mismatches": 950,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 219
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2762
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4527
+ }
+}

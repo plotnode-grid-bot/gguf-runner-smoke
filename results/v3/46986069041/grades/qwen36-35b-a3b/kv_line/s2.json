@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "891f90940757da545a5e01a1b1e046d1a677aa3c1bac2b4e9ca39cc52dd78856",
+  "run_id": "46986069041",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:86:39\n   |\n86 |                 let remaining = chars.as_str();\n   |                                       ^^^^^^ method not found in `Peekable<Chars<'_>>`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut seen_keys: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n\n    for line in text.split('\\n') {\n        // Step 1: Remove leading blanks (space and tab)\n        let line = line.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        \n        // If nothing is left, skip\n        if line.is_empty() {\n            continue;\n        }\n        \n        // If first character is #, skip\n        if line.starts_with('#') {\n            continue;\n        }\n        \n        // Step 2: Must contain an equals sign\n        let eq_pos = line.find('=');\n        let eq_pos = match eq_pos {\n            Some(pos) => pos,\n            None => return None,\n        };\n        \n        // Extract key part\n        let key_raw = &line[..eq_pos];\n        \n        // Remove trailing blanks from key\n        let key = key_raw.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n        \n        // Key must not be empty\n        if key.is_empty() {\n            return None;\n        }\n        \n        // Key must contain only ASCII letters, digits, underscore, dot, hyphen\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        \n        // Step 3: Value starts after equals sign\n        let value_raw = &line[eq_pos + 1..];\n        \n        // Remove leading blanks from value\n        let value_raw = value_raw.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        \n        let value = if value_raw.starts_with('\"') {\n            // Step 4: Quoted value\n            let value = parse_quoted_value(value_raw)?;\n            value\n        } else {\n            // Step 5: Plain value\n            parse_plain_value(value_raw)?\n        };\n        \n        // Update or insert into result\n        if let Some(&idx) = seen_keys.get(key) {\n            // Key already exists, update value\n            result[idx] = (key.to_string(), value);\n        } else {\n            // New key\n            seen_keys.insert(key.to_string(), result.len());\n            result.push((key.to_string(), value));\n        }\n    }\n    \n    Some(result)\n}\n\nfn parse_quoted_value(raw: &str) -> Option<String> {\n    // raw starts with '\"'\n    if !raw.starts_with('\"') {\n        return None;\n    }\n    \n    let mut chars = raw.chars().peekable();\n    chars.next(); // consume opening quote\n    \n    let mut value = String::new();\n    loop {\n        match chars.next() {\n            None => return None, // Reached end without closing quote\n            Some('\"') => {\n                // Check that only blanks follow, optionally followed by # and comment\n                let remaining = chars.as_str();\n                let remaining = remaining.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n                if !remaining.is_empty() && !remaining.starts_with('#') {\n                    return None;\n                }\n                return Some(value);\n            }\n            Some('\\\\') => {\n                match chars.next() {\n                    None => return None, // Backslash at end\n                    Some('\"') => value.push('\"'),\n                    Some('\\\\') => value.push('\\\\'),\n                    Some(_) => return None, // Invalid escape\n                    None => return None,\n                }\n            }\n            Some(c) => {\n                value.push(c);\n            }\n        }\n    }\n}\n\nfn parse_plain_value(raw: &str) -> Option<String> {\n    // Find first '#'\n    let hash_pos = raw.find('#');\n    let value_part = match hash_pos {\n        Some(pos) => &raw[..pos],\n        None => raw,\n    };\n    \n    // Remove trailing blanks\n    let value = value_part.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n    \n    // Check for double quote anywhere in the value part (before the #)\n    if value.contains('\"') {\n        return None;\n    }\n    \n    Some(value.to_string())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4009,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 301
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 550
+ }
+}

@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "ea5f1f6055ff4351a4ddf31a105a7221c62ef4face4670ff4d976c07c94d3819",
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "20c67b779b53c0260c20fc7b1c6dfde5c875370cda7076ac50f3e6b28236e6a1",
+  "run_id": "46986069041",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0382]: borrow of moved value: `key`\n  --> src/lib.rs:47:55\n   |\n47 |     Some(order.into_iter().map(|key| (key, result.get(&key).unwrap().clone())).collect())\n   |                                 ---   ---             ^^^^ value borrowed here after move\n   |                                 |     |\n   |                                 |     value moved here\n   |                                 move occurs because `key` has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n47 |     Some(order.into_iter().map(|key| (key.clone(), result.get(&key).unwrap().clone())).collect())\n   |                                          ++++++++",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = std::collections::HashMap::new();\n    let mut order = Vec::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let mut parts = line.splitn(2, '=');\n        let key_part = parts.next().unwrap();\n        let value_part = parts.next();\n        \n        if value_part.is_none() {\n            return None;\n        }\n        \n        let key = key_part.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        \n        // Validate key\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        \n        let value = value_part.unwrap().trim_start();\n        let parsed_value = if value.starts_with('\"') {\n            parse_quoted_value(value)\n        } else {\n            parse_plain_value(value)\n        };\n        \n        if parsed_value.is_none() {\n            return None;\n        }\n        \n        let value = parsed_value.unwrap();\n        if !result.contains_key(key) {\n            order.push(key.to_string());\n        }\n        result.insert(key.to_string(), value);\n    }\n    \n    Some(order.into_iter().map(|key| (key, result.get(&key).unwrap().clone())).collect())\n}\n\nfn parse_quoted_value(value: &str) -> Option<String> {\n    if !value.starts_with('\"') {\n        return None;\n    }\n    \n    let mut chars = value[1..].chars().peekable();\n    let mut result = String::new();\n    \n    while let Some(ch) = chars.next() {\n        match ch {\n            '\"' => break,\n            '\\\\' => {\n                let next = chars.next()?;\n                match next {\n                    '\"' | '\\\\' => result.push(next),\n                    _ => return None,\n                }\n            }\n            _ => result.push(ch),\n        }\n    }\n    \n    // Check that we reached the closing quote\n    if !value[1..].chars().skip(result.len() + 1).any(|c| c == '\"') {\n        return None;\n    }\n    \n    // Check for trailing characters after the closing quote\n    let rest: String = chars.collect();\n    if !rest.trim_start().starts_with('#') && !rest.trim_start().is_empty() {\n        return None;\n    }\n    \n    Some(result)\n}\n\nfn parse_plain_value(value: &str) -> Option<String> {\n    let mut chars = value.chars().peekable();\n    let mut result = String::new();\n    \n    while let Some(ch) = chars.next() {\n        match ch {\n            '#' => break,\n            '\"' => return None,\n            _ => result.push(ch),\n        }\n    }\n    \n    // Remove trailing spaces\n    Some(result.trim_end().to_string())\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = std::collections::HashMap::new();\n    let mut order = Vec::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let mut parts = line.splitn(2, '=');\n        let key_part = parts.next().unwrap();\n        let value_part = parts.next();\n        \n        if value_part.is_none() {\n            return None;\n        }\n        \n        let key = key_part.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        \n        // Validate key\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        \n        let value = value_part.unwrap().trim_start();\n        let parsed_value = if value.starts_with('\"') {\n            parse_quoted_value(value)\n        } else {\n            parse_plain_value(value)\n        };\n        \n        if parsed_value.is_none() {\n            return None;\n        }\n        \n        let value = parsed_value.unwrap();\n        if !result.contains_key(key) {\n            order.push(key.to_string());\n        }\n        result.insert(key.to_string(), value);\n    }\n    \n    Some(order.into_iter().map(|key| (key.clone(), result.get(&key).unwrap().clone())).collect())\n}\n\nfn parse_quoted_value(value: &str) -> Option<String> {\n    if !value.starts_with('\"') {\n        return None;\n    }\n    \n    let mut chars = value[1..].chars().peekable();\n    let mut result = String::new();\n    \n    while let Some(ch) = chars.next() {\n        match ch {\n            '\"' => break,\n            '\\\\' => {\n                let next = chars.next()?;\n                match next {\n                    '\"' | '\\\\' => result.push(next),\n                    _ => return None,\n                }\n            }\n            _ => result.push(ch),\n        }\n    }\n    \n    // Check that we reached the closing quote\n    if !value[1..].chars().skip(result.len() + 1).any(|c| c == '\"') {\n        return None;\n    }\n    \n    // Check for trailing characters after the closing quote\n    let rest: String = chars.collect();\n    if !rest.trim_start().starts_with('#') && !rest.trim_start().is_empty() {\n        return None;\n    }\n    \n    Some(result)\n}\n\nfn parse_plain_value(value: &str) -> Option<String> {\n    let mut chars = value.chars().peekable();\n    let mut result = String::new();\n    \n    while let Some(ch) = chars.next() {\n        match ch {\n            '#' => break,\n            '\"' => return None,\n            _ => result.push(ch),\n        }\n    }\n    \n    // Remove trailing spaces\n    Some(result.trim_end().to_string())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2729,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 304
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 302
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `key`\n  --> src/lib.rs:47:55\n   |\n47 |     Some(order.into_iter().map(|key| (key, result.get(&key).unwrap().clone())).collect())\n   |                                 ---   ---             ^^^^ value borrowed here after move\n   |                                 |     |\n   |                                 |     value moved here\n   |                                 move occurs because `key` has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n47 |     Some(order.into_iter().map(|key| (key.clone(), result.get(&key).unwrap().clone())).collect())\n   |                                          ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 251
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1116
+   },
+   "wall_ms": 1144
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "kv_line(\"a = 1\\nb=\\\"x # y\\\" # note\\n\\n# skip\\na=2\")",
+     "want": "Some([(\"a\", \"2\"), (\"b\", \"x # y\")])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 386
+  },
+  {
+   "failures": [
+    {
+     "index": 7
+    },
+    {
+     "index": 12
+    },
+    {
+     "index": 13
+    },
+    {
+     "index": 15
+    },
+    {
+     "index": 304
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 495,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2555
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 5130
+ }
+}

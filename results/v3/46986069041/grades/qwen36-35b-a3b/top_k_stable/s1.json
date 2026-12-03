@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a421438a770bfb6943bb9cf9c29ffdbba28435ab7f465b19de5defd8671b56b5",
+  "run_id": "46986069041",
+  "sample_id": "s1",
+  "task": "top_k_stable"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `partial_sort` found for struct `Vec<(usize, i64)>` in the current scope\n  --> src/lib.rs:31:13\n   |\n31 |     indexed.partial_sort(k, |a, b| {\n   |     --------^^^^^^^^^^^^\n   |\nhelp: there is a method `partial_cmp` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/cmp.rs:1395:4",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    let n = values.len();\n    if k == 0 || n == 0 {\n        return Vec::new();\n    }\n    \n    let k = k.min(n);\n    \n    // Create a vector of (index, value) pairs\n    let mut indexed: Vec<(usize, i64)> = Vec::with_capacity(n);\n    for (i, &v) in values.iter().enumerate() {\n        indexed.push((i, v));\n    }\n    \n    // We need to find the top k elements by rank:\n    // Higher value is better, and for ties, lower index is better.\n    // We can use select_nth_unstable or partial_sort, but we need to be careful with the comparison.\n    // Since we want the top k, we can sort by (value, -index) descending, or equivalently,\n    // we can use a selection algorithm.\n    \n    // Let's use partial_sort by a custom comparator.\n    // We want the largest k elements. partial_sort sorts the first k elements.\n    // The comparator should return true if a < b in the sort order (ascending).\n    // But we want descending order for value, and ascending for index (since lower index is better when values are equal).\n    // So for sorting in descending order of \"rank\", we want:\n    // a ranks higher than b if a.value > b.value, or (a.value == b.value && a.index < b.index).\n    // For partial_sort (which sorts in ascending order), we want the \"smallest\" elements to be the lowest ranked.\n    // So we can define a comparison where a < b if a ranks lower than b.\n    // a ranks lower than b if a.value < b.value, or (a.value == b.value && a.index > b.index).\n    \n    indexed.partial_sort(k, |a, b| {\n        let va = a.1;\n        let vb = b.1;\n        if va == vb {\n            // Lower index is higher rank, so higher index is lower rank.\n            // We want ascending order of \"rank\" (lower rank first).\n            // So if a.index > b.index, a is lower rank, so a < b in sort order.\n            a.1.cmp(&b.1).then_with(|| b.0.cmp(&a.0))\n        } else {\n            va.cmp(&vb)\n        }\n    });\n    \n    // Now the first k elements are the top k ranked elements.\n    // We need to return them sorted by index.\n    let mut result: Vec<(usize, i64)> = indexed.into_iter().take(k).collect();\n    result.sort_by(|a, b| a.0.cmp(&b.0));\n    \n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2226,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 0
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 239
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "432294bbe60bfa55ef1f15301f1d5cf44e3c4505e1951e282069a3fc76c1473a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 484
+ }
+}

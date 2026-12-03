@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f64b6d0e112e1805226a8f0b0c7bb63ed54350e663bacabf9ce13cbe6d089550",
+  "run_id": "46986069041",
+  "sample_id": "s1",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0499, E0502",
+ "diagnostics": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:14:13\n   |\n11 |         let start = chars.peek();\n   |                     ----- first mutable borrow occurs here\n...\n14 |             chars.next();\n   |             ^^^^^ second mutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:17:12\n   |\n11 |         let start = chars.peek();\n   |                     ----- first mutable borrow occurs here\n...\n17 |         if chars.peek().map_or(false, |c| !c.is_ascii_digit()) {\n   |            ^^^^^ second mutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- first borrow later used here\n\nerror[E0502]: cannot borrow `chars` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:21:12\n   |\n11 |         let start = chars.peek();\n   |                     ----- mutable borrow occurs here\n...\n21 |         if chars.clone().next() == Some('0') && chars.clone().nth(1).map_or(false, |c| c.is_ascii_digit()) {\n   |            ^^^^^ immutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- mutable borrow later used here\n\nerror[E0502]: cannot borrow `chars` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:21:49\n   |\n11 |         let start = chars.peek();\n   |                     ----- mutable borrow occurs here\n...\n21 |         if chars.clone().next() == Some('0') && chars.clone().nth(1).map_or(false, |c| c.is_ascii_digit()) {\n   |                                                 ^^^^^ immutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- mutable borrow later used here",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0499",
+  "E0502"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    \n    #[inline]\n    fn parse_int(token: &str) -> Option<i64> {\n        if token.is_empty() {\n            return None;\n        }\n        \n        let mut chars = token.chars().peekable();\n        let start = chars.peek();\n        \n        if start == Some(&'-') {\n            chars.next();\n        }\n        \n        if chars.peek().map_or(false, |c| !c.is_ascii_digit()) {\n            return None;\n        }\n        \n        if chars.clone().next() == Some('0') && chars.clone().nth(1).map_or(false, |c| c.is_ascii_digit()) {\n            return None;\n        }\n        \n        let mut num_str = String::new();\n        if start == Some(&'-') {\n            num_str.push('-');\n        }\n        \n        while let Some(c) = chars.next() {\n            if !c.is_ascii_digit() {\n                return None;\n            }\n            num_str.push(c);\n        }\n        \n        num_str.parse::<i64>().ok()\n    }\n    \n    #[inline]\n    fn apply_op(op: char, a: i64, b: i64) -> Option<i64> {\n        match op {\n            '+' => a.checked_add(b),\n            '-' => a.checked_sub(b),\n            '*' => a.checked_mul(b),\n            '/' => {\n                if b == 0 {\n                    None\n                } else if a == i64::MIN && b == -1 {\n                    None\n                } else {\n                    Some(a / b)\n                }\n            }\n            _ => None,\n        }\n    }\n    \n    let tokens = expr.split(|c: char| c.is_ascii_whitespace());\n    let mut tokens = tokens.filter(|s| !s.is_empty());\n    \n    for token in tokens {\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let b = stack.pop().unwrap();\n            let a = stack.pop().unwrap();\n            let result = apply_op(token.chars().next().unwrap(), a, b)?;\n            stack.push(result);\n        } else {\n            let num = parse_int(token)?;\n            stack.push(num);\n        }\n    }\n    \n    if stack.len() != 1 {\n        None\n    } else {\n        Some(stack[0])\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    \n    #[inline]\n    fn parse_int(token: &str) -> Option<i64> {\n        if token.is_empty() {\n            return None;\n        }\n        \n        let mut chars = token.chars().peekable();\n        let start = chars.peek();\n        \n        if start == Some(&'-') {\n            chars.next();\n        }\n        \n        if chars.peek().map_or(false, |c| !c.is_ascii_digit()) {\n            return None;\n        }\n        \n        if chars.clone().next() == Some('0') && chars.clone().nth(1).map_or(false, |c| c.is_ascii_digit()) {\n            return None;\n        }\n        \n        let mut num_str = String::new();\n        if start == Some(&'-') {\n            num_str.push('-');\n        }\n        \n        while let Some(c) = chars.next() {\n            if !c.is_ascii_digit() {\n                return None;\n            }\n            num_str.push(c);\n        }\n        \n        num_str.parse::<i64>().ok()\n    }\n    \n    #[inline]\n    fn apply_op(op: char, a: i64, b: i64) -> Option<i64> {\n        match op {\n            '+' => a.checked_add(b),\n            '-' => a.checked_sub(b),\n            '*' => a.checked_mul(b),\n            '/' => {\n                if b == 0 {\n                    None\n                } else if a == i64::MIN && b == -1 {\n                    None\n                } else {\n                    Some(a / b)\n                }\n            }\n            _ => None,\n        }\n    }\n    \n    let tokens = expr.split(|c: char| c.is_ascii_whitespace());\n    let tokens = tokens.filter(|s| !s.is_empty());\n    \n    for token in tokens {\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let b = stack.pop().unwrap();\n            let a = stack.pop().unwrap();\n            let result = apply_op(token.chars().next().unwrap(), a, b)?;\n            stack.push(result);\n        } else {\n            let num = parse_int(token)?;\n            stack.push(num);\n        }\n    }\n    \n    if stack.len() != 1 {\n        None\n    } else {\n        Some(stack[0])\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2170,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0499",
+    "E0502"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 442
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 457
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0499",
+    "E0502"
+   ],
+   "diagnostics_after": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:14:13\n   |\n11 |         let start = chars.peek();\n   |                     ----- first mutable borrow occurs here\n...\n14 |             chars.next();\n   |             ^^^^^ second mutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:17:12\n   |\n11 |         let start = chars.peek();\n   |                     ----- first mutable borrow occurs here\n...\n17 |         if chars.peek().map_or(false, |c| !c.is_ascii_digit()) {\n   |            ^^^^^ second mutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- first borrow later used here\n\nerror[E0502]: cannot borrow `chars` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:21:12\n   |\n11 |         let start = chars.peek();\n   |                     ----- mutable borrow occurs here\n...\n21 |         if chars.clone().next() == Some('0') && chars.clone().nth(1).map_or(false, |c| c.is_ascii_digit()) {\n   |            ^^^^^ immutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- mutable borrow later used here\n\nerror[E0502]: cannot borrow `chars` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:21:49\n   |\n11 |         let start = chars.peek();\n   |                     ----- mutable borrow occurs here\n...\n21 |         if chars.clone().next() == Some('0') && chars.clone().nth(1).map_or(false, |c| c.is_ascii_digit()) {\n   |                                                 ^^^^^ immutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- mutable borrow later used here",
+   "diagnostics_before": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:14:13\n   |\n11 |         let start = chars.peek();\n   |                     ----- first mutable borrow occurs here\n...\n14 |             chars.next();\n   |             ^^^^^ second mutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:17:12\n   |\n11 |         let start = chars.peek();\n   |                     ----- first mutable borrow occurs here\n...\n17 |         if chars.peek().map_or(false, |c| !c.is_ascii_digit()) {\n   |            ^^^^^ second mutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- first borrow later used here\n\nerror[E0502]: cannot borrow `chars` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:21:12\n   |\n11 |         let start = chars.peek();\n   |                     ----- mutable borrow occurs here\n...\n21 |         if chars.clone().next() == Some('0') && chars.clone().nth(1).map_or(false, |c| c.is_ascii_digit()) {\n   |            ^^^^^ immutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- mutable borrow later used here\n\nerror[E0502]: cannot borrow `chars` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:21:49\n   |\n11 |         let start = chars.peek();\n   |                     ----- mutable borrow occurs here\n...\n21 |         if chars.clone().next() == Some('0') && chars.clone().nth(1).map_or(false, |c| c.is_ascii_digit()) {\n   |                                                 ^^^^^ immutable borrow occurs here\n...\n26 |         if start == Some(&'-') {\n   |            ----- mutable borrow later used here\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:60:9\n   |\n60 |     let mut tokens = tokens.filter(|s| !s.is_empty());\n   |         ----^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 254
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1161
+ }
+}

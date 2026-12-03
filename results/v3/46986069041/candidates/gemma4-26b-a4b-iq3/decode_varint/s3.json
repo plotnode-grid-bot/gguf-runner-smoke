@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 125.815
+ },
+ "gguf_sha256": "3b7aec683e176e1d957d007e0fb590611d82aec4db358d99b7f9714b6bc7bfc2",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b-iq3",
+ "prompt_sha256": "158fd07378b86acf633820060027555516a2e759210274fe80d2b33126836dca",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift = 0;\n        let mut bytes_in_int = 0;\n        let mut found_end = false;\n\n        loop {\n            if i >= bytes.len() {\n                return None;\n            }\n\n            let byte = bytes[i];\n            i += 1;\n            bytes_in_int += 1;\n\n            let payload = (byte & 0x7F) as u64;\n\n            if shift == 63 && (payload > 1 || (payload == 1 && (byte & 0x80) != 0)) {\n                // Check for 10th byte overflow: \n                // The 10th byte must be 0x00 or 0x01 to not exceed bit 63.\n                // But 0x00 is overlong if bytes_in_int > 1.\n                // The requirement says: \"A tenth byte must be 0x00 (which is overlong) or 0x01.\"\n                // This means the only valid 10th byte is 0x01.\n                return None;\n            }\n\n            if bytes_in_int > 10 {\n                return None;\n            }\n\n            value |= payload << shift;\n            shift += 7;\n\n            if (byte & 0x80) == 0 {\n                found_end = true;\n                break;\n            }\n        }\n\n        if !found_end {\n            return None;\n        }\n\n        // Overlong check: shortest encoding required.\n        // An integer of 2+ bytes cannot have its last byte as 0x00 (meaning its value is effectively 0 or \n        // the bits don't match the length).\n        // Actually, the rule is: if value fits in 7 bits, it must be 1 byte.\n        // If value is 0, it must be [0x00].\n        // If it's [0x80, 0x00], value is 0, but it used 2 bytes.\n        if bytes_in_int > 1 && (value == 0 || (bytes_in_int > 1 && (value < (1 << (7 * (bytes_in_int - 1))) && value < (1 << (7 * (bytes_in_int - 1)))))) {\n            // The rule \"An integer of two or more bytes whose last byte is 0x00\" is specific.\n            // Let's re-read: \"An integer of two or more bytes whose last byte is 0x00. The shortest encoding is required, so 0 is only the single byte 0x00, and [0x80, 0x00] is bad.\"\n            // This implies we check if the value could have been represented with fewer bytes.\n            // A more robust way:\n            let mut minimal_bytes = 0;\n            let mut temp_val = value;\n            if temp_val == 0 {\n                minimal_bytes = 1;\n            } else {\n                minimal_bytes = 0;\n                while temp_val > 0 {\n                    temp_val >>= 7;\n                    minimal_bytes += 1;\n                }\n            }\n            if bytes_in_int > minimal_bytes {\n                return None;\n            }\n        }\n\n        result.push(value);\n    }\n\n    Some(result)\n}\n```",
+ "run_id": "46986069041",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "decode_varint",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 537,
+  "predicted_ms": 125300.39,
+  "predicted_n": 854,
+  "predicted_per_second": 6.807640423146328,
+  "prompt_ms": 513.12,
+  "prompt_n": 5,
+  "prompt_per_second": 9.74430932335516,
+  "wall_s": 125.815
+ },
+ "tokens": {
+  "generated": 854,
+  "prompt": 542
+ },
+ "wrapped_completion": null
+}

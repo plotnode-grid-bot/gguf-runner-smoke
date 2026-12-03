@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3bbb39e0b656459c6c050b22c4299c2cfd546f9ba6c11b144ff115b045b47107",
+  "run_id": "46986069041",
+  "sample_id": "s0",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:81:34\n   |\n81 |             let remaining = iter.as_str();\n   |                                  ^^^^^^ method not found in `Peekable<Chars<'_>>`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut keys = Vec::new();\n    let mut values = Vec::new();\n\n    for line in text.split('\\n') {\n        // Step 1: Remove blank characters from the start\n        let line = line.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        \n        // If nothing is left, skip\n        if line.is_empty() {\n            continue;\n        }\n        \n        // If the first remaining character is #, skip\n        if line.starts_with('#') {\n            continue;\n        }\n        \n        // Step 2: The line must contain an equals sign\n        let eq_pos = line.find('=');\n        let eq_pos = match eq_pos {\n            Some(pos) => pos,\n            None => return None,\n        };\n        \n        // Key is everything before the first equals sign\n        let raw_key = &line[..eq_pos];\n        \n        // Remove blank characters from the end of the key\n        let key = raw_key.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n        \n        // Key must not be empty\n        if key.is_empty() {\n            return None;\n        }\n        \n        // Key may contain only ASCII letters, ASCII digits, underscore, dot and hyphen\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        \n        // Step 3: The value starts after that first equals sign\n        let raw_value = &line[eq_pos + 1..];\n        \n        // Remove blank characters from the start of it\n        let value = raw_value.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n        \n        let parsed_value = if value.starts_with('\"') {\n            // Step 4: Quoted value\n            // Read characters up to the closing double quote\n            let mut result = String::new();\n            let chars = value[1..].chars();\n            let mut iter = chars.peekable();\n            \n            loop {\n                match iter.next() {\n                    Some('\"') => {\n                        // Closing quote found\n                        break;\n                    }\n                    Some('\\\\') => {\n                        // Backslash must be followed by either a double quote or another backslash\n                        match iter.next() {\n                            Some('\"') => result.push('\"'),\n                            Some('\\\\') => result.push('\\\\'),\n                            Some(_) => return None,\n                            None => return None, // End of line\n                        }\n                    }\n                    Some(c) => {\n                        result.push(c);\n                    }\n                    None => {\n                        // End of line before closing quote\n                        return None;\n                    }\n                }\n            }\n            \n            // After the closing quote, only blank characters may follow, optionally followed by a # and then anything\n            let remaining = iter.as_str();\n            let remaining = remaining.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n            \n            if !remaining.is_empty() && !remaining.starts_with('#') {\n                return None;\n            }\n            \n            result\n        } else {\n            // Step 5: Plain value\n            // It ends at the first # or at the end of the line\n            let end_pos = value.find('#').unwrap_or(value.len());\n            let plain_value = &value[..end_pos];\n            \n            // Blank characters are removed from its end\n            let plain_value = plain_value.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n            \n            // A double quote anywhere inside a plain value is an error\n            if plain_value.contains('\"') {\n                return None;\n            }\n            \n            plain_value.to_string()\n        };\n        \n        // If no error happens, the result lists each key once, in the order of the first line where it appears.\n        // When a key appears on more than one line, the last line wins: the key keeps its first position in the list,\n        // and takes the value from its last line.\n        match keys.iter().position(|k| k == key) {\n            Some(pos) => {\n                values[pos] = parsed_value;\n            }\n            None => {\n                keys.push(key.to_string());\n                values.push(parsed_value);\n            }\n        }\n    }\n    \n    Some(values.into_iter().zip(keys).map(|(v, k)| (k, v)).collect())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4529,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 303
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 302
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 615
+ }
+}

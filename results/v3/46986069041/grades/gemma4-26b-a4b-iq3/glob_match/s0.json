@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "7cf755f6030006d61272c40fd9297e552a805c32a4ab9350457bc27d5e2878ac",
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2de299184ff12c8551aae271178d8bbb90459d67c7c2bbc3bb13b204d4636df7",
+  "run_id": "46986069041",
+  "sample_id": "s0",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let mut pattern_chars = Vec::new();\n    let mut p_iter = pattern.chars().peekable();\n    \n    while let Some(c) = p_iter.next() {\n        if c == '\\\\' {\n            match p_iter.next() {\n                Some(escaped) => pattern_chars.push(PatternItem::Literal(escaped)),\n                None => return None,\n            }\n        } else {\n            match c {\n                '*' => pattern_chars.push(PatternItem::Star),\n                '?' => pattern_chars.push(PatternItem::Any),\n                _ => pattern_chars.push(PatternItem::Literal(c)),\n            }\n        }\n    }\n\n    enum PatternItem {\n        Literal(char),\n        Star,\n        Any,\n    }\n\n    let text_chars: Vec<char> = text.chars().collect();\n    let n = text_chars.len();\n    let m = pattern_chars.len();\n\n    let mut dp = vec![false; n + 1];\n    dp[0] = true;\n\n    let mut next_dp = vec![false; n + 1];\n\n    for i in 0..=m {\n        if i > 0 {\n            next_dp.fill(false);\n        }\n\n        if i > 0 {\n            match pattern_chars[i - 1] {\n                PatternItem::Literal(_) | PatternItem::Any => {\n                    for j in 1..=n {\n                        let match_char = match pattern_chars[i - 1] {\n                            PatternItem::Literal(c) => text_chars[j - 1] == c,\n                            PatternItem::Any => true,\n                            _ => false,\n                        };\n                        if match_char {\n                            next_dp[j] = dp[j - 1];\n                        }\n                    }\n                }\n                PatternItem::Star => {\n                    next_dp[0] = dp[0];\n                    for j in 1..=n {\n                        next_dp[j] = next_dp[j - 1] || dp[j];\n                    }\n                }\n            }\n        }\n\n        if i < m {\n            dp.copy_from_slice(&next_dp);\n        } else {\n            return Some(next_dp[n]);\n        }\n        \n        if i == 0 {\n            // Special case for first iteration logic\n            // dp is already initialized for i=0\n        } else {\n            // dp is updated at the end of loop for next iteration\n        }\n        \n        // Correcting the DP flow:\n        // We need to compute dp[i][j] based on dp[i-1][...]\n        // Let's use a simpler 2D approach or fix the 1D logic.\n    }\n    \n    // Re-implementing with a clear 2D logic to avoid confusion\n    let mut table = vec![vec![false; n + 1]; m + 1];\n    table[0][0] = true;\n\n    for i in 1..=m {\n        match pattern_chars[i - 1] {\n            PatternItem::Star => {\n                table[i][0] = table[i - 1][0];\n                for j in 1..=n {\n                    table[i][j] = table[i][j - 1] || table[i - 1][j];\n                }\n            }\n            PatternItem::Literal(c) => {\n                for j in 1..=n {\n                    if text_chars[j - 1] == c {\n                        table[i][j] = table[i - 1][j - 1];\n                    }\n                }\n            }\n            PatternItem::Any => {\n                for j in 1..=n {\n                    table[i][j] = table[i - 1][j - 1];\n                }\n            }\n        }\n    }\n\n    Some(table[m][n])\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3241,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1278
+   },
+   "wall_ms": 1334
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(false)",
+     "index": 2,
+     "input": "glob_match(\"\\\\*x\", \"*x\")",
+     "want": "Some(true)"
+    },
+    {
+     "got": "Some(false)",
+     "index": 0,
+     "input": "glob_match(\"a*c\", \"abbc\")",
+     "want": "Some(true)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "wrong_answer",
+   "wall_ms": 703
+  },
+  {
+   "failures": [
+    {
+     "index": 0
+    },
+    {
+     "index": 96
+    },
+    {
+     "index": 100
+    },
+    {
+     "index": 109
+    },
+    {
+     "index": 127
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2056,
+    "cases_run": 2056,
+    "mismatches": 675,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2569
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5110
+ }
+}

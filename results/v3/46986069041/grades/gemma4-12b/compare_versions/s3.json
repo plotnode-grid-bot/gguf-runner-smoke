@@ -1,0 +1,181 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "10a46e38efe7548fa285f64672c2c746208345dddfc88e7127fe09f69bbdcd60",
+ "candidate": {
+  "model": "gemma4-12b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5908ec5a2fdf86d23eddf7592ad4d0e00b3830d5fa7aacc4b0c1f4d55931f562",
+  "run_id": "46986069041",
+  "sample_id": "s3",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:69:33\n   |\n65 | /     match (v1.1, v2.1) {\n66 | |         (None, None) => Some(std::cmp::Ordering::Equal),\n   | |                         ------------------------------- this is found to be of type `Option<std::cmp::Ordering>`\n67 | |         (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n   | |                            --------------------------------- this is found to be of type `Option<std::cmp::Ordering>`\n68 | |         (Some(_), None) => Some(std::cmp::Ordering::Less),\n   | |                            ------------------------------ this is found to be of type `Option<std::cmp::Ordering>`\n69 | |         (Some(t1), Some(t2)) => t1.cmp(&t2),\n   | |                                 ^^^^^^^^^^^ expected `Option<Ordering>`, found `Ordering`\n70 | |     }\n   | |_____- `match` arms have incompatible types\n   |\n   = note: expected enum `Option<std::cmp::Ordering>`\n              found enum `std::cmp::Ordering`\nhelp: try wrapping the expression in `Some`\n   |\n69 |         (Some(t1), Some(t2)) => Some(t1.cmp(&t2)),\n   |                                 +++++           +",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let parse = |s: &str| -> Option<(Vec<u32>, Option<String>)> {\n        if s.is_empty() { return None; }\n        let mut parts = Vec::new();\n        let mut tag = None;\n        \n        let mut current_s = s;\n        let mut has_dash = false;\n\n        // Split by dash first to isolate the tag\n        let parts_split: Vec<&str> = s.split('-').collect();\n        if parts_split.len() > 2 { return None; }\n        \n        let version_part = parts_split[0];\n        let tag_part = parts_split.get(1).copied();\n\n        // Validate and parse numeric parts\n        let mut segments = version_part.split('.');\n        let mut count = 0;\n        for seg in segments {\n            count += 1;\n            if count > 4 { return None; }\n            if seg.is_empty() { return None; }\n            if !seg.chars().all(|c| c.is_ascii_digit()) { return None; }\n            \n            let val = seg.parse::<u32>().ok()?;\n            if val > 65535 { return None; }\n            if seg.len() > 1 && seg.starts_with('0') { return None; }\n            parts.push(val);\n        }\n        \n        if count == 0 { return None; }\n\n        // Validate tag\n        if let Some(t) = tag_part {\n            if t.is_empty() || !t.chars().all(|c| c >= 'a' && c <= 'z') {\n                return None;\n            }\n            tag = Some(t.to_string());\n        }\n\n        // Check for forbidden characters (no spaces, etc)\n        // The split/parse logic already covers most, but ensure no leading/trailing dots\n        if version_part.starts_with('.') || version_part.ends_with('.') { return None; }\n        if s.contains(' ') || s.contains('v') { return None; }\n        \n        // Ensure version_part actually had content\n        if version_part.is_empty() { return None; }\n\n        Some((parts, tag))\n    };\n\n    let v1 = parse(a)?;\n    let v2 = parse(b)?;\n\n    for i in 0..4 {\n        let n1 = *v1.0.get(i).unwrap_or(&0);\n        let n2 = *v2.0.get(i).unwrap_or(&0);\n        match n1.cmp(&n2) {\n            std::cmp::Ordering::Equal => continue,\n            ord => return Some(ord),\n        }\n    }\n\n    match (v1.1, v2.1) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(t1), Some(t2)) => t1.cmp(&t2),\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let parse = |s: &str| -> Option<(Vec<u32>, Option<String>)> {\n        if s.is_empty() { return None; }\n        let mut parts = Vec::new();\n        let mut tag = None;\n        \n        let mut current_s = s;\n        let mut has_dash = false;\n\n        // Split by dash first to isolate the tag\n        let parts_split: Vec<&str> = s.split('-').collect();\n        if parts_split.len() > 2 { return None; }\n        \n        let version_part = parts_split[0];\n        let tag_part = parts_split.get(1).copied();\n\n        // Validate and parse numeric parts\n        let mut segments = version_part.split('.');\n        let mut count = 0;\n        for seg in segments {\n            count += 1;\n            if count > 4 { return None; }\n            if seg.is_empty() { return None; }\n            if !seg.chars().all(|c| c.is_ascii_digit()) { return None; }\n            \n            let val = seg.parse::<u32>().ok()?;\n            if val > 65535 { return None; }\n            if seg.len() > 1 && seg.starts_with('0') { return None; }\n            parts.push(val);\n        }\n        \n        if count == 0 { return None; }\n\n        // Validate tag\n        if let Some(t) = tag_part {\n            if t.is_empty() || !t.chars().all(|c| c >= 'a' && c <= 'z') {\n                return None;\n            }\n            tag = Some(t.to_string());\n        }\n\n        // Check for forbidden characters (no spaces, etc)\n        // The split/parse logic already covers most, but ensure no leading/trailing dots\n        if version_part.starts_with('.') || version_part.ends_with('.') { return None; }\n        if s.contains(' ') || s.contains('v') { return None; }\n        \n        // Ensure version_part actually had content\n        if version_part.is_empty() { return None; }\n\n        Some((parts, tag))\n    };\n\n    let v1 = parse(a)?;\n    let v2 = parse(b)?;\n\n    for i in 0..4 {\n        let n1 = *v1.0.get(i).unwrap_or(&0);\n        let n2 = *v2.0.get(i).unwrap_or(&0);\n        match n1.cmp(&n2) {\n            std::cmp::Ordering::Equal => continue,\n            ord => return Some(ord),\n        }\n    }\n\n    match (v1.1, v2.1) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(t1), Some(t2)) => Some(t1.cmp(&t2)),\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2413,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 308
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 299
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n --> src/lib.rs:7:13\n  |\n7 |         let mut current_s = s;\n  |             ----^^^^^^^^^\n  |             |\n  |             help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:8:13\n  |\n8 |         let mut has_dash = false;\n  |             ----^^^^^^^^\n  |             |\n  |             help: remove this `mut`\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:18:13\n   |\n18 |         let mut segments = version_part.split('.');\n   |             ----^^^^^^^^\n   |             |\n   |             help: remove this `mut`\n\nwarning: unused variable: `current_s`\n --> src/lib.rs:7:13\n  |\n7 |         let mut current_s = s;\n  |             ^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_current_s`\n  |\n  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `has_dash`\n --> src/lib.rs:8:13\n  |\n8 |         let mut has_dash = false;\n  |             ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_has_dash`",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:69:33\n   |\n65 | /     match (v1.1, v2.1) {\n66 | |         (None, None) => Some(std::cmp::Ordering::Equal),\n   | |                         ------------------------------- this is found to be of type `Option<std::cmp::Ordering>`\n67 | |         (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n   | |                            --------------------------------- this is found to be of type `Option<std::cmp::Ordering>`\n68 | |         (Some(_), None) => Some(std::cmp::Ordering::Less),\n   | |                            ------------------------------ this is found to be of type `Option<std::cmp::Ordering>`\n69 | |         (Some(t1), Some(t2)) => t1.cmp(&t2),\n   | |                                 ^^^^^^^^^^^ expected `Option<Ordering>`, found `Ordering`\n70 | |     }\n   | |_____- `match` arms have incompatible types\n   |\n   = note: expected enum `Option<std::cmp::Ordering>`\n              found enum `std::cmp::Ordering`\nhelp: try wrapping the expression in `Some`\n   |\n69 |         (Some(t1), Some(t2)) => Some(t1.cmp(&t2)),\n   |                                 +++++           +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 345
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1583
+   },
+   "wall_ms": 1660
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 168
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "status": "pass",
+   "wall_ms": 481
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 2518
+  }
+ ],
+ "status": "pass",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5831
+ }
+}

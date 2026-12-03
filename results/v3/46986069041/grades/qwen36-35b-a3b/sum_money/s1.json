@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "c2728a15024311a2c0914994fb71be7ef93e2aeaf8e1a18c96d8597e1034da51",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f714ef65e28dc78f00b4df93b9423828149de91434aa39a395bcbf105617bec4",
+  "run_id": "46986069041",
+  "sample_id": "s1",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "hidden: 167 mismatches, 167 panics",
+ "diagnostics": "error[E0308]: mismatched types\n   --> src/lib.rs:102:9\n    |\n 18 | fn parse_amount(s: &str) -> Option<i64> {\n    |                             ----------- expected `Option<i64>` because of return type\n...\n102 |         -total_cents\n    |         ^^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n    |\n    = note: expected enum `Option<i64>`\n               found type `i64`\nhelp: try wrapping the expression in `Some`\n    |\n102 |         Some(-total_cents)\n    |         +++++            +\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:104:9\n    |\n 18 | fn parse_amount(s: &str) -> Option<i64> {\n    |                             ----------- expected `Option<i64>` because of return type\n...\n104 |         total_cents\n    |         ^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n    |\n    = note: expected enum `Option<i64>`\n               found type `i64`\nhelp: try wrapping the expression in `Some`\n    |\n104 |         Some(total_cents)\n    |         +++++           +",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_amount(item)?;\n        // Check for overflow before adding\n        // We need to check if total_cents + cents overflows\n        if let Some(new_total) = total_cents.checked_add(cents) {\n            total_cents = new_total;\n        } else {\n            return None;\n        }\n    }\n\n    Some(format_cents(total_cents))\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n    \n    // Check for leading/trailing spaces\n    if bytes[0] == b' ' || bytes[len - 1] == b' ' {\n        return None;\n    }\n\n    let mut start = 0;\n    let mut negative = false;\n\n    // Check for sign\n    if bytes[0] == b'-' {\n        negative = true;\n        start = 1;\n    } else if bytes[0] == b'+' {\n        // + is not allowed\n        return None;\n    }\n\n    // The rest of the string must be: whole part, dot, exactly 2 cents digits\n    // Find the dot\n    let dot_pos = match bytes[start..].iter().position(|&b| b == b'.') {\n        Some(pos) => start + pos,\n        None => return None,\n    };\n\n    // There must be exactly 2 digits after the dot\n    let cents_start = dot_pos + 1;\n    let cents_end = len;\n    if cents_end - cents_start != 2 {\n        return None;\n    }\n\n    // Check cents digits\n    for i in cents_start..cents_end {\n        if !bytes[i].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Whole part is bytes[start..dot_pos]\n    let whole_part_start = start;\n    let whole_part_end = dot_pos;\n    let whole_len = whole_part_end - whole_part_start;\n\n    if whole_len == 0 {\n        return None;\n    }\n\n    // Check whole part digits\n    for i in whole_part_start..whole_part_end {\n        if !bytes[i].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Check for leading zero in whole part (except for \"0\" itself)\n    if whole_len > 1 && bytes[whole_part_start] == b'0' {\n        return None;\n    }\n\n    // Parse whole part and cents\n    let whole_str = &s[whole_part_start..whole_part_end];\n    let cents_str = &s[cents_start..cents_end];\n\n    let whole: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let cents: i64 = match cents_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let total_cents = whole * 100 + cents;\n\n    if negative {\n        -total_cents\n    } else {\n        total_cents\n    }\n}\n\nfn format_cents(cents: i64) -> String {\n    if cents == 0 {\n        return \"0.00\".to_string();\n    }\n\n    let negative = cents < 0;\n    let abs_cents = if negative { -cents } else { cents };\n\n    let whole = abs_cents / 100;\n    let cents_part = abs_cents % 100;\n\n    let whole_str = if negative && whole == 0 {\n        // This case shouldn't happen if cents != 0, but for safety\n        \"0\".to_string()\n    } else {\n        whole.to_string()\n    };\n\n    let cents_str = if cents_part < 10 {\n        format!(\"0{}\", cents_part)\n    } else {\n        cents_part.to_string()\n    };\n\n    if negative {\n        format!(\"-{}.{}\", whole_str, cents_str)\n    } else {\n        format!(\"{}.{}\", whole_str, cents_str)\n    }\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_amount(item)?;\n        // Check for overflow before adding\n        // We need to check if total_cents + cents overflows\n        if let Some(new_total) = total_cents.checked_add(cents) {\n            total_cents = new_total;\n        } else {\n            return None;\n        }\n    }\n\n    Some(format_cents(total_cents))\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n    \n    // Check for leading/trailing spaces\n    if bytes[0] == b' ' || bytes[len - 1] == b' ' {\n        return None;\n    }\n\n    let mut start = 0;\n    let mut negative = false;\n\n    // Check for sign\n    if bytes[0] == b'-' {\n        negative = true;\n        start = 1;\n    } else if bytes[0] == b'+' {\n        // + is not allowed\n        return None;\n    }\n\n    // The rest of the string must be: whole part, dot, exactly 2 cents digits\n    // Find the dot\n    let dot_pos = match bytes[start..].iter().position(|&b| b == b'.') {\n        Some(pos) => start + pos,\n        None => return None,\n    };\n\n    // There must be exactly 2 digits after the dot\n    let cents_start = dot_pos + 1;\n    let cents_end = len;\n    if cents_end - cents_start != 2 {\n        return None;\n    }\n\n    // Check cents digits\n    for i in cents_start..cents_end {\n        if !bytes[i].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Whole part is bytes[start..dot_pos]\n    let whole_part_start = start;\n    let whole_part_end = dot_pos;\n    let whole_len = whole_part_end - whole_part_start;\n\n    if whole_len == 0 {\n        return None;\n    }\n\n    // Check whole part digits\n    for i in whole_part_start..whole_part_end {\n        if !bytes[i].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Check for leading zero in whole part (except for \"0\" itself)\n    if whole_len > 1 && bytes[whole_part_start] == b'0' {\n        return None;\n    }\n\n    // Parse whole part and cents\n    let whole_str = &s[whole_part_start..whole_part_end];\n    let cents_str = &s[cents_start..cents_end];\n\n    let whole: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let cents: i64 = match cents_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let total_cents = whole * 100 + cents;\n\n    if negative {\n        Some(-total_cents)\n    } else {\n        Some(total_cents)\n    }\n}\n\nfn format_cents(cents: i64) -> String {\n    if cents == 0 {\n        return \"0.00\".to_string();\n    }\n\n    let negative = cents < 0;\n    let abs_cents = if negative { -cents } else { cents };\n\n    let whole = abs_cents / 100;\n    let cents_part = abs_cents % 100;\n\n    let whole_str = if negative && whole == 0 {\n        // This case shouldn't happen if cents != 0, but for safety\n        \"0\".to_string()\n    } else {\n        whole.to_string()\n    };\n\n    let cents_str = if cents_part < 10 {\n        format!(\"0{}\", cents_part)\n    } else {\n        cents_part.to_string()\n    };\n\n    if negative {\n        format!(\"-{}.{}\", whole_str, cents_str)\n    } else {\n        format!(\"{}.{}\", whole_str, cents_str)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3262,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 293
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n   --> src/lib.rs:102:9\n    |\n 18 | fn parse_amount(s: &str) -> Option<i64> {\n    |                             ----------- expected `Option<i64>` because of return type\n...\n102 |         -total_cents\n    |         ^^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n    |\n    = note: expected enum `Option<i64>`\n               found type `i64`\nhelp: try wrapping the expression in `Some`\n    |\n102 |         Some(-total_cents)\n    |         +++++            +\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:104:9\n    |\n 18 | fn parse_amount(s: &str) -> Option<i64> {\n    |                             ----------- expected `Option<i64>` because of return type\n...\n104 |         total_cents\n    |         ^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n    |\n    = note: expected enum `Option<i64>`\n               found type `i64`\nhelp: try wrapping the expression in `Some`\n    |\n104 |         Some(total_cents)\n    |         +++++           +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 197
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1067
+   },
+   "wall_ms": 1127
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "pass",
+   "wall_ms": 575
+  },
+  {
+   "failures": [
+    {
+     "index": 26
+    },
+    {
+     "index": 77
+    },
+    {
+     "index": 138
+    },
+    {
+     "index": 305
+    },
+    {
+     "index": 739
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 219
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 167,
+    "missing": 0,
+    "panics": 167,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2712
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "c1c7cf3c400e1f994b9cb16755b47550e3065d982e8bbc6cda09aca82b66f8cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5364
+ }
+}

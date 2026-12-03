@@ -1,0 +1,83 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-12b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1abeda370ba456cd03bf99a5f8989cb03070744e3638ea534e7f1a4e3aedb1ed",
+  "run_id": "46986069041",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: unexpected closing delimiter: `}`\n --> src/lib.rs:1:59\n  |\n1 | pub fn kv_line(text: &str) -> Option<Vec<(String, String)>} {\n  |                                                           ^ unexpected closing delimiter",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>} {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut keys_map = std::collections::HashMap::new();\n\n    for line in text.lines() {\n        let trimmed_line = line.trim_start();\n        if trimmed_line.is_empty() || trimmed_line.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = match trimmed_line.find('=') {\n            Some(pos) => pos,\n            None => return None,\n        };\n\n        let key_raw = &trimmed_line[..eq_pos];\n        let key = key_raw.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let val_part = &trimmed_line[eq_pos + 1..].trim_start();\n        let value = if val_part.starts_with('\"') {\n            let mut i = 1;\n            let mut escaped = false;\n            let mut mut_val = String::new();\n            while i < val_part.len() {\n                let c = val_part.chars().nth(i).unwrap();\n                if escaped {\n                    if c == '\"' || c == '\\\\' {\n                        mut_val.push(c);\n                        escaped = false;\n                    } else {\n                        return None;\n                    }\n                } else {\n                    if c == '\\\\' {\n                        escaped = true;\n                    } else if c == '\"' {\n                        i += 1;\n                        break;\n                    } else {\n                        mut_val.push(c);\n                    }\n                }\n                i += 1;\n            }\n            if escaped || i >= val_part.len() {\n                return None;\n            }\n            let remainder = &val_part[i..];\n            let mut mut_remainder = remainder.trim_start();\n            if !mut_remainder.is_empty() && !mut_remainder.starts_with('#') {\n                return None;\n            }\n            mut_val\n        } else {\n            let end = val_part.find('#').unwrap_or(val_part.len());\n            let mut mut_val = val_part[..end].to_string();\n            if mut_val.contains('\"') {\n                return None;\n            }\n            mut_val.trim_end().to_string()\n        };\n\n        if let Some(idx) = keys_map.get(&key) {\n            result[*idx].1 = value;\n        } else {\n            keys_map.insert(key.clone(), result.len());\n            result.push((key.clone(), value));\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2541,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 190
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 438
+ }
+}

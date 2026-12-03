@@ -1,0 +1,108 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "794fcbceb44ad401d63fcc75afb06ded4e8e670e481d47505e24df5f3d9dae18",
+  "run_id": "46986069041",
+  "sample_id": "s3",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error: expected type, found `|`\n  --> src/lib.rs:46:54\n   |\n46 |     let tokens: Vec<&str> = expr.split(|c: /* Type */| c.is_whitespace()).filter(|s| !s.is_empty()).collect();\n   |                                                      ^ expected type",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    \n    // Helper function to parse integers\n    let parse_int = |s: &str| -> Option<i64> {\n        if s.is_empty() {\n            return None;\n        }\n        \n        let mut chars = s.chars().peekable();\n        let negative = if chars.peek() == Some(&'-') {\n            chars.next();\n            true\n        } else {\n            false\n        };\n        \n        // Check for leading zero (except for single '0')\n        if chars.peek() == Some(&'0') && chars.clone().count() > 1 {\n            return None;\n        }\n        \n        let mut num_str = String::new();\n        while let Some(c) = chars.next() {\n            if !c.is_ascii_digit() {\n                return None;\n            }\n            num_str.push(c);\n        }\n        \n        let num = num_str.parse::<i64>().ok()?;\n        \n        // Check for -0 case\n        if negative && num == 0 {\n            return None;\n        }\n        \n        if negative {\n            Some(-num)\n        } else {\n            Some(num)\n        }\n    };\n    \n    // Split by whitespace and process tokens\n    let tokens: Vec<&str> = expr.split(|c| c.is_whitespace()).filter(|s| !s.is_empty()).collect();\n    \n    for token in tokens {\n        match token {\n            \"+\" | \"-\" | \"*\" | \"/\" => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                \n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                \n                let result = match token {\n                    \"+\" => left.checked_add(right)?,\n                    \"-\" => left.checked_sub(right)?,\n                    \"*\" => left.checked_mul(right)?,\n                    \"/\" => {\n                        if right == 0 {\n                            return None;\n                        }\n                        if left == i64::MIN && right == -1 {\n                            return None;\n                        }\n                        // Truncate towards zero\n                        if (left < 0) != (right < 0) && left % right != 0 {\n                            left / right - 1\n                        } else {\n                            left / right\n                        }\n                    }\n                    _ => return None,\n                };\n                \n                stack.push(result);\n            }\n            _ => {\n                // Try to parse as integer\n                match parse_int(token) {\n                    Some(num) => stack.push(num),\n                    None => return None,\n                }\n            }\n        }\n    }\n    \n    // Should have exactly one value left\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    \n    // Helper function to parse integers\n    let parse_int = |s: &str| -> Option<i64> {\n        if s.is_empty() {\n            return None;\n        }\n        \n        let mut chars = s.chars().peekable();\n        let negative = if chars.peek() == Some(&'-') {\n            chars.next();\n            true\n        } else {\n            false\n        };\n        \n        // Check for leading zero (except for single '0')\n        if chars.peek() == Some(&'0') && chars.clone().count() > 1 {\n            return None;\n        }\n        \n        let mut num_str = String::new();\n        while let Some(c) = chars.next() {\n            if !c.is_ascii_digit() {\n                return None;\n            }\n            num_str.push(c);\n        }\n        \n        let num = num_str.parse::<i64>().ok()?;\n        \n        // Check for -0 case\n        if negative && num == 0 {\n            return None;\n        }\n        \n        if negative {\n            Some(-num)\n        } else {\n            Some(num)\n        }\n    };\n    \n    // Split by whitespace and process tokens\n    let tokens: Vec<&str> = expr.split(|c: /* Type */| c.is_whitespace()).filter(|s| !s.is_empty()).collect();\n    \n    for token in tokens {\n        match token {\n            \"+\" | \"-\" | \"*\" | \"/\" => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                \n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                \n                let result = match token {\n                    \"+\" => left.checked_add(right)?,\n                    \"-\" => left.checked_sub(right)?,\n                    \"*\" => left.checked_mul(right)?,\n                    \"/\" => {\n                        if right == 0 {\n                            return None;\n                        }\n                        if left == i64::MIN && right == -1 {\n                            return None;\n                        }\n                        // Truncate towards zero\n                        if (left < 0) != (right < 0) && left % right != 0 {\n                            left / right - 1\n                        } else {\n                            left / right\n                        }\n                    }\n                    _ => return None,\n                };\n                \n                stack.push(result);\n            }\n            _ => {\n                // Try to parse as integer\n                match parse_int(token) {\n                    Some(num) => stack.push(num),\n                    None => return None,\n                }\n            }\n        }\n    }\n    \n    // Should have exactly one value left\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2814,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 248
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected type, found `|`\n  --> src/lib.rs:46:54\n   |\n46 |     let tokens: Vec<&str> = expr.split(|c: /* Type */| c.is_whitespace()).filter(|s| !s.is_empty()).collect();\n   |                                                      ^ expected type",
+   "diagnostics_before": "error[E0282]: type annotations needed\n  --> src/lib.rs:46:41\n   |\n46 |     let tokens: Vec<&str> = expr.split(|c| c.is_whitespace()).filter(|s| !s.is_empty()).collect();\n   |                                         ^  - type must be known at this point\n   |\nhelp: consider giving this closure parameter an explicit type\n   |\n46 |     let tokens: Vec<&str> = expr.split(|c: /* Type */| c.is_whitespace()).filter(|s| !s.is_empty()).collect();\n   |                                          ++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 196
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 696
+ }
+}

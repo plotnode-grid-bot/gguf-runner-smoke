@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5e80af8bdd34292d6fd1208059934fc0343c789b9d84e12a86f7d1e6ac3ada1b",
+  "run_id": "46986069041",
+  "sample_id": "s2",
+  "task": "parse_ipv4"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `push` found for reference `&str` in the current scope\n  --> src/lib.rs:12:26\n   |\n12 |             current_part.push(c);\n   |                          ^^^^ method not found in `&str`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn parse_ipv4(s: &str) -> Option<u32> {\n    let mut parts = Vec::new();\n    let mut current_part = \"\";\n    let mut dot_count = 0;\n\n    for c in s.chars() {\n        if c == '.' {\n            dot_count += 1;\n            parts.push(current_part);\n            current_part = \"\";\n        } else {\n            current_part.push(c);\n        }\n    }\n    parts.push(current_part);\n\n    if dot_count != 3 || parts.len() != 4 {\n        return None;\n    }\n\n    let mut result: u32 = 0;\n    for (i, part) in parts.iter().enumerate() {\n        if part.is_empty() {\n            return None;\n        }\n\n        if part.len() > 1 && part.starts_with('0') {\n            return None;\n        }\n\n        let mut val: u32 = 0;\n        for c in part.chars() {\n            if let Some(digit) = c.to_digit(10) {\n                val = val.checked_mul(10)?.checked_add(digit)?;\n                if val > 255 {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        }\n\n        result = result.checked_shl((3 - i) as u32 * 8)? | val;\n        \n        // Manual verification of the byte positioning to ensure strict compliance with requirement\n        // result = a*256^3 + b*256^2 + c*256^1 + d*256^0\n    }\n\n    // Re-calculating to ensure exact math match for the requirement formula\n    let mut final_val: u32 = 0;\n    let mut parts_u32 = Vec::new();\n    for part in parts {\n        let mut v: u32 = 0;\n        if part.len() > 1 && part.starts_with('0') { return None; }\n        for c in part.chars() {\n            if let Some(d) = c.to_digit(10) {\n                v = v.checked_mul(10)?.checked_add(d)?;\n            } else {\n                return None;\n            }\n        }\n        if v > 255 { return None; }\n        parts_u32.push(v);\n    }\n\n    let a = parts_u32[0];\n    let b = parts_u32[1];\n    let c = parts_u32[2];\n    let d = parts_u32[3];\n\n    let term1 = a.checked_mul(16777216)?;\n    let term2 = b.checked_mul(65536)?;\n    let term3 = c.checked_mul(256)?;\n    \n    Some(term1 + term2 + term3 + d)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2060,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 319
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 428
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "62bc12d9ea8b71386e377a178c653a88fb11656020e57d282a499acbf10d2cda",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 752
+ }
+}

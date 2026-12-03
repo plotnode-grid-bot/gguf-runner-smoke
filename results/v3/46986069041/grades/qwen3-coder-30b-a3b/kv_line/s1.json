@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3e4342e1ceb146df3ec5b28f9a99557d16cc7cfbb67d3977c4dfb456ce310311",
+  "run_id": "46986069041",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:67:54\n   |\n67 |             for (i, ch) in value[value.len() - chars.as_str().len()..].char_indices() {\n   |                                                      ^^^^^^ method not found in `Peekable<Chars<'_>>`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    let mut key_positions = std::collections::HashMap::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let mut iter = line.chars().peekable();\n        let mut key_end = 0;\n        let mut found_equals = false;\n        \n        // Find the first equals sign\n        for (i, ch) in line.chars().enumerate() {\n            if ch == '=' {\n                found_equals = true;\n                key_end = i;\n                break;\n            }\n        }\n        \n        if !found_equals {\n            return None;\n        }\n        \n        let key = &line[..key_end];\n        let key = key.trim_end();\n        \n        // Validate key\n        if key.is_empty() {\n            return None;\n        }\n        \n        for ch in key.chars() {\n            if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '.' && ch != '-' {\n                return None;\n            }\n        }\n        \n        // Find the start of the value (after the first equals)\n        let value_start = key_end + 1;\n        let value = &line[value_start..];\n        \n        let value = if value.starts_with('\"') {\n            // Process quoted value\n            let mut chars = value[1..].chars().peekable();\n            let mut result_value = String::new();\n            \n            while let Some(ch) = chars.next() {\n                match ch {\n                    '\"' => break,\n                    '\\\\' => {\n                        match chars.next() {\n                            Some('\"') => result_value.push('\"'),\n                            Some('\\\\') => result_value.push('\\\\'),\n                            _ => return None,\n                        }\n                    }\n                    _ => result_value.push(ch),\n                }\n            }\n            \n            // Skip trailing whitespace and check for comment\n            let mut comment_start = value.len();\n            for (i, ch) in value[value.len() - chars.as_str().len()..].char_indices() {\n                if ch == '\"' {\n                    comment_start = i + 1;\n                    break;\n                }\n            }\n            \n            // Check for trailing characters after closing quote\n            let after_quote = &value[comment_start..];\n            if !after_quote.trim().is_empty() && !after_quote.trim_start().starts_with('#') {\n                return None;\n            }\n            \n            result_value\n        } else {\n            // Process plain value\n            let mut value_end = value.len();\n            for (i, ch) in value.chars().enumerate() {\n                if ch == '#' {\n                    value_end = i;\n                    break;\n                }\n            }\n            \n            let value = &value[..value_end];\n            value.trim_end()\n        };\n        \n        // Add to result\n        let key = key.to_string();\n        let value = value.to_string();\n        \n        if let Some(&pos) = key_positions.get(&key) {\n            result[pos].1 = value;\n        } else {\n            key_positions.insert(key.clone(), result.len());\n            result.push((key, value));\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    let mut key_positions = std::collections::HashMap::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let mut iter = line.chars().peekable();\n        let mut key_end = 0;\n        let mut found_equals = false;\n        \n        // Find the first equals sign\n        for (i, ch) in line.chars().enumerate() {\n            if ch == '=' {\n                found_equals = true;\n                key_end = i;\n                break;\n            }\n        }\n        \n        if !found_equals {\n            return None;\n        }\n        \n        let key = &line[..key_end];\n        let key = key.trim_end();\n        \n        // Validate key\n        if key.is_empty() {\n            return None;\n        }\n        \n        for ch in key.chars() {\n            if !ch.is_ascii_alphanumeric() && ch != '_' && ch != '.' && ch != '-' {\n                return None;\n            }\n        }\n        \n        // Find the start of the value (after the first equals)\n        let value_start = key_end + 1;\n        let value = &line[value_start..];\n        \n        let value = if value.starts_with('\"') {\n            // Process quoted value\n            let mut chars = value[1..].chars().peekable();\n            let mut result_value = String::new();\n            \n            while let Some(ch) = chars.next() {\n                match ch {\n                    '\"' => break,\n                    '\\\\' => {\n                        match chars.next() {\n                            Some('\"') => result_value.push('\"'),\n                            Some('\\\\') => result_value.push('\\\\'),\n                            _ => return None,\n                        }\n                    }\n                    _ => result_value.push(ch),\n                }\n            }\n            \n            // Skip trailing whitespace and check for comment\n            let mut comment_start = value.len();\n            for (i, ch) in value[value.len() - chars.as_str().len()..].char_indices() {\n                if ch == '\"' {\n                    comment_start = i + 1;\n                    break;\n                }\n            }\n            \n            // Check for trailing characters after closing quote\n            let after_quote = &value[comment_start..];\n            if !after_quote.trim().is_empty() && !after_quote.trim_start().starts_with('#') {\n                return None;\n            }\n            \n            result_value\n        } else {\n            // Process plain value\n            let mut value_end = value.len();\n            for (i, ch) in value.chars().enumerate() {\n                if ch == '#' {\n                    value_end = i;\n                    break;\n                }\n            }\n            \n            let value = &value[..value_end];\n            value.trim_end().to_string()\n        };\n        \n        // Add to result\n        let key = key.to_string();\n        let value = value.to_string();\n        \n        if let Some(&pos) = key_positions.get(&key) {\n            result[pos].1 = value;\n        } else {\n            key_positions.insert(key.clone(), result.len());\n            result.push((key, value));\n        }\n    }\n    \n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3352,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 363
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 344
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:67:54\n   |\n67 |             for (i, ch) in value[value.len() - chars.as_str().len()..].char_indices() {\n   |                                                      ^^^^^^ method not found in `Peekable<Chars<'_>>`",
+   "diagnostics_before": "error[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:67:54\n   |\n67 |             for (i, ch) in value[value.len() - chars.as_str().len()..].char_indices() {\n   |                                                      ^^^^^^ method not found in `Peekable<Chars<'_>>`\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:92:13\n   |\n46 |           let value = if value.starts_with('\"') {\n   |  _____________________-\n47 | |             // Process quoted value\n48 | |             let mut chars = value[1..].chars().peekable();\n49 | |             let mut result_value = String::new();\n...  |\n80 | |             result_value\n   | |             ------------ expected because of this\n...  |\n92 | |             value.trim_end()\n   | |             ^^^^^^^^^^^^^^^^ expected `String`, found `&str`\n93 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\nhelp: try using a conversion method\n   |\n92 |             value.trim_end().to_string()\n   |                             ++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 961
+ }
+}

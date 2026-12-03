@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "be20f528a033f07d574ddecfbfa61f8bbb4f34ece4e0d9de3ef63e453d3c39f2",
+  "run_id": "46986069041",
+  "sample_id": "s0",
+  "task": "checked_range_sum"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:22:20\n   |\n22 |             diff / step_abs\n   |                    ^^^^^^^^ expected `i64`, found `u64`\n\nerror[E0277]: cannot divide `i64` by `u64`\n  --> src/lib.rs:22:18\n   |\n22 |             diff / step_abs\n   |                  ^ no implementation for `i64 / u64`\n   |\n   = help: the trait `Div<u64>` is not implemented for `i64`\nhelp: the following other types implement trait `Div<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:488:8\n   |\n   = note: `i64` implements `Div`\n  ::: <toolchain>/library/core/src/ops/arith.rs:505:1\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&i64` implements `Div<i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `i64` implements `Div<&i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&i64` implements `Div`\n   = note: this error originates in the macro `div_impl_integer` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:32:20\n   |\n32 |             diff / step_abs\n   |                    ^^^^^^^^ expected `i64`, found `u64`\n\nerror[E0277]: cannot divide `i64` by `u64`\n  --> src/lib.rs:32:18\n   |\n32 |             diff / step_abs\n   |                  ^ no implementation for `i64 / u64`\n   |\n   = help: the trait `Div<u64>` is not implemented for `i64`\nhelp: the following other types implement trait `Div<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:488:8\n   |\n   = note: `i64` implements `Div`\n  ::: <toolchain>/library/core/src/ops/arith.rs:505:1\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&i64` implements `Div<i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `i64` implements `Div<&i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&i64` implements `Div`\n   = note: this error originates in the macro `div_impl_integer` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn checked_range_sum(start: i64, end: i64, step: i64) -> Option<i64> {\n    if step == 0 {\n        return None;\n    }\n\n    let step_abs = step.unsigned_abs();\n    let start_abs = start.unsigned_abs();\n    let end_abs = end.unsigned_abs();\n\n    // Determine the number of terms\n    let num_terms = if step > 0 {\n        // Sequence goes up: start, start+step, ..., <= end\n        // We need the largest k such that start + k*step <= end\n        // k <= (end - start) / step\n        if start > end {\n            0\n        } else {\n            // Use unsigned arithmetic carefully\n            // end - start is non-negative\n            let diff = end.wrapping_sub(start);\n            // diff / step\n            diff / step_abs\n        }\n    } else {\n        // Sequence goes down: start, start-step, ..., >= end\n        // We need the largest k such that start - k*step >= end\n        // k <= (start - end) / |step|\n        if start < end {\n            0\n        } else {\n            let diff = start.wrapping_sub(end);\n            diff / step_abs\n        }\n    };\n\n    if num_terms == 0 {\n        return Some(0);\n    }\n\n    // Sum of arithmetic sequence: n/2 * (first + last)\n    // first = start\n    // last = start + (num_terms - 1) * step\n    // sum = num_terms * (2*start + (num_terms - 1)*step) / 2\n\n    // Let's compute using the formula: sum = n * (a + l) / 2\n    // where a = start, l = last term\n\n    // Compute last term: start + (num_terms - 1) * step\n    // We need to be careful with overflow in intermediate calculations.\n    // Since the terms themselves don't overflow (they are between start and end),\n    // the last term is safe. But the multiplication num_terms * (start + last) might overflow.\n\n    let last_term = if num_terms == 1 {\n        start\n    } else {\n        // (num_terms - 1) * step\n        // num_terms is at least 1, so num_terms - 1 is safe\n        let n_minus_1 = num_terms - 1;\n        // Check for overflow in (n_minus_1 * step)\n        // We can use checked_mul\n        let offset = n_minus_1.checked_mul(step)?;\n        start.checked_add(offset)?\n    };\n\n    // Sum = num_terms * (start + last_term) / 2\n    // Check for overflow in (start + last_term)\n    let sum_pair = start.checked_add(last_term)?;\n\n    // Now we need to compute num_terms * sum_pair / 2\n    // This can overflow i64. We need to check.\n    // We can try to compute it and check for overflow.\n    // Since num_terms and sum_pair are both i64, their product might overflow.\n    // We can use checked_mul.\n\n    let product = num_terms.checked_mul(sum_pair)?;\n\n    // Now divide by 2. Since the sum of an arithmetic sequence with integer terms\n    // is always an integer, and n*(a+l) is always even (because if n is even, n/2 is integer;\n    // if n is odd, then (a+l) must be even for the sum to be integer? Actually,\n    // a and l are both integers, so a+l is integer. n*(a+l) is integer.\n    // The sum is always an integer. So product is always even.\n    // We can just divide by 2.\n\n    // Check if product is even? It should be.\n    // But we need to make sure the division is exact.\n    // Since the sum is an integer, product must be even.\n\n    if product % 2 != 0 {\n        // This should not happen for valid arithmetic sequences with integer terms.\n        // But if it does, it means there's an issue. However, mathematically,\n        // n*(a+l) is always even for an arithmetic sequence of integers.\n        // So we can just divide.\n        // Actually, let's just divide.\n    }\n\n    let sum = product / 2;\n\n    Some(sum)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3550,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 249
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "wall_ms": 252
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "89a6252b6c99c655f624db4c487f5ccbe745ee23fd3c672061cb2de6cb634771",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 509
+ }
+}

@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "b0072f9191a7c9de642def23ec5b1eb743bacc5b1a93a8d8d5a0fb5d8445d9ba",
+ "candidate": {
+  "model": "qwen3-coder-reap-25b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cc203ed34b93a7e37130726e6b0dee535b7bc1da5b239465344287d2a6fe2c9f",
+  "run_id": "46986069041",
+  "sample_id": "s2",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 8903596853826797625,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut chars = src.char_indices().peekable();\n    \n    while let Some((offset, ch)) = chars.next() {\n        match ch {\n            ' ' => continue,\n            '0'..='9' => {\n                let start = offset;\n                let mut num_str = String::new();\n                num_str.push(ch);\n                \n                while let Some((_, next_ch)) = chars.peek() {\n                    if next_ch.is_ascii_digit() {\n                        num_str.push(*next_ch);\n                        chars.next();\n                    } else {\n                        break;\n                    }\n                }\n                \n                // Check for leading zero\n                if num_str.len() > 1 && num_str.starts_with('0') {\n                    return Err(start);\n                }\n                \n                // Check for overflow\n                if let Ok(num) = num_str.parse::<u16>() {\n                    if num > 65535 {\n                        return Err(start);\n                    }\n                } else {\n                    return Err(start);\n                }\n                \n                // Check for trailing letter or underscore\n                if let Some((_, next_ch)) = chars.peek() {\n                    if next_ch.is_ascii_alphabetic() || *next_ch == '_' {\n                        return Err(start);\n                    }\n                }\n                \n                tokens.push(format!(\"num:{}\", num_str));\n            }\n            'a'..='z' | 'A'..='Z' | '_' => {\n                let start = offset;\n                let mut word = String::new();\n                word.push(ch);\n                \n                while let Some((_, next_ch)) = chars.peek() {\n                    if next_ch.is_ascii_alphanumeric() || *next_ch == '_' {\n                        word.push(*next_ch);\n                        chars.next();\n                    } else {\n                        break;\n                    }\n                }\n                \n                let token = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                    format!(\"key:{}\", word)\n                } else {\n                    format!(\"name:{}\", word)\n                };\n                tokens.push(token);\n            }\n            '+' | '-' | '*' | '/' | '<' | '>' | '=' | '(' | ')' | '{' | '}' | ';' | ',' => {\n                let op = ch.to_string();\n                tokens.push(format!(\"op:{}\", op));\n            }\n            '!' => {\n                if let Some((_, next_ch)) = chars.peek() {\n                    if *next_ch == '=' {\n                        chars.next();\n                        tokens.push(\"op:!=\".to_string());\n                    } else {\n                        return Err(offset);\n                    }\n                } else {\n                    return Err(offset);\n                }\n            }\n            '=' => {\n                if let Some((_, next_ch)) = chars.peek() {\n                    if *next_ch == '=' {\n                        chars.next();\n                        tokens.push(\"op:==\".to_string());\n                    } else {\n                        tokens.push(\"op:=\".to_string());\n                    }\n                } else {\n                    tokens.push(\"op:=\".to_string());\n                }\n            }\n            '<' => {\n                if let Some((_, next_ch)) = chars.peek() {\n                    if *next_ch == '=' {\n                        chars.next();\n                        tokens.push(\"op:<=\".to_string());\n                    } else {\n                        tokens.push(\"op:<\".to_string());\n                    }\n                } else {\n                    tokens.push(\"op:<\".to_string());\n                }\n            }\n            '>' => {\n                if let Some((_, next_ch)) = chars.peek() {\n                    if *next_ch == '=' {\n                        chars.next();\n                        tokens.push(\"op:>=\".to_string());\n                    } else {\n                        tokens.push(\"op:>\".to_string());\n                    }\n                } else {\n                    tokens.push(\"op:>\".to_string());\n                }\n            }\n            '-' => {\n                if let Some((_, next_ch)) = chars.peek() {\n                    if *next_ch == '>' {\n                        chars.next();\n                        tokens.push(\"op:->\".to_string());\n                    } else {\n                        tokens.push(\"op:-\".to_string());\n                    }\n                } else {\n                    tokens.push(\"op:-\".to_string());\n                }\n            }\n            _ => {\n                return Err(offset);\n            }\n        }\n    }\n    \n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4801,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 245
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1068
+   },
+   "wall_ms": 1113
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Ok([\"name:a\", \"op:>\", \"op:=\", \"name:b\"])",
+     "index": 1,
+     "input": "tokenize(\"a>=b\")",
+     "want": "Ok([\"name:a\", \"op:>=\", \"name:b\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "wrong_answer",
+   "wall_ms": 682
+  },
+  {
+   "failures": [
+    {
+     "index": 29
+    },
+    {
+     "index": 87
+    },
+    {
+     "index": 336
+    },
+    {
+     "index": 375
+    },
+    {
+     "index": 495
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 172,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2554
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4812
+ }
+}

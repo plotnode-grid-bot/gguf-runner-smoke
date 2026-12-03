@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "d2b4bb22ee6efac3181e20a94fa43a2bd1727846b3121430048878107a09aecf",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 317.292
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "0bf198b3b9d682ef5609802479864781921246bcb274a8ee0094cfe5531672bc",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut chars = src.chars().peekable();\n    let mut offset = 0;\n\n    while let Some(&c) = chars.peek() {\n        match c {\n            ' ' => {\n                chars.next();\n                offset += 1;\n            }\n            c if c.is_ascii_digit() => {\n                let start = offset;\n                let mut digits = String::new();\n                let mut len = 0;\n                while let Some(&d) = chars.peek() {\n                    if d.is_ascii_digit() {\n                        digits.push(d);\n                        chars.next();\n                        len += 1;\n                        offset += 1;\n                    } else {\n                        break;\n                    }\n                }\n\n                // Check for leading zero with more than one digit\n                if digits.len() > 1 && digits.starts_with('0') {\n                    return Err(start);\n                }\n\n                // Check for value > 65535\n                // Since runs can be very long, we need to be careful about overflow.\n                // We can check length first: if more than 5 digits, it's definitely > 65535\n                // (since 65535 is 5 digits). But wait, 65536 is 5 digits and > 65535.\n                // So we need to parse carefully.\n                if digits.len() > 5 {\n                    return Err(start);\n                }\n                let val: u32 = digits.parse().unwrap();\n                if val > 65535 {\n                    return Err(start);\n                }\n\n                // Check if next character is an ASCII letter or underscore\n                if let Some(&next) = chars.peek() {\n                    if next.is_ascii_alphanumeric() || next == '_' {\n                        return Err(start);\n                    }\n                }\n\n                tokens.push(format!(\"num:{}\", digits));\n            }\n            c if c.is_ascii_alphabetic() || c == '_' => {\n                let start = offset;\n                let mut word = String::new();\n                while let Some(&d) = chars.peek() {\n                    if d.is_ascii_alphanumeric() || d == '_' {\n                        word.push(d);\n                        chars.next();\n                        offset += 1;\n                    } else {\n                        break;\n                    }\n                }\n\n                let token = match word.as_str() {\n                    \"let\" | \"fn\" | \"return\" => format!(\"key:{}\", word),\n                    _ => format!(\"name:{}\", word),\n                };\n                tokens.push(token);\n            }\n            c => {\n                // Try two-character operators\n                if c == '=' || c == '!' || c == '<' || c == '>' || c == '-' {\n                    let next = chars.peek().copied();\n                    if let Some(&n) = next {\n                        let two = format!(\"{}{}\", c, n);\n                        match two.as_str() {\n                            \"==\" | \"!=\" | \"<=\" | \">=\" | \"->\" => {\n                                chars.next(); // consume first char\n                                chars.next(); // consume second char\n                                offset += 2;\n                                tokens.push(format!(\"op:{}\", two));\n                                continue;\n                            }\n                            _ => {}\n                        }\n                    }\n                }\n\n                // Try single-character operators\n                if c == '+' || c == '-' || c == '*' || c == '/' || c == '<' || c == '>' || c == '=' || c == '(' || c == ')' || c == '{' || c == '}' || c == ';' || c == ',' {\n                    chars.next();\n                    offset += 1;\n                    tokens.push(format!(\"op:{}\", c));\n                } else {\n                    return Err(offset);\n                }\n            }\n        }\n    }\n\n    Ok(tokens)\n}\n```",
+ "run_id": "46986069041",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "tokenize",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 42,
+  "predicted_ms": 289963.163,
+  "predicted_n": 873,
+  "predicted_per_second": 3.0072785486893037,
+  "prompt_ms": 27019.326,
+  "prompt_n": 577,
+  "prompt_per_second": 21.35508487517416,
+  "wall_s": 317.292
+ },
+ "tokens": {
+  "generated": 873,
+  "prompt": 619
+ },
+ "wrapped_completion": null
+}
