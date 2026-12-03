@@ -110,6 +110,10 @@ def load_generation(gen_dir, model):
         "cpu": _clean(machine.get("cpu")),
         "llama_build": _clean("b{}-{}".format(build.get("build"), build.get("commit")) if build.get("build") else None),
         "server_error": _clean(obj.get("server_error"), 300),
+        # Set by `v3.gen.shards fold` for a model split over several jobs.
+        "shards_missing": [i for i in obj.get("shards_missing") or [] if isinstance(i, int)]
+        if isinstance(obj.get("shards_missing"), list) else [],
+        "shard_count": obj.get("shard_count") if isinstance(obj.get("shard_count"), int) else None,
     }
 
 
@@ -214,6 +218,9 @@ def build(expected, completeness, evaluation, grades_dir, cand_dir, gen_dir, run
         errs = [c for c in cells if c[0] == m and (cands.get(c) or {}).get("stop_reason") == "error"]
         if errs:
             reasons.setdefault(m, []).append(f"{len(errs)} generation errors (stop_reason error), e.g. {'/'.join(errs[0][1:])}")
+        if gens[m]["shards_missing"]:
+            reasons.setdefault(m, []).append(
+                f"generation shards missing: {', '.join(map(str, gens[m]['shards_missing']))} of {gens[m]['shard_count']}")
         if m not in complete_set:
             reasons.setdefault(m, [])
     complete = [m for m in models if m in complete_set and not reasons.get(m)]

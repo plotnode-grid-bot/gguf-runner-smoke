@@ -8,6 +8,7 @@
         [--llama-bin llama-bin] [--model-path FILE] [--meta /tmp/model.meta.json]
         [--run-id ID] [--deadline-minutes M] [--server-url URL]
         [--sampler-json JSON] [--reasoning-json JSON] [--messages FILE] [--config-id ID]
+        [--shard-index I --shard-count N]
 
 Writes DIR/candidates/<model>/<task>/<sample_id>.json (one per sample, in the
 v3/schema candidate shape) and DIR/gen/<model>/generation.json (machine,
@@ -50,6 +51,13 @@ in generation.json. --messages FILE gives ready-made chat messages per task
 (protocol v3-repair-1; the file is made by v3/rounds/repair.py). The
 generator never reads grades itself.
 
+--shard-index I --shard-count N (N 2..8) runs only shard I of N: the task
+ids are sorted and dealt round robin (v3/gen/shards.py), and generation.json,
+prompts and logs go to DIR/gen/<model>/shards/s<I>/ with a "shard" entry
+(index, count, tasks). Candidates still go to DIR/candidates/<model>/.
+`python3 -m v3.gen.shards fold` joins the shards. Without these options (or
+with N 1) nothing about the output changes.
+
 --dry-run renders and saves the requests for one model, or for every registry
 model with --model all, without starting a server. With --server-url it also
 templates and tokenizes through that server, but never asks for a completion.
@@ -81,6 +89,7 @@ from v3.eval.rustlex import defines_fn, tokenize as rust_tokenize  # noqa: E402
 from v3.gen import memory as M  # noqa: E402
 from v3.gen import prompts as P  # noqa: E402
 from v3.gen import registry as R  # noqa: E402
+from v3.gen import shards as SH  # noqa: E402
 from v3.gen.ggufmeta import kv_shape_of_file  # noqa: E402
 from v3.gen.heartbeat import Heartbeat  # noqa: E402
 from v3.gen.server import LlamaServer, ServerError, http_json, install_sigterm_handler  # noqa: E402
@@ -590,7 +599,8 @@ class Run:
         self.server_dead = False
         self.deadline = (time.monotonic() + args.deadline_minutes * 60) if args.deadline_minutes else None
         self.cand_dir = Path(args.out) / "candidates" / cfg.model
-        self.gen_dir = Path(args.out) / "gen" / cfg.model
+        self.gen_dir = SH.gen_dir(args.out, cfg.model, getattr(args, "shard_index", 0),
+                                  getattr(args, "shard_count", 1))
 
     def prompt_for(self, task_id):
         with self.prompt_locks[task_id]:
@@ -971,6 +981,8 @@ def main(argv=None):
     ap.add_argument("--messages", type=Path, default=None,
                     help="ready-made messages per task (v3-repair-1), from v3/rounds/repair.py")
     ap.add_argument("--config-id", default=None, help="configuration id, recorded in generation.json")
+    ap.add_argument("--shard-index", type=int, default=0, help="this job's shard, 0 .. shard-count - 1")
+    ap.add_argument("--shard-count", type=int, default=1, help=f"shards of the task list, 1..{SH.MAX_SHARDS}")
     args = ap.parse_args(argv)
 
     if not (is_id(args.model) or (args.dry_run and args.model == "all")):
@@ -1003,6 +1015,16 @@ def main(argv=None):
     except (ValueError, R.RegistryError) as exc:
         ap.error(str(exc))
     task_ids = source.resolve(args.tasks)
+    if not 1 <= args.shard_count <= SH.MAX_SHARDS or not 0 <= args.shard_index < args.shard_count:
+        ap.error(f"bad shard {args.shard_index} of {args.shard_count}")
+    shard = None
+    if args.shard_count > 1:
+        if args.model == "all":
+            ap.error("--shard-count needs one model")
+        task_ids = SH.split(task_ids, args.shard_count, args.shard_index)
+        if not task_ids:
+            ap.error(f"shard {args.shard_index} of {args.shard_count} has no tasks")
+        shard = {"index": args.shard_index, "count": args.shard_count, "tasks": list(task_ids)}
     tasks = {t: source.load(t) for t in task_ids}
     if args.dry_run:
         cfg0 = make_config(args, reg, args.model) if args.model != "all" else None
@@ -1014,7 +1036,7 @@ def main(argv=None):
     started_at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     cfg = make_config(args, reg, args.model)
     plan = sample_plan(args.samples, cfg.sampler["temperature"])
-    gen_dir = args.out / "gen" / args.model
+    gen_dir = SH.gen_dir(args.out, args.model, args.shard_index, args.shard_count)
     gen_dir.mkdir(parents=True, exist_ok=True)
 
     mi = load_machine_info()
@@ -1108,6 +1130,8 @@ def main(argv=None):
         "notes": ["No --stop-when-solved: generation cannot grade, so it cannot know what is solved.",
                   "Output at temperature 0 can differ across CPU types and thread counts."],
     }
+    if shard is not None:
+        summary["shard"] = shard
     (gen_dir / "generation.json").write_text(json.dumps(summary, indent=1, sort_keys=True) + "\n", encoding="utf-8")
     print(json.dumps({"model": args.model, "wall_s": summary["wall_s"], **summary["totals"],
                       "server_error": fatal}))

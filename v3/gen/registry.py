@@ -84,9 +84,22 @@ def load(path=REGISTRY):
         _need(isinstance(row.get("size_bytes"), int) and row["size_bytes"] > 0, f"{mid}: size_bytes missing")
         for key in ("params_total_b", "params_active_b"):
             _need(row.get(key) is None or _num(row[key]), f"{mid}: bad {key}")
+        spa = row.get("seconds_per_attempt")
+        _need(spa is None or (_num(spa) and spa > 0), f"{mid}: bad seconds_per_attempt")
         settings = check_settings(merge(defaults, row.get("settings")), mid)
         models[mid] = dict(row, settings=settings)
     return {"defaults": defaults, "models": models}
+
+
+def seconds_per_attempt(reg=None):
+    """{model id: measured runner-seconds per attempt} for models that have the hint.
+
+    The hint sizes generation shards (v3/gen/shards.py). It is a measurement,
+    not a setting: it never changes what the generator sends.
+    """
+    reg = reg or load()
+    return {mid: row["seconds_per_attempt"] for mid, row in reg["models"].items()
+            if row.get("seconds_per_attempt") is not None}
 
 
 def old_ids(root=ROOT):
