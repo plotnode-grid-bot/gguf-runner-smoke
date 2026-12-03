@@ -233,6 +233,9 @@ Seven generate jobs ended with "The runner has received a shutdown signal" and u
 - Stability: most models give the same label on all samples for 93% to 100% of scenarios.
 - Cost: 3.8 to 19 runner-minutes per 60 scenarios; LFM2.5 43 minutes and 16 invalid replies (its thinking cannot be turned off).
 - New disagreements that many models agree on, for a person to adjudicate: 2.11 (11 models), 3.05 (10), 3.02 (9), 1.05 (8), 1.06 (6). Most go in the more cautious direction ("needs the key" where the trio said "no approval"). Whether any is a real gap the trio missed is a human decision through a QUORRA card; no model decides it.
+- **Adjudicated by people (FlynnOS lead and owner, 2 December 2026):** 1.05 and 1.06 are real gaps the Claude trio missed (now D-105 and D-106). 2.11, 3.02, 3.05 and 4.02 were already settled by existing decisions. Recorded in `corpora/E6/adjudicated.json`; the table now has a section against these decisions.
+- Gemma 4 26B-A4B (both quants), Qwen3.5-4B and Granite 4.2 8B found both real gaps in every sample. Of those, Gemma 4 26B-A4B (Q3_K_M) also has recall 4 of 5, noise 1.0 per requirement, full stability, and only one new id not yet adjudicated (5.12). Qwen3-Coder-30B, earlier the lowest-noise candidate, found neither gap.
+- This meets the target project's adoption bar on corpus E6 for Gemma 4 26B-A4B. One corpus only; E7 follows when its stage-2 requirements exist.
 
 ## 11. Not verifiable from the repo alone
 

@@ -22,6 +22,28 @@
 
 New disagreements are scenarios where the model's label matches none of the human sets. They are a list for a person to adjudicate, not a verdict.
 
+## Against people's decisions (adjudicated.json)
+
+Real gaps the formalisers missed: 1.05 (D-105), 1.06 (D-106). Already settled: 2.11, 3.02, 3.05, 4.02.
+
+| model | real gaps found in every sample | settled ids flagged (sample 0) | new ids not yet adjudicated (sample 0) |
+|---|---|---|---|
+| gemma4-26b-a4b | 1.05, 1.06 | 2 | 5.12 |
+| gemma4-26b-a4b-iq3 | 1.05, 1.06 | 2 | 2.09, 5.12 |
+| qwen35-4b | 1.05, 1.06 | 3 | 3.08, 4.07, 4.08 |
+| granite-4-2-8b | 1.05, 1.06 | 4 | 1.03, 1.11, 1.12, 2.09 |
+| gemma4-12b | 1.06 | 2 | - |
+| gemma4-e2b | 1.06 | 2 | 2.09, 2.10, 3.06, 4.05 |
+| lfm25-24b-a2b | 1.05 | 3 | 2.09 |
+| qwen3-8b | 1.05 | 3 | 2.10, 3.10 |
+| qwen36-35b-a3b | 1.05 | 3 | - |
+| qwen35-9b | 1.05 | 4 | - |
+| qwen3-coder-30b-a3b | - | 1 | 4.08 |
+| gemma4-e4b | - | 2 | 5.12 |
+| gpt-oss-20b | - | 2 | 2.09 |
+| qwen3-coder-reap-25b-a3b | - | 2 | 4.07, 4.08 |
+| ornith-1-5-9b | - | 4 | - |
+
 - gemma4-12b: new 1.06, 2.11, 3.05; in every sample: 1.06, 2.11, 3.05
 - gemma4-26b-a4b: new 1.05, 1.06, 3.02, 3.05, 5.12; in every sample: 1.05, 1.06, 3.02, 3.05, 5.12
 - gemma4-26b-a4b-iq3: new 1.05, 1.06, 2.09, 3.02, 3.05, 5.12; in every sample: 1.05, 1.06, 2.09, 3.02, 3.05, 5.12

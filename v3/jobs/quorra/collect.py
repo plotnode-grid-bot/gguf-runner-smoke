@@ -76,6 +76,9 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     corpus = Corpus(args.corpus)
+    adj_path = Path(args.corpus) / "adjudicated.json"
+    adj = json.loads(adj_path.read_text(encoding="utf-8")) if adj_path.exists() else {}
+    gaps, settled = set(adj.get("gap", {})), set(adj.get("settled", []))
     rows = []
     for mdir in sorted(p for p in args.candidates.iterdir() if p.is_dir()):
         model = mdir.name
@@ -111,6 +114,9 @@ def main(argv=None):
             "stability_all_agree": stab.get("all_samples_agree_share"),
             "stability_pairwise": stab.get("mean_pairwise_agreement"),
             "minutes_per_60": minutes,
+            "confirmed_gaps": sorted(gaps & set(stable_new)),
+            "settled_flagged": sorted(settled & {n["id"] for n in first["new"]}),
+            "unadjudicated_new": sorted({n["id"] for n in first["new"]} - gaps - settled),
         })
     (args.out / "table.json").write_text(json.dumps({"corpus": corpus.version, "rows": rows}, indent=1) + "\n",
                                          encoding="utf-8")
@@ -127,6 +133,16 @@ def main(argv=None):
                      f"| {r['stability_all_agree']} / {r['stability_pairwise']} | {r['minutes_per_60']} |")
     lines += ["", "New disagreements are scenarios where the model's label matches none of the human sets. "
               "They are a list for a person to adjudicate, not a verdict.", ""]
+    if adj:
+        lines += ["## Against people's decisions (adjudicated.json)", "",
+                  f"Real gaps the formalisers missed: {', '.join(f'{k} ({v})' for k, v in sorted(adj.get('gap', {}).items())) or 'none'}. "
+                  f"Already settled: {', '.join(sorted(settled)) or 'none'}.", "",
+                  "| model | real gaps found in every sample | settled ids flagged (sample 0) | new ids not yet adjudicated (sample 0) |",
+                  "|---|---|---|---|"]
+        for r in sorted(rows, key=lambda r: (-len(r["confirmed_gaps"]), len(r["settled_flagged"]), r["model"])):
+            lines.append(f"| {r['model']} | {', '.join(r['confirmed_gaps']) or '-'} | {len(r['settled_flagged'])} "
+                         f"| {', '.join(r['unadjudicated_new']) or '-'} |")
+        lines.append("")
     for r in rows:
         if r["new_ids"]:
             lines.append(f"- {r['model']}: new {', '.join(r['new_ids'])}; in every sample: "
