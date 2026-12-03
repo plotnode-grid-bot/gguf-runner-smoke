@@ -20,10 +20,10 @@ from v3.rounds import log as L
 from v3.rounds.tests.synth import EV_HASH, candidate, config, grade, write
 
 ROOT = Path(__file__).resolve().parents[3]
-HINTED = {"gemma4-12b": 5, "granite-4-2-8b": 5, "lfm25-24b-a2b": 5, "gemma4-26b-a4b-iq3": 3,
-          "ornith-1-5-9b": 3, "qwen3-coder-30b-a3b": 3, "qwen3-coder-reap-25b-a3b": 3, "deepseek-coder-6.7b": 2,
-          "gemma4-e4b": 2, "gpt-oss-20b": 2, "qwen3-8b": 2, "qwen35-4b": 2, "qwen35-9b": 2, "qwen36-35b-a3b": 2,
-          "gemma4-e2b": 1}
+HINTED = {"gemma4-12b": 5, "granite-4-2-8b": 5, "lfm25-24b-a2b": 5, "gemma4-26b-a4b-iq3": 4,
+          "qwen3-coder-30b-a3b": 4, "gemma4-26b-a4b": 3, "gpt-oss-20b": 3, "ornith-1-5-9b": 3,
+          "qwen3-coder-reap-25b-a3b": 3, "qwen35-9b": 3, "qwen36-35b-a3b": 3, "deepseek-coder-6.7b": 2,
+          "gemma4-e2b": 2, "gemma4-e4b": 2, "qwen3-8b": 2, "qwen35-4b": 2}
 
 
 def load(path):
@@ -32,18 +32,18 @@ def load(path):
 
 class PlanMatrix(unittest.TestCase):
     def test_auto_at_83_tasks_by_4_samples(self):
-        models = list(HINTED) + ["gemma4-26b-a4b", "qwen25-coder-3b"]  # no hint: one shard
+        models = list(HINTED) + ["qwen25-coder-3b"]  # no hint: one shard
         p = plan.check(",".join(models), "all", "4", "v3-whole-fn-1", "model", shards="auto")
         self.assertEqual(len(p["tasks"]), 83)
         got = {}
         for row in p["matrix"]:
             got.setdefault(row["model"], []).append(row)
-        want = dict(HINTED, **{"gemma4-26b-a4b": 1, "qwen25-coder-3b": 1})
+        want = dict(HINTED, **{"qwen25-coder-3b": 1})
         self.assertEqual({m: len(r) for m, r in got.items()}, want)
         for m, rows in got.items():
             self.assertEqual([r["shard"] for r in rows], list(range(want[m])))
             self.assertTrue(all(r["shards"] == want[m] for r in rows))
-        self.assertEqual(got["gemma4-e2b"][0]["artifact"], "cand-gemma4-e2b")
+        self.assertEqual(got["qwen25-coder-3b"][0]["artifact"], "cand-qwen25-coder-3b")
         self.assertEqual(got["gemma4-12b"][3]["artifact"], "cand-gemma4-12b-s3of5")
         # Every shard's expected time stays within half the deadline.
         hints = plan.shard_hints()
