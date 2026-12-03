@@ -215,6 +215,25 @@ Seven generate jobs ended with "The runner has received a shutdown signal" and u
 - Jobs that survived before this fix also ran with a growing cache. Any of them that reached swap ran slower than it should have, so speed figures from long runs before 2026-12-02 22:30 UTC are lower bounds.
 - One A/B on one model proves the mechanism. The six lost models are being re-run on the fixed code (runs 46986055344 and 46986069041); their heartbeat lines will show whether each one now stays flat.
 
+## 11b. First boards, first sets, and the second memory A/B (2026-12-02)
+
+**Second memory A/B.** Gemma 4 12B, same 240 QUORRA requests. Cache at the build default: server memory climbed to 14.84 GiB, swap filled, runner shut down at 223 of 240. Cache off (`--cache-ram 0`): flat at 10.0 GiB, finished 240 of 240. Two models now show the same mechanism.
+
+**Full board, small models** (run 46952919989, 42 tasks, 4 samples, x64; DeepSeek from its re-run 46986055344 on arm64). Solved at pass@4: Gemma 4 E4B 18, Qwen3.5-9B 16, Gemma 4 E2B 12, Qwen3-8B 11, Ornith 1.5 9B 9, DeepSeek-Coder 6.7B 5. None of the neighbours is separable (McNemar). Granite 4.2 8B is incomplete (40 generation errors on the old code, which ran with the growing cache) and Qwen3.5-4B has one evaluator infra error ("counts exceed cases run" on decode_varint s1, to investigate). Together the small models solve 25 of 42.
+
+**Large-model board** (run 46957403166, arm64): gpt-oss-20b 30 of 42, Qwen3.5-9B 16 of 42, separable (p=0.0013). The five lost large models are being re-run on the fixed code (46986069041; Qwen3.6-35B-A3B has finished).
+
+**First sets** (`results/v3/sets/sets-2026-12-03.md`, from 1,807 labelled attempts). For all task families together the set builder picks Gemma 4 E4B, then gpt-oss-20b, and stops: no other configuration's added gain has a bootstrap lower bound above zero. On the 34 selection tasks the pair solves 74% (59 to 88); on the 8 held-out test tasks 75% (38 to 100). Per-family sets: not enough data in any family (each has 1 to 4 tasks; the builder wants 10). Low confidence: one suite, one run per model, and 1,049 attempts dropped as missing or infra (lost and incomplete models).
+
+**First set-run** (46962061007, 8 hard tasks, three rounds): Qwen3.5-4B fresh solved 0, Qwen3.5-9B fresh solved 2, Qwen3.5-9B repair solved 0 of the 6 left. The round machinery works end to end. One run is not evidence about repair in general, but it matches the research note that repair pays mainly from larger models up.
+
+**QUORRA contrarian formaliser** (`results/v3-quorra/46969809089/table.md`, corpus E6, 15 models, 4 samples). Experimental and advisory.
+- Recall of the 5 known disputed ids: 4 of 5 for Gemma 4 12B, Gemma 4 26B (both quants), Qwen3-Coder-30B and Ornith; 1 to 3 for the rest.
+- Noise (labels only): 0.4 to 2.0 extra questions per requirement; every model stays inside the budget of about 5.
+- Stability: most models give the same label on all samples for 93% to 100% of scenarios.
+- Cost: 3.8 to 19 runner-minutes per 60 scenarios; LFM2.5 43 minutes and 16 invalid replies (its thinking cannot be turned off).
+- New disagreements that many models agree on, for a person to adjudicate: 2.11 (11 models), 3.05 (10), 3.02 (9), 1.05 (8), 1.06 (6). Most go in the more cautious direction ("needs the key" where the trio said "no approval"). Whether any is a real gap the trio missed is a human decision through a QUORRA card; no model decides it.
+
 ## 11. Not verifiable from the repo alone
 
 | Fact | Source |
