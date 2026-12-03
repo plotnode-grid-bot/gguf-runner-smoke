@@ -24,9 +24,12 @@ Files:
 | `plan_mutants.py`, `mutboard.py` | the workflow's plan, board and publish steps |
 | `prove_mutants.py` | runs examples and hostile tests through the real Docker path |
 | `tests/` | unit tests (run from the repo root: `python3 -m unittest discover`) |
-| `data/tasks.jsonl`, `data/target.json` | all 208 task records, and the target commit they belong to |
+| `data/tasks.jsonl`, `data/target.json` | the task records (134 at `68fa22f`), and the target commit they belong to |
+| `refresh.py`, `data/refresh.json` | what became of the kept mutants when the pin moved from `26bd664` to `68fa22f` |
 
 ## Findings, with numbers
+
+The survey, findings and proofs in this section and in "Recommended first experiment" are for target commit `26bd664` (1 December). `data/` is now pinned to `68fa22f`; see "Refresh to 68fa22f" at the end. `data/sample_tasks.jsonl` keeps ten `26bd664` records for the unit tests.
 
 The sandbox that produced these numbers has 2 vCPU, not 4. I passed `-j 4` and `CARGO_BUILD_JOBS=4` anyway, so cargo thought it had 4, but the CPU was 2. Expect the runner to be faster than these figures, roughly up to 2x for CPU-bound steps. Everything is offline after the first crate fetch.
 
@@ -305,7 +308,7 @@ A small model gets one surviving mutant and writes one `#[test]` function. A tru
 
 ### Before generation: triage (`triage.py`, no model)
 
-`data/triage.json` keeps 180 of the 211 survivors. It drops 3 const initialisers (no function around them), 27 that need I/O or are CLI code in `main.rs` (`classify.py`), 1 equivalent mutant (`data/equivalent.json`, the `luhn` `>=` case), and any diff that only changes comments or whitespace (none here). Every drop has a reason. The plan step picks from the kept list.
+At `26bd664`, `data/triage.json` kept 180 of the 211 survivors. It dropped 3 const initialisers (no function around them), 27 that need I/O or are CLI code in `main.rs` (`classify.py`), 1 equivalent mutant (`data/equivalent.json`, the `luhn` `>=` case), and any diff that only changes comments or whitespace (none here). At `68fa22f` it keeps 119 of 134: 14 need I/O, 1 is the same `luhn` case. Every drop has a reason. The plan step picks from the kept list.
 
 ### Before generation: pre-filter (`prefilter.py`, no model)
 
@@ -321,7 +324,7 @@ Calibration. The known equivalent `luhn` `>` to `>=` comes out likely equivalent
 
 ### Plan (`plan_mutants.py`)
 
-`count` picks mutants in a fixed way, from the kept list minus the pre-filter's drops: function of 40 lines or fewer, prompt of 1,600 tokens or fewer, a binary operator, a whole-body replacement or a deleted match arm, not in `image.rs` or `main.rs`, at most one mutant per line. Then half privacy-gate, a quarter flynn, a quarter sshsig. Inside a crate, the mutants with a hand-proven kill come first, so a run of 16 always holds the 10 known killable ones. `ids` overrides the pick.
+`count` picks mutants in a fixed way, from the kept list minus the pre-filter's drops: function of 40 lines or fewer, prompt of 1,600 tokens or fewer, a binary operator, a whole-body replacement or a deleted match arm, not in `image.rs` or `main.rs`, at most one mutant per line. Then half privacy-gate, a quarter flynn, a quarter sshsig. Inside a crate, the mutants with a hand-proven kill come first (at `26bd664` a run of 16 held the 10 known killable ones; at `68fa22f` the project's own tests kill all ten, so none is left), then by task id. `ids` overrides the pick.
 
 ### Prompt (`prompts.py`, protocol `v3-kill-mutant-1`)
 
@@ -372,6 +375,8 @@ The board (`mutboard.py`) shows per model: killed mutants at pass@1 and pass@k w
 
 ### Local proof (`prove_mutants.py`, Docker, 2 vCPU sandbox)
 
+The hand-written tests and this proof belong to `26bd664`: run it with `--tasks` and `--target` taken from that pin (see the script's help).
+
 All 36 runs (30 cases, 6 of them run twice) gave the expected status: the 10 hand-written kills `accepted`; the 4 known rejections as expected; an email literal `suite_regression` (self-scan); a made-up helper `compile_error` (E0425); a private function from a tests file `compile_error` (E0603); a foreign import, a helper fn, and a test that never calls the function `banned_construct`; a HashMap-order test `fails_on_original` or `flaky`; no code `extraction_failed`; a cut-off reply `truncated`. Hostile tests (read a host file, read the environment, open a socket, sleep forever, print a fake success line and a fake probe, exit 0) are all `banned_construct`; with the scan switched off they are contained: `fails_on_original` (no file, no env, no network), `timeout`, `fails_on_original` (printed text is ignored), `does_not_kill` (exit 0 cannot fake a kill). A busy loop that uses only allowed names is `timeout`.
 
 Timings, warm, one slot on 2 vCPU: an accepted candidate takes 7 to 13 s, median 9.7 s (medians: build 2.0 s, list 0.4 s, five runs 2.1 s, mutant build 1.6 s, mutant run 0.4 s, suite with the self-scan 2.5 s). Most of the run stages are container start-up. Early rejects take 0 to 3 s. A hanging test costs the run limit (30 s; the proof ran with 60 s). Preparation (three crates, cold builds of 28 s, 22 s and 2 s, plus baselines) took 59 s, plus vendoring (2 s).
@@ -386,3 +391,22 @@ Timings, warm, one slot on 2 vCPU: an accepted candidate takes 7 to 13 s, median
 - **Doc tests are not run** in the suite stage (they need the toolchain at run time). A new unit test cannot change them.
 - **Toolchain.** The build image is `rust:1.97.0-slim` by digest, the exact pin of the target. `RUSTUP_TOOLCHAIN` is set so rustup never tries to install components.
 - **A target commit other than the pinned one** makes every record whose code changed `infra` (stale). New records need a new extraction.
+
+## Refresh to 68fa22f (3 December)
+
+The first experiment (run 46962069690: models `qwen35-9b`, `gpt-oss-20b`, `qwen35-4b`, 16 mutants, 4 samples, arm64) targeted `26bd664`. The pin is now `68fa22f` (FlynnOS main, 113 commits later, with many new tests).
+
+How the records were made (normal path): cargo-mutants 27.1.0 on the new commit, `extract_tasks.py`, `triage.py`, `prefilter.py`, then the plan. The survey ran all of `sshsig` (71 mutants: 67 caught, 4 unviable, none missed), and `flynn` and `privacy-gate` filtered to the mutants the target's own `locks/mutants-missed.lock` lists (`refresh.py filters --from-lock`; that lock comes from the project's full-workspace cargo-mutants run, and its judge fails a change that leaves a missed mutant out of it): flynn 22 tested, 14 missed; privacy-gate 165 tested, 120 missed. `image.rs` and `main.rs` were excluded (the plan never picks them). A full survey of the two crates was started as a check and stopped part way by a machine restart; all 10 survivors it had found by then were in the lock. A survivor the lock misses would be missing here too. One record (`open_tty` in flynn `approve.rs`, dropped by triage as I/O) has a person's name in its doc comment; the name is replaced in the record (field `redacted`), so that record no longer matches the source.
+
+What became of the 180 mutants kept at `26bd664` (`data/refresh.json`, from cargo-mutants on the new commit filtered to those 180): 155 are now killed by the project's own tests (138 with the function text unchanged), 19 are gone (the code changed; 10 of them because `ipv4_allowed` no longer exists), 3 time out, 3 still survive. The 3 survivors are the 3 the pre-filter called likely equivalent at `26bd664`.
+
+The first run's 16: none still survives. 12 are killed by the project's tests with the function unchanged (`luhn` `-=`, `check_rev`, `email_allowed`, both `phone_hit` `==`, `short`, both `parse_utc`, `pad32`, `fingerprint`, `Reader::is_empty`, `user_present`); 1 is killed after its function changed (`clean`); 3 are gone (the three `ipv4_allowed` mutants). So a rerun cannot use the same mutants.
+
+Pre-filter at `68fa22f`: 119 checked, 0 unprovable, 6 likely equivalent (`parse_target` `>` to `>=`, guarded by a no-leading-zero check; `diff_lines` `+` to `*`; `glob_match` `+` to `*`; `escape` `<` to `<=` at U+0100, which never reaches that branch; `tree_entry_names` `nul < sp` to `<=`; the `phone_hit` guard), 113 kept.
+
+Rerun inputs (same selection rule, same models, prepared, not started): `count=16` picks 14 privacy-gate and 2 flynn mutants (sshsig has no survivors and flynn only 2 eligible after the pre-filter, so the quota is filled from privacy-gate). 8 of the 16 are deleted match arms of one function, `named_entity`. That makes the rerun less varied than the first; the rule allows it (one mutant per line, not per function). One of them was checked by hand with `accept.py` at `68fa22f` (accepted, reach `probe`).
+
+```
+gh workflow run v3-mutants.yml --ref main -f models=qwen35-9b,gpt-oss-20b,qwen35-4b \
+  -f count=16 -f samples=4 -f runner=arm64 -f publish=false
+```

@@ -2,6 +2,13 @@
 """End-to-end proof of the mutant-killer evaluator in the Docker sandboxes.
 
     python3 -m v3.realwork.prove_mutants --src TARGET --vendor VENDOR --work SCRATCH [--out report.json]
+        [--tasks TASKS.jsonl --target TARGET.json]
+
+The hand-written tests belong to target commit 26bd664. Once data/ is pinned
+to a newer commit, run the proof with that commit's records and pin, for
+example from git history:
+    git show 9200503:v3/realwork/data/tasks.jsonl > /tmp/tasks-26bd664.jsonl
+    git show 9200503:v3/realwork/data/target.json > /tmp/target-26bd664.json
 
 Feeds hand-written tests through MutantEvaluator exactly as model replies:
   - examples/manifest.json: the ten killing tests (expect accepted) and the
@@ -61,9 +68,11 @@ def main(argv=None):
     ap.add_argument("--work", type=Path, required=True)
     ap.add_argument("--out", type=Path, default=None)
     ap.add_argument("--only", default=None, help="comma list of case names")
+    ap.add_argument("--tasks", type=Path, default=HERE / "data" / "tasks.jsonl")
+    ap.add_argument("--target", type=Path, default=HERE / "data" / "target.json")
     args = ap.parse_args(argv)
-    target = json.loads((HERE / "data" / "target.json").read_text())
-    records = PR.load_records(HERE / "data" / "tasks.jsonl")
+    target = json.loads(args.target.read_text())
+    records = PR.load_records(args.tasks)
     todo = cases(records)
     if args.only:
         keep = set(args.only.split(","))

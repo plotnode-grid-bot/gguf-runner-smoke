@@ -17,21 +17,36 @@ class Plan(unittest.TestCase):
         self.assertEqual(len(set(plan["ids"])), 16)
         self.assertEqual(plan["runner_label"], "ubuntu-24.04-arm")
         self.assertTrue(plan["pinned"])
-        pkgs = [i.rsplit("-", 1)[0] for i in plan["ids"]]
-        self.assertEqual(pkgs.count("privacy-gate"), 8)
-        self.assertEqual(pkgs.count("flynn"), 4)
-        self.assertEqual(pkgs.count("sshsig"), 4)
         tri = {r["id"]: r for r in json.loads((DATA / "triage.json").read_text())["kept"]}
-        self.assertEqual(sum(1 for i in plan["ids"] if tri[i]["proven_by"]), 10)
+        pf = json.loads((DATA / "prefilter.json").read_text())
+        dropped = {d["id"] for d in pf["dropped"]}
+        pool = [r for r in tri.values() if PM.eligible(r) and r["id"] not in dropped]
+        # quotas: half privacy-gate, a quarter flynn, a quarter sshsig; a shortfall is filled from the rest
+        for pkg, share in PM.QUOTA:
+            have = len({(r["file"], r["line"]) for r in pool if r["package"] == pkg})
+            got = sum(1 for i in plan["ids"] if tri[i]["package"] == pkg)
+            self.assertGreaterEqual(got, min(have, int(round(16 * share))), pkg)
         lines = [(tri[i]["file"], tri[i]["line"]) for i in plan["ids"]]
         self.assertEqual(len(lines), len(set(lines)))
+        self.assertTrue(all(PM.eligible(tri[i]) for i in plan["ids"]))
         self.assertEqual(plan, PM.check("qwen35-9b,gpt-oss-20b,qwen35-4b", "16", "", "4", "arm64", ""))
 
+    def test_proven_first(self):
+        kept = [{"id": f"privacy-gate-{c}", "package": "privacy-gate", "file": f"{c}.rs", "line": 1, "fn_lines": 5,
+                 "prompt_tokens": 500, "genre": "BinaryOperator", "proven_by": "t.rs" if c == "z" else None}
+                for c in "abcz"]
+        self.assertEqual(PM.select(kept, 2), ["privacy-gate-z", "privacy-gate-a"])
+
     def test_explicit_ids_and_errors(self):
-        plan = PM.check("qwen35-4b", "16", "privacy-gate-7ad283ce92,flynn-eddd2b8119", "2", "x64", "")
-        self.assertEqual(plan["ids"], ["privacy-gate-7ad283ce92", "flynn-eddd2b8119"])
+        tri = json.loads((DATA / "triage.json").read_text())
+        pf = json.loads((DATA / "prefilter.json").read_text())
+        dropped = {d["id"] for d in pf["dropped"]}
+        two = [k["id"] for k in tri["kept"] if k["id"] not in dropped][:2]
+        plan = PM.check("qwen35-4b", "16", ",".join(two), "2", "x64", "")
+        self.assertEqual(plan["ids"], two)
+        equivalent = next(d["id"] for d in tri["dropped"] if d["reason"] == "equivalent")
         for args in (("nope", "16", "", "4", "arm64", ""), ("qwen35-4b", "0", "", "4", "arm64", ""),
-                     ("qwen35-4b", "16", "privacy-gate-16fb8e451f", "4", "arm64", ""),  # dropped as equivalent
+                     ("qwen35-4b", "16", equivalent, "4", "arm64", ""),  # dropped as equivalent by triage
                      ("qwen35-4b", "16", "", "99", "arm64", ""), ("qwen35-4b", "16", "", "4", "riscv", ""),
                      ("qwen35-4b", "16", "", "4", "arm64", "main")):
             with self.assertRaises(ValueError, msg=args):

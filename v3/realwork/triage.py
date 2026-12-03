@@ -70,14 +70,19 @@ def comment_or_format_only(rec):
 
 
 def proven_ids(recs, manifest_path=HERE / "examples" / "manifest.json"):
-    """Task ids with a hand-written test that accept.py accepted."""
+    """Task ids with a hand-written test that accept.py accepted. The manifest
+    names mutants by file:line:col text, which can match another mutant once
+    the target moves on; a match also needs the test to call the record's
+    function."""
     out = {}
-    for case in json.loads(Path(manifest_path).read_text()):
+    manifest_path = Path(manifest_path)
+    for case in json.loads(manifest_path.read_text()):
         if case["expect"] != "accepted":
             continue
-        hit = [r["id"] for r in recs if case["mutant"] in r["mutant_name"]]
-        if len(hit) == 1:
-            out[hit[0]] = case["test"]
+        test = (manifest_path.parent / case["test"]).read_text(encoding="utf-8")
+        hit = [r for r in recs if case["mutant"] in r["mutant_name"]]
+        if len(hit) == 1 and re.search(r"\b" + re.escape(hit[0]["function_short_name"]) + r"\b", test):
+            out[hit[0]["id"]] = case["test"]
     return out
 
 

@@ -58,6 +58,7 @@ import re
 import subprocess
 import sys
 import time
+import warnings
 from collections import Counter
 from pathlib import Path
 
@@ -197,6 +198,12 @@ INT_RE = re.compile(r"(?<![\w.])(0x[0-9a-fA-F_]+|0b[01_]+|0o[0-7_]+|\d[\d_]*)(?:
 
 
 def _unescape(s):
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        return _unescape_raw(s)
+
+
+def _unescape_raw(s):
     try:
         return re.sub(r"\\u\{([0-9a-fA-F]+)\}", lambda m: chr(int(m.group(1), 16)),
                       s).encode("utf-8").decode("unicode_escape").encode("latin-1").decode("utf-8")
