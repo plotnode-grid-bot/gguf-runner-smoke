@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "deepseek-coder-6.7b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "40d1810783c197607cb191f9624fbc1d95b32e26514638fc22906fdf9d48ec54",
+  "run_id": "46986055344",
+  "sample_id": "s0",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: `(String, String)` is not an iterator\n  --> src/lib.rs:12:14\n   |\n 9 |           let (key, rest) = line.split_once(\"=\")\n   |  ___________________________-\n10 | |             .map_or((String::new(), String::new()),\n11 | |                     |(k, v)| (k.trim_end().to_string(), v.trim_start().to_string()))\n12 | |             .map(|(k, v)| (k, (v, false)))\n   | |             -^^^ `(String, String)` is not an iterator\n   | |_____________|\n   |\n   |\n   = note: the following trait bounds were not satisfied:\n           `(String, String): Iterator`\n           which is required by `&mut (String, String): Iterator`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 1638101323712009438,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = vec![];\n    let mut lines = text.lines();\n    while let Some(line) = lines.next() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let (key, rest) = line.split_once(\"=\")\n            .map_or((String::new(), String::new()),\n                    |(k, v)| (k.trim_end().to_string(), v.trim_start()))\n            .map(|(k, v)| (k, (v, false)))\n            .unwrap_or((String::new(), String::new()));\n        if key.is_empty() || !key.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        if rest.starts_with('\"') {\n            let (value, quote_end) = rest.split_once('\"').map_or((String::new(), false),\n                                                               |(v, _)| (v.replace(\"\\\\\\\"\", \"\\\"\").replace(\"\\\\\\\\\", \"\\\\\"), true));\n            if !quote_end || value.contains('\"') || value.contains('\\\\') || !rest.trim_start().starts_with('\"') {\n                return None;\n            }\n            result.push((key.to_string(), value));\n        } else {\n            let (value, _) = rest.split_once('#').map_or((String::new(), false),\n                                                        |(v, _)| (v.trim_end().to_string(), true));\n            result.push((key.to_string(), value));\n        }\n    }\n    Some(result)\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = vec![];\n    let mut lines = text.lines();\n    while let Some(line) = lines.next() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let (key, rest) = line.split_once(\"=\")\n            .map_or((String::new(), String::new()),\n                    |(k, v)| (k.trim_end().to_string(), v.trim_start().to_string()))\n            .map(|(k, v)| (k, (v, false)))\n            .unwrap_or((String::new(), String::new()));\n        if key.is_empty() || !key.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        if rest.starts_with('\"') {\n            let (value, quote_end) = rest.split_once('\"').map_or((String::new(), false),\n                                                               |(v, _)| (v.replace(\"\\\\\\\"\", \"\\\"\").replace(\"\\\\\\\\\", \"\\\\\"), true));\n            if !quote_end || value.contains('\"') || value.contains('\\\\') || !rest.trim_start().starts_with('\"') {\n                return None;\n            }\n            result.push((key.to_string(), value));\n        } else {\n            let (value, _) = rest.split_once('#').map_or((String::new(), false),\n                                                        |(v, _)| (v.trim_end().to_string(), true));\n            result.push((key.to_string(), value));\n        }\n    }\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1450,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 361
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 422
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: `(String, String)` is not an iterator\n  --> src/lib.rs:12:14\n   |\n 9 |           let (key, rest) = line.split_once(\"=\")\n   |  ___________________________-\n10 | |             .map_or((String::new(), String::new()),\n11 | |                     |(k, v)| (k.trim_end().to_string(), v.trim_start().to_string()))\n12 | |             .map(|(k, v)| (k, (v, false)))\n   | |             -^^^ `(String, String)` is not an iterator\n   | |_____________|\n   |\n   |\n   = note: the following trait bounds were not satisfied:\n           `(String, String): Iterator`\n           which is required by `&mut (String, String): Iterator`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:11:57\n   |\n11 |                     |(k, v)| (k.trim_end().to_string(), v.trim_start()))\n   |                                                         ^^^^^^^^^^^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n11 |                     |(k, v)| (k.trim_end().to_string(), v.trim_start().to_string()))\n   |                                                                       ++++++++++++\n\nerror[E0599]: `(String, String)` is not an iterator\n  --> src/lib.rs:12:14\n   |\n 9 |           let (key, rest) = line.split_once(\"=\")\n   |  ___________________________-\n10 | |             .map_or((String::new(), String::new()),\n11 | |                     |(k, v)| (k.trim_end().to_string(), v.trim_start()))\n12 | |             .map(|(k, v)| (k, (v, false)))\n   | |             -^^^ `(String, String)` is not an iterator\n   | |_____________|\n   |\n   |\n   = note: the following trait bounds were not satisfied:\n           `(String, String): Iterator`\n           which is required by `&mut (String, String): Iterator`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 362
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1156
+ }
+}

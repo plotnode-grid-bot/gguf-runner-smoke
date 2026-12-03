@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "deepseek-coder-6.7b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0aaa8260a1f0ec04b9585e66ef10efcd0404fa36980b68f808219c25c0a05439",
+  "run_id": "46986055344",
+  "sample_id": "s2",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0382, E0596",
+ "diagnostics": "error[E0382]: borrow of moved value: `chars`\n  --> src/lib.rs:96:33\n   |\n 6 |     let chars: Chars = src.chars();\n   |         ----- move occurs because `chars` has type `Chars<'_>`, which does not implement the `Copy` trait\n...\n10 |     for (i, c) in chars.enumerate() {\n   |                         ----------- `chars` moved due to this method call\n...\n96 |         if i + 1 < src.len() && chars.nth(i + 1).is_none() {\n   |                                 ^^^^^ value borrowed here after move\n   |\nnote: `enumerate` takes ownership of the receiver `self`, which moves `chars`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:1044:17\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n10 |     for (i, c) in chars.clone().enumerate() {\n   |                        ++++++++\n\nerror[E0596]: cannot borrow `chars` as mutable, as it is not declared as mutable\n  --> src/lib.rs:96:33\n   |\n96 |         if i + 1 < src.len() && chars.nth(i + 1).is_none() {\n   |                                 ^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 6 |     let mut chars: Chars = src.chars();\n   |         +++\n\nwarning: value assigned to `error_pos` is never read\n  --> src/lib.rs:5:25\n   |\n 5 |     let mut error_pos = 0;\n   |                         ^ this value is reassigned later and never used\n...\n14 |                     error_pos = i;\n   |                     ------------- `error_pos` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0382",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 1638101323712009438,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    use std::char;\n    use std::str::Chars;\n    let mut tokens = Vec::new();\n    let mut error_pos = 0;\n    let chars: Chars = src.chars();\n    let mut current_token = String::new();\n    let mut number = false;\n    let mut word = false;\n    for (i, c) in chars.enumerate() {\n        match c {\n            ' ' => {\n                if !word && !number {\n                    error_pos = i;\n                    return Err(error_pos);\n                }\n                word = false;\n                number = false;\n            },\n            c if char::is_numeric(c) => {\n                if number {\n                    current_token.push(c);\n                } else {\n                    if !current_token.is_empty() {\n                        error_pos = i;\n                        return Err(error_pos);\n                    }\n                    current_token.push('n');\n                    current_token.push('u');\n                    current_token.push('m');\n                    current_token.push(':');\n                    current_token.push(c);\n                    number = true;\n                }\n            },\n            c if char::is_alphabetic(c) || c == '_' => {\n                if word {\n                    current_token.push(c);\n                } else {\n                    if !current_token.is_empty() {\n                        error_pos = i;\n                        return Err(error_pos);\n                    }\n                    if src[i..i+2] == \"let\" {\n                        current_token.push('k');\n                        current_token.push('e');\n                        current_token.push('y');\n                        current_token.push(':');\n                        current_token.push('l');\n                        current_token.push('e');\n                        current_token.push('t');\n                    } else if src[i..i+3] == \"fn \" {\n                        current_token.push('k');\n                        current_token.push('e');\n                        current_token.push('y');\n                        current_token.push(':');\n                        current_token.push('f');\n                        current_token.push('n');\n                    } else if src[i..i+6] == \"return\" {\n                        current_token.push('k');\n                        current_token.push('e');\n                        current_token.push('y');\n                        current_token.push(':');\n                        current_token.push('r');\n                        current_token.push('e');\n                        current_token.push('t');\n                        current_token.push('u');\n                        current_token.push('r');\n                        current_token.push('n');\n                    } else {\n                        current_token.push('n');\n                        current_token.push('a');\n                        current_token.push('m');\n                        current_token.push('e');\n                        current_token.push(':');\n                        current_token.push(c);\n                    }\n                    word = true;\n                }\n            },\n            c if \"+-*/<>=(){};,\".contains(c) => {\n                if !current_token.is_empty() {\n                    error_pos = i;\n                    return Err(error_pos);\n                }\n                current_token.push('o');\n                current_token.push('p');\n                current_token.push(':');\n                current_token.push(c);\n            },\n            _ => {\n                error_pos = i;\n                return Err(error_pos);\n            }\n        }\n        if i + 1 < src.len() && chars.nth(i + 1).is_none() {\n            tokens.push(current_token.clone());\n            current_token.clear();\n        }\n    }\n    if !current_token.is_empty() {\n        tokens.push(current_token);\n    }\n    Ok(tokens)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    use std::char;\n    use std::str::Chars;\n    let mut tokens = Vec::new();\n    let mut error_pos = 0;\n    let chars: Chars = src.chars();\n    let mut current_token = String::new();\n    let mut number = false;\n    let mut word = false;\n    for (i, c) in chars.enumerate() {\n        match c {\n            ' ' => {\n                if !word && !number {\n                    error_pos = i;\n                    return Err(error_pos);\n                }\n                word = false;\n                number = false;\n            },\n            c if char::is_numeric(c) => {\n                if number {\n                    current_token.push(c);\n                } else {\n                    if !current_token.is_empty() {\n                        error_pos = i;\n                        return Err(error_pos);\n                    }\n                    current_token.push('n');\n                    current_token.push('u');\n                    current_token.push('m');\n                    current_token.push(':');\n                    current_token.push(c);\n                    number = true;\n                }\n            },\n            c if char::is_alphabetic(c) || c == '_' => {\n                if word {\n                    current_token.push(c);\n                } else {\n                    if !current_token.is_empty() {\n                        error_pos = i;\n                        return Err(error_pos);\n                    }\n                    if src[i..i+2] == *\"let\" {\n                        current_token.push('k');\n                        current_token.push('e');\n                        current_token.push('y');\n                        current_token.push(':');\n                        current_token.push('l');\n                        current_token.push('e');\n                        current_token.push('t');\n                    } else if src[i..i+3] == *\"fn \" {\n                        current_token.push('k');\n                        current_token.push('e');\n                        current_token.push('y');\n                        current_token.push(':');\n                        current_token.push('f');\n                        current_token.push('n');\n                    } else if src[i..i+6] == *\"return\" {\n                        current_token.push('k');\n                        current_token.push('e');\n                        current_token.push('y');\n                        current_token.push(':');\n                        current_token.push('r');\n                        current_token.push('e');\n                        current_token.push('t');\n                        current_token.push('u');\n                        current_token.push('r');\n                        current_token.push('n');\n                    } else {\n                        current_token.push('n');\n                        current_token.push('a');\n                        current_token.push('m');\n                        current_token.push('e');\n                        current_token.push(':');\n                        current_token.push(c);\n                    }\n                    word = true;\n                }\n            },\n            c if \"+-*/<>=(){};,\".contains(c) => {\n                if !current_token.is_empty() {\n                    error_pos = i;\n                    return Err(error_pos);\n                }\n                current_token.push('o');\n                current_token.push('p');\n                current_token.push(':');\n                current_token.push(c);\n            },\n            _ => {\n                error_pos = i;\n                return Err(error_pos);\n            }\n        }\n        if i + 1 < src.len() && chars.nth(i + 1).is_none() {\n            tokens.push(current_token.clone());\n            current_token.clear();\n        }\n    }\n    if !current_token.is_empty() {\n        tokens.push(current_token);\n    }\n    Ok(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3910,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 371
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 420
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0382",
+    "E0596"
+   ],
+   "diagnostics_after": "error[E0382]: borrow of moved value: `chars`\n  --> src/lib.rs:96:33\n   |\n 6 |     let chars: Chars = src.chars();\n   |         ----- move occurs because `chars` has type `Chars<'_>`, which does not implement the `Copy` trait\n...\n10 |     for (i, c) in chars.enumerate() {\n   |                         ----------- `chars` moved due to this method call\n...\n96 |         if i + 1 < src.len() && chars.nth(i + 1).is_none() {\n   |                                 ^^^^^ value borrowed here after move\n   |\nnote: `enumerate` takes ownership of the receiver `self`, which moves `chars`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:1044:17\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n10 |     for (i, c) in chars.clone().enumerate() {\n   |                        ++++++++\n\nerror[E0596]: cannot borrow `chars` as mutable, as it is not declared as mutable\n  --> src/lib.rs:96:33\n   |\n96 |         if i + 1 < src.len() && chars.nth(i + 1).is_none() {\n   |                                 ^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 6 |     let mut chars: Chars = src.chars();\n   |         +++\n\nwarning: value assigned to `error_pos` is never read\n  --> src/lib.rs:5:25\n   |\n 5 |     let mut error_pos = 0;\n   |                         ^ this value is reassigned later and never used\n...\n14 |                     error_pos = i;\n   |                     ------------- `error_pos` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:44:36\n   |\n44 |                     if src[i..i+2] == \"let\" {\n   |                                    ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n44 |                     if src[i..i+2] == *\"let\" {\n   |                                       +\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:52:43\n   |\n52 |                     } else if src[i..i+3] == \"fn \" {\n   |                                           ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n52 |                     } else if src[i..i+3] == *\"fn \" {\n   |                                              +\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:59:43\n   |\n59 |                     } else if src[i..i+6] == \"return\" {\n   |                                           ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n59 |                     } else if src[i..i+6] == *\"return\" {\n   |                                              +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 319
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1122
+ }
+}

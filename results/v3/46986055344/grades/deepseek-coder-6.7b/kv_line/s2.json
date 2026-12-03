@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "deepseek-coder-6.7b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ffd702042e0b83324b53b13c551c9693b322237ec04df2b9d23b280d526665be",
+  "run_id": "46986055344",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n --> src/lib.rs:9:33\n  |\n1 | pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n  | ----------------------------------------------------------- this function returns an `Option`\n...\n9 |             .ok_or_else(|| None)?;\n  |                                 ^ use `.ok()?` if you want to discard the `Result<Infallible, Option<_>>` error information",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 1638101323712009438,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let (key, value) = line.split_once('=')\n            .ok_or_else(|| None)?;\n        let key = key.trim_end().trim_start();\n        if key.is_empty() || !key.chars().all(|c| c.is_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        let value = if value.starts_with('\"') {\n            let mut inside_quote = false;\n            let mut escaped = false;\n            let mut quoted_value = String::new();\n            for c in value[1..].chars() {\n                if c == '\"' && !escaped {\n                    inside_quote = !inside_quote;\n                } else if c == '\\\\' && !escaped {\n                    escaped = true;\n                } else {\n                    if escaped {\n                        return None;\n                    } else {\n                        quoted_value.push(c);\n                    }\n                }\n                escaped = false;\n            }\n            if inside_quote {\n                return None;\n            }\n            quoted_value.trim().trim_start().trim_end()\n        } else {\n            value.trim_end().trim_start()\n        };\n        if let Some(last) = result.iter_mut().rfind(|(k, _)| k == key) {\n            *last = (key.to_string(), value.to_string());\n        } else {\n            result.push((key.to_string(), value.to_string()));\n        }\n    }\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1623,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 411
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 367
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 786
+ }
+}

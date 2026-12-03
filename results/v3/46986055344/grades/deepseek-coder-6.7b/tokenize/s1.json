@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "deepseek-coder-6.7b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3f4aecb79b49ffdd021a0bfd9dccdc310340cdb6e0c467c478a520224ee7d126",
+  "run_id": "46986055344",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error: expected one of `(`, `[`, or `{`, found `\"num:{src[i..end]}\"`\n  --> src/lib.rs:25:36\n   |\n25 |                 tokens.push(format!\"num:{src[i..end]}\");\n   |                                    ^^^^^^^^^^^^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"key:{}\"`\n  --> src/lib.rs:36:40\n   |\n36 |                     tokens.push(format!\"key:{}\", word);\n   |                                        ^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"name:{}\"`\n  --> src/lib.rs:38:40\n   |\n38 |                     tokens.push(format!\"name:{}\", word);\n   |                                        ^^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:49:44\n   |\n49 |                         tokens.push(format!\"op:{}\", c);\n   |                                            ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:52:44\n   |\n52 |                         tokens.push(format!\"op:{}\", c);\n   |                                            ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:56:40\n   |\n56 |                     tokens.push(format!\"op:{}\", c);\n   |                                        ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:47:45\n   |\n47 |                 if let Some(next) = src.get(i+1) {\n   |                                         --- ^^^ string indices are ranges of `usize`\n   |                                         |\n   |                                         required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 1638101323712009438,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut offset = 0;\n    let mut number = false;\n    let mut word = false;\n    let mut op = false;\n\n    for (i, c) in src.chars().enumerate() {\n        match c {\n            ' ' => {\n                offset = i + 1;\n            }\n            '0'..='9' => {\n                if number {\n                    continue;\n                }\n                number = true;\n                let end = src[i+1..].find(|c: char| !c.is_digit(10)).map_or(src.len(), |i| i+i);\n                if end - i > 1 {\n                    return Err(offset + i);\n                }\n                if end - i == 1 && src[i..end].parse::<u16>().is_err() {\n                    return Err(offset + i);\n                }\n                tokens.push(format!\"num:{src[i..end]}\");\n                offset += end;\n            }\n            'a'..='z' | 'A'..='Z' | '_' => {\n                if word {\n                    continue;\n                }\n                word = true;\n                let end = src[i+1..].find(|c: char| !c.is_alphanumeric()).map_or(src.len(), |i| i+i);\n                let word = &src[i..end];\n                if word == \"let\" || word == \"fn\" || word == \"return\" {\n                    tokens.push(format!\"key:{}\", word);\n                } else {\n                    tokens.push(format!\"name:{}\", word);\n                }\n                offset += end;\n            }\n            '+' | '-' | '*' | '/' | '<' | '>' | '=' | '(' | ')' | '{' | '}' | ';' | ',' => {\n                if op {\n                    continue;\n                }\n                op = true;\n                if let Some(next) = src.get(i+1) {\n                    if c == next {\n                        tokens.push(format!\"op:{}\", c);\n                        offset += 2;\n                    } else {\n                        tokens.push(format!\"op:{}\", c);\n                        offset += 1;\n                    }\n                } else {\n                    tokens.push(format!\"op:{}\", c);\n                    offset += 1;\n                }\n            }\n            _ => return Err(i),\n        }\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut offset = 0;\n    let mut number = false;\n    let mut word = false;\n    let mut op = false;\n\n    for (i, c) in src.chars().enumerate() {\n        match c {\n            ' ' => {\n                offset = i + 1;\n            }\n            '0'..='9' => {\n                if number {\n                    continue;\n                }\n                number = true;\n                let end = src[i+1..].find(|c: char| !c.is_digit(10)).map_or(src.len(), |i| i+i);\n                if end - i > 1 {\n                    return Err(offset + i);\n                }\n                if end - i == 1 && src[i..end].parse::<u16>().is_err() {\n                    return Err(offset + i);\n                }\n                tokens.push(format!\"num:{src[i..end]}\");\n                offset += end;\n            }\n            'a'..='z' | 'A'..='Z' | '_' => {\n                if word {\n                    continue;\n                }\n                word = true;\n                let end = src[i+1..].find(|c: char| !c.is_alphanumeric()).map_or(src.len(), |i| i+i);\n                let word = &src[i..end];\n                if word == \"let\" || word == \"fn\" || word == \"return\" {\n                    tokens.push(format!\"key:{}\", word);\n                } else {\n                    tokens.push(format!\"name:{}\", word);\n                }\n                offset += end;\n            }\n            '+' | '-' | '*' | '/' | '<' | '>' | '=' | '(' | ')' | '{' | '}' | ';' | ',' => {\n                if op {\n                    continue;\n                }\n                op = true;\n                if let Some(next) = src.get(i+1) {\n                    if c == *next {\n                        tokens.push(format!\"op:{}\", c);\n                        offset += 2;\n                    } else {\n                        tokens.push(format!\"op:{}\", c);\n                        offset += 1;\n                    }\n                } else {\n                    tokens.push(format!\"op:{}\", c);\n                    offset += 1;\n                }\n            }\n            _ => return Err(i),\n        }\n    }\n\n    Ok(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2173,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 8,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 369
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 418
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error: expected one of `(`, `[`, or `{`, found `\"num:{src[i..end]}\"`\n  --> src/lib.rs:25:36\n   |\n25 |                 tokens.push(format!\"num:{src[i..end]}\");\n   |                                    ^^^^^^^^^^^^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"key:{}\"`\n  --> src/lib.rs:36:40\n   |\n36 |                     tokens.push(format!\"key:{}\", word);\n   |                                        ^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"name:{}\"`\n  --> src/lib.rs:38:40\n   |\n38 |                     tokens.push(format!\"name:{}\", word);\n   |                                        ^^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:49:44\n   |\n49 |                         tokens.push(format!\"op:{}\", c);\n   |                                            ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:52:44\n   |\n52 |                         tokens.push(format!\"op:{}\", c);\n   |                                            ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:56:40\n   |\n56 |                     tokens.push(format!\"op:{}\", c);\n   |                                        ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:47:45\n   |\n47 |                 if let Some(next) = src.get(i+1) {\n   |                                         --- ^^^ string indices are ranges of `usize`\n   |                                         |\n   |                                         required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4",
+   "diagnostics_before": "error: expected one of `(`, `[`, or `{`, found `\"num:{src[i..end]}\"`\n  --> src/lib.rs:25:36\n   |\n25 |                 tokens.push(format!\"num:{src[i..end]}\");\n   |                                    ^^^^^^^^^^^^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"key:{}\"`\n  --> src/lib.rs:36:40\n   |\n36 |                     tokens.push(format!\"key:{}\", word);\n   |                                        ^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"name:{}\"`\n  --> src/lib.rs:38:40\n   |\n38 |                     tokens.push(format!\"name:{}\", word);\n   |                                        ^^^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:49:44\n   |\n49 |                         tokens.push(format!\"op:{}\", c);\n   |                                            ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:52:44\n   |\n52 |                         tokens.push(format!\"op:{}\", c);\n   |                                            ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror: expected one of `(`, `[`, or `{`, found `\"op:{}\"`\n  --> src/lib.rs:56:40\n   |\n56 |                     tokens.push(format!\"op:{}\", c);\n   |                                        ^^^^^^^ expected one of `(`, `[`, or `{`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:47:45\n   |\n47 |                 if let Some(next) = src.get(i+1) {\n   |                                         --- ^^^ string indices are ranges of `usize`\n   |                                         |\n   |                                         required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:48:29\n   |\n48 |                     if c == next {\n   |                        -    ^^^^ expected `char`, found `&_`\n   |                        |\n   |                        expected because this is `char`\n   |\n   = note:   expected type `char`\n           found reference `&_`\nhelp: consider dereferencing the borrow\n   |\n48 |                     if c == *next {\n   |                             +",
+   "errors": 7,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 320
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1118
+ }
+}

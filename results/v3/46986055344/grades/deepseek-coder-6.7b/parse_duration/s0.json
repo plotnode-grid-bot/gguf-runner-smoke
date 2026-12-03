@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "deepseek-coder-6.7b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "58ca2b96b21a63931b50820bdce39639a80e63d18cb38d5aa7e67c99133470f1",
+  "run_id": "46986055344",
+  "sample_id": "s0",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n --> src/lib.rs:9:24\n  |\n9 |                 if let Some(num) = current_number.parse::<u64>() {\n  |                        ^^^^^^^^^   ----------------------------- this expression has type `Result<u64, ParseIntError>`\n  |                        |\n  |                        expected `Result<u64, ParseIntError>`, found `Option<_>`\n  |\n  = note: expected enum `Result<u64, ParseIntError>`\n             found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:47:16\n   |\n47 |         if let Some(num) = current_number.parse::<u64>() {\n   |                ^^^^^^^^^   ----------------------------- this expression has type `Result<u64, ParseIntError>`\n   |                |\n   |                expected `Result<u64, ParseIntError>`, found `Option<_>`\n   |\n   = note: expected enum `Result<u64, ParseIntError>`\n              found enum `Option<_>`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 1638101323712009438,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut total_seconds = 0_u64;\n    let mut current_number = String::new();\n    let mut state = State::Number;\n    for c in s.chars() {\n        match (state, c.is_numeric(), c.is_ascii_lowercase()) {\n            (State::Number, true, _) => current_number.push(c),\n            (State::Number, false, _) => {\n                if let Some(num) = current_number.parse::<u64>() {\n                    total_seconds = match c {\n                        'h' => {\n                            if num * 3600 > u64::MAX - total_seconds {\n                                return None;\n                            }\n                            total_seconds + num * 3600\n                        },\n                        'm' => {\n                            if num * 60 > u64::MAX - total_seconds {\n                                return None;\n                            }\n                            total_seconds + num * 60\n                        },\n                        's' => {\n                            if num > u64::MAX - total_seconds {\n                                return None;\n                            }\n                            total_seconds + num\n                        },\n                        _ => return None,\n                    };\n                } else {\n                    return None;\n                }\n                current_number.clear();\n                state = State::Unit;\n            },\n            (State::Unit, _, true) => {\n                if c != 'h' && c != 'm' && c != 's' {\n                    return None;\n                }\n                state = State::Number;\n            },\n            _ => return None,\n        }\n    }\n    if !current_number.is_empty() {\n        if let Some(num) = current_number.parse::<u64>() {\n            match state {\n                State::Number => total_seconds = num,\n                State::Unit => {\n                    if num > u64::MAX - total_seconds {\n                        return None;\n                    }\n                    total_seconds += num;\n                },\n            }\n        } else {\n            return None;\n        }\n    }\n    Some(total_seconds)\n}\n\nenum State {\n    Number,\n    Unit,\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2234,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 362
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 321
+   },
+   "wall_ms": 376
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 749
+ }
+}
