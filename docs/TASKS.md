@@ -61,7 +61,7 @@ Every task has a `family` (one of `text`, `numeric`, `state`) and a non-empty `s
 
 Removed in version 2: `isqrt_ceil_div`, `next_pow2_align` and `merge_k_sorted` (a standard-library call or a textbook short form solves each), and `parse_ipv4`.
 
-With 83 tasks, a pass rate is known only to about plus or minus 10 points. The suite is planned to grow to about 120 tasks. See [ROADMAP.md](ROADMAP.md).
+With 83 tasks, a pass rate near 50% has a 95% interval about 11 points either side (Wilson); near 20% or 80% it is about 9 points. The suite is planned to grow to about 120 tasks. See [ROADMAP.md](ROADMAP.md).
 
 ## What admission proves
 

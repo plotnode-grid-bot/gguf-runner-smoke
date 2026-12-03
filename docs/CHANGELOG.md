@@ -2,7 +2,7 @@
 
 Newest first. Dates are UTC days.
 
-## Suite version 2
+## Suite version 2 (2026-12-03)
 
 - Task suite version 2: 83 tasks, all admitted. Families: text 32, numeric 22, state 29. Every task has a non-empty `subfamily`, and `build_catalog.py` enforces the three families.
 - Added 38 tasks net: 39 from the second authoring round and six log and record parsing tasks (now in `text`), less `parse_ipv4`.
