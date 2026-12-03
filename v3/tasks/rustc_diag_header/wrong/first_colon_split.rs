@@ -1,0 +1,41 @@
+// Breaks: line and column are found from the LAST colons. This version splits at the first colons, so a path with a colon fails.
+// A whole number of at least `min`, no leading zero, that fits a u32.
+fn number(s: &str, min: u32) -> Option<u32> {
+    let ok = !s.is_empty() && s.bytes().all(|b| b.is_ascii_digit()) && !(s.len() > 1 && s.starts_with('0'));
+    s.parse::<u32>().ok().filter(|&v| ok && v >= min)
+}
+
+pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {
+    let mut lines = text.split('\n');
+    let header = lines.next()?;
+    let level = ["error", "warning", "note", "help"].into_iter().find(|l| header.starts_with(l))?;
+    let mut rest = &header[level.len()..];
+    let mut code = None;
+    if let (Some(c), "error") = (rest.strip_prefix("[E"), level) {
+        let digits = c.get(..4).filter(|d| d.bytes().all(|b| b.is_ascii_digit()))?;
+        code = Some(digits.parse::<u16>().ok()?);
+        rest = c[4..].strip_prefix(']')?;
+    }
+    let message = rest.strip_prefix(": ")?;
+    let blank = |c: char| c == ' ' || c == '\t' || c == '\r';
+    if message.is_empty() || message.starts_with(blank) || message.ends_with(blank) {
+        return None;
+    }
+    let mut location = None;
+    if let Some(second) = lines.next() {
+        let after = second.trim_start_matches(' ');
+        if after.starts_with("-->") {
+            let place = after.strip_prefix("--> ").filter(|_| after.len() < second.len())?;
+            let (path, rest2) = place.split_once(':')?;
+            let (line, col) = match rest2.split_once(':') {
+                Some((l, c)) => (number(l, 1)?, Some(number(c, 0)?)),
+                None => (number(rest2, 1)?, None),
+            };
+            if path.is_empty() || path.contains(' ') || path.contains('\t') {
+                return None;
+            }
+            location = Some((path.to_string(), line, col));
+        }
+    }
+    Some((level.to_string(), code, message.to_string(), location))
+}
