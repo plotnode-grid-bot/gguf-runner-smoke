@@ -201,8 +201,8 @@ Where testing **stopped / is still open**:
 Specific findings about weaknesses in the owner's other projects were delivered to
 the owner **privately and are deliberately not written here**, because this repo is
 public and the weaknesses are in public projects that have not all been fixed. The
-private handoff (held by the owner, and in the private everything-app repo) has the
-detail. In summary:
+private handoff (delivered to the owner; its home is the private everything-app
+repo) has the detail. In summary:
 - **FlynnOS privacy gate**: findings delivered privately; a set of test cases handed
   to that team, which they are working.
 - **IsoKron checker**: fixed and shipped — `@isokron/mcp-check` 1.4.0 (rubric 2.3.0)
