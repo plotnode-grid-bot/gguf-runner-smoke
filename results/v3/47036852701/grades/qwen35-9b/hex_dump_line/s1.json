@@ -1,0 +1,210 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "3ba59d8be67874897e772dce31a0816eda9bbef50f99a9399cac067356d60075",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7f8186cc5605d9bf8a7683172f4e3318920d77be46d071196a7b304f029050a5",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:31:49\n   |\n31 |         let byte_val = match u8::from_str_radix(byte_str, 16) {\n   |                              ------------------ ^^^^^^^^ expected `&str`, found `String`\n   |                              |\n   |                              arguments to this function are incorrect\n   |\nnote: associated function defined here\n  --> <toolchain>/library/core/src/num/mod.rs:1677:25\n  ::: <toolchain>/library/core/src/num/mod.rs:1850:0\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `from_str_int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: consider borrowing here\n   |\n31 |         let byte_val = match u8::from_str_radix(&byte_str, 16) {\n   |                                                 +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:50:42\n   |\n50 |     let offset_val = u32::from_str_radix(offset_str, 16).unwrap_or(0);\n   |                      ------------------- ^^^^^^^^^^ expected `&str`, found `String`\n   |                      |\n   |                      arguments to this function are incorrect\n   |\nnote: associated function defined here\n  --> <toolchain>/library/core/src/num/mod.rs:1677:25\n  ::: <toolchain>/library/core/src/num/mod.rs:1850:0\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `from_str_int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: consider borrowing here\n   |\n50 |     let offset_val = u32::from_str_radix(&offset_str, 16).unwrap_or(0);\n   |                                          +",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let mut chars = line.chars().peekable();\n    \n    // Parse offset: exactly 4 hex digits\n    let offset_str = match parse_hex_digits(&mut chars, 4) {\n        Some(s) => s,\n        None => return None,\n    };\n    \n    // Check for colon immediately after the 4 digits\n    if chars.next() != Some(':') {\n        return None;\n    }\n    \n    // Check for space after colon\n    if chars.next() != Some(' ') {\n        return None;\n    }\n    \n    let mut bytes = Vec::new();\n    let mut byte_count = 0;\n    \n    // Parse bytes: each is space + 2 hex digits\n    while let Some(' ') = chars.peek() {\n        chars.next(); // consume space\n        let byte_str = match parse_hex_digits(&mut chars, 2) {\n            Some(s) => s,\n            None => return None,\n        };\n        \n        let byte_val = match u8::from_str_radix(byte_str, 16) {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n        \n        bytes.push(byte_val);\n        byte_count += 1;\n        \n        if byte_count >= 16 {\n            break;\n        }\n    }\n    \n    // Validate byte count (at least 1, at most 16)\n    if byte_count == 0 || byte_count > 16 {\n        return None;\n    }\n    \n    // Validate offset + bytes <= 65536\n    let offset_val = u32::from_str_radix(offset_str, 16).unwrap_or(0);\n    if offset_val + byte_count as u32 > 65536 {\n        return None;\n    }\n    \n    // Ensure no trailing characters\n    if chars.next().is_some() {\n        return None;\n    }\n    \n    Some((offset_val, bytes))\n}\n\nfn parse_hex_digits<'a>(chars: &mut std::iter::Peekable<std::str::Chars<'a>>, count: usize) -> Option<String> {\n    let mut result = String::with_capacity(count);\n    for _ in 0..count {\n        match chars.next() {\n            Some(c) if is_hex_char(c) => result.push(c),\n            Some(_) => return None,\n            None => return None,\n        }\n    }\n    Some(result)\n}\n\nfn is_hex_char(c: char) -> bool {\n    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')\n}\n",
+  "fixed": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let mut chars = line.chars().peekable();\n    \n    // Parse offset: exactly 4 hex digits\n    let offset_str = match parse_hex_digits(&mut chars, 4) {\n        Some(s) => s,\n        None => return None,\n    };\n    \n    // Check for colon immediately after the 4 digits\n    if chars.next() != Some(':') {\n        return None;\n    }\n    \n    // Check for space after colon\n    if chars.next() != Some(' ') {\n        return None;\n    }\n    \n    let mut bytes = Vec::new();\n    let mut byte_count = 0;\n    \n    // Parse bytes: each is space + 2 hex digits\n    while let Some(' ') = chars.peek() {\n        chars.next(); // consume space\n        let byte_str = match parse_hex_digits(&mut chars, 2) {\n            Some(s) => s,\n            None => return None,\n        };\n        \n        let byte_val = match u8::from_str_radix(&byte_str, 16) {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n        \n        bytes.push(byte_val);\n        byte_count += 1;\n        \n        if byte_count >= 16 {\n            break;\n        }\n    }\n    \n    // Validate byte count (at least 1, at most 16)\n    if byte_count == 0 || byte_count > 16 {\n        return None;\n    }\n    \n    // Validate offset + bytes <= 65536\n    let offset_val = u32::from_str_radix(&offset_str, 16).unwrap_or(0);\n    if offset_val + byte_count as u32 > 65536 {\n        return None;\n    }\n    \n    // Ensure no trailing characters\n    if chars.next().is_some() {\n        return None;\n    }\n    \n    Some((offset_val, bytes))\n}\n\nfn parse_hex_digits<'a>(chars: &mut std::iter::Peekable<std::str::Chars<'a>>, count: usize) -> Option<String> {\n    let mut result = String::with_capacity(count);\n    for _ in 0..count {\n        match chars.next() {\n            Some(c) if is_hex_char(c) => result.push(c),\n            Some(_) => return None,\n            None => return None,\n        }\n    }\n    Some(result)\n}\n\nfn is_hex_char(c: char) -> bool {\n    (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f') || (c >= 'A' && c <= 'F')\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2059,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 302
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:31:49\n   |\n31 |         let byte_val = match u8::from_str_radix(byte_str, 16) {\n   |                              ------------------ ^^^^^^^^ expected `&str`, found `String`\n   |                              |\n   |                              arguments to this function are incorrect\n   |\nnote: associated function defined here\n  --> <toolchain>/library/core/src/num/mod.rs:1677:25\n  ::: <toolchain>/library/core/src/num/mod.rs:1850:0\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `from_str_int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: consider borrowing here\n   |\n31 |         let byte_val = match u8::from_str_radix(&byte_str, 16) {\n   |                                                 +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:50:42\n   |\n50 |     let offset_val = u32::from_str_radix(offset_str, 16).unwrap_or(0);\n   |                      ------------------- ^^^^^^^^^^ expected `&str`, found `String`\n   |                      |\n   |                      arguments to this function are incorrect\n   |\nnote: associated function defined here\n  --> <toolchain>/library/core/src/num/mod.rs:1677:25\n  ::: <toolchain>/library/core/src/num/mod.rs:1850:0\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `from_str_int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: consider borrowing here\n   |\n50 |     let offset_val = u32::from_str_radix(&offset_str, 16).unwrap_or(0);\n   |                                          +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 188
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 970
+   },
+   "wall_ms": 999
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 3,
+     "input": "hex_dump_line(\"00FF: aB\")",
+     "want": "Some((255, [171]))"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "hex_dump_line(\"0010: 48 65 6c 6c 6f\")",
+     "want": "Some((16, [72, 101, 108, 108, 111]))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 115
+   },
+   "status": "wrong_answer",
+   "wall_ms": 338
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 41
+    },
+    {
+     "index": 42
+    },
+    {
+     "index": 43
+    },
+    {
+     "index": 44
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2070,
+    "cases_run": 2070,
+    "mismatches": 837,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2557
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "2fd174318046c9af9a0009b38024fc73dfc11456c82d8194a15b33fa5b53e655",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4810
+ }
+}

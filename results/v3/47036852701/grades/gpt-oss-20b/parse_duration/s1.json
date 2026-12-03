@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0c6639f06b35291e052e3cd6130db479f7f5ad03fecca7bc876be0e566f40a20",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0434",
+ "diagnostics": "error[E0434]: can't capture dynamic environment in a fn item\n --> src/lib.rs:4:12\n  |\n4 |         if s[start] == b'0' && start + 1 < end { return None; }\n  |            ^\n  |\n  = help: use the `|| { ... }` closure form instead\n\nerror[E0434]: can't capture dynamic environment in a fn item\n --> src/lib.rs:6:19\n  |\n6 |         for &b in s[start..end].as_bytes() {\n  |                   ^\n  |\n  = help: use the `|| { ... }` closure form instead",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0434"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    fn parse_number(start: usize, end: usize) -> Option<u64> {\n        if end == start { return None; }\n        if s[start] == b'0' && start + 1 < end { return None; }\n        let mut acc: u64 = 0;\n        for &b in s[start..end].as_bytes() {\n            let digit = (b - b'0') as u64;\n            acc = acc.checked_mul(10)?.checked_add(digit)?;\n        }\n        Some(acc)\n    }\n\n    let bytes = s.as_bytes();\n    let mut i = 0usize;\n    let mut seen: u8 = 0; // bit 1 for h, 2 for m, 4 for s\n    let mut total: u64 = 0;\n\n    while i < bytes.len() {\n        let num_start = i;\n        while i < bytes.len() && bytes[i].is_ascii_digit() { i += 1; }\n        let num_end = i;\n        if num_start == num_end { return None; }\n        let num = parse_number(num_start, num_end)?;\n\n        if i >= bytes.len() { return None; }\n        let unit = bytes[i];\n        i += 1;\n\n        match unit {\n            b'h' => {\n                if seen & 1 != 0 { return None; }\n                if seen != 0 { return None; }\n                seen |= 1;\n                let added = num.checked_mul(3600)?;\n                total = total.checked_add(added)?;\n            }\n            b'm' => {\n                if seen & 2 != 0 { return None; }\n                if seen & 1 == 0 { return None; } else { seen |= 2; }\n                let added = num.checked_mul(60)?;\n                total = total.checked_add(added)?;\n            }\n            b's' => {\n                if seen & 4 != 0 { return None; }\n                if seen & 1 == 0 && seen & 2 == 0 { return None; } else { seen |= 4; }\n                total = total.checked_add(num)?;\n            }\n            _ => return None,\n        }\n    }\n\n    if seen == 0 { return None; }\n    Some(total)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1777,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0434"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 249
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 247
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9d5c7af939f9a808f2d2b6180ef683bcdbfb0d899103951e7a68b9e1fd2fde4a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 502
+ }
+}

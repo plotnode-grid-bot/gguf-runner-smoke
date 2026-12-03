@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "a95983d5924d671af036fb395b5b31beeafcd1f21c665d4cd72cac34b747059e",
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "01b865776117994ab7be85b40cd935286bed2062067f34d195c187959a5d0077",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "hidden: 431 mismatches, 0 panics",
+ "diagnostics": "error[E0382]: use of moved value: `value`\n  --> src/lib.rs:83:33\n   |\n26 |         let value = if value_part.starts_with('\"') {\n   |             ----- move occurs because `value` has type `String`, which does not implement the `Copy` trait\n...\n74 |         let key_pos = key_map.get(key).copied().unwrap_or_else(|| {\n   |                                                                -- value moved into closure here\n75 |             let pos = result.len();\n76 |             result.push((key.to_string(), value));\n   |                                           ----- variable moved due to use in closure\n...\n83 |             result[key_pos].1 = value;\n   |                                 ^^^^^ value used here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n76 |             result.push((key.to_string(), value.clone()));\n   |                                                ++++++++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    let mut key_map = std::collections::HashMap::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let mut iter = line.splitn(2, '=');\n        let key = iter.next().unwrap();\n        let key = key.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        \n        // Validate key characters\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        \n        let value_part = iter.next()?;\n        let value_part = value_part.trim_start();\n        \n        let value = if value_part.starts_with('\"') {\n            // Handle quoted value\n            if value_part.len() < 2 || !value_part.starts_with('\"') {\n                return None;\n            }\n            \n            let mut chars = value_part[1..].chars().peekable();\n            let mut result_value = String::new();\n            \n            while let Some(ch) = chars.next() {\n                match ch {\n                    '\"' => {\n                        // End of quoted value\n                        break;\n                    }\n                    '\\\\' => {\n                        match chars.next() {\n                            Some('\"') => result_value.push('\"'),\n                            Some('\\\\') => result_value.push('\\\\'),\n                            _ => return None, // Invalid escape sequence\n                        }\n                    }\n                    _ => result_value.push(ch),\n                }\n            }\n            \n            // Check for trailing characters after closing quote\n            let remaining: String = chars.collect();\n            let remaining = remaining.trim_start();\n            if !remaining.is_empty() && !remaining.starts_with('#') {\n                return None;\n            }\n            \n            result_value\n        } else {\n            // Handle plain value\n            if value_part.contains('\"') {\n                return None; // Double quote in plain value\n            }\n            \n            let mut value = value_part;\n            if let Some(pos) = value.find('#') {\n                value = &value[..pos];\n            }\n            \n            value.trim_end().to_string()\n        };\n        \n        let key_pos = key_map.get(key).copied().unwrap_or_else(|| {\n            let pos = result.len();\n            result.push((key.to_string(), value));\n            key_map.insert(key.to_string(), pos);\n            pos\n        });\n        \n        // Update value if key already exists\n        if key_pos < result.len() {\n            result[key_pos].1 = value;\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    let mut key_map = std::collections::HashMap::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let mut iter = line.splitn(2, '=');\n        let key = iter.next().unwrap();\n        let key = key.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        \n        // Validate key characters\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        \n        let value_part = iter.next()?;\n        let value_part = value_part.trim_start();\n        \n        let value = if value_part.starts_with('\"') {\n            // Handle quoted value\n            if value_part.len() < 2 || !value_part.starts_with('\"') {\n                return None;\n            }\n            \n            let mut chars = value_part[1..].chars().peekable();\n            let mut result_value = String::new();\n            \n            while let Some(ch) = chars.next() {\n                match ch {\n                    '\"' => {\n                        // End of quoted value\n                        break;\n                    }\n                    '\\\\' => {\n                        match chars.next() {\n                            Some('\"') => result_value.push('\"'),\n                            Some('\\\\') => result_value.push('\\\\'),\n                            _ => return None, // Invalid escape sequence\n                        }\n                    }\n                    _ => result_value.push(ch),\n                }\n            }\n            \n            // Check for trailing characters after closing quote\n            let remaining: String = chars.collect();\n            let remaining = remaining.trim_start();\n            if !remaining.is_empty() && !remaining.starts_with('#') {\n                return None;\n            }\n            \n            result_value\n        } else {\n            // Handle plain value\n            if value_part.contains('\"') {\n                return None; // Double quote in plain value\n            }\n            \n            let mut value = value_part;\n            if let Some(pos) = value.find('#') {\n                value = &value[..pos];\n            }\n            \n            value.trim_end().to_string()\n        };\n        \n        let key_pos = key_map.get(key).copied().unwrap_or_else(|| {\n            let pos = result.len();\n            result.push((key.to_string(), value.clone()));\n            key_map.insert(key.to_string(), pos);\n            pos\n        });\n        \n        // Update value if key already exists\n        if key_pos < result.len() {\n            result[key_pos].1 = value;\n        }\n    }\n    \n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2870,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 302
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 303
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0382]: use of moved value: `value`\n  --> src/lib.rs:83:33\n   |\n26 |         let value = if value_part.starts_with('\"') {\n   |             ----- move occurs because `value` has type `String`, which does not implement the `Copy` trait\n...\n74 |         let key_pos = key_map.get(key).copied().unwrap_or_else(|| {\n   |                                                                -- value moved into closure here\n75 |             let pos = result.len();\n76 |             result.push((key.to_string(), value));\n   |                                           ----- variable moved due to use in closure\n...\n83 |             result[key_pos].1 = value;\n   |                                 ^^^^^ value used here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n76 |             result.push((key.to_string(), value.clone()));\n   |                                                ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 270
+   },
+   "wall_ms": 325
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1721
+   },
+   "wall_ms": 1758
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 412
+  },
+  {
+   "failures": [
+    {
+     "index": 7
+    },
+    {
+     "index": 19
+    },
+    {
+     "index": 22
+    },
+    {
+     "index": 6
+    },
+    {
+     "index": 503
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 431,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2539
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 5880
+ }
+}

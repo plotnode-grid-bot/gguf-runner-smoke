@@ -1,0 +1,212 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "b02ca0d59b529ebdc443a3cc5d1af295d6ce9fd79c84ea724be016f3419f19ad",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0f085b555316ba590455bca5187dd3586d33ec31b6030318341dd1bb7ce9d1de",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0596]: cannot borrow `mut_stack` as mutable, as it is not declared as mutable\n   --> src/lib.rs:89:9\n    |\n 89 |     let mut_stack: Vec<i64> = Vec::new();\n    |         ^^^^^^^^^ not mutable\n...\n 94 |             if let (Some(b), Some(a)) = (mut_stack.pop(), mut_stack.pop()) {\n    |                                          ---------        --------- cannot borrow as mutable\n    |                                          |\n    |                                          cannot borrow as mutable\n 95 |                 let res = apply_op(a, b, tok.chars().next().unwrap())?;\n 96 |                 mut_stack.push(res);\n    |                 --------- cannot borrow as mutable\n...\n103 |             mut_stack.push(val);\n    |             --------- cannot borrow as mutable\n...\n108 |         mut_stack.pop()\n    |         --------- cannot borrow as mutable\n    |\nhelp: consider changing this to be mutable\n    |\n 89 |     let mut mut_stack: Vec<i64> = Vec::new();\n    |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_val`\n  --> src/lib.rs:65:13\n   |\n59 |         let mut_val: i64 = rest.parse::<u64>().ok()?.try_into().ok()?;\n   |             ------- first assignment to `mut_val`\n...\n65 |             mut_val = (-mut_val) as i64;\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n59 |         let mut mut_val: i64 = rest.parse::<u64>().ok()?.try_into().ok()?;\n   |             +++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::str;\n\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn is_sep(c: char) -> bool {\n        matches!(c, ' ' | '\\t' | '\\n' | '\\r')\n    }\n    // Splits into tokens according to the specified separators.\n    fn tokens(expr: &str) -> Vec<&str> {\n        let mut res = Vec::new();\n        let mut start: Option<usize> = None;\n        for (i, c) in expr.char_indices() {\n            if is_sep(c) {\n                if let Some(s) = start {\n                    res.push(&expr[s..i]);\n                    start = None;\n                }\n            } else {\n                if start.is_none() {\n                    start = Some(i);\n                }\n            }\n        }\n        if let Some(s) = start {\n            res.push(&expr[s..]);\n        }\n        res\n    }\n\n    // Parse an integer token. Returns None on violation.\n    fn parse_int(tok: &str) -> Option<i64> {\n        if tok.is_empty() {\n            return None;\n        }\n        let mut chars = tok.chars();\n        let first = chars.next().unwrap();\n        if first == '+' {\n            return None; // plus not allowed\n        }\n        let neg = first == '-';\n        let rest = chars.collect::<String>();\n        // Rest must be digits, length >=1\n        if rest.is_empty() {\n            return None;\n        }\n        for ch in rest.chars() {\n            if !ch.is_ascii_digit() {\n                return None;\n            }\n        }\n        // Leading zeros check\n        if rest.len() > 1 && rest.starts_with('0') {\n            return None;\n        }\n        // No \"-0\"\n        if neg && rest == \"0\" {\n            return None;\n        }\n        // Numeric value\n        let mut_val: i64 = rest.parse::<u64>().ok()?.try_into().ok()?;\n        if neg {\n            if mut_val == i64::MIN.try_into().ok()? {\n                // can't represent -i64::MIN\n                return None;\n            }\n            mut_val = (-mut_val) as i64;\n        }\n        Some(mut_val)\n    }\n\n    // Apply operator with checked arithmetic.\n    fn apply_op(a: i64, b: i64, op: char) -> Option<i64> {\n        match op {\n            '+' => a.checked_add(b),\n            '-' => a.checked_sub(b),\n            '*' => a.checked_mul(b),\n            '/' => {\n                if b == 0 {\n                    None\n                } else if a == i64::MIN && b == -1 {\n                    None\n                } else {\n                    Some(a / b)\n                }\n            }\n            _ => None,\n        }\n    }\n\n    let mut_stack: Vec<i64> = Vec::new();\n\n    for tok in tokens(expr) {\n        if tok.len() == 1 && \"+-*/\".contains(tok) {\n            // operator\n            if let (Some(b), Some(a)) = (mut_stack.pop(), mut_stack.pop()) {\n                let res = apply_op(a, b, tok.chars().next().unwrap())?;\n                mut_stack.push(res);\n            } else {\n                return None;\n            }\n        } else {\n            // integer\n            let val = parse_int(tok)?;\n            mut_stack.push(val);\n        }\n    }\n\n    if mut_stack.len() == 1 {\n        mut_stack.pop()\n    } else {\n        None\n    }\n}\n",
+  "fixed": "use std::str;\n\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn is_sep(c: char) -> bool {\n        matches!(c, ' ' | '\\t' | '\\n' | '\\r')\n    }\n    // Splits into tokens according to the specified separators.\n    fn tokens(expr: &str) -> Vec<&str> {\n        let mut res = Vec::new();\n        let mut start: Option<usize> = None;\n        for (i, c) in expr.char_indices() {\n            if is_sep(c) {\n                if let Some(s) = start {\n                    res.push(&expr[s..i]);\n                    start = None;\n                }\n            } else {\n                if start.is_none() {\n                    start = Some(i);\n                }\n            }\n        }\n        if let Some(s) = start {\n            res.push(&expr[s..]);\n        }\n        res\n    }\n\n    // Parse an integer token. Returns None on violation.\n    fn parse_int(tok: &str) -> Option<i64> {\n        if tok.is_empty() {\n            return None;\n        }\n        let mut chars = tok.chars();\n        let first = chars.next().unwrap();\n        if first == '+' {\n            return None; // plus not allowed\n        }\n        let neg = first == '-';\n        let rest = chars.collect::<String>();\n        // Rest must be digits, length >=1\n        if rest.is_empty() {\n            return None;\n        }\n        for ch in rest.chars() {\n            if !ch.is_ascii_digit() {\n                return None;\n            }\n        }\n        // Leading zeros check\n        if rest.len() > 1 && rest.starts_with('0') {\n            return None;\n        }\n        // No \"-0\"\n        if neg && rest == \"0\" {\n            return None;\n        }\n        // Numeric value\n        let mut mut_val: i64 = rest.parse::<u64>().ok()?.try_into().ok()?;\n        if neg {\n            if mut_val == i64::MIN.try_into().ok()? {\n                // can't represent -i64::MIN\n                return None;\n            }\n            mut_val = (-mut_val) as i64;\n        }\n        Some(mut_val)\n    }\n\n    // Apply operator with checked arithmetic.\n    fn apply_op(a: i64, b: i64, op: char) -> Option<i64> {\n        match op {\n            '+' => a.checked_add(b),\n            '-' => a.checked_sub(b),\n            '*' => a.checked_mul(b),\n            '/' => {\n                if b == 0 {\n                    None\n                } else if a == i64::MIN && b == -1 {\n                    None\n                } else {\n                    Some(a / b)\n                }\n            }\n            _ => None,\n        }\n    }\n\n    let mut mut_stack: Vec<i64> = Vec::new();\n\n    for tok in tokens(expr) {\n        if tok.len() == 1 && \"+-*/\".contains(tok) {\n            // operator\n            if let (Some(b), Some(a)) = (mut_stack.pop(), mut_stack.pop()) {\n                let res = apply_op(a, b, tok.chars().next().unwrap())?;\n                mut_stack.push(res);\n            } else {\n                return None;\n            }\n        } else {\n            // integer\n            let val = parse_int(tok)?;\n            mut_stack.push(val);\n        }\n    }\n\n    if mut_stack.len() == 1 {\n        mut_stack.pop()\n    } else {\n        None\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3079,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0384",
+    "E0596"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 239
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0596]: cannot borrow `mut_stack` as mutable, as it is not declared as mutable\n   --> src/lib.rs:89:9\n    |\n 89 |     let mut_stack: Vec<i64> = Vec::new();\n    |         ^^^^^^^^^ not mutable\n...\n 94 |             if let (Some(b), Some(a)) = (mut_stack.pop(), mut_stack.pop()) {\n    |                                          ---------        --------- cannot borrow as mutable\n    |                                          |\n    |                                          cannot borrow as mutable\n 95 |                 let res = apply_op(a, b, tok.chars().next().unwrap())?;\n 96 |                 mut_stack.push(res);\n    |                 --------- cannot borrow as mutable\n...\n103 |             mut_stack.push(val);\n    |             --------- cannot borrow as mutable\n...\n108 |         mut_stack.pop()\n    |         --------- cannot borrow as mutable\n    |\nhelp: consider changing this to be mutable\n    |\n 89 |     let mut mut_stack: Vec<i64> = Vec::new();\n    |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_val`\n  --> src/lib.rs:65:13\n   |\n59 |         let mut_val: i64 = rest.parse::<u64>().ok()?.try_into().ok()?;\n   |             ------- first assignment to `mut_val`\n...\n65 |             mut_val = (-mut_val) as i64;\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n59 |         let mut mut_val: i64 = rest.parse::<u64>().ok()?.try_into().ok()?;\n   |             +++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 189
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 916
+   },
+   "wall_ms": 943
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "eval_rpn(\"7 -2 /\")",
+     "want": "Some(-3)"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "eval_rpn(\"3 4 + 2 *\")",
+     "want": "Some(14)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 425
+  },
+  {
+   "failures": [
+    {
+     "index": 2
+    },
+    {
+     "index": 108
+    },
+    {
+     "index": 109
+    },
+    {
+     "index": 110
+    },
+    {
+     "index": 129
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 819,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2613
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4828
+ }
+}

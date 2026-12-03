@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ba08573b57f65a5c0c75e08fb05b4d167b4b95fe870ccc1e86701badf43f9c10",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: `Chunk` doesn't implement `std::fmt::Display`\n  --> src/lib.rs:87:48\n   |\n28 |     enum Chunk {\n   |     ---------- method `to_string` not found for this enum because it doesn't satisfy `Chunk: ToString` or `Chunk: std::fmt::Display`\n...\n87 |         let ord = compare_numbers(&chunks_a[j].to_string(), &chunks_b[j].to_string());\n   |                                                ^^^^^^^^^ method cannot be called on `Chunk` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Chunk: std::fmt::Display`\n           which is required by `Chunk: ToString`\nnote: the trait `std::fmt::Display` must be implemented\n  --> <toolchain>/library/core/src/fmt/mod.rs:1187:0\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `to_string`, perhaps you need to implement it:\n           candidate #1: `ToString`\n\nerror[E0599]: `Chunk` doesn't implement `std::fmt::Display`\n  --> src/lib.rs:87:74\n   |\n28 |     enum Chunk {\n   |     ---------- method `to_string` not found for this enum because it doesn't satisfy `Chunk: ToString` or `Chunk: std::fmt::Display`\n...\n87 |         let ord = compare_numbers(&chunks_a[j].to_string(), &chunks_b[j].to_string());\n   |                                                                          ^^^^^^^^^ method cannot be called on `Chunk` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Chunk: std::fmt::Display`\n           which is required by `Chunk: ToString`\nnote: the trait `std::fmt::Display` must be implemented\n  --> <toolchain>/library/core/src/fmt/mod.rs:1187:0\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `to_string`, perhaps you need to implement it:\n           candidate #1: `ToString`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn is_printable_ascii(c: char) -> bool {\n        c as u32 >= 32 && c as u32 <= 126\n    }\n\n    fn validate(s: &str) -> bool {\n        s.chars().all(is_printable_ascii)\n    }\n\n    fn chunks(s: &str) -> Vec<Chunk> {\n        let mut result = Vec::new();\n        let mut i = 0;\n        while i < s.len() {\n            if s.as_bytes()[i].is_ascii_digit() {\n                let start = i;\n                while i < s.len() && s.as_bytes()[i].is_ascii_digit() {\n                    i += 1;\n                }\n                result.push(Chunk::Number(s[start..i].to_string()));\n            } else {\n                result.push(Chunk::Char(s.chars().next().unwrap()));\n                i += 1;\n            }\n        }\n        result\n    }\n\n    enum Chunk {\n        Number(String),\n        Char(char),\n    }\n\n    fn normalize_number(s: &str) -> String {\n        let mut num = s.chars().filter(|c| c.is_ascii_digit()).collect::<String>();\n        if num.is_empty() {\n            return \"0\".to_string();\n        }\n        num\n    }\n\n    fn compare_numbers(s1: &str, s2: &str) -> std::cmp::Ordering {\n        let n1 = normalize_number(s1);\n        let n2 = normalize_number(s2);\n        if n1 == n2 {\n            return std::cmp::Ordering::Equal;\n        }\n        if n1.len() < n2.len() {\n            std::cmp::Ordering::Less\n        } else {\n            std::cmp::Ordering::Greater\n        }\n    }\n\n    fn compare_chunks(c1: &Chunk, c2: &Chunk) -> std::cmp::Ordering {\n        match (c1, c2) {\n            (Chunk::Number(s1), Chunk::Number(s2)) => compare_numbers(s1, s2),\n            (Chunk::Char(ch1), Chunk::Char(ch2)) => ch1.cmp(ch2),\n            (Chunk::Number(_), Chunk::Char(_)) => std::cmp::Ordering::Less,\n            (Chunk::Char(_), Chunk::Number(_)) => std::cmp::Ordering::Greater,\n        }\n    }\n\n    if !validate(a) || !validate(b) {\n        return None;\n    }\n\n    let chunks_a = chunks(a);\n    let chunks_b = chunks(b);\n\n    let mut i = 0;\n    while i < chunks_a.len() && i < chunks_b.len() {\n        let ord = compare_chunks(&chunks_a[i], &chunks_b[i]);\n        if ord != std::cmp::Ordering::Equal {\n            return Some(ord);\n        }\n        i += 1;\n    }\n\n    if chunks_a.len() < chunks_b.len() {\n        return Some(std::cmp::Ordering::Less);\n    }\n    if chunks_a.len() > chunks_b.len() {\n        return Some(std::cmp::Ordering::Greater);\n    }\n\n    for j in 0..chunks_a.len() {\n        let ord = compare_numbers(&chunks_a[j].to_string(), &chunks_b[j].to_string());\n        if ord != std::cmp::Ordering::Equal {\n            return Some(ord);\n        }\n    }\n\n    Some(std::cmp::Ordering::Equal)\n}\n",
+  "fixed": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn is_printable_ascii(c: char) -> bool {\n        c as u32 >= 32 && c as u32 <= 126\n    }\n\n    fn validate(s: &str) -> bool {\n        s.chars().all(is_printable_ascii)\n    }\n\n    fn chunks(s: &str) -> Vec<Chunk> {\n        let mut result = Vec::new();\n        let mut i = 0;\n        while i < s.len() {\n            if s.as_bytes()[i].is_ascii_digit() {\n                let start = i;\n                while i < s.len() && s.as_bytes()[i].is_ascii_digit() {\n                    i += 1;\n                }\n                result.push(Chunk::Number(s[start..i].to_string()));\n            } else {\n                result.push(Chunk::Char(s.chars().next().unwrap()));\n                i += 1;\n            }\n        }\n        result\n    }\n\n    enum Chunk {\n        Number(String),\n        Char(char),\n    }\n\n    fn normalize_number(s: &str) -> String {\n        let num = s.chars().filter(|c| c.is_ascii_digit()).collect::<String>();\n        if num.is_empty() {\n            return \"0\".to_string();\n        }\n        num\n    }\n\n    fn compare_numbers(s1: &str, s2: &str) -> std::cmp::Ordering {\n        let n1 = normalize_number(s1);\n        let n2 = normalize_number(s2);\n        if n1 == n2 {\n            return std::cmp::Ordering::Equal;\n        }\n        if n1.len() < n2.len() {\n            std::cmp::Ordering::Less\n        } else {\n            std::cmp::Ordering::Greater\n        }\n    }\n\n    fn compare_chunks(c1: &Chunk, c2: &Chunk) -> std::cmp::Ordering {\n        match (c1, c2) {\n            (Chunk::Number(s1), Chunk::Number(s2)) => compare_numbers(s1, s2),\n            (Chunk::Char(ch1), Chunk::Char(ch2)) => ch1.cmp(ch2),\n            (Chunk::Number(_), Chunk::Char(_)) => std::cmp::Ordering::Less,\n            (Chunk::Char(_), Chunk::Number(_)) => std::cmp::Ordering::Greater,\n        }\n    }\n\n    if !validate(a) || !validate(b) {\n        return None;\n    }\n\n    let chunks_a = chunks(a);\n    let chunks_b = chunks(b);\n\n    let mut i = 0;\n    while i < chunks_a.len() && i < chunks_b.len() {\n        let ord = compare_chunks(&chunks_a[i], &chunks_b[i]);\n        if ord != std::cmp::Ordering::Equal {\n            return Some(ord);\n        }\n        i += 1;\n    }\n\n    if chunks_a.len() < chunks_b.len() {\n        return Some(std::cmp::Ordering::Less);\n    }\n    if chunks_a.len() > chunks_b.len() {\n        return Some(std::cmp::Ordering::Greater);\n    }\n\n    for j in 0..chunks_a.len() {\n        let ord = compare_numbers(&chunks_a[j].to_string(), &chunks_b[j].to_string());\n        if ord != std::cmp::Ordering::Equal {\n            return Some(ord);\n        }\n    }\n\n    Some(std::cmp::Ordering::Equal)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2688,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 240
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 289
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: `Chunk` doesn't implement `std::fmt::Display`\n  --> src/lib.rs:87:48\n   |\n28 |     enum Chunk {\n   |     ---------- method `to_string` not found for this enum because it doesn't satisfy `Chunk: ToString` or `Chunk: std::fmt::Display`\n...\n87 |         let ord = compare_numbers(&chunks_a[j].to_string(), &chunks_b[j].to_string());\n   |                                                ^^^^^^^^^ method cannot be called on `Chunk` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Chunk: std::fmt::Display`\n           which is required by `Chunk: ToString`\nnote: the trait `std::fmt::Display` must be implemented\n  --> <toolchain>/library/core/src/fmt/mod.rs:1187:0\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `to_string`, perhaps you need to implement it:\n           candidate #1: `ToString`\n\nerror[E0599]: `Chunk` doesn't implement `std::fmt::Display`\n  --> src/lib.rs:87:74\n   |\n28 |     enum Chunk {\n   |     ---------- method `to_string` not found for this enum because it doesn't satisfy `Chunk: ToString` or `Chunk: std::fmt::Display`\n...\n87 |         let ord = compare_numbers(&chunks_a[j].to_string(), &chunks_b[j].to_string());\n   |                                                                          ^^^^^^^^^ method cannot be called on `Chunk` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Chunk: std::fmt::Display`\n           which is required by `Chunk: ToString`\nnote: the trait `std::fmt::Display` must be implemented\n  --> <toolchain>/library/core/src/fmt/mod.rs:1187:0\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `to_string`, perhaps you need to implement it:\n           candidate #1: `ToString`",
+   "diagnostics_before": "error[E0599]: `Chunk` doesn't implement `std::fmt::Display`\n  --> src/lib.rs:87:48\n   |\n28 |     enum Chunk {\n   |     ---------- method `to_string` not found for this enum because it doesn't satisfy `Chunk: ToString` or `Chunk: std::fmt::Display`\n...\n87 |         let ord = compare_numbers(&chunks_a[j].to_string(), &chunks_b[j].to_string());\n   |                                                ^^^^^^^^^ method cannot be called on `Chunk` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Chunk: std::fmt::Display`\n           which is required by `Chunk: ToString`\nnote: the trait `std::fmt::Display` must be implemented\n  --> <toolchain>/library/core/src/fmt/mod.rs:1187:0\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `to_string`, perhaps you need to implement it:\n           candidate #1: `ToString`\n\nerror[E0599]: `Chunk` doesn't implement `std::fmt::Display`\n  --> src/lib.rs:87:74\n   |\n28 |     enum Chunk {\n   |     ---------- method `to_string` not found for this enum because it doesn't satisfy `Chunk: ToString` or `Chunk: std::fmt::Display`\n...\n87 |         let ord = compare_numbers(&chunks_a[j].to_string(), &chunks_b[j].to_string());\n   |                                                                          ^^^^^^^^^ method cannot be called on `Chunk` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `Chunk: std::fmt::Display`\n           which is required by `Chunk: ToString`\nnote: the trait `std::fmt::Display` must be implemented\n  --> <toolchain>/library/core/src/fmt/mod.rs:1187:0\n   = help: items from traits can only be used if the trait is implemented and in scope\n   = note: the following trait defines an item `to_string`, perhaps you need to implement it:\n           candidate #1: `ToString`\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:34:13\n   |\n34 |         let mut num = s.chars().filter(|c| c.is_ascii_digit()).collect::<String>();\n   |             ----^^^\n   |             |\n   |             help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 780
+ }
+}

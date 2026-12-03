@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "46548aaf3e909de2d5bc50192c2d817c74a2a76b75c63b06de3b3030c15b33b7",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0606",
+ "diagnostics": "error[E0606]: casting `&char` as `u8` is invalid\n  --> src/lib.rs:49:57\n   |\n49 |     Some(String::from_utf8_lossy(&result.iter().map(|c| c as u8 as u8).collect::<Vec<u8>>()).into_owned())\n   |                                                         ^^^^^^^\n   |\n   = help: cast through a raw pointer first",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0606"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result: Vec<char> = Vec::with_capacity(max_chars);\n    let mut i = 0;\n    let bytes = src.as_bytes();\n    let len = bytes.len();\n\n    while i < len {\n        if bytes[i] >= b'0' && bytes[i] <= b'9' {\n            if bytes[i] == b'0' {\n                return None;\n            }\n            let mut count_str = String::new();\n            let mut j = i;\n            while j < len && bytes[j] >= b'0' && bytes[j] <= b'9' {\n                count_str.push(bytes[j] as char);\n                j += 1;\n            }\n            if j >= len {\n                return None;\n            }\n            let char_idx = j;\n            if let Some(count) = u64::from_str_radix(&count_str, 10).ok() {\n                if count > (max_chars - result.len() + 1) as u64 {\n                    return None;\n                }\n                let to_add = count as usize;\n                for _ in 0..to_add {\n                    if result.len() >= max_chars {\n                        return None;\n                    }\n                    result.push(bytes[char_idx] as char);\n                }\n            } else {\n                return None;\n            }\n            i = char_idx;\n        } else {\n            if i >= len {\n                return None;\n            }\n            let c = bytes[i] as char;\n            if result.len() >= max_chars {\n                return None;\n            }\n            result.push(c);\n            i += 1;\n        }\n    }\n    Some(String::from_utf8_lossy(&result.iter().map(|c| c as u8 as u8).collect::<Vec<u8>>()).into_owned())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1620,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0606"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 249
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 201
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1ec16d179f15e005536bf9d90c64974cd72726700c7f3a7198b87086b576d9c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 456
+ }
+}

@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "de0b4692d4ef1582a399e048f35e0ff73019a80923b3da4fae96bf8e7e0c59d2",
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e477fe3f20eee578f9d254eadbe8f03a5a133d5ac8dab61342f696f7da7ae8b8",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    \n    #[inline]\n    fn parse_int(token: &str) -> Option<i64> {\n        if token.is_empty() {\n            return None;\n        }\n        \n        let mut chars = token.chars().peekable();\n        let start = chars.clone().next()?;\n        \n        if start == '-' {\n            if chars.peek() == Some(&'-') {\n                return None;\n            }\n        } else if !start.is_ascii_digit() {\n            return None;\n        }\n        \n        let mut negative = false;\n        let mut i = 0;\n        \n        if start == '-' {\n            negative = true;\n            i = 1;\n        }\n        \n        let mut num_str = String::new();\n        \n        if negative {\n            num_str.push('-');\n        }\n        \n        let mut first_digit = true;\n        \n        for c in chars {\n            if !c.is_ascii_digit() {\n                return None;\n            }\n            \n            if first_digit && c == '0' && num_str.len() == 1 {\n                return None;\n            }\n            \n            num_str.push(c);\n            first_digit = false;\n        }\n        \n        if num_str.len() == 1 && num_str == \"-\" {\n            return None;\n        }\n        \n        num_str.parse::<i64>().ok()\n    }\n    \n    #[inline]\n    fn eval_op(op: char, left: i64, right: i64) -> Option<i64> {\n        match op {\n            '+' => {\n                if left > 0 && right > 0 && left > i64::MAX - right {\n                    return None;\n                }\n                if left < 0 && right < 0 && left < i64::MIN - right {\n                    return None;\n                }\n                Some(left + right)\n            },\n            '-' => {\n                if left > 0 && right < 0 && left > i64::MAX + right {\n                    return None;\n                }\n                if left < 0 && right > 0 && left < i64::MIN + right {\n                    return None;\n                }\n                Some(left - right)\n            },\n            '*' => {\n                if left == 0 || right == 0 {\n                    Some(0)\n                } else if left == i64::MIN && right == -1 {\n                    None\n                } else if left != 1 && right != 1 && left != -1 && right != -1 {\n                    if left > 0 && right > 0 && left > i64::MAX / right {\n                        return None;\n                    }\n                    if left > 0 && right < 0 && right < i64::MAX / left {\n                        return None;\n                    }\n                    if left < 0 && right > 0 && left < i64::MAX / right {\n                        return None;\n                    }\n                    if left < 0 && right < 0 && left < i64::MAX / right {\n                        return None;\n                    }\n                    Some(left * right)\n                } else {\n                    Some(left * right)\n                }\n            },\n            '/' => {\n                if right == 0 {\n                    None\n                } else if left == i64::MIN && right == -1 {\n                    None\n                } else {\n                    Some(left / right)\n                }\n            },\n            _ => None,\n        }\n    }\n    \n    let mut tokens = Vec::new();\n    let mut current_token = String::new();\n    \n    for c in expr.chars() {\n        if c.is_whitespace() {\n            if !current_token.is_empty() {\n                tokens.push(current_token.clone());\n                current_token.clear();\n            }\n        } else {\n            current_token.push(c);\n        }\n    }\n    \n    if !current_token.is_empty() {\n        tokens.push(current_token);\n    }\n    \n    for token in tokens {\n        if token.len() == 1 && matches!(token.chars().next()?, '+' | '-' | '*' | '/') {\n            let op = token.chars().next().unwrap();\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n            match eval_op(op, left, right) {\n                Some(result) => stack.push(result),\n                None => return None,\n            }\n        } else {\n            match parse_int(&token) {\n                Some(num) => stack.push(num),\n                None => return None,\n            }\n        }\n    }\n    \n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4451,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 405
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1272
+   },
+   "wall_ms": 1309
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "eval_rpn(\"7 -2 /\")",
+     "want": "Some(-3)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 390
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 34
+    },
+    {
+     "index": 87
+    },
+    {
+     "index": 164
+    },
+    {
+     "index": 230
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 718,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2521
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4848
+ }
+}

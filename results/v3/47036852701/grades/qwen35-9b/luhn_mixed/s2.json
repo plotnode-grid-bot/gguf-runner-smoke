@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e47b692188dfbb14369d59775d86ea25ba8994831faa1cc6c405ff8f6d679066",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:12:9\n   |\n 8 |       let sep_char = if chars[0] == ' ' || chars[0] == '-' {\n   |  ____________________-\n 9 | |         has_sep = true;\n10 | |         chars[0]\n   | |         -------- expected because of this\n11 | |     } else {\n12 | |         None\n   | |         ^^^^ expected `char`, found `Option<_>`\n13 | |     }.expect(\"REASON\");\n   | |_____- `if` and `else` have incompatible types\n   |\n   = note: expected type `char`\n              found enum `Option<_>`\nhelp: consider using `Option::expect` to unwrap the `Option<_>` value, panicking if the value is an `Option::None`\n   |\n13 |     }.expect(\"REASON\").expect(\"REASON\");\n   |      +++++++++++++++++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    let chars: Vec<char> = s.chars().collect();\n    if chars.is_empty() {\n        return false;\n    }\n\n    let mut has_sep = false;\n    let sep_char = if chars[0] == ' ' || chars[0] == '-' {\n        has_sep = true;\n        chars[0]\n    } else {\n        None\n    };\n\n    for &c in &chars {\n        if c.is_ascii_digit() {\n            continue;\n        }\n        if c == ' ' || c == '-' {\n            if has_sep {\n                if c != sep_char {\n                    return false;\n                }\n            } else {\n                sep_char = c;\n                has_sep = true;\n            }\n        } else {\n            return false;\n        }\n    }\n\n    let mut groups: Vec<Vec<char>> = Vec::new();\n    let mut current_group: Vec<char> = Vec::new();\n    let mut group_count = 0;\n\n    for &c in &chars {\n        if c.is_ascii_digit() {\n            current_group.push(c);\n        } else {\n            if current_group.is_empty() {\n                return false;\n            }\n            groups.push(current_group);\n            current_group = Vec::new();\n            group_count += 1;\n        }\n    }\n    if !current_group.is_empty() {\n        groups.push(current_group);\n        group_count += 1;\n    }\n\n    if has_sep {\n        if group_count == 0 {\n            return false;\n        }\n        for i in 0..group_count - 1 {\n            if groups[i].len() != 4 {\n                return false;\n            }\n        }\n        if groups[group_count - 1].len() < 1 || groups[group_count - 1].len() > 4 {\n            return false;\n        }\n    }\n\n    let total_digits: usize = groups.iter().map(|g| g.len()).sum();\n    if total_digits < 13 || total_digits > 19 {\n        return false;\n    }\n\n    let all_zero = groups.iter().all(|g| g.iter().all(|&c| c == '0'));\n    if all_zero {\n        return false;\n    }\n\n    let mut sum = 0;\n    let mut pos = 0;\n    for g in groups.iter().rev() {\n        for &c in g {\n            let digit = c.to_digit(10).unwrap() as u32;\n            if pos % 2 == 1 {\n                let doubled = digit * 2;\n                if doubled > 9 {\n                    sum += doubled - 9;\n                } else {\n                    sum += doubled;\n                }\n            } else {\n                sum += digit;\n            }\n            pos += 1;\n        }\n    }\n\n    sum % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    let chars: Vec<char> = s.chars().collect();\n    if chars.is_empty() {\n        return false;\n    }\n\n    let mut has_sep = false;\n    let sep_char = if chars[0] == ' ' || chars[0] == '-' {\n        has_sep = true;\n        chars[0]\n    } else {\n        None\n    }.expect(\"REASON\");\n\n    for &c in &chars {\n        if c.is_ascii_digit() {\n            continue;\n        }\n        if c == ' ' || c == '-' {\n            if has_sep {\n                if c != sep_char {\n                    return false;\n                }\n            } else {\n                sep_char = c;\n                has_sep = true;\n            }\n        } else {\n            return false;\n        }\n    }\n\n    let mut groups: Vec<Vec<char>> = Vec::new();\n    let mut current_group: Vec<char> = Vec::new();\n    let mut group_count = 0;\n\n    for &c in &chars {\n        if c.is_ascii_digit() {\n            current_group.push(c);\n        } else {\n            if current_group.is_empty() {\n                return false;\n            }\n            groups.push(current_group);\n            current_group = Vec::new();\n            group_count += 1;\n        }\n    }\n    if !current_group.is_empty() {\n        groups.push(current_group);\n        group_count += 1;\n    }\n\n    if has_sep {\n        if group_count == 0 {\n            return false;\n        }\n        for i in 0..group_count - 1 {\n            if groups[i].len() != 4 {\n                return false;\n            }\n        }\n        if groups[group_count - 1].len() < 1 || groups[group_count - 1].len() > 4 {\n            return false;\n        }\n    }\n\n    let total_digits: usize = groups.iter().map(|g| g.len()).sum();\n    if total_digits < 13 || total_digits > 19 {\n        return false;\n    }\n\n    let all_zero = groups.iter().all(|g| g.iter().all(|&c| c == '0'));\n    if all_zero {\n        return false;\n    }\n\n    let mut sum = 0;\n    let mut pos = 0;\n    for g in groups.iter().rev() {\n        for &c in g {\n            let digit = c.to_digit(10).unwrap() as u32;\n            if pos % 2 == 1 {\n                let doubled = digit * 2;\n                if doubled > 9 {\n                    sum += doubled - 9;\n                } else {\n                    sum += doubled;\n                }\n            } else {\n                sum += digit;\n            }\n            pos += 1;\n        }\n    }\n\n    sum % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2351,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 481
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 419
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:12:9\n   |\n 8 |       let sep_char = if chars[0] == ' ' || chars[0] == '-' {\n   |  ____________________-\n 9 | |         has_sep = true;\n10 | |         chars[0]\n   | |         -------- expected because of this\n11 | |     } else {\n12 | |         None\n   | |         ^^^^ expected `char`, found `Option<_>`\n13 | |     }.expect(\"REASON\");\n   | |_____- `if` and `else` have incompatible types\n   |\n   = note: expected type `char`\n              found enum `Option<_>`\nhelp: consider using `Option::expect` to unwrap the `Option<_>` value, panicking if the value is an `Option::None`\n   |\n13 |     }.expect(\"REASON\").expect(\"REASON\");\n   |      +++++++++++++++++",
+   "diagnostics_before": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:12:9\n   |\n 8 |       let sep_char = if chars[0] == ' ' || chars[0] == '-' {\n   |  ____________________-\n 9 | |         has_sep = true;\n10 | |         chars[0]\n   | |         -------- expected because of this\n11 | |     } else {\n12 | |         None\n   | |         ^^^^ expected `char`, found `Option<_>`\n13 | |     };\n   | |_____- `if` and `else` have incompatible types\n   |\n   = note: expected type `char`\n              found enum `Option<_>`\nhelp: consider using `Option::expect` to unwrap the `Option<_>` value, panicking if the value is an `Option::None`\n   |\n13 |     }.expect(\"REASON\");\n   |      +++++++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "929c153b37940e181a175c1bbee55e7197f658a20045b67e1559fbd716e3d0f3",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1216
+ }
+}

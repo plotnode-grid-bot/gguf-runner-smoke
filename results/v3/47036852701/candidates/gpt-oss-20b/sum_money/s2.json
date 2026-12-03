@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "4af8caa4f23d1e5bed8d3f9dac325ef8ef7110706c03ad1c371c1d7385e8a9ac",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 379.706
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "b2d2c5ad647d9d9ab37efccaa6214886b47411bd5b48007f707456430f7f3123",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn sum_money(items: &[&str]) -> Option<String> {\n    fn parse_amount(s: &str) -> Option<i64> {\n        let bytes = s.as_bytes();\n        if bytes.is_empty() {\n            return None;\n        }\n        let mut i = 0usize;\n        let negative = if bytes[0] == b'-' { i = 1; true } else { false };\n        if i >= bytes.len() {\n            return None;\n        }\n        // whole part\n        let start = i;\n        while i < bytes.len() && bytes[i] >= b'0' && bytes[i] <= b'9' {\n            i += 1;\n        }\n        if i == start {\n            return None;\n        }\n        // no leading zero unless whole part is exactly \"0\"\n        if start != i - 1 && bytes[start] == b'0' {\n            return None;\n        }\n        let whole: i64 = match &bytes[start..i].iter().map(|&c| c as u8).collect::<Vec<_>>()[..] {\n            v if v.iter().all(|&d| d.is_ascii_digit()) => {\n                let mut w: i64 = 0;\n                for &d in v {\n                    w = w.checked_mul(10)?.checked_add((d - b'0') as i64)?;\n                }\n                w\n            }\n            _ => return None,\n        };\n        if i == bytes.len() || bytes[i] != b'.' {\n            return None;\n        }\n        i += 1;\n        if i + 1 >= bytes.len() {\n            return None;\n        }\n        // cents part\n        let cents0 = bytes[i];\n        let cents1 = bytes[i + 1];\n        if !(cents0.is_ascii_digit() && cents1.is_ascii_digit()) {\n            return None;\n        }\n        let cents = ((cents0 - b'0') as i64) * 10 + ((cents1 - b'0') as i64);\n        if i + 2 != bytes.len() {\n            return None;\n        }\n        let mut amt = whole.checked_mul(100)?;\n        amt = amt.checked_add(cents)?;\n        if negative {\n            amt = -(amt);\n        }\n        // bounds check\n        if amt < -92233720368547758_i64 * 100 - 8_i64 || amt > 92233720368547758_i64 * 100 + 7_i64 {\n            return None;\n        }\n        Some(amt)\n    }\n\n    let mut total: i64 = 0;\n    for &s in items {\n        let val = parse_amount(s)?;\n        total = total.checked_add(val)?;\n    }\n    let abs_val = total.checked_abs()?;\n    let whole = abs_val / 100;\n    let cents = abs_val % 100;\n    let mut out = String::new();\n    if total < 0 && whole == 0 && cents == 0 {\n        // zero case: avoid -0.00\n        out.push_str(\"0.00\");\n    } else {\n        if total < 0 {\n            out.push('-');\n        }\n        out.push_str(&whole.to_string());\n        out.push('.');\n        out.push_str(&format!(\"{:02}\", cents));\n    }\n    Some(out)\n}\n```",
+ "reasoning_text": "Implement parse validation. Use regex? but no crates. Use manual. Convert to cents: if negative sign then sign=-1 else 1. Whole part parse usize; no leading zeros except \"0\". Check. cents part parse u8 two digits. Compute cents = sign*(whole*100 + cents). Ensure whole part less than 922337203685477580? Actually whole part up to 92233720368547758 plus maybe 8? bounds: whole*100 + cents within i64. We'll check overflow using checked_mul add. For total maintain i64, start 0. Sum with checked_add. If any None return None.\n\nOutput: format. If total==0 return \"0.00\". else sign accordingly. Whole = abs(total)/100; cents = abs(total)%100. Format with leading zeros for cents. Whole print without leading zeros. Use i64::abs? use i128? total may be negative max. abs of i64::MIN is overflow. But min -92233720368547758.08 * 100? Wait i64 min is -92233720368547758.08 in cents => -9223372036854775808. abs overflows. So we cannot use abs. We'll compute using abs_val = if total<0 { -(total as i128) }? but total fits i64. i128 safe. use i128. Then whole = abs_val/100. cents=abs_val%100.\n\nEdge: negative zero? ensure zero no minus. Ok.",
+ "run_id": "47036852701",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "sum_money",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 355776.935,
+  "predicted_n": 1026,
+  "predicted_per_second": 2.881018692231974,
+  "prompt_ms": 23698.033,
+  "prompt_n": 446,
+  "prompt_per_second": 18.8201273920076,
+  "wall_s": 379.706
+ },
+ "tokens": {
+  "generated": 1026,
+  "prompt": 558
+ },
+ "wrapped_completion": null
+}

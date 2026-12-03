@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "d757325b5dd6c08b9d1c4cfba03fa13b7b90255229bdb6c423b3c869d42ee9b5",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 258.283
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "5c43a9cd04c8255e31e16dd63fe04ea93734ea955697cac2b42ac98a469cf16d",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rate_limiter(times: &[u32], capacity: u32, refill_every: u32) -> Option<Vec<bool>> {\n    if capacity == 0 || refill_every == 0 {\n        return None;\n    }\n\n    if times.is_empty() {\n        return Some(Vec::new());\n    }\n\n    for i in 1..times.len() {\n        if times[i] < times[i - 1] {\n            return None;\n        }\n    }\n\n    let mut tokens = capacity;\n    let mut timer = 0u32;\n    let mut results = Vec::with_capacity(times.len());\n\n    for &t in times {\n        let mut current_tokens = tokens;\n        let mut current_timer = timer;\n\n        if current_tokens < capacity {\n            let time_diff = if t > current_timer {\n                t - current_timer\n            } else {\n                0\n            };\n\n            let gained = if refill_every > 0 {\n                (time_diff / refill_every) as u32\n            } else {\n                0\n            };\n\n            let potential_tokens = current_tokens + gained;\n\n            if potential_tokens >= capacity {\n                tokens = capacity;\n                timer = t;\n            } else {\n                tokens = potential_tokens;\n                // The timer moves forward by gained * refill_every.\n                // The leftover ticks are (time_diff % refill_every).\n                // We need to express the new timer such that (t - new_timer) / refill_every = gained.\n                // The \"leftover\" part in terms of ticks is (time_diff % refill_every).\n                // The new timer should be t - (time_diff % refill_every), but this is tricky with division/modulo.\n                // A simpler view: if we gained 'g' tokens, it took 'g * refill_every' time to accumulate them.\n                // The remaining time differential is time_diff - g * refill_every.\n                // The new timer should be t minus this remaining differential time if we were to keep tracking accumulation,\n                // but the rule says: \"the timer moves forward by gained times refill_every, so the leftover ticks are kept for later.\"\n                // This implies the new timer should be t - (time_diff % refill_every) if we had enough tokens to fill.\n\n                // Following the logic: if tokens grows by gained, the elapsed time used for this growth is gained * refill_every.\n                // The new timer should reflect the point up to which the refill has been accounted for.\n                // If time_diff = 7, refill_every = 3. Gained = 2. 2 * 3 = 6. Leftover = 1.\n                // New timer should effectively be t - 1, which is 6.\n                let leftover_ticks = time_diff % refill_every;\n                timer = t.saturating_sub(leftover_ticks);\n            }\n        } else {\n            // Bucket is full, set timer to t.\n            timer = t;\n        }\n\n        // 2. Decide\n        let allowed = if tokens >= 1 {\n            tokens -= 1;\n            true\n        } else {\n            false\n        };\n        results.push(allowed);\n    }\n\n    Some(results)\n}\n```",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "rate_limiter",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 31,
+  "predicted_ms": 241225.381,
+  "predicted_n": 771,
+  "predicted_per_second": 3.1920355843483983,
+  "prompt_ms": 16779.137,
+  "prompt_n": 511,
+  "prompt_per_second": 30.454486425612952,
+  "wall_s": 258.283
+ },
+ "tokens": {
+  "generated": 771,
+  "prompt": 542
+ },
+ "wrapped_completion": null
+}

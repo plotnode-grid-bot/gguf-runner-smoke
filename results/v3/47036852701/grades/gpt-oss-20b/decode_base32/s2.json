@@ -1,0 +1,183 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "6cebe5342c7fd82b73a85fa3569784f6c67f6c52b19ed24dad78e9697110b2cb",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a448902d29ccfd2ec19d9e3c22c80d9e3f815f5394a98e90289a53b9e04b5353",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0384]: cannot assign twice to immutable variable `mut_pad_start`\n  --> src/lib.rs:22:13\n   |\n19 |     let mut_pad_start = len;\n   |         ------------- first assignment to `mut_pad_start`\n...\n22 |             mut_pad_start = i;\n   |             ^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n19 |     let mut mut_pad_start = len;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_has_upper`\n  --> src/lib.rs:41:28\n   |\n37 |     let mut_has_upper = false;\n   |         ------------- first assignment to `mut_has_upper`\n...\n41 |             b'A'..=b'Z' => mut_has_upper = true,\n   |                            ^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n37 |     let mut mut_has_upper = false;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_has_lower`\n  --> src/lib.rs:42:28\n   |\n38 |     let mut_has_lower = false;\n   |         ------------- first assignment to `mut_has_lower`\n...\n42 |             b'a'..=b'z' => mut_has_lower = true,\n   |                            ^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n38 |     let mut mut_has_lower = false;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_bits`\n  --> src/lib.rs:58:9\n   |\n50 |     let mut_bits: u32 = 0;\n   |         -------- first assignment to `mut_bits`\n...\n58 |         mut_bits = (mut_bits << 5) | val as u32;\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n50 |     let mut mut_bits: u32 = 0;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_bitcnt`\n  --> src/lib.rs:59:9\n   |\n51 |     let mut_bitcnt: usize = 0;\n   |         ---------- first assignment to `mut_bitcnt`\n...\n59 |         mut_bitcnt += 5;\n   |         ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n51 |     let mut mut_bitcnt: usize = 0;\n   |         +++\n\nerror[E0596]: cannot borrow `mut_res` as mutable, as it is not declared as mutable\n  --> src/lib.rs:63:13\n   |\n63 |             mut_res.push(byte);\n   |             ^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n52 |     let mut mut_res: Vec<u8> = Vec::with_capacity(data_len * 5 / 8);\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_bitcnt`\n  --> src/lib.rs:64:13\n   |\n51 |     let mut_bitcnt: usize = 0;\n   |         ---------- first assignment to `mut_bitcnt`\n...\n64 |             mut_bitcnt -= 8;\n   |             ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n51 |     let mut mut_bitcnt: usize = 0;\n   |         +++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    // Helper: mapping from byte to value, None for invalid\n    fn char_to_val(b: u8) -> Option<u8> {\n        match b {\n            b'A'..=b'Z' => Some(b - b'A'),\n            b'a'..=b'z' => Some(b - b'a'),\n            b'2'..=b'7' => Some(b - b'2' + 26),\n            _ => None,\n        }\n    }\n    let len = s.len();\n    if len == 0 {\n        return Some(Vec::new());\n    }\n    if len % 8 != 0 {\n        return None;\n    }\n    // Count padding and ensure all are at the end\n    let mut_pad_start = len;\n    for (i, &c) in s.as_bytes().iter().enumerate() {\n        if c == b'=' {\n            mut_pad_start = i;\n            for &c2 in &s.as_bytes()[i..] {\n                if c2 != b'=' {\n                    return None;\n                }\n            }\n            break;\n        }\n    }\n    let pad_len = len - mut_pad_start;\n    if !(pad_len == 0 || pad_len == 1 || pad_len == 3 || pad_len == 4 || pad_len == 6) {\n        return None;\n    }\n    let data_len = len - pad_len;\n    // Validate case: track if we saw upper/lower\n    let mut_has_upper = false;\n    let mut_has_lower = false;\n    for &c in s.as_bytes() {\n        match c {\n            b'A'..=b'Z' => mut_has_upper = true,\n            b'a'..=b'z' => mut_has_lower = true,\n            _ => {}\n        }\n    }\n    if mut_has_upper && mut_has_lower {\n        return None;\n    }\n    // Now decode\n    let mut_bits: u32 = 0;\n    let mut_bitcnt: usize = 0;\n    let mut_res: Vec<u8> = Vec::with_capacity(data_len * 5 / 8);\n    for &c in s.as_bytes() {\n        if c == b'=' {\n            break;\n        }\n        let val = char_to_val(c)?;\n        mut_bits = (mut_bits << 5) | val as u32;\n        mut_bitcnt += 5;\n        while mut_bitcnt >= 8 {\n            let shift = mut_bitcnt - 8;\n            let byte = ((mut_bits >> shift) & 0xff) as u8;\n            mut_res.push(byte);\n            mut_bitcnt -= 8;\n        }\n    }\n    if mut_bitcnt > 0 {\n        if (mut_bits & ((1 << mut_bitcnt) - 1)) != 0 {\n            return None;\n        }\n    }\n    Some(mut_res)\n}\n",
+  "fixed": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    // Helper: mapping from byte to value, None for invalid\n    fn char_to_val(b: u8) -> Option<u8> {\n        match b {\n            b'A'..=b'Z' => Some(b - b'A'),\n            b'a'..=b'z' => Some(b - b'a'),\n            b'2'..=b'7' => Some(b - b'2' + 26),\n            _ => None,\n        }\n    }\n    let len = s.len();\n    if len == 0 {\n        return Some(Vec::new());\n    }\n    if len % 8 != 0 {\n        return None;\n    }\n    // Count padding and ensure all are at the end\n    let mut mut_pad_start = len;\n    for (i, &c) in s.as_bytes().iter().enumerate() {\n        if c == b'=' {\n            mut_pad_start = i;\n            for &c2 in &s.as_bytes()[i..] {\n                if c2 != b'=' {\n                    return None;\n                }\n            }\n            break;\n        }\n    }\n    let pad_len = len - mut_pad_start;\n    if !(pad_len == 0 || pad_len == 1 || pad_len == 3 || pad_len == 4 || pad_len == 6) {\n        return None;\n    }\n    let data_len = len - pad_len;\n    // Validate case: track if we saw upper/lower\n    let mut mut_has_upper = false;\n    let mut mut_has_lower = false;\n    for &c in s.as_bytes() {\n        match c {\n            b'A'..=b'Z' => mut_has_upper = true,\n            b'a'..=b'z' => mut_has_lower = true,\n            _ => {}\n        }\n    }\n    if mut_has_upper && mut_has_lower {\n        return None;\n    }\n    // Now decode\n    let mut mut_bits: u32 = 0;\n    let mut mut_bitcnt: usize = 0;\n    let mut mut_res: Vec<u8> = Vec::with_capacity(data_len * 5 / 8);\n    for &c in s.as_bytes() {\n        if c == b'=' {\n            break;\n        }\n        let val = char_to_val(c)?;\n        mut_bits = (mut_bits << 5) | val as u32;\n        mut_bitcnt += 5;\n        while mut_bitcnt >= 8 {\n            let shift = mut_bitcnt - 8;\n            let byte = ((mut_bits >> shift) & 0xff) as u8;\n            mut_res.push(byte);\n            mut_bitcnt -= 8;\n        }\n    }\n    if mut_bitcnt > 0 {\n        if (mut_bits & ((1 << mut_bitcnt) - 1)) != 0 {\n            return None;\n        }\n    }\n    Some(mut_res)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2064,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0384",
+    "E0596"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 243
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 247
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0384]: cannot assign twice to immutable variable `mut_pad_start`\n  --> src/lib.rs:22:13\n   |\n19 |     let mut_pad_start = len;\n   |         ------------- first assignment to `mut_pad_start`\n...\n22 |             mut_pad_start = i;\n   |             ^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n19 |     let mut mut_pad_start = len;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_has_upper`\n  --> src/lib.rs:41:28\n   |\n37 |     let mut_has_upper = false;\n   |         ------------- first assignment to `mut_has_upper`\n...\n41 |             b'A'..=b'Z' => mut_has_upper = true,\n   |                            ^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n37 |     let mut mut_has_upper = false;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_has_lower`\n  --> src/lib.rs:42:28\n   |\n38 |     let mut_has_lower = false;\n   |         ------------- first assignment to `mut_has_lower`\n...\n42 |             b'a'..=b'z' => mut_has_lower = true,\n   |                            ^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n38 |     let mut mut_has_lower = false;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_bits`\n  --> src/lib.rs:58:9\n   |\n50 |     let mut_bits: u32 = 0;\n   |         -------- first assignment to `mut_bits`\n...\n58 |         mut_bits = (mut_bits << 5) | val as u32;\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n50 |     let mut mut_bits: u32 = 0;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_bitcnt`\n  --> src/lib.rs:59:9\n   |\n51 |     let mut_bitcnt: usize = 0;\n   |         ---------- first assignment to `mut_bitcnt`\n...\n59 |         mut_bitcnt += 5;\n   |         ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n51 |     let mut mut_bitcnt: usize = 0;\n   |         +++\n\nerror[E0596]: cannot borrow `mut_res` as mutable, as it is not declared as mutable\n  --> src/lib.rs:63:13\n   |\n63 |             mut_res.push(byte);\n   |             ^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n52 |     let mut mut_res: Vec<u8> = Vec::with_capacity(data_len * 5 / 8);\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_bitcnt`\n  --> src/lib.rs:64:13\n   |\n51 |     let mut_bitcnt: usize = 0;\n   |         ---------- first assignment to `mut_bitcnt`\n...\n64 |             mut_bitcnt -= 8;\n   |             ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n51 |     let mut mut_bitcnt: usize = 0;\n   |         +++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 189
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 915
+   },
+   "wall_ms": 941
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 404
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 2534
+  }
+ ],
+ "status": "pass",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4736
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "behaviour_hash": "a33733cad946047de4d2e3c40ce1771f52889ec9a2c05edf72c26bfd2bad334d",
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cf47063ffaaa163f4eb8e23ca23213785536b1e4283275580ec2c73ad4ab7a09",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift = 0;\n        let mut bytes_in_int = 0;\n        let mut found_end = false;\n\n        loop {\n            if i >= bytes.len() {\n                return None;\n            }\n\n            let byte = bytes[i];\n            i += 1;\n            bytes_in_int += 1;\n\n            let payload = (byte & 0x7F) as u64;\n\n            if bytes_in_int <= 10 {\n                if bytes_in_int == 10 && (payload > 1) {\n                    return None;\n                }\n                value |= payload << shift;\n                shift += 7;\n            } else {\n                return None;\n            }\n\n            if (byte & 0x80) == 0 {\n                found_end = true;\n                break;\n            }\n        }\n\n        if !found_end {\n            return None;\n        }\n\n        if bytes_in_int > 1 && value == 0 && (bytes[i - 1] & 0x7F) == 0 {\n            // This check is slightly wrong in logic, let's refine overlong check\n        }\n        \n        // Correct overlong check:\n        // An integer is overlong if it uses more bytes than necessary to represent its value.\n        // For LEB128, if bytes_in_int > 1, the value must be >= 2^(7 * (bytes_in_int - 1))\n        // But the prompt specifically says: \"An integer of two or more bytes whose last byte is 0x00\" is bad.\n        // Actually, the prompt says: \"The shortest encoding is required, so 0 is only the single byte 0x00, and [0x80, 0x00] is bad.\"\n        // This implies if bytes_in_int > 1, the value must be > 0.\n        // Wait, the prompt says: \"An integer of two or more bytes whose last byte is 0x00\" is bad.\n        // Let's re-read: \"An integer of two or more bytes whose last byte is 0x00. The shortest encoding is required, so 0 is only the single byte 0x00, and [0x80, 0x00] is bad.\"\n        // This is a specific rule for the last byte.\n        \n        // Let's re-evaluate the overlong rule based on the prompt's specific wording.\n        // \"An integer of two or more bytes whose last byte is 0x00\" is bad.\n        // Let's check the byte at index i-1.\n        if bytes_in_int > 1 && (bytes[i - 1] & 0x7F) == 0 {\n            return None;\n        }\n        \n        // Also, the prompt says \"An integer of two or more bytes whose last byte is 0x00\" is bad.\n        // This is slightly ambiguous. Does it mean the byte itself is 0x00 or the payload is 0?\n        // \"the last byte is 0x00\" means the byte is 0x00.\n        // If the last byte is 0x00, then (byte & 0x80) is 0, so it's the end.\n        // If bytes_in_int > 1 and the last byte is 0x00, it's overlong.\n        // Let's check the example: [0x05, 0x80, 0x00] -> None.\n        // Here, the second integer is [0x80, 0x00]. The last byte is 0x00.\n        // This matches the rule.\n\n        result.push(value);\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2956,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 373
+   },
+   "wall_ms": 414
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1222
+   },
+   "wall_ms": 1256
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 690
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "status": "pass",
+   "wall_ms": 285
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 2535
+  }
+ ],
+ "status": "pass",
+ "task_hash": "81c21786678ed92c8e6975845d346b28d7723d67191ef2ad39bad0655718e071",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5362
+ }
+}

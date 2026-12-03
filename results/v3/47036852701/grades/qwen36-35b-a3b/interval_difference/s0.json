@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ca0fcdbbd152664b3694bc281d7645a59bb0990bc490126a792fd3a70c957519",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:42:25\n   |\n42 |     let mut result: Vec<T> = Vec::new();\n   |                         ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn interval_difference<T>(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n   |                           +++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // Collect all relevant points: starts and ends of keep and remove ranges.\n    // We'll use a sweep-line approach.\n    // Events: (coordinate, type, is_remove)\n    // Types: KeepStart, KeepEnd, RemoveStart, RemoveEnd\n    // But since we need to handle overlaps and merging, let's think differently.\n    \n    // Alternative approach: \n    // 1. Collect all intervals from keep and remove.\n    // 2. Sort all intervals by start.\n    // 3. Use a sweep-line or merge-like process to compute the difference.\n    \n    // Let's collect all \"events\" at integer boundaries.\n    // Since ranges are half-open [start, end), the boundaries are start and end.\n    // We need to track the \"coverage\" of keep and remove.\n    \n    // Let's gather all unique coordinates from keep and remove ranges.\n    let mut coords: Vec<i32> = Vec::new();\n    for &(s, e) in keep {\n        if s < e {\n            coords.push(s);\n            coords.push(e);\n        }\n    }\n    for &(s, e) in remove {\n        if s < e {\n            coords.push(s);\n            coords.push(e);\n        }\n    }\n    coords.sort();\n    coords.dedup();\n    \n    if coords.is_empty() {\n        return Vec::new();\n    }\n    \n    // For each interval between consecutive coordinates, determine if it's in the result.\n    // The intervals are [coords[i], coords[i+1]).\n    // For each such interval, check if it is covered by any keep range and not covered by any remove range.\n    \n    let mut result = Vec::new();\n    \n    for i in 0..coords.len() - 1 {\n        let start = coords[i];\n        let end = coords[i + 1];\n        let mid = start; // Any point in [start, end) works, e.g., start itself.\n        \n        // Check if [start, end) is in any keep range.\n        let in_keep = keep.iter().any(|&(ks, ke)| ks <= start && end <= ke);\n        \n        // Check if [start, end) is in any remove range.\n        let in_remove = remove.iter().any(|&(rs, re)| rs <= start && end <= re);\n        \n        if in_keep && !in_remove {\n            // This interval is part of the result.\n            // We can merge consecutive such intervals.\n            // But since we're iterating through all elementary intervals, we can just collect them.\n            // However, we need to merge adjacent intervals.\n            // Since the elementary intervals are sorted and non-overlapping, we can merge them on the fly.\n            if let Some(last) = result.last_mut() {\n                if last.1 == start {\n                    // Merge\n                    *last = (last.0, end);\n                } else {\n                    result.push((start, end));\n                }\n            } else {\n                result.push((start, end));\n            }\n        }\n    }\n    \n    result\n}\n",
+  "fixed": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // Collect all relevant points: starts and ends of keep and remove ranges.\n    // We'll use a sweep-line approach.\n    // Events: (coordinate, type, is_remove)\n    // Types: KeepStart, KeepEnd, RemoveStart, RemoveEnd\n    // But since we need to handle overlaps and merging, let's think differently.\n    \n    // Alternative approach: \n    // 1. Collect all intervals from keep and remove.\n    // 2. Sort all intervals by start.\n    // 3. Use a sweep-line or merge-like process to compute the difference.\n    \n    // Let's collect all \"events\" at integer boundaries.\n    // Since ranges are half-open [start, end), the boundaries are start and end.\n    // We need to track the \"coverage\" of keep and remove.\n    \n    // Let's gather all unique coordinates from keep and remove ranges.\n    let mut coords: Vec<i32> = Vec::new();\n    for &(s, e) in keep {\n        if s < e {\n            coords.push(s);\n            coords.push(e);\n        }\n    }\n    for &(s, e) in remove {\n        if s < e {\n            coords.push(s);\n            coords.push(e);\n        }\n    }\n    coords.sort();\n    coords.dedup();\n    \n    if coords.is_empty() {\n        return Vec::new();\n    }\n    \n    // For each interval between consecutive coordinates, determine if it's in the result.\n    // The intervals are [coords[i], coords[i+1]).\n    // For each such interval, check if it is covered by any keep range and not covered by any remove range.\n    \n    let mut result: Vec<T> = Vec::new();\n    \n    for i in 0..coords.len() - 1 {\n        let start = coords[i];\n        let end = coords[i + 1];\n        let mid = start; // Any point in [start, end) works, e.g., start itself.\n        \n        // Check if [start, end) is in any keep range.\n        let in_keep = keep.iter().any(|&(ks, ke)| ks <= start && end <= ke);\n        \n        // Check if [start, end) is in any remove range.\n        let in_remove = remove.iter().any(|&(rs, re)| rs <= start && end <= re);\n        \n        if in_keep && !in_remove {\n            // This interval is part of the result.\n            // We can merge consecutive such intervals.\n            // But since we're iterating through all elementary intervals, we can just collect them.\n            // However, we need to merge adjacent intervals.\n            // Since the elementary intervals are sorted and non-overlapping, we can merge them on the fly.\n            if let Some(last) = result.last_mut() {\n                if last.1 == start {\n                    // Merge\n                    *last = (last.0, end);\n                } else {\n                    result.push((start, end));\n                }\n            } else {\n                result.push((start, end));\n            }\n        }\n    }\n    \n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2814,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 308
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 365
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:42:25\n   |\n42 |     let mut result: Vec<T> = Vec::new();\n   |                         ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn interval_difference<T>(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n   |                           +++",
+   "diagnostics_before": "error[E0282]: type annotations needed for `Vec<_>`\n  --> src/lib.rs:42:9\n   |\n42 |     let mut result = Vec::new();\n   |         ^^^^^^^^^^\n...\n62 |                 if last.1 == start {\n   |                    ------ type must be known at this point\n   |\nhelp: consider giving `result` an explicit type, where the type for type parameter `T` is specified\n   |\n42 |     let mut result: Vec<T> = Vec::new();\n   |                   ++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 371
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "d2f5c18bd7b6410ca029cda15df9938baf9381d7e4e2cc036371ee75c4fdfb13",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1054
+ }
+}

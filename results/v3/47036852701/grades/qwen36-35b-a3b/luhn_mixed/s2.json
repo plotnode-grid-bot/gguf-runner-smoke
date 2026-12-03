@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5895a0462c0c59de720315794a94f369cf7fa4064f2e51d9a25ad2162a74c8ec",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0507, E0597",
+ "diagnostics": "error[E0597]: `c` does not live long enough\n  --> src/lib.rs:25:39\n   |\n12 |     for c in s.chars() {\n   |         - binding `c` declared here\n...\n20 |             if let Some(&prev_sep) = separator_char {\n   |                                      -------------- borrow later used here\n...\n25 |                 separator_char = Some(&c);\n   |                                       ^^ borrowed value does not live long enough\n...\n35 |     }\n   |     - `c` dropped here while still borrowed\n\nerror[E0507]: cannot move out of index of `Vec<String>`\n  --> src/lib.rs:83:22\n   |\n83 |     let last_group = groups[num_groups - 1];\n   |                      ^^^^^^^^^^^^^^^^^^^^^^ move occurs because value has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider borrowing here\n   |\n83 |     let last_group = &groups[num_groups - 1];\n   |                      +\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n83 |     let last_group = groups[num_groups - 1].clone();\n   |                                            ++++++++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0507",
+  "E0597"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Determine separator rules\n    let mut has_separator = false;\n    let mut separator_char = None;\n    let mut groups = Vec::new();\n    let mut current_group = String::new();\n\n    for c in s.chars() {\n        if c == ' ' || c == '-' {\n            has_separator = true;\n            if current_group.is_empty() {\n                // Leading separator\n                return false;\n            }\n            // Check if this separator is consistent with previous ones\n            if let Some(&prev_sep) = separator_char {\n                if c != prev_sep {\n                    return false;\n                }\n            } else {\n                separator_char = Some(c);\n            }\n            groups.push(current_group.clone());\n            current_group.clear();\n        } else if c >= '0' && c <= '9' {\n            current_group.push(c);\n        } else {\n            // Invalid character\n            return false;\n        }\n    }\n\n    // Push the last group\n    if current_group.is_empty() && has_separator {\n        // Trailing separator\n        return false;\n    }\n    groups.push(current_group);\n\n    // If no separator was found, the whole string is one group\n    if !has_separator {\n        if groups.len() == 1 && groups[0].is_empty() {\n            return false;\n        }\n        // It's one plain run of digits\n        // Check all digits\n        let digits: Vec<char> = groups[0].chars().collect();\n        if digits.is_empty() {\n            return false;\n        }\n        // Count must be 13-19\n        if digits.len() < 13 || digits.len() > 19 {\n            return false;\n        }\n        // Check all zeros\n        if digits.iter().all(|&d| d == '0') {\n            return false;\n        }\n        // Luhn check\n        return luhn_check(&digits);\n    }\n\n    // If separators were used, validate group structure\n    // Every group except the last must have exactly 4 digits\n    // The last group must have 1 to 4 digits\n    let num_groups = groups.len();\n    for i in 0..num_groups - 1 {\n        if groups[i].len() != 4 {\n            return false;\n        }\n        // Check that group contains only digits (already ensured by parsing, but let's be safe)\n        for c in groups[i].chars() {\n            if !c.is_ascii_digit() {\n                return false;\n            }\n        }\n    }\n    // Last group\n    let last_group = groups[num_groups - 1];\n    if last_group.len() < 1 || last_group.len() > 4 {\n        return false;\n    }\n    for c in last_group.chars() {\n        if !c.is_ascii_digit() {\n            return false;\n        }\n    }\n\n    // Collect all digits\n    let mut all_digits = Vec::new();\n    for g in &groups {\n        for c in g.chars() {\n            all_digits.push(c);\n        }\n    }\n\n    // Count must be 13-19\n    if all_digits.len() < 13 || all_digits.len() > 19 {\n        return false;\n    }\n\n    // Check all zeros\n    if all_digits.iter().all(|&d| d == '0') {\n        return false;\n    }\n\n    luhn_check(&all_digits)\n}\n\nfn luhn_check(digits: &[char]) -> bool {\n    let len = digits.len();\n    let mut sum = 0;\n    \n    // Process from rightmost digit (position 0) to leftmost\n    for i in 0..len {\n        let digit = digits[len - 1 - i].to_digit(10).unwrap();\n        if i % 2 == 1 {\n            // Odd position from right: double it\n            let doubled = digit * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            // Even position from right: keep as is\n            sum += digit;\n        }\n    }\n    \n    sum % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Determine separator rules\n    let mut has_separator = false;\n    let mut separator_char = None;\n    let mut groups = Vec::new();\n    let mut current_group = String::new();\n\n    for c in s.chars() {\n        if c == ' ' || c == '-' {\n            has_separator = true;\n            if current_group.is_empty() {\n                // Leading separator\n                return false;\n            }\n            // Check if this separator is consistent with previous ones\n            if let Some(&prev_sep) = separator_char {\n                if c != prev_sep {\n                    return false;\n                }\n            } else {\n                separator_char = Some(&c);\n            }\n            groups.push(current_group.clone());\n            current_group.clear();\n        } else if c >= '0' && c <= '9' {\n            current_group.push(c);\n        } else {\n            // Invalid character\n            return false;\n        }\n    }\n\n    // Push the last group\n    if current_group.is_empty() && has_separator {\n        // Trailing separator\n        return false;\n    }\n    groups.push(current_group);\n\n    // If no separator was found, the whole string is one group\n    if !has_separator {\n        if groups.len() == 1 && groups[0].is_empty() {\n            return false;\n        }\n        // It's one plain run of digits\n        // Check all digits\n        let digits: Vec<char> = groups[0].chars().collect();\n        if digits.is_empty() {\n            return false;\n        }\n        // Count must be 13-19\n        if digits.len() < 13 || digits.len() > 19 {\n            return false;\n        }\n        // Check all zeros\n        if digits.iter().all(|&d| d == '0') {\n            return false;\n        }\n        // Luhn check\n        return luhn_check(&digits);\n    }\n\n    // If separators were used, validate group structure\n    // Every group except the last must have exactly 4 digits\n    // The last group must have 1 to 4 digits\n    let num_groups = groups.len();\n    for i in 0..num_groups - 1 {\n        if groups[i].len() != 4 {\n            return false;\n        }\n        // Check that group contains only digits (already ensured by parsing, but let's be safe)\n        for c in groups[i].chars() {\n            if !c.is_ascii_digit() {\n                return false;\n            }\n        }\n    }\n    // Last group\n    let last_group = groups[num_groups - 1];\n    if last_group.len() < 1 || last_group.len() > 4 {\n        return false;\n    }\n    for c in last_group.chars() {\n        if !c.is_ascii_digit() {\n            return false;\n        }\n    }\n\n    // Collect all digits\n    let mut all_digits = Vec::new();\n    for g in &groups {\n        for c in g.chars() {\n            all_digits.push(c);\n        }\n    }\n\n    // Count must be 13-19\n    if all_digits.len() < 13 || all_digits.len() > 19 {\n        return false;\n    }\n\n    // Check all zeros\n    if all_digits.iter().all(|&d| d == '0') {\n        return false;\n    }\n\n    luhn_check(&all_digits)\n}\n\nfn luhn_check(digits: &[char]) -> bool {\n    let len = digits.len();\n    let mut sum = 0;\n    \n    // Process from rightmost digit (position 0) to leftmost\n    for i in 0..len {\n        let digit = digits[len - 1 - i].to_digit(10).unwrap();\n        if i % 2 == 1 {\n            // Odd position from right: double it\n            let doubled = digit * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            // Even position from right: keep as is\n            sum += digit;\n        }\n    }\n    \n    sum % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3677,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 299
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 263
+   },
+   "wall_ms": 289
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0507",
+    "E0597"
+   ],
+   "diagnostics_after": "error[E0597]: `c` does not live long enough\n  --> src/lib.rs:25:39\n   |\n12 |     for c in s.chars() {\n   |         - binding `c` declared here\n...\n20 |             if let Some(&prev_sep) = separator_char {\n   |                                      -------------- borrow later used here\n...\n25 |                 separator_char = Some(&c);\n   |                                       ^^ borrowed value does not live long enough\n...\n35 |     }\n   |     - `c` dropped here while still borrowed\n\nerror[E0507]: cannot move out of index of `Vec<String>`\n  --> src/lib.rs:83:22\n   |\n83 |     let last_group = groups[num_groups - 1];\n   |                      ^^^^^^^^^^^^^^^^^^^^^^ move occurs because value has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider borrowing here\n   |\n83 |     let last_group = &groups[num_groups - 1];\n   |                      +\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n83 |     let last_group = groups[num_groups - 1].clone();\n   |                                            ++++++++",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:25:39\n   |\n25 |                 separator_char = Some(c);\n   |                                  ---- ^ expected `&char`, found `char`\n   |                                  |\n   |                                  arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `char` due to the type of the argument passed\n  --> src/lib.rs:25:34\n   |\n25 |                 separator_char = Some(c);\n   |                                  ^^^^^-^\n   |                                       |\n   |                                       this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: consider borrowing here\n   |\n25 |                 separator_char = Some(&c);\n   |                                       +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 246
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "929c153b37940e181a175c1bbee55e7197f658a20045b67e1559fbd716e3d0f3",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 842
+ }
+}

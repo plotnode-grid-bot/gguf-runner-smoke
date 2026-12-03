@@ -1,0 +1,153 @@
+{
+ "behaviour_hash": "384ee429eecce641983748240a50a7a2618403d26d0c43fce01a9176ea1132f8",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d6006453dd01cbb6a8c40c9452ae8c29291b4e2f1975759741e7e0bd78ab28d9",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics; memory limit",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let mut tokens = Vec::new();\n\n    while i < bytes.len() {\n        if bytes[i] == b' ' {\n            i += 1;\n            continue;\n        }\n        if bytes[i] < b' ' || bytes[i] > b'~' {\n            return Err(i);\n        }\n\n        if bytes[i].is_ascii_digit() {\n            let start = i;\n            let mut num_str = String::new();\n            while i < bytes.len() && bytes[i].is_ascii_digit() {\n                num_str.push(bytes[i] as char);\n                i += 1;\n            }\n            let num_val = num_str.parse::<u32>().unwrap_or(u32::MAX);\n            if num_str.len() > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if num_val > 65535 {\n                return Err(start);\n            }\n            if i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i] == b'_') {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", num_str));\n            continue;\n        }\n\n        if bytes[i].is_ascii_alphabetic() || bytes[i] == b'_' {\n            let start = i;\n            let mut word = String::new();\n            while i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i].is_ascii_digit() || bytes[i] == b'_') {\n                word.push(bytes[i] as char);\n                i += 1;\n            }\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            continue;\n        }\n\n        let c = bytes[i];\n        if c == b'=' && i + 1 < bytes.len() && bytes[i + 1] == b'=' {\n            tokens.push(\"op:==\".to_string());\n            i += 2;\n            continue;\n        }\n        if c == b'!' && i + 1 < bytes.len() && bytes[i + 1] == b'=' {\n            tokens.push(\"op:!=\".to_string());\n            i += 2;\n            continue;\n        }\n        if c == b'<' && i + 1 < bytes.len() && bytes[i + 1] == b'=' {\n            tokens.push(\"op:<=\".to_string());\n            i += 2;\n            continue;\n        }\n        if c == b'>' && i + 1 < bytes.len() && bytes[i + 1] == b'=' {\n            tokens.push(\"op:>=\".to_string());\n            i += 2;\n            continue;\n        }\n        if c == b'-' && i + 1 < bytes.len() && bytes[i + 1] == b'>' {\n            tokens.push(\"op:->\".to_string());\n            i += 2;\n            continue;\n        }\n\n        let op = match c {\n            b'+' | b'-' | b'*' | b'/' | b'<' | b'>' | b'=' | b'(' | b')' | b'{' | b'}' | b';' | b',' => {\n                let op_str = format!(\"op:{}\", c as char);\n                tokens.push(op_str);\n                continue;\n            }\n            _ => return Err(i),\n        };\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2873,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 291
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1018
+   },
+   "wall_ms": 1049
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "MISSING",
+     "index": 0,
+     "input": "tokenize(\"let x1 = 42;\")",
+     "want": "Ok([\"key:let\", \"name:x1\", \"op:=\", \"num:42\", \"op:;\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 0,
+    "mismatches": 1,
+    "missing": 3,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 137,
+    "oom_killed": true,
+    "timed_out": false,
+    "wall_ms": 715
+   },
+   "status": "wrong_answer",
+   "wall_ms": 882
+  },
+  {
+   "failures": [
+    {
+     "index": 30
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 30,
+    "mismatches": 1,
+    "missing": 2012,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 137,
+    "oom_killed": true,
+    "timed_out": false,
+    "wall_ms": 715
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3096
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5470
+ }
+}

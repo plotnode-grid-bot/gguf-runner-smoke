@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d83341193171a2be25ba504f57ac04290dae38aeaa3c20981a0d0ea058bec8ba",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find value `suffix_chars` in this scope\n   --> src/lib.rs:131:24\n    |\n131 |         name.push_str(&suffix_chars.iter().collect::<String>());\n    |                        ^^^^^^^^^^^^ not found in this scope",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let chars: Vec<char> = line.chars().collect();\n    let len = chars.len();\n    \n    if len == 0 {\n        return None;\n    }\n\n    let mut idx = 0;\n\n    // Parse name\n    let mut base_chars = Vec::new();\n    let mut found_suffix = false;\n    \n    while idx < len {\n        let c = chars[idx];\n        if c == ':' {\n            break;\n        }\n        if c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' {\n            base_chars.push(c);\n        } else if c == '(' {\n            // Start of suffix\n            if base_chars.is_empty() {\n                return None;\n            }\n            idx += 1;\n            if idx >= len {\n                return None;\n            }\n            // Check for one or more lowercase ASCII letters\n            let mut suffix_chars = Vec::new();\n            while idx < len {\n                let c = chars[idx];\n                if c.is_ascii_lowercase() {\n                    suffix_chars.push(c);\n                    idx += 1;\n                } else {\n                    break;\n                }\n            }\n            if suffix_chars.is_empty() {\n                return None;\n            }\n            // Check for closing parenthesis\n            if idx >= len || chars[idx] != ')' {\n                return None;\n            }\n            idx += 1; // consume ')'\n            found_suffix = true;\n            // Ensure nothing follows the suffix before the colon\n            if idx < len {\n                return None;\n            }\n            break;\n        } else {\n            return None;\n        }\n    }\n\n    if idx >= len || chars[idx] != ':' {\n        return None;\n    }\n    idx += 1; // consume ':'\n\n    // Check for one or more blank characters (space or tab)\n    while idx < len {\n        let c = chars[idx];\n        if c == ' ' || c == '\\t' {\n            idx += 1;\n        } else {\n            return None;\n        }\n    }\n\n    // Parse number\n    if idx >= len {\n        return None;\n    }\n    let mut num_chars = Vec::new();\n    while idx < len {\n        let c = chars[idx];\n        if c.is_ascii_digit() {\n            num_chars.push(c);\n            idx += 1;\n        } else {\n            break;\n        }\n    }\n    if num_chars.is_empty() {\n        return None;\n    }\n\n    // Check for leading zero (only 0 itself is allowed)\n    if num_chars.len() > 1 && num_chars[0] == '0' {\n        return None;\n    }\n\n    // Parse optional unit\n    let has_kb = if idx < len && chars[idx] == ' ' {\n        idx += 1;\n        if idx >= len {\n            return None;\n        }\n        if chars[idx] != 'k' {\n            return None;\n        }\n        idx += 1;\n        if idx >= len {\n            return None;\n        }\n        if chars[idx] != 'B' {\n            return None;\n        }\n        idx += 1;\n        true\n    } else {\n        false\n    };\n\n    // Ensure line ends here\n    if idx != len {\n        return None;\n    }\n\n    // Construct name\n    let mut name = String::new();\n    name.push_str(&base_chars.iter().collect::<String>());\n    if found_suffix {\n        name.push('(');\n        name.push_str(&suffix_chars.iter().collect::<String>());\n        name.push(')');\n    }\n\n    // Parse number to u64\n    let num_str: String = num_chars.iter().collect();\n    let num: u64 = match num_str.parse() {\n        Ok(n) => n,\n        Err(_) => return None,\n    };\n\n    let value = if has_kb {\n        num.checked_mul(1024)?\n    } else {\n        num\n    };\n\n    Some((name, value, has_kb))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3514,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 349
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 247
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 604
+ }
+}

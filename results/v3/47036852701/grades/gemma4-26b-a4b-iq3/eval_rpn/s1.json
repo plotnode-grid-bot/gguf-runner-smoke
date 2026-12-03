@@ -1,0 +1,108 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3c1c2c96cbc2abae1a69d5e80d05277635a693046958b84bd043a0c4a3ae0df2",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error: expected type, found `:`\n  --> src/lib.rs:13:30\n   |\n13 |             let b: /* Type */: /* Type */ = stack.pop()?;\n   |                  -           ^ expected type\n   |                  |\n   |                  while parsing the type for `b`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack = Vec::new();\n    let tokens = expr.split(|c| c == ' ' || c == '\\t' || c == '\\n' || c == '\\r');\n    let mut has_tokens = false;\n\n    for token in tokens {\n        if token.is_empty() {\n            continue;\n        }\n        has_tokens = true;\n\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            let b = stack.pop()?;\n            let a = stack.pop()?;\n            let res = match token {\n                \"+\" => a.checked_add(b)?,\n                \"-\" => a.checked_sub(b)?,\n                \"*\" => a.checked_mul(b)?,\n                \"/\" => {\n                    if b == 0 {\n                        return None;\n                    }\n                    a.checked_div(b)?\n                }\n                _ => unreachable!(),\n            };\n            stack.push(res);\n        } else {\n            let val = parse_int(token)?;\n            stack.push(val);\n        }\n    }\n\n    if !has_tokens || stack.len() != 1 {\n        return None;\n    }\n    stack.pop()\n}\n\nfn parse_int(token: &str) -> Option<i64> {\n    if token.is_empty() {\n        return None;\n    }\n\n    let (is_negative, digits) = if token.starts_with('-') {\n        (true, &token[1..])\n    } else {\n        (false, token)\n    };\n\n    if digits.is_empty() {\n        return None;\n    }\n\n    for c in digits.chars() {\n        if !c.is_ascii_digit() {\n            return None;\n        }\n    }\n\n    if digits.len() > 1 && digits.starts_with('0') {\n        return None;\n    }\n    if is_negative && digits == \"0\" {\n        return None;\n    }\n\n    let mut res: i64 = 0;\n    for c in digits.chars() {\n        let digit = (c as u8 - b'0') as i64;\n        res = res.checked_mul(10)?.checked_add(digit)?;\n    }\n\n    if is_negative {\n        // Check for i64::MIN case specifically because it's the only negative \n        // value that doesn't have a positive counterpart in i64.\n        // We use u64 logic to handle the overflow/underflow properly.\n        let mut val: i64 = 0;\n        let mut u_val: u64 = 0;\n        for c in digits.chars() {\n            let digit = (c as u8 - b'0') as u64;\n            u_val = u_val.checked_mul(10)?.checked_add(digit)?;\n        }\n        if u_val > (i64::MAX as u64 + 1) {\n            return None;\n        }\n        Some(-(u_val as i64))\n    } else {\n        Some(res)\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack = Vec::new();\n    let tokens = expr.split(|c| c == ' ' || c == '\\t' || c == '\\n' || c == '\\r');\n    let mut has_tokens = false;\n\n    for token in tokens {\n        if token.is_empty() {\n            continue;\n        }\n        has_tokens = true;\n\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            let b: /* Type */: /* Type */ = stack.pop()?;\n            let a = stack.pop()?;\n            let res = match token {\n                \"+\" => a.checked_add(b)?,\n                \"-\" => a.checked_sub(b)?,\n                \"*\" => a.checked_mul(b)?,\n                \"/\" => {\n                    if b == 0 {\n                        return None;\n                    }\n                    a.checked_div(b)?\n                }\n                _ => unreachable!(),\n            };\n            stack.push(res);\n        } else {\n            let val = parse_int(token)?;\n            stack.push(val);\n        }\n    }\n\n    if !has_tokens || stack.len() != 1 {\n        return None;\n    }\n    stack.pop()\n}\n\nfn parse_int(token: &str) -> Option<i64> {\n    if token.is_empty() {\n        return None;\n    }\n\n    let (is_negative, digits) = if token.starts_with('-') {\n        (true, &token[1..])\n    } else {\n        (false, token)\n    };\n\n    if digits.is_empty() {\n        return None;\n    }\n\n    for c in digits.chars() {\n        if !c.is_ascii_digit() {\n            return None;\n        }\n    }\n\n    if digits.len() > 1 && digits.starts_with('0') {\n        return None;\n    }\n    if is_negative && digits == \"0\" {\n        return None;\n    }\n\n    let mut res: i64 = 0;\n    for c in digits.chars() {\n        let digit = (c as u8 - b'0') as i64;\n        res = res.checked_mul(10)?.checked_add(digit)?;\n    }\n\n    if is_negative {\n        // Check for i64::MIN case specifically because it's the only negative \n        // value that doesn't have a positive counterpart in i64.\n        // We use u64 logic to handle the overflow/underflow properly.\n        let _val: i64 = 0;\n        let mut u_val: u64 = 0;\n        for c in digits.chars() {\n            let digit = (c as u8 - b'0') as u64;\n            u_val = u_val.checked_mul(10)?.checked_add(digit)?;\n        }\n        if u_val > (i64::MAX as u64 + 1) {\n            return None;\n        }\n        Some(-(u_val as i64))\n    } else {\n        Some(res)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2359,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 298
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 302
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected type, found `:`\n  --> src/lib.rs:13:30\n   |\n13 |             let b: /* Type */: /* Type */ = stack.pop()?;\n   |                  -           ^ expected type\n   |                  |\n   |                  while parsing the type for `b`",
+   "diagnostics_before": "error[E0282]: type annotations needed\n  --> src/lib.rs:13:17\n   |\n13 |             let b = stack.pop()?;\n   |                 ^\n...\n16 |                 \"+\" => a.checked_add(b)?,\n   |                        - type must be known at this point\n   |\nhelp: consider giving `b` an explicit type\n   |\n13 |             let b: /* Type */ = stack.pop()?;\n   |                  ++++++++++++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:78:13\n   |\n78 |         let mut val: i64 = 0;\n   |             ----^^^\n   |             |\n   |             help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `val`\n  --> src/lib.rs:78:13\n   |\n78 |         let mut val: i64 = 0;\n   |             ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_val`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 305
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 912
+ }
+}

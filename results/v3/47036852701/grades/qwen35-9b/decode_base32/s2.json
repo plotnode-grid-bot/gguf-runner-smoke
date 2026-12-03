@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "36f21219c4c68912275f44ae4222af9cd0a613539a1848b3dee9a8ffabec38ad",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "aac386f45803a4ddf362c603653cc714bbaca7605509207ac42ae21800c40481",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    let bytes = s.as_bytes();\n    if bytes.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut upper_only = true;\n    let mut lower_only = true;\n    let mut data_chars = Vec::new();\n    let mut padding_count = 0;\n\n    for &b in bytes {\n        match b {\n            b'=' => {\n                if padding_count > 0 {\n                    return None;\n                }\n                if b != bytes[bytes.len() - 1] {\n                    return None;\n                }\n                padding_count += 1;\n            }\n            b'0' | b'1' | b'8' | b'9' => {\n                return None;\n            }\n            b'A'..=b'Z' => {\n                if !upper_only {\n                    return None;\n                }\n                upper_only = false;\n                lower_only = false;\n                data_chars.push(b - b'A');\n            }\n            b'a'..=b'z' => {\n                if !lower_only {\n                    return None;\n                }\n                upper_only = false;\n                lower_only = false;\n                data_chars.push(b - b'a' + 26);\n            }\n            b'2'..=b'7' => {\n                if !upper_only && !lower_only {\n                    return None;\n                }\n                upper_only = false;\n                lower_only = false;\n                data_chars.push(b - b'2' + 26);\n            }\n            _ => {\n                return None;\n            }\n        }\n    }\n\n    if (padding_count == 0 && bytes.len() % 8 != 0) || (padding_count > 0 && bytes.len() % 8 != 0) {\n        return None;\n    }\n\n    if padding_count == 0 {\n        if bytes.len() % 8 != 0 {\n            return None;\n        }\n    } else {\n        if padding_count != 1 && padding_count != 2 && padding_count != 3 && padding_count != 4 && padding_count != 6 {\n            return None;\n        }\n        if padding_count == 1 && bytes.len() % 8 != 0 {\n            return None;\n        }\n        if padding_count == 2 && bytes.len() % 8 != 0 {\n            return None;\n        }\n        if padding_count == 3 && bytes.len() % 8 != 0 {\n            return None;\n        }\n        if padding_count == 4 && bytes.len() % 8 != 0 {\n            return None;\n        }\n        if padding_count == 6 && bytes.len() % 8 != 0 {\n            return None;\n        }\n    }\n\n    let total_bits = data_chars.len() * 5;\n    let mut result = Vec::with_capacity(total_bits / 8);\n\n    let mut bits: u32 = 0;\n    let mut bit_count = 0;\n\n    for &val in &data_chars {\n        bits = (bits << 5) | (val as u32);\n        bit_count += 5;\n\n        if bit_count >= 8 {\n            let byte = ((bits >> (bit_count - 8)) as u8) & 0xFF;\n            result.push(byte);\n            bit_count -= 8;\n        }\n    }\n\n    if bit_count > 0 {\n        if (bits << (8 - bit_count)) != 0 {\n            return None;\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2903,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 325
+   },
+   "wall_ms": 384
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1332
+   },
+   "wall_ms": 1370
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "decode_base32(\"MZXW6===\")",
+     "want": "Some([102, 111, 111])"
+    },
+    {
+     "got": "None",
+     "index": 1,
+     "input": "decode_base32(\"mzxw6===\")",
+     "want": "Some([102, 111, 111])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "status": "wrong_answer",
+   "wall_ms": 535
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 4
+    },
+    {
+     "index": 5
+    },
+    {
+     "index": 6
+    },
+    {
+     "index": 7
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 1139,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2432
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4947
+ }
+}

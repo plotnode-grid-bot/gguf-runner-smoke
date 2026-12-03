@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6acc0f3570e320a255d5eb4892a176ee0628c16605ef1392d99eb6faba8e43ee",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "fixed_mul"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:60:9\n   |\n60 |     let (quotient, remainder) = exact_product.div_euclid(divisor);\n   |         ^^^^^^^^^^^^^^^^^^^^^   --------------------------------- this expression has type `i128`\n   |         |\n   |         expected `i128`, found `(_, _)`\n   |\n   = note: expected type `i128`\n             found tuple `(_, _)`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn fixed_mul(a: i64, b: i64, frac: u32) -> Option<i64> {\n    if frac > 31 {\n        return None;\n    }\n\n    // Compute the exact product as a 128-bit integer\n    let exact_product: i128 = i128::from(a) * i128::from(b);\n\n    // We need to compute round(exact_product / 2^frac)\n    // This is equivalent to computing (exact_product + 2^(frac-1)) / 2^frac\n    // but with round-half-to-even (banker's rounding).\n    \n    // For round-half-to-even:\n    // We can think of it as: we want to divide exact_product by 2^frac and round to nearest integer.\n    // The remainder when dividing by 2^frac tells us how far from the midpoint we are.\n    // Let shift = frac.\n    // We want to compute: (exact_product + (1 << (shift - 1))) >> shift\n    // But this is round-half-up. For round-half-to-even, we need to adjust when the remainder is exactly half.\n    \n    // A common trick for round-half-to-even:\n    // Let's compute the quotient and remainder.\n    // But we need to handle the case where the remainder is exactly 2^(frac-1).\n    \n    // Alternative approach:\n    // We can use the fact that for round-half-to-even:\n    // result = (exact_product + (1 << (frac - 1))) / (1 << frac)\n    // but if the remainder is exactly (1 << (frac - 1)), we need to check if the quotient is even or odd.\n    // If the quotient (before rounding) is even, we round down; if odd, we round up.\n    // Actually, the standard formula for round-half-to-even is:\n    // Let q = exact_product / 2^frac (integer division, truncating towards zero? No, we need floor division for negative numbers too)\n    \n    // Let's use a different approach:\n    // We want to compute round(exact_product / 2^frac).\n    // Let's compute the value with frac+1 bits of precision and then round.\n    // Actually, let's just do the division with rounding.\n    \n    // For round-half-to-even, one method is:\n    // Let shift = frac.\n    // Let half = 1 << (shift - 1).\n    // Let result = (exact_product + half) >> shift.\n    // But this is round-half-up. To make it round-half-to-even:\n    // If the remainder is exactly half, then we check if the result (before adding half) was even or odd.\n    // Actually, a simpler way:\n    // Let's compute the exact quotient and remainder.\n    // We can use div_euclid for floor division.\n    \n    // Let's try this:\n    // Let shift = frac.\n    // Let divisor = 1i128 << shift;\n    // Let (quotient, remainder) = exact_product.div_euclid(divisor);\n    // Now, remainder is in [0, divisor).\n    // If remainder < divisor / 2, we round down (quotient).\n    // If remainder > divisor / 2, we round up (quotient + 1).\n    // If remainder == divisor / 2, we round to even: if quotient is even, round down; if odd, round up.\n    \n    let shift = frac as u32;\n    let divisor: i128 = 1i128 << shift;\n    let half: i128 = 1i128 << (shift - 1);\n    \n    let (quotient, remainder) = exact_product.div_euclid(divisor);\n    \n    let rounded = if remainder < half {\n        quotient\n    } else if remainder > half {\n        quotient + 1\n    } else {\n        // remainder == half, round to even\n        if quotient & 1 == 0 {\n            quotient\n        } else {\n            quotient + 1\n        }\n    };\n    \n    // Check if rounded fits in i64\n    if rounded < i64::MIN as i128 || rounded > i64::MAX as i128 {\n        None\n    } else {\n        Some(rounded as i64)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3363,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 375
+   },
+   "wall_ms": 437
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 397
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "02771b01cfcc8433345df68147b7f421153c3f6ac1b0b61e09cd3c8a6d1c40b7",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 842
+ }
+}

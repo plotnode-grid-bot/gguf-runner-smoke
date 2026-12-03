@@ -1,0 +1,149 @@
+{
+ "behaviour_hash": "3a4423f03913203ea072068c8ad2076d41fcaa50c15ccf532eaa806221a9fee1",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6c8855353683046b5a50cd6a7f5814d16284e31dd71d5b5c02e6ec6ff251230e",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "hidden: 2 mismatches, 2 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let bytes = src.as_bytes();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        let c = bytes[i];\n\n        // Skip spaces\n        if c == b' ' {\n            i += 1;\n            continue;\n        }\n\n        // Error: tabs, newlines, other whitespace\n        if c == b'\\t' || c == b'\\n' || c == b'\\r' || c > 0x7F {\n            return Err(i);\n        }\n\n        // Digit\n        if c.is_ascii_digit() {\n            let start = i;\n            while i < bytes.len() && bytes[i].is_ascii_digit() {\n                i += 1;\n            }\n            let s = &src[start..i];\n            \n            // Check leading zero: more than one digit and starts with 0\n            if s.len() > 1 && s.starts_with('0') {\n                return Err(start);\n            }\n            \n            // Check value > 65535\n            // Since runs can be very long, parse carefully to avoid overflow\n            // If length is > 5, it might be > 65535 (65535 is 5 digits)\n            // But 100000 is 6 digits and > 65535. 65535 is max 5 digit number <= 65535.\n            // Actually, 65535 is the max. Any number with 6+ digits is > 65535.\n            if s.len() > 5 {\n                return Err(start);\n            }\n            \n            // Parse the number\n            let val: u32 = s.parse().unwrap(); // Safe because len <= 5\n            if val > 65535 {\n                return Err(start);\n            }\n            \n            // Check next character is not an ASCII letter or underscore\n            if i < bytes.len() {\n                let next = bytes[i];\n                if next.is_ascii_alphanumeric() || next == b'_' {\n                    return Err(start);\n                }\n            }\n            \n            tokens.push(format!(\"num:{}\", s));\n            continue;\n        }\n\n        // Letter or underscore starts a word\n        if c.is_ascii_alphabetic() || c == b'_' {\n            let start = i;\n            while i < bytes.len() {\n                let ch = bytes[i];\n                if ch.is_ascii_alphanumeric() || ch == b'_' {\n                    i += 1;\n                } else {\n                    break;\n                }\n            }\n            let word = &src[start..i];\n            \n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            continue;\n        }\n\n        // Two-character operators\n        if i + 1 < bytes.len() {\n            let two = &src[i..i+2];\n            if two == \"==\" || two == \"!=\" || two == \"<=\" || two == \">=\" || two == \"->\" {\n                tokens.push(format!(\"op:{}\", two));\n                i += 2;\n                continue;\n            }\n        }\n\n        // Single character operators\n        if c == b'+' || c == b'-' || c == b'*' || c == b'/' || c == b'<' || c == b'>' || c == b'=' || c == b'(' || c == b')' || c == b'{' || c == b'}' || c == b';' || c == b',' {\n            let op = match c {\n                b'+' => \"+\",\n                b'-' => \"-\",\n                b'*' => \"*\",\n                b'/' => \"/\",\n                b'<' => \"<\",\n                b'>' => \">\",\n                b'=' => \"=\",\n                b'(' => \"(\",\n                b')' => \")\",\n                b'{' => \"{\",\n                b'}' => \"}\",\n                b';' => \";\",\n                b',' => \",\",\n                _ => \"\",\n            };\n            tokens.push(format!(\"op:{}\", op));\n            i += 1;\n            continue;\n        }\n\n        // Any other character is an error\n        return Err(i);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3719,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 310
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1129
+   },
+   "wall_ms": 1188
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "pass",
+   "wall_ms": 451
+  },
+  {
+   "failures": [
+    {
+     "index": 1774
+    },
+    {
+     "index": 1876
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 2,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2505
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4702
+ }
+}

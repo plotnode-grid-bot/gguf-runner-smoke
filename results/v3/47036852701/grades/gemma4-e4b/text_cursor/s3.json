@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6a112c493bf41de2d6ae5f237f7a95799ed654cf6615e569da89641d07333eab",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "text_cursor"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: borrow of moved value: `cmd_iter`\n  --> src/lib.rs:44:32\n   |\n12 |     let mut cmd_iter = cmds.chars().peekable();\n   |         ------------ move occurs because `cmd_iter` has type `Peekable<Chars<'_>>`, which does not implement the `Copy` trait\n13 |\n14 |     for cmd in cmd_iter {\n   |                -------- `cmd_iter` moved due to this implicit call to `.into_iter()`\n...\n44 |                 let next_cmd = cmd_iter.peek();\n   |                                ^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `cmd_iter`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn text_cursor(text: &str, cmds: &str) -> Option<(String, usize)> {\n    if !text.chars().all(|c| c.is_ascii()) {\n        return None;\n    }\n    if text.len() > 16 {\n        return None;\n    }\n\n    let mut buffer: Vec<char> = text.chars().collect();\n    let mut cursor: usize = buffer.len();\n\n    let mut cmd_iter = cmds.chars().peekable();\n\n    for cmd in cmd_iter {\n        match cmd {\n            'L' => {\n                if cursor > 0 {\n                    cursor -= 1;\n                }\n            }\n            'R' => {\n                if cursor < buffer.len() {\n                    cursor += 1;\n                }\n            }\n            'H' => {\n                cursor = 0;\n            }\n            'E' => {\n                cursor = buffer.len();\n            }\n            'B' => {\n                if cursor > 0 {\n                    buffer.remove(cursor - 1);\n                    cursor -= 1;\n                }\n            }\n            'D' => {\n                if cursor < buffer.len() {\n                    buffer.remove(cursor);\n                }\n            }\n            'I' => {\n                let next_cmd = cmd_iter.peek();\n                if let Some(&insert_char) = next_cmd {\n                    if insert_char.is_ascii_graphic() {\n                        if buffer.len() < 16 {\n                            buffer.insert(cursor, insert_char);\n                            cursor += 1;\n                        }\n                        // Consume the inserted character even if insertion fails due to length\n                        cmd_iter.next();\n                    } else {\n                        return None;\n                    }\n                } else {\n                    // I is the last character of cmds\n                    return None;\n                }\n            }\n            _ => {\n                // Any other command character\n                return None;\n            }\n        }\n    }\n\n    Some((buffer.into_iter().collect(), cursor))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1984,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 470
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 359
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "ca3579ec5d2ad97b896728ea398295bf026818b1d541779991b5e0384b51535d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 837
+ }
+}

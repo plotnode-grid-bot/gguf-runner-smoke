@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "b5150ad5412d7a7383ce35c972270e6be8cb879599b8c8b49b09549564d0e338",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 593.03
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "3736c020fa3a0ccc7bc82ec8ba8cadf4f79bd35cd33707ea2eaead98048d9efd",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    // find last '|'\n    let timing = if let Some(pos) = line.rfind('|') {\n        &line[pos + 1..]\n    } else {\n        line\n    };\n    // trim leading spaces\n    let timing = timing.trim_start_matches(' ');\n\n    // must not contain any whitespace besides space\n    if timing.chars().any(|c| c.is_whitespace() && c != ' ') {\n        return None;\n    }\n\n    // helper to consume a literal and return remainder\n    fn consume<'a>(src: &'a str, pat: &str) -> Option<(&'a str, &'a str)> {\n        if src.starts_with(pat) {\n            Some((&src[pat.len()..], src))\n        } else {\n            None\n        }\n    }\n\n    let mut rest = timing;\n\n    // parse label\n    let (label, rest) = if let Some((r, _)) = consume(rest, \"prompt eval time\") {\n        (\"prompt\", r)\n    } else if let Some((r, _)) = consume(rest, \"eval time\") {\n        (\"eval\", r)\n    } else if let Some((r, _)) = consume(rest, \"total time\") {\n        (\"total\", r)\n    } else {\n        return None;\n    };\n\n    let mut rest = rest;\n    // one space\n    rest = if rest.starts_with(' ') { &rest[1..] } else { return None };\n    // '='\n    rest = if rest.starts_with('=') { &rest[1..] } else { return None };\n    // one or more spaces\n    let i = rest.chars().take_while(|c| *c == ' ').count();\n    if i == 0 { return None; }\n    rest = &rest[i..];\n\n    // parse decimal ms\n    let (ms_hundredths, rest) = parse_decimal(rest)?;\n    let mut rest = rest;\n    // one space\n    rest = if rest.starts_with(' ') { &rest[1..] } else { return None };\n    // 'ms'\n    rest = if rest.starts_with(\"ms\") { &rest[2..] } else { return None };\n    let mut rest = rest;\n    // one space\n    rest = if rest.starts_with(' ') { &rest[1..] } else { return None };\n    // '/'\n    rest = if rest.starts_with('/') { &rest[1..] } else { return None };\n    let mut rest = rest;\n    // one or more spaces\n    let i = rest.chars().take_while(|c| *c == ' ').count();\n    if i == 0 { return None; }\n    rest = &rest[i..];\n\n    // parse token count\n    let (token_count, rest) = parse_whole(rest)?;\n    let mut rest = rest;\n    // one space\n    rest = if rest.starts_with(' ') { &rest[1..] } else { return None };\n    // 'tokens'\n    rest = if rest.starts_with(\"tokens\") { &rest[6..] } else { return None };\n\n    let mut rest = rest;\n\n    let result_last: Option<u64> = if label == \"total\" {\n        if !rest.is_empty() { return None; }\n        None\n    } else {\n        // one space\n        rest = if rest.starts_with(' ') { &rest[1..] } else { return None };\n        // '('\n        rest = if rest.starts_with('(') { &rest[1..] } else { return None };\n        // zero or more spaces\n        let i = rest.chars().take_while(|c| *c == ' ').count();\n        rest = &rest[i..];\n        // decimal milliseconds per token\n        let (_mpv, rest) = parse_decimal(rest)?;\n        // one space\n        rest = if rest.starts_with(' ') { &rest[1..] } else { return None };\n        // 'ms per token'\n        rest = if rest.starts_with(\"ms per token\") { &rest[12..] } else { return None };\n        // comma\n        rest = if rest.starts_with(',') { &rest[1..] } else { return None };\n        // one or more spaces\n        let i = rest.chars().take_while(|c| *c == ' ').count();\n        if i == 0 { return None; }\n        rest = &rest[i..];\n        // decimal tokens per second\n        let (tps_hundredths, rest) = parse_decimal(rest)?;\n        // one space\n        rest = if rest.starts_with(' ') { &rest[1..] } else { return None };\n        // 'tokens per second'\n        rest = if rest.starts_with(\"tokens per second\") { &rest[17..] } else { return None };\n        // ')'\n        rest = if rest.starts_with(')') { &rest[1..] } else { return None };\n\n        if !rest.is_empty() { return None; }\n        Some(tps_hundredths)\n    };\n\n    Some((label.to_string(), ms_hundredths, token_count, result_last))\n}\n\n// parse decimal (digits '.' two digits) return hundredths\nfn parse_decimal(src: &str) -> Option<(u64, &str)> {\n    let mut i = 0;\n    while i < src.len() && src.as_bytes()[i].is_ascii_digit() {\n        i += 1;\n    }\n    if i == 0 { return None; }\n    if i + 3 > src.len() { return None; }\n    if src.as_bytes()[i] != b'.' { return None; }\n    if !src.as_bytes()[i+1].is_ascii_digit() || !src.as_bytes()[i+2].is_ascii_digit() {\n        return None;\n    }\n    let int_part = &src[..i];\n    let frac_part = &src[i+1..i+3];\n    // check leading zeros\n    if int_part.len() > 1 && int_part.starts_with('0') { return None; }\n    let int_val: u64 = int_part.parse().ok()?;\n    let frac_val: u64 = frac_part.parse().ok()?;\n    let hundredths = int_val*100 + frac_val;\n    let rest = &src[i+3..];\n    Some((hundredths, rest))\n}\n\n// parse whole number\nfn parse_whole(src: &str) -> Option<(u64, &str)> {\n    let mut i = 0;\n    while i < src.len() && src.as_bytes()[i].is_ascii_digit() {\n        i += 1;\n    }\n    if i == 0 { return None; }\n    let part = &src[..i];\n    if part.len() > 1 && part.starts_with('0') { return None; }\n    let val: u64 = part.parse().ok()?;\n    let rest = &src[i..];\n    Some((val, rest))\n}\n```",
+ "reasoning_text": "need regex? use manual parsing. I'll craft parsing.",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "llama_timing_line",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 552741.184,
+  "predicted_n": 1535,
+  "predicted_per_second": 2.7752590984789003,
+  "prompt_ms": 40057.945,
+  "prompt_n": 726,
+  "prompt_per_second": 18.12374548919072,
+  "wall_s": 593.03
+ },
+ "tokens": {
+  "generated": 1535,
+  "prompt": 838
+ },
+ "wrapped_completion": null
+}

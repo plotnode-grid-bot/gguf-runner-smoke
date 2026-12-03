@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "7b21097bacf0a8ddb7e2767c130beec624d53f67dc8988628b07eb495798c5b8",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 452.817
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "819b843313d287250c53d0d00ca3664b02dd49bc7297bf5d385bb57b04e76b27",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn trim_leading_blank(line: &str) -> &str {\n        let mut i = 0;\n        let bytes = line.as_bytes();\n        while i < bytes.len() && (bytes[i] == b' ' || bytes[i] == b'\\t') {\n            i += 1;\n        }\n        &line[i..]\n    }\n    fn trim_trailing_blank(line: &str) -> &str {\n        let mut i = line.len();\n        while i > 0 {\n            let c = line.as_bytes()[i - 1];\n            if c == b' ' || c == b'\\t' {\n                i -= 1;\n            } else {\n                break;\n            }\n        }\n        &line[..i]\n    }\n    fn is_valid_key(key: &str) -> bool {\n        if key.is_empty() {\n            return false;\n        }\n        for b in key.as_bytes() {\n            match b {\n                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'.' | b'-' => {}\n                _ => return false,\n            }\n        }\n        true\n    }\n    let mut res: Vec<(String, String)> = Vec::new();\n    let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n    for raw_line in text.split('\\n') {\n        let line = trim_leading_blank(raw_line);\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let eq = match line.find('=') { Some(i) => i, None => return None };\n        let raw_key = &line[..eq];\n        let key = trim_trailing_blank(raw_key);\n        if !is_valid_key(key) {\n            return None;\n        }\n        let mut_value_start = &line[(eq + 1)..];\n        // interpret value\n        let mut_value_start = trim_leading_blank(mut_value_start);\n        if mut_value_start.is_empty() {\n            return Some(res);\n        }\n        let mut first = mut_value_start.as_bytes();\n        let first_char = first[0] as char;\n        let value_result = if first_char == '\"' {\n            // quoted\n            let mut chars = mut_value_start[1..].chars();\n            let mut out = String::new();\n            let mut escaped = false;\n            while let Some(ch) = chars.next() {\n                if escaped {\n                    match ch {\n                        '\"' | '\\\\' => { out.push(ch); escaped = false; }\n                        _ => return None,\n                    }\n                    continue;\n                }\n                if ch == '\\\\' {\n                    escaped = true;\n                    continue;\n                }\n                if ch == '\"' {\n                    // end of quoted\n                    let remaining: String = chars.collect();\n                    let remaining_str = remaining.as_str();\n                    let rem_bb = trim_leading_blank(remaining_str);\n                    if rem_bb.is_empty() {\n                        return Some(res);\n                    }\n                    if rem_bb.trim_start_matches(|c| c == ' ' || c == '\\t')\n                        .starts_with('#') {\n                        return Some(res);\n                    }\n                    if !trim_leading_blank(rem_bb).trim_start_matches(|c| c == ' ' || c == '\\t')\n                        .is_empty()\n                    {\n                        // check after # optional\n                        let after_hash = rem_bb.trim_start_matches(|c| c == ' ' || c == '\\t')\n                            .strip_prefix('#').unwrap_or(\"\");\n                        if !after_hash.is_empty() {\n                            // anything after optional comment is fine\n                        } else if rem_bb.trim_start_matches(|c| c == ' ' || c == '\\t')\n                                    .starts_with('#') {\n                            // comment only\n                        } else {\n                            // no comment but trailing blanks\n                        }\n                    }\n                    // but any non-blank non-comment after quote invalid\n                    let rem_after = rem_bb.trim_start_matches(|c| c == ' ' || c == '\\t');\n                    if rem_after.is_empty() {\n                        return Some(res);\n                    }\n                    if rem_after.starts_with('#') {\n                        return Some(res);\n                    } else {\n                        return None;\n                    }\n                }\n                out.push(ch);\n            }\n            if escaped || out.is_empty() { return None; }\n            out\n        } else {\n            // plain\n            let plain: String = mut_value_start\n                .split(|c| c == '#')\n                .next()\n                .unwrap_or(\"\")\n                .trim()\n                .replace('#', \"\") // keep rest unchanged\n                .to_string();\n            if plain.contains('\"') {\n                return None;\n            }\n            plain\n        };\n        let idx = index.entry(key.to_string()).or_insert_with(|| res.len());\n        res[*idx] = (key.to_string(), value_result);\n    }\n    Some(res)\n}\n```",
+ "reasoning_text": "Implement parser. Use iter lines. maintain Vec<(String,String)> and map to index. Parse each line._handle quoted logic. Use chars iterator with position. Manage errors.",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "kv_line",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 419039.221,
+  "predicted_n": 1088,
+  "predicted_per_second": 2.594029259137058,
+  "prompt_ms": 33540.87,
+  "prompt_n": 612,
+  "prompt_per_second": 18.246396113159854,
+  "wall_s": 452.817
+ },
+ "tokens": {
+  "generated": 1088,
+  "prompt": 724
+ },
+ "wrapped_completion": null
+}

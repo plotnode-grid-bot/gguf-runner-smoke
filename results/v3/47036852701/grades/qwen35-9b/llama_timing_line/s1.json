@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e7edcc23b95c175e4c348d730d41bdaec9ccb88f8fd0822643a25d1434c4e983",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "E0282, E0599",
+ "diagnostics": "error: expected type, found `|`\n  --> src/lib.rs:16:52\n   |\n16 |             if !pre.trim().ends_with(|c: /* Type */| c.is_ascii_whitespace()) {\n   |                                                    ^ expected type",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let parts: Vec<&str> = line.split('|').collect();\n    let timing_part = if parts.len() > 1 {\n        parts[parts.len() - 1]\n    } else {\n        line\n    };\n\n    let timing_part = timing_part.trim();\n    if timing_part.is_empty() {\n        return None;\n    }\n\n    let (kind, rest) = match timing_part.split_once('=') {\n        Some((pre, post)) => {\n            if !pre.trim().ends_with(|c| c.is_ascii_whitespace()) {\n                return None;\n            }\n            if !post.starts_with(|c| c.is_ascii_whitespace()) {\n                return None;\n            }\n            let label = pre.trim().trim_end_matches(|c| c.is_ascii_whitespace());\n            let label = label.trim_start_matches(|c| c.is_ascii_whitespace());\n            let (kind, rest) = match label {\n                \"prompt eval time\" => (\"prompt\", post),\n                \"eval time\" => (\"eval\", post),\n                \"total time\" => (\"total\", post),\n                _ => return None,\n            };\n            (kind, post)\n        }\n        None => return None,\n    };\n\n    let rest = rest.trim();\n    if rest.is_empty() {\n        return None;\n    }\n\n    let (ms_str, rest) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n    let ms_str = ms_str.trim();\n    if ms_str.is_empty() {\n        return None;\n    }\n\n    let (ms_hundredths, rest) = ms_str.parse::<f64>().ok()?;\n    let ms_hundredths = (ms_hundredths * 100.0).round() as u64;\n    if ms_hundredths > u64::MAX {\n        return None;\n    }\n\n    let (rest, tokens_str) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n    if rest.is_empty() || !rest.trim().ends_with(|c| c.is_ascii_whitespace()) {\n        return None;\n    }\n    let tokens_str = tokens_str.trim();\n    if tokens_str.is_empty() {\n        return None;\n    }\n\n    let tokens = tokens_str.parse::<u64>().ok()?;\n    if tokens > u64::MAX {\n        return None;\n    }\n\n    let (kind, ms_hundredths, tokens, tps) = match kind {\n        \"total\" => (kind, ms_hundredths, tokens, None),\n        _ => {\n            let rest = rest.trim();\n            if rest.is_empty() {\n                return None;\n            }\n\n            let (ms_per_token_str, rest) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n            let ms_per_token_str = ms_per_token_str.trim();\n            if ms_per_token_str.is_empty() {\n                return None;\n            }\n            let _ = ms_per_token_str.parse::<f64>().ok()?; // validate format, ignore value\n\n            let (rest, tps_str) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n            if rest.is_empty() || !rest.trim().ends_with(|c| c.is_ascii_whitespace()) {\n                return None;\n            }\n            let tps_str = tps_str.trim();\n            if tps_str.is_empty() {\n                return None;\n            }\n\n            let tps = tps_str.parse::<f64>().ok()?;\n            let tps_hundredths = (tps * 100.0).round() as u64;\n            if tps_hundredths > u64::MAX {\n                return None;\n            }\n            (kind, ms_hundredths, tokens, Some(tps_hundredths))\n        }\n    };\n\n    Some((kind, ms_hundredths, tokens, tps))\n}\n",
+  "fixed": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let parts: Vec<&str> = line.split('|').collect();\n    let timing_part = if parts.len() > 1 {\n        parts[parts.len() - 1]\n    } else {\n        line\n    };\n\n    let timing_part = timing_part.trim();\n    if timing_part.is_empty() {\n        return None;\n    }\n\n    let (kind, rest) = match timing_part.split_once('=') {\n        Some((pre, post)) => {\n            if !pre.trim().ends_with(|c: /* Type */| c.is_ascii_whitespace()) {\n                return None;\n            }\n            if !post.starts_with(|c| c.is_ascii_whitespace()) {\n                return None;\n            }\n            let label = pre.trim().trim_end_matches(|c| c.is_ascii_whitespace());\n            let label = label.trim_start_matches(|c| c.is_ascii_whitespace());\n            let (kind, rest) = match label {\n                \"prompt eval time\" => (\"prompt\", post),\n                \"eval time\" => (\"eval\", post),\n                \"total time\" => (\"total\", post),\n                _ => return None,\n            };\n            (kind, post)\n        }\n        None => return None,\n    };\n\n    let rest = rest.trim();\n    if rest.is_empty() {\n        return None;\n    }\n\n    let (ms_str, rest) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n    let ms_str = ms_str.trim();\n    if ms_str.is_empty() {\n        return None;\n    }\n\n    let (ms_hundredths, rest) = ms_str.parse::<f64>().ok()?;\n    let ms_hundredths = (ms_hundredths * 100.0).round() as u64;\n    if ms_hundredths > u64::MAX {\n        return None;\n    }\n\n    let (rest, tokens_str) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n    if rest.is_empty() || !rest.trim().ends_with(|c| c.is_ascii_whitespace()) {\n        return None;\n    }\n    let tokens_str = tokens_str.trim();\n    if tokens_str.is_empty() {\n        return None;\n    }\n\n    let tokens = tokens_str.parse::<u64>().ok()?;\n    if tokens > u64::MAX {\n        return None;\n    }\n\n    let (kind, ms_hundredths, tokens, tps) = match kind {\n        \"total\" => (kind, ms_hundredths, tokens, None),\n        _ => {\n            let rest = rest.trim();\n            if rest.is_empty() {\n                return None;\n            }\n\n            let (ms_per_token_str, rest) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n            let ms_per_token_str = ms_per_token_str.trim();\n            if ms_per_token_str.is_empty() {\n                return None;\n            }\n            let _ = ms_per_token_str.parse::<f64>().ok()?; // validate format, ignore value\n\n            let (rest, tps_str) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n            if rest.is_empty() || !rest.trim().ends_with(|c| c.is_ascii_whitespace()) {\n                return None;\n            }\n            let tps_str = tps_str.trim();\n            if tps_str.is_empty() {\n                return None;\n            }\n\n            let tps = tps_str.parse::<f64>().ok()?;\n            let tps_hundredths = (tps * 100.0).round() as u64;\n            if tps_hundredths > u64::MAX {\n                return None;\n            }\n            (kind, ms_hundredths, tokens, Some(tps_hundredths))\n        }\n    };\n\n    Some((kind, ms_hundredths, tokens, tps))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3220,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 237
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 239
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected type, found `|`\n  --> src/lib.rs:16:52\n   |\n16 |             if !pre.trim().ends_with(|c: /* Type */| c.is_ascii_whitespace()) {\n   |                                                    ^ expected type",
+   "diagnostics_before": "error[E0282]: type annotations needed\n  --> src/lib.rs:16:39\n   |\n16 |             if !pre.trim().ends_with(|c| c.is_ascii_whitespace()) {\n   |                                       ^  - type must be known at this point\n   |\nhelp: consider giving this closure parameter an explicit type\n   |\n16 |             if !pre.trim().ends_with(|c: /* Type */| c.is_ascii_whitespace()) {\n   |                                        ++++++++++++\n\nerror[E0599]: no method named `ok` found for enum `Option<T>` in the current scope\n  --> src/lib.rs:40:75\n   |\n40 |     let (ms_str, rest) = rest.split_once(' ').map(|(a, b)| (a, b.trim())).ok()?;\n   |                                                                           ^^\n   |\nhelp: there is a method `or` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/option.rs:1618:4",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 189
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 674
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3f8ab223821934757f81658a08aefe01471240336c226ff9aadd59fbc3f548c5",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: a value of type `Vec<u8>` cannot be built from an iterator over elements of type `char`\n  --> src/lib.rs:37:85\n   |\n37 |                 current_field = String::from_utf8(field_chars.into_iter().collect::<Vec<u8>>()).ok()?;\n   |                                                                           -------   ^^^^^^^ value of type `Vec<u8>` cannot be built from `std::iter::Iterator<Item=char>`\n   |                                                                           |\n   |                                                                           required by a bound introduced by this call\n   |\nhelp: the trait `FromIterator<char>` is not implemented for `Vec<u8>`\n      but trait `FromIterator<u8>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `u8`, found `char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:37:63\n   |\n19 |                 let mut field_chars = Vec::new();\n   |                                       ---------- this expression has type `Vec<char>`\n...\n37 |                 current_field = String::from_utf8(field_chars.into_iter().collect::<Vec<u8>>()).ok()?;\n   |                                                               ^^^^^^^^^^^ `Iterator::Item` is `char` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let chars: Vec<char> = line.chars().collect();\n    let mut fields = Vec::new();\n    let mut current_field = String::new();\n    let mut i = 0;\n\n    while i < chars.len() {\n        let c = chars[i];\n        if c == ',' {\n            fields.push(current_field.clone());\n            current_field.clear();\n            i += 1;\n            continue;\n        }\n        if c == '\"' {\n            if current_field.is_empty() {\n                // Start of a quoted field\n                i += 1;\n                let mut field_chars = Vec::new();\n                while i < chars.len() {\n                    let c = chars[i];\n                    if c == '\"' {\n                        if i + 1 < chars.len() && chars[i + 1] == '\"' {\n                            // Escaped quote\n                            field_chars.push('\"');\n                            i += 2;\n                        } else {\n                            // End of quoted field\n                            i += 1;\n                            break;\n                        }\n                    } else {\n                        field_chars.push(c);\n                        i += 1;\n                    }\n                }\n                current_field = String::from_utf8(field_chars.into_iter().collect::<Vec<u8>>()).ok()?;\n                // Check if followed by comma or end of line\n                if i < chars.len() && chars[i] != ',' {\n                    return None;\n                }\n                if i < chars.len() {\n                    i += 1; // Skip the comma\n                }\n            } else {\n                // Quote found inside a plain field\n                return None;\n            }\n        } else {\n            current_field.push(c);\n            i += 1;\n        }\n    }\n\n    fields.push(current_field);\n    Some(fields)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1867,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 310
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "wall_ms": 249
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "e9715309752191c0e49af9ec1c64a25c1ee0f0807a82de74bd8eef69ef7262cf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 565
+ }
+}

@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4843aeb67c72885b0acc15a747a7acc91db633e27fbeacac823674d05a1fedef",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:98:57\n   |\n98 |     Some((level.to_string(), code, message.to_string(), location))\n   |                                                         ^^^^^^^^ expected `Option<(String, u32, Option<u32>)>`, found `Option<(&str, Vec<&str>, Option<u32>)>`\n   |\n   = note: expected enum `Option<(String, u32, Option<_>)>`\n              found enum `Option<(&str, Vec<&str>, Option<_>)>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0423"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let lines: Vec<&str> = text.split('\\n').collect();\n    let header = lines.get(0)?;\n    \n    let level_end = header.find(':')?;\n    let level = &header[..level_end];\n    if !matches!(level.as_bytes(), b\"error\" | b\"warning\" | b\"note\" | b\"help\") {\n        return None;\n    }\n    \n    let rest = &header[level_end + 1..];\n    if rest.len() < 2 || &rest[..2] != \" \" {\n        return None;\n    }\n    let message_start = 2;\n    let message = &rest[message_start..];\n    if message.is_empty() {\n        return None;\n    }\n    if message.starts_with(' ') || message.starts_with('\\t') || message.starts_with('\\r') {\n        return None;\n    }\n    if message.ends_with(' ') || message.ends_with('\\t') || message.ends_with('\\r') {\n        return None;\n    }\n    \n    let mut code: Option<u16> = None;\n    if level == \"error\" {\n        if let Some(bracket_start) = rest[2..].find('[') {\n            let code_str = &rest[2 + bracket_start + 1..];\n            if let Some(bracket_end) = code_str.find(']') {\n                let digits = &code_str[..bracket_end];\n                if digits.len() == 4 {\n                    if let Ok(n) = digits.parse::<u16>() {\n                        code = Some(n);\n                    }\n                }\n            }\n        }\n    }\n    \n    let location = if lines.len() > 1 {\n        let loc_line = lines[1];\n        let trimmed = loc_line.trim_start();\n        if !trimmed.starts_with(\"-->\") {\n            None\n        } else {\n            let after_arrow = &trimmed[3..];\n            if after_arrow.is_empty() || after_arrow.starts_with(' ') || after_arrow.starts_with('\\t') {\n                None\n            } else {\n                let place = after_arrow;\n                let last_colon = place.rfind(':')?;\n                let prefix = &place[..last_colon];\n                let suffix = &place[last_colon + 1..];\n                \n                let colon_before = prefix.rfind(':')?;\n                let path = &prefix[..colon_before];\n                let line_str = &prefix[colon_before + 1..];\n                \n                if path.is_empty() || path.contains(' ') || path.contains('\\t') {\n                    return None;\n                }\n                \n                if line_str.is_empty() {\n                    return None;\n                }\n                if line_str.starts_with('0') && line_str.len() > 1 {\n                    return None;\n                }\n                if let Ok(line) = line_str.parse::<u32>() {\n                    if line == 0 {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n                \n                if suffix.is_empty() {\n                    Some((path, line, None))\n                } else {\n                    let col_str = suffix;\n                    if col_str.starts_with('0') && col_str.len() > 1 {\n                        return None;\n                    }\n                    if let Ok(col) = col_str.parse::<u32>() {\n                        Some((path, line, Some(col)))\n                    } else {\n                        None\n                    }\n                }\n            }\n        }\n    } else {\n        None\n    };\n    \n    Some((level.to_string(), code, message, location))\n}\n",
+  "fixed": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let lines: Vec<&str> = text.split('\\n').collect();\n    let header = lines.get(0)?;\n    \n    let level_end = header.find(':')?;\n    let level = &header[..level_end];\n    if !matches!(level.as_bytes(), b\"error\" | b\"warning\" | b\"note\" | b\"help\") {\n        return None;\n    }\n    \n    let rest = &header[level_end + 1..];\n    if rest.len() < 2 || &rest[..2] != \" \" {\n        return None;\n    }\n    let message_start = 2;\n    let message = &rest[message_start..];\n    if message.is_empty() {\n        return None;\n    }\n    if message.starts_with(' ') || message.starts_with('\\t') || message.starts_with('\\r') {\n        return None;\n    }\n    if message.ends_with(' ') || message.ends_with('\\t') || message.ends_with('\\r') {\n        return None;\n    }\n    \n    let mut code: Option<u16> = None;\n    if level == \"error\" {\n        if let Some(bracket_start) = rest[2..].find('[') {\n            let code_str = &rest[2 + bracket_start + 1..];\n            if let Some(bracket_end) = code_str.find(']') {\n                let digits = &code_str[..bracket_end];\n                if digits.len() == 4 {\n                    if let Ok(n) = digits.parse::<u16>() {\n                        code = Some(n);\n                    }\n                }\n            }\n        }\n    }\n    \n    let location = if lines.len() > 1 {\n        let loc_line = lines[1];\n        let trimmed = loc_line.trim_start();\n        if !trimmed.starts_with(\"-->\") {\n            None\n        } else {\n            let after_arrow = &trimmed[3..];\n            if after_arrow.is_empty() || after_arrow.starts_with(' ') || after_arrow.starts_with('\\t') {\n                None\n            } else {\n                let place = after_arrow;\n                let last_colon = place.rfind(':')?;\n                let prefix = &place[..last_colon];\n                let suffix = &place[last_colon + 1..];\n                \n                let colon_before = prefix.rfind(':')?;\n                let path = &prefix[..colon_before];\n                let line_str = &prefix[colon_before + 1..];\n                \n                if path.is_empty() || path.contains(' ') || path.contains('\\t') {\n                    return None;\n                }\n                \n                if line_str.is_empty() {\n                    return None;\n                }\n                if line_str.starts_with('0') && line_str.len() > 1 {\n                    return None;\n                }\n                if let Ok(line) = line_str.parse::<u32>() {\n                    if line == 0 {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n                \n                if suffix.is_empty() {\n                    Some((path, lines, None))\n                } else {\n                    let col_str = suffix;\n                    if col_str.starts_with('0') && col_str.len() > 1 {\n                        return None;\n                    }\n                    if let Ok(col) = col_str.parse::<u32>() {\n                        Some((path, lines, Some(col)))\n                    } else {\n                        None\n                    }\n                }\n            }\n        }\n    } else {\n        None\n    };\n    \n    Some((level.to_string(), code, message.to_string(), location))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3389,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0423"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 243
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 292
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:98:57\n   |\n98 |     Some((level.to_string(), code, message.to_string(), location))\n   |                                                         ^^^^^^^^ expected `Option<(String, u32, Option<u32>)>`, found `Option<(&str, Vec<&str>, Option<u32>)>`\n   |\n   = note: expected enum `Option<(String, u32, Option<_>)>`\n              found enum `Option<(&str, Vec<&str>, Option<_>)>`",
+   "diagnostics_before": "error[E0423]: expected value, found macro `line`\n  --> src/lib.rs:80:33\n   |\n80 |                     Some((path, line, None))\n   |                                 ^^^^ not a value\n   |\nhelp: a local variable with a similar name exists\n   |\n80 |                     Some((path, lines, None))\n   |                                     +\n\nerror[E0423]: expected value, found macro `line`\n  --> src/lib.rs:87:37\n   |\n87 |                         Some((path, line, Some(col)))\n   |                                     ^^^^ not a value\n   |\nhelp: a local variable with a similar name exists\n   |\n87 |                         Some((path, lines, Some(col)))\n   |                                         +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:98:36\n   |\n98 |     Some((level.to_string(), code, message, location))\n   |                                    ^^^^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n98 |     Some((level.to_string(), code, message.to_string(), location))\n   |                                           ++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 241
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 787
+ }
+}

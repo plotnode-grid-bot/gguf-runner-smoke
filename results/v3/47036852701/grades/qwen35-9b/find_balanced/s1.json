@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "0755b4ec7ec4be685fb50eb2d936c855753432491b013c3636947126190c5ab9",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "78c440f3e37d90126be033b76d1e1d95497d31461765cefac9763e7d1f1cd087",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "find_balanced"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn find_balanced(text: &str) -> Option<(usize, usize)> {\n    let bytes = text.as_bytes();\n    let mut i = 0;\n    let mut stack: Vec<u8> = Vec::new();\n    let mut in_string = false;\n    let mut escape_next = false;\n\n    while i < bytes.len() {\n        let b = bytes[i];\n\n        if in_string {\n            if escape_next {\n                escape_next = false;\n                i += 1;\n                continue;\n            }\n            if b == b'\\\\' {\n                escape_next = true;\n            } else if b == b'\"' {\n                in_string = false;\n            }\n            i += 1;\n            continue;\n        }\n\n        if escape_next {\n            escape_next = false;\n            i += 1;\n            continue;\n        }\n\n        if b == b'\\\\' {\n            i += 1;\n            continue;\n        }\n\n        if b == b'\"' {\n            in_string = true;\n            i += 1;\n            continue;\n        }\n\n        if b == b'(' || b == b'[' || b == b'{' {\n            stack.push(b);\n            if stack.len() == 1 {\n                let start = i;\n                // Scan forward to find the matching closing bracket\n                let mut j = i + 1;\n                let mut temp_stack: Vec<u8> = Vec::new();\n                let mut temp_in_string = false;\n                let mut temp_escape_next = false;\n\n                while j < bytes.len() {\n                    let c = bytes[j];\n\n                    if temp_in_string {\n                        if temp_escape_next {\n                            temp_escape_next = false;\n                            j += 1;\n                            continue;\n                        }\n                        if c == b'\\\\' {\n                            temp_escape_next = true;\n                        } else if c == b'\"' {\n                            temp_in_string = false;\n                        }\n                        j += 1;\n                        continue;\n                    }\n\n                    if temp_escape_next {\n                        temp_escape_next = false;\n                        j += 1;\n                        continue;\n                    }\n\n                    if c == b'\\\\' {\n                        j += 1;\n                        continue;\n                    }\n\n                    if c == b'\"' {\n                        temp_in_string = true;\n                        j += 1;\n                        continue;\n                    }\n\n                    if c == b'(' || c == b'[' || c == b'{' {\n                        temp_stack.push(c);\n                    } else if c == b')' || c == b']' || c == b'}' {\n                        if temp_stack.is_empty() {\n                            return None;\n                        }\n                        let top = temp_stack.pop().unwrap();\n                        if (top == b'(' && c != b')') ||\n                           (top == b'[' && c != b']') ||\n                           (top == b'{' && c != b'}') {\n                            return None;\n                        }\n                    }\n                    j += 1;\n                }\n\n                if temp_stack.is_empty() && !temp_in_string {\n                    return Some((start, j));\n                } else {\n                    return None;\n                }\n            }\n            i += 1;\n            continue;\n        }\n\n        if b == b')' || b == b']' || b == b'}' {\n            if stack.is_empty() {\n                return None;\n            }\n            let top = stack.pop().unwrap();\n            if (top == b'(' && b != b')') ||\n               (top == b'[' && b != b']') ||\n               (top == b'{' && b != b'}') {\n                return None;\n            }\n            i += 1;\n            continue;\n        }\n\n        i += 1;\n    }\n\n    None\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3767,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 238
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 715
+   },
+   "wall_ms": 742
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "find_balanced(\"f(a, [b]) {c}\")",
+     "want": "Some((1, 9))"
+    },
+    {
+     "got": "None",
+     "index": 1,
+     "input": "find_balanced(\"x = \\\"(\\\" + (y)\")",
+     "want": "Some((10, 13))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 383
+  },
+  {
+   "failures": [
+    {
+     "index": 5
+    },
+    {
+     "index": 136
+    },
+    {
+     "index": 234
+    },
+    {
+     "index": 304
+    },
+    {
+     "index": 507
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2074,
+    "cases_run": 2074,
+    "mismatches": 1579,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2438
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "1547e9fb4f1cee4784b22b73647d9778aeeb3a76f336d533a4f906ff1f043a38",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3971
+ }
+}

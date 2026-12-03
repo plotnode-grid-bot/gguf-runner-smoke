@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "639eb24f37fc3f1da452afb8f1c23e5eb3a39259ddb670ffae409260e7b5ad98",
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5cb325a90abac5f7a39b91fe7112ab58c1dd504b1832e8eea7ab3bf678c716c2",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let timing_part = if let Some(pos) = line.rfind('|') {\n        &line[pos + 1..]\n    } else {\n        line\n    }.trim_start();\n\n    if timing_part.is_empty() {\n        return None;\n    }\n\n    let mut parts = timing_part.split_whitespace().peekable();\n    \n    let label = match parts.next() {\n        Some(\"prompt\") => {\n            if parts.next() != Some(\"eval\") || parts.next() != Some(\"time\") {\n                return None;\n            }\n            \"prompt\"\n        }\n        Some(\"eval\") => {\n            if parts.next() != Some(\"time\") {\n                return None;\n            }\n            \"eval\"\n        }\n        Some(\"total\") => {\n            if parts.next() != Some(\"time\") {\n                return None;\n            }\n            \"total\"\n        }\n        _ => return None,\n    };\n\n    if parts.next() != Some(\"=\") {\n        return None;\n    }\n\n    let ms_str = parts.next()?;\n    let ms = parse_decimal(ms_str)?;\n    let ms_hundredths = ms;\n\n    if parts.next() != Some(\"ms\") {\n        return None;\n    }\n\n    if parts.next() != Some(\"/\") {\n        return None;\n    }\n\n    let token_count_str = parts.next()?;\n    let token_count = parse_whole_number(token_count_str)?;\n    \n    if parts.next() != Some(\"tokens\") {\n        return None;\n    }\n\n    let tokens_per_second = if label == \"total\" {\n        None\n    } else {\n        if parts.next() != Some(\"(\") {\n            return None;\n        }\n        \n        // Skip spaces\n        while parts.peek() == Some(&\"\") {\n            parts.next();\n        }\n        \n        let ms_per_token_str = parts.next()?;\n        if !ms_per_token_str.ends_with(\"ms per token,\") {\n            return None;\n        }\n        let ms_per_token_str = &ms_per_token_str[..ms_per_token_str.len() - 11];\n        let _ = parse_decimal(ms_per_token_str)?; // Validate format but don't use value\n        \n        // Skip spaces\n        while parts.peek() == Some(&\"\") {\n            parts.next();\n        }\n        \n        let tokens_per_second_str = parts.next()?;\n        if !tokens_per_second_str.ends_with(\"tokens per second)\") {\n            return None;\n        }\n        let tokens_per_second_str = &tokens_per_second_str[..tokens_per_second_str.len() - 18];\n        let tps = parse_decimal(tokens_per_second_str)?;\n        Some(tps)\n    };\n\n    Some((label.to_string(), ms_hundredths, token_count, tokens_per_second))\n}\n\nfn parse_decimal(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut parts: Vec<&str> = s.split('.').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n    \n    let before_dot = parts[0];\n    let after_dot = parts[1];\n    \n    if after_dot.len() != 2 {\n        return None;\n    }\n    \n    if before_dot.is_empty() || after_dot.is_empty() {\n        return None;\n    }\n    \n    if before_dot.len() > 1 && before_dot.starts_with('0') {\n        return None;\n    }\n    \n    if after_dot.chars().any(|c| !c.is_ascii_digit()) {\n        return None;\n    }\n    \n    let before = if before_dot == \"0\" {\n        0\n    } else {\n        before_dot.parse::<u64>().ok()?\n    };\n    \n    let after = after_dot.parse::<u64>().ok()?;\n    \n    Some(before * 100 + after)\n}\n\nfn parse_whole_number(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    if s.len() > 1 && s.starts_with('0') {\n        return None;\n    }\n    \n    if s.chars().any(|c| !c.is_ascii_digit()) {\n        return None;\n    }\n    \n    s.parse::<u64>().ok()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3547,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 294
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1628
+   },
+   "wall_ms": 1672
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "llama_timing_line(\"x | prompt eval time =   1500.25 ms /    40 tokens (   37.51 ms per token,    26.66 tokens per second)\")",
+     "want": "Some((\"prompt\", 150025, 40, Some(2666)))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "wrong_answer",
+   "wall_ms": 513
+  },
+  {
+   "failures": [
+    {
+     "index": 35
+    },
+    {
+     "index": 144
+    },
+    {
+     "index": 1083
+    },
+    {
+     "index": 1862
+    },
+    {
+     "index": 1809
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2050,
+    "cases_run": 2050,
+    "mismatches": 662,
+    "missing": 0,
+    "panics": 6,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2533
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5251
+ }
+}

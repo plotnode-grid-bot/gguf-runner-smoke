@@ -1,0 +1,142 @@
+{
+ "behaviour_hash": "66b50408ee9e48c73d9a61bf7412baa58ceb8f91183ed0f8fbd132fb7f77a923",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "16483790ec1af5bf864a355798b606d82505af9da181c341606e9a6876dec6ce",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    const SEP_SPACE: char = ' ';\n    const SEP_TAB: char = '\\t';\n    const SEP_LF: char = '\\n';\n    const SEP_CR: char = '\\r';\n    // Helper: split expr into tokens by the four separators only.\n    fn split_tokens(s: &str) -> Vec<&str> {\n        let mut tokens = Vec::new();\n        let mut start: Option<usize> = None;\n        for (i, c) in s.char_indices() {\n            if c == SEP_SPACE || c == SEP_TAB || c == SEP_LF || c == SEP_CR {\n                if let Some(st) = start {\n                    if st < i {\n                        tokens.push(&s[st..i]);\n                    }\n                    start = None;\n                }\n            } else if start.is_none() {\n                start = Some(i);\n            }\n        }\n        if let Some(st) = start {\n            if st < s.len() {\n                tokens.push(&s[st..]);\n            }\n        }\n        tokens\n    }\n\n    fn parse_int(tok: &str) -> Option<i64> {\n        let bytes = tok.as_bytes();\n        if bytes.is_empty() { return None; }\n        let mut idx = 0;\n        let neg = if bytes[0] == b'-' { idx = 1; true } else { false };\n        if neg && idx >= bytes.len() { return None; }\n        // At least one digit\n        if idx >= bytes.len() { return None; }\n        // Check digits\n        for &b in &bytes[idx..] {\n            if b < b'0' || b > b'9' { return None; }\n        }\n        // Leading zero check\n        if bytes.len() - idx > 1 && bytes[idx] == b'0' { return None; }\n        if neg && idx == bytes.len() - 1 && bytes[idx] == b'0' { return None; } // \"-0\"\n        // Parse\n        match tok.parse::<i64>() {\n            Ok(v) => Some(v),\n            Err(_) => None,\n        }\n    }\n\n    let tokens = split_tokens(expr);\n    if tokens.is_empty() { return None; }\n    let mut stack: Vec<i64> = Vec::new();\n    for tok in tokens {\n        match tok {\n            \"+\" | \"-\" | \"*\" | \"/\" => {\n                if stack.len() < 2 { return None; }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                let res = match tok {\n                    \"+\" => left.checked_add(right),\n                    \"-\" => left.checked_sub(right),\n                    \"*\" => left.checked_mul(right),\n                    \"/\" => {\n                        if right == 0 { None }\n                        else if left == i64::MIN && right == -1 { None }\n                        else { Some(left / right) }\n                    }\n                    _ => unreachable!(),\n                };\n                if let Some(v) = res { stack.push(v); } else { return None; }\n            }\n            _ => {\n                let v = parse_int(tok)?;\n                stack.push(v);\n            }\n        }\n    }\n    if stack.len() == 1 { Some(stack[0]) } else { None }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2822,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 12
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 410
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1118
+   },
+   "wall_ms": 1167
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 286
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "pass",
+   "wall_ms": 382
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 2529
+  }
+ ],
+ "status": "pass",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4977
+ }
+}

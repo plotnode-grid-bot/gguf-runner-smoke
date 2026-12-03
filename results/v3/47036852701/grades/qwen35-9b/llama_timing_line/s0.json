@@ -1,0 +1,115 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ed5934f08823b31917390e198ecbdb00d01d080c13038fa7d46e7f337e52e006",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0599",
+ "diagnostics": "error[E0599]: no method named `nsplit` found for struct `std::str::SplitN<'a, P>` in the current scope\n --> src/lib.rs:3:32\n  |\n3 |     let timing_part = if parts.nsplit() > 1 {\n  |                                ^^^^^^ method not found in `std::str::SplitN<'_, char>`\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:34:47\n   |\n 1 | pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n   | ------------------------------------------------------------------------------- this function returns an `Option`\n...\n34 |     let tokens_count: u64 = tokens_str.parse()?;\n   |                                               ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:98:49\n   |\n64 | fn parse_decimal(s: &str) -> Option<u64> {\n   | ---------------------------------------- this function returns an `Option`\n...\n98 |     let before_val: u128 = digits_before.parse()?;\n   |                                                 ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:99:47\n   |\n64 | fn parse_decimal(s: &str) -> Option<u64> {\n   | ---------------------------------------- this function returns an `Option`\n...\n99 |     let after_val: u128 = digits_after.parse()?;\n   |                                               ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let mut parts = line.splitn(2, '|');\n    let timing_part = if parts.nsplit() > 1 {\n        parts.next().unwrap().trim_end()\n    } else {\n        line\n    };\n\n    let timing_part = timing_part.trim();\n    if timing_part.is_empty() {\n        return None;\n    }\n\n    let label_end = timing_part.find('=')?;\n    let label = &timing_part[..label_end];\n    if label != \"prompt eval time\" && label != \"eval time\" && label != \"total time\" {\n        return None;\n    }\n\n    let after_eq = &timing_part[label_end + 1..];\n    let after_eq = after_eq.trim();\n\n    let slash_pos = after_eq.find('/')?;\n    let ms_part = &after_eq[..slash_pos];\n    let rest_part = &after_eq[slash_pos + 1..];\n\n    let ms_str = ms_part.trim();\n    let tokens_str = rest_part.trim();\n\n    let tokens_end = tokens_str.find(' ')?;\n    let tokens_str = &tokens_str[..tokens_end];\n    let tokens_str = tokens_str.trim();\n\n    let tokens_count: u64 = tokens_str.parse()?;\n\n    let ms_decimal = parse_decimal(ms_str)?;\n\n    let (kind, tps_opt) = if label == \"total time\" {\n        (\"total\", None)\n    } else {\n        let after_tokens = &rest_part[tokens_end + 1..];\n        let after_tokens = after_tokens.trim();\n\n        let open_paren = after_tokens.find('(')?;\n        let inner = &after_tokens[open_paren + 1..];\n        let inner = inner.trim();\n\n        let comma_pos = inner.find(',')?;\n        let ms_per_token_str = &inner[..comma_pos];\n        let ms_per_token_str = ms_per_token_str.trim();\n\n        let tokens_per_second_str = &inner[comma_pos + 1..];\n        let tokens_per_second_str = tokens_per_second_str.trim();\n\n        let ms_per_token = parse_decimal(ms_per_token_str)?;\n        let tps = parse_decimal(tokens_per_second_str)?;\n\n        (\"eval\", Some(tps))\n    };\n\n    Some((kind, ms_decimal, tokens_count, tps_opt))\n}\n\nfn parse_decimal(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut digits_before = String::new();\n    let mut has_dot = false;\n    let mut digits_after = String::new();\n\n    while let Some(&c) = chars.peek() {\n        if c == '.' {\n            if has_dot {\n                return None;\n            }\n            has_dot = true;\n            chars.next();\n        } else if c.is_ascii_digit() {\n            digits_before.push(c);\n            chars.next();\n        } else {\n            return None;\n        }\n    }\n\n    if !has_dot {\n        return digits_before.parse().ok();\n    }\n\n    let after_count = digits_after.len();\n    if after_count != 2 {\n        return None;\n    }\n\n    let before_val: u128 = digits_before.parse()?;\n    let after_val: u128 = digits_after.parse()?;\n\n    let total = before_val * 100 + after_val as u128;\n    if total > u64::MAX as u128 {\n        return None;\n    }\n\n    Some(total as u64)\n}\n",
+  "fixed": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let mut parts = line.splitn(2, '|');\n    let timing_part = if parts.nsplit() > 1 {\n        parts.next().unwrap().trim_end()\n    } else {\n        line\n    };\n\n    let timing_part = timing_part.trim();\n    if timing_part.is_empty() {\n        return None;\n    }\n\n    let label_end = timing_part.find('=')?;\n    let label = &timing_part[..label_end];\n    if label != \"prompt eval time\" && label != \"eval time\" && label != \"total time\" {\n        return None;\n    }\n\n    let after_eq = &timing_part[label_end + 1..];\n    let after_eq = after_eq.trim();\n\n    let slash_pos = after_eq.find('/')?;\n    let ms_part = &after_eq[..slash_pos];\n    let rest_part = &after_eq[slash_pos + 1..];\n\n    let ms_str = ms_part.trim();\n    let tokens_str = rest_part.trim();\n\n    let tokens_end = tokens_str.find(' ')?;\n    let tokens_str = &tokens_str[..tokens_end];\n    let tokens_str = tokens_str.trim();\n\n    let tokens_count: u64 = tokens_str.parse()?;\n\n    let ms_decimal = parse_decimal(ms_str)?;\n\n    let (kind, tps_opt) = if label == \"total time\" {\n        (\"total\", None)\n    } else {\n        let after_tokens = &rest_part[tokens_end + 1..];\n        let after_tokens = after_tokens.trim();\n\n        let open_paren = after_tokens.find('(')?;\n        let inner = &after_tokens[open_paren + 1..];\n        let inner = inner.trim();\n\n        let comma_pos = inner.find(',')?;\n        let ms_per_token_str = &inner[..comma_pos];\n        let ms_per_token_str = ms_per_token_str.trim();\n\n        let tokens_per_second_str = &inner[comma_pos + 1..];\n        let tokens_per_second_str = tokens_per_second_str.trim();\n\n        let ms_per_token = parse_decimal(ms_per_token_str)?;\n        let tps = parse_decimal(tokens_per_second_str)?;\n\n        (\"eval\", Some(tps))\n    };\n\n    Some((kind.to_string(), ms_decimal, tokens_count, tps_opt))\n}\n\nfn parse_decimal(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut digits_before = String::new();\n    let mut has_dot = false;\n    let mut digits_after = String::new();\n\n    while let Some(&c) = chars.peek() {\n        if c == '.' {\n            if has_dot {\n                return None;\n            }\n            has_dot = true;\n            chars.next();\n        } else if c.is_ascii_digit() {\n            digits_before.push(c);\n            chars.next();\n        } else {\n            return None;\n        }\n    }\n\n    if !has_dot {\n        return digits_before.parse().ok();\n    }\n\n    let after_count = digits_after.len();\n    if after_count != 2 {\n        return None;\n    }\n\n    let before_val: u128 = digits_before.parse()?;\n    let after_val: u128 = digits_after.parse()?;\n\n    let total = before_val * 100 + after_val as u128;\n    if total > u64::MAX as u128 {\n        return None;\n    }\n\n    Some(total as u64)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2890,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 354
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 298
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `nsplit` found for struct `std::str::SplitN<'a, P>` in the current scope\n --> src/lib.rs:3:32\n  |\n3 |     let timing_part = if parts.nsplit() > 1 {\n  |                                ^^^^^^ method not found in `std::str::SplitN<'_, char>`\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:34:47\n   |\n 1 | pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n   | ------------------------------------------------------------------------------- this function returns an `Option`\n...\n34 |     let tokens_count: u64 = tokens_str.parse()?;\n   |                                               ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:98:49\n   |\n64 | fn parse_decimal(s: &str) -> Option<u64> {\n   | ---------------------------------------- this function returns an `Option`\n...\n98 |     let before_val: u128 = digits_before.parse()?;\n   |                                                 ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:99:47\n   |\n64 | fn parse_decimal(s: &str) -> Option<u64> {\n   | ---------------------------------------- this function returns an `Option`\n...\n99 |     let after_val: u128 = digits_after.parse()?;\n   |                                               ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information",
+   "diagnostics_before": "error[E0599]: no method named `nsplit` found for struct `std::str::SplitN<'a, P>` in the current scope\n --> src/lib.rs:3:32\n  |\n3 |     let timing_part = if parts.nsplit() > 1 {\n  |                                ^^^^^^ method not found in `std::str::SplitN<'_, char>`\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:34:47\n   |\n 1 | pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n   | ------------------------------------------------------------------------------- this function returns an `Option`\n...\n34 |     let tokens_count: u64 = tokens_str.parse()?;\n   |                                               ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:61:11\n   |\n61 |     Some((kind, ms_decimal, tokens_count, tps_opt))\n   |           ^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n61 |     Some((kind.to_string(), ms_decimal, tokens_count, tps_opt))\n   |               ++++++++++++\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:98:49\n   |\n64 | fn parse_decimal(s: &str) -> Option<u64> {\n   | ---------------------------------------- this function returns an `Option`\n...\n98 |     let before_val: u128 = digits_before.parse()?;\n   |                                                 ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:99:47\n   |\n64 | fn parse_decimal(s: &str) -> Option<u64> {\n   | ---------------------------------------- this function returns an `Option`\n...\n99 |     let after_val: u128 = digits_after.parse()?;\n   |                                               ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 902
+ }
+}

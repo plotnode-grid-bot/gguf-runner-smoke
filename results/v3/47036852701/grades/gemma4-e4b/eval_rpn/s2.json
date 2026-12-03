@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2403d00865486b2ef33ef0c0d070e62b64e3e464d3ee07696bf4ea771a783446",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: the trait bound `i64: From<&str>` is not satisfied\n  --> src/lib.rs:46:15\n   |\n46 |         match i64::from(digits_part) {\n   |               ^^^ the trait `From<&str>` is not implemented for `i64`\n   |\n   = help: `i64` implements trait `From<T>`:\n             From<bool>\n             From<i16>\n             From<i32>\n             From<i8>\n             From<u16>\n             From<u32>\n             From<u8>\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:47:13\n   |\n46 |         match i64::from(digits_part) {\n   |               ---------------------- this expression has type `i64`\n47 |             Ok(val) => {\n   |             ^^^^^^^ expected `i64`, found `Result<_, _>`\n   |\n   = note: expected type `i64`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:13\n   |\n46 |         match i64::from(digits_part) {\n   |               ---------------------- this expression has type `i64`\n...\n54 |             Err(_) => None, // Overflow or parsing error (though digit check should prevent typical errors)\n   |             ^^^^^^ expected `i64`, found `Result<_, _>`\n   |\n   = note: expected type `i64`\n              found enum `Result<_, _>`\n\nwarning: unused import: `std::str::FromStr`\n --> src/lib.rs:1:5\n  |\n1 | use std::str::FromStr;\n  |     ^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let tokens: Vec<&str> = expr.split(|c: char| c.is_whitespace()).filter(|s| !s.is_empty()).collect();\n    let mut stack: Vec<i64> = Vec::new();\n\n    fn is_digit(c: char) -> bool {\n        c.is_ascii_digit()\n    }\n\n    fn is_valid_integer(s: &str) -> Option<i64> {\n        if s.is_empty() {\n            return None;\n        }\n\n        let minus = s.starts_with('-');\n        let digits_part = if minus {\n            &s[1..]\n        } else {\n            s\n        };\n\n        if digits_part.is_empty() {\n            return None;\n        }\n\n        if digits_part.chars().any(|c| !is_digit(c)) {\n            return None;\n        }\n\n        // Check for bad zero cases: \"007\", \"-007\", \"-0\"\n        if digits_part.len() > 1 && digits_part.starts_with('0') {\n            return None;\n        }\n        if minus && digits_part.starts_with('0') {\n            if digits_part == \"0\" {\n                return Some(0);\n            } else {\n                // Catches -0, -007 etc.\n                return None;\n            }\n        }\n        if !minus && digits_part == \"0\" {\n            return Some(0);\n        }\n\n        match i64::from_str(digits_part) {\n            Ok(val) => {\n                if minus {\n                    Some(-val)\n                } else {\n                    Some(val)\n                }\n            }\n            Err(_) => None, // Overflow or parsing error (though digit check should prevent typical errors)\n        }\n    }\n\n    for token in tokens {\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let rhs = stack.pop().unwrap();\n            let lhs = stack.pop().unwrap();\n            let result = match token {\n                \"+\" => lhs.checked_add(rhs).map(|s| s),\n                \"-\" => lhs.checked_sub(rhs).map(|s| s),\n                \"*\" => lhs.checked_mul(rhs).map(|s| s),\n                \"/\" => {\n                    if rhs == 0 {\n                        return None;\n                    }\n                    if lhs == i64::MIN && rhs == -1 {\n                        return None; // Overflow case: i64::MIN / -1\n                    }\n                    Some(lhs / rhs)\n                },\n                _ => unreachable!(),\n            };\n\n            match result {\n                Some(val) => stack.push(val),\n                None => return None, // Overflow occurred\n            }\n        } else {\n            if let Some(val) = is_valid_integer(token) {\n                stack.push(val);\n            } else {\n                return None; // Token is not a valid operator or integer\n            }\n        }\n    }\n\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n",
+  "fixed": "use std::str::FromStr;\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    let tokens: Vec<&str> = expr.split(|c: char| c.is_whitespace()).filter(|s| !s.is_empty()).collect();\n    let mut stack: Vec<i64> = Vec::new();\n\n    fn is_digit(c: char) -> bool {\n        c.is_ascii_digit()\n    }\n\n    fn is_valid_integer(s: &str) -> Option<i64> {\n        if s.is_empty() {\n            return None;\n        }\n\n        let minus = s.starts_with('-');\n        let digits_part = if minus {\n            &s[1..]\n        } else {\n            s\n        };\n\n        if digits_part.is_empty() {\n            return None;\n        }\n\n        if digits_part.chars().any(|c| !is_digit(c)) {\n            return None;\n        }\n\n        // Check for bad zero cases: \"007\", \"-007\", \"-0\"\n        if digits_part.len() > 1 && digits_part.starts_with('0') {\n            return None;\n        }\n        if minus && digits_part.starts_with('0') {\n            if digits_part == \"0\" {\n                return Some(0);\n            } else {\n                // Catches -0, -007 etc.\n                return None;\n            }\n        }\n        if !minus && digits_part == \"0\" {\n            return Some(0);\n        }\n\n        match i64::from(digits_part) {\n            Ok(val) => {\n                if minus {\n                    Some(-val)\n                } else {\n                    Some(val)\n                }\n            }\n            Err(_) => None, // Overflow or parsing error (though digit check should prevent typical errors)\n        }\n    }\n\n    for token in tokens {\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let rhs = stack.pop().unwrap();\n            let lhs = stack.pop().unwrap();\n            let result = match token {\n                \"+\" => lhs.checked_add(rhs).map(|s| s),\n                \"-\" => lhs.checked_sub(rhs).map(|s| s),\n                \"*\" => lhs.checked_mul(rhs).map(|s| s),\n                \"/\" => {\n                    if rhs == 0 {\n                        return None;\n                    }\n                    if lhs == i64::MIN && rhs == -1 {\n                        return None; // Overflow case: i64::MIN / -1\n                    }\n                    Some(lhs / rhs)\n                },\n                _ => unreachable!(),\n            };\n\n            match result {\n                Some(val) => stack.push(val),\n                None => return None, // Overflow occurred\n            }\n        } else {\n            if let Some(val) = is_valid_integer(token) {\n                stack.push(val);\n            } else {\n                return None; // Token is not a valid operator or integer\n            }\n        }\n    }\n\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2791,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 239
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0277]: the trait bound `i64: From<&str>` is not satisfied\n  --> src/lib.rs:46:15\n   |\n46 |         match i64::from(digits_part) {\n   |               ^^^ the trait `From<&str>` is not implemented for `i64`\n   |\n   = help: `i64` implements trait `From<T>`:\n             From<bool>\n             From<i16>\n             From<i32>\n             From<i8>\n             From<u16>\n             From<u32>\n             From<u8>\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:47:13\n   |\n46 |         match i64::from(digits_part) {\n   |               ---------------------- this expression has type `i64`\n47 |             Ok(val) => {\n   |             ^^^^^^^ expected `i64`, found `Result<_, _>`\n   |\n   = note: expected type `i64`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:13\n   |\n46 |         match i64::from(digits_part) {\n   |               ---------------------- this expression has type `i64`\n...\n54 |             Err(_) => None, // Overflow or parsing error (though digit check should prevent typical errors)\n   |             ^^^^^^ expected `i64`, found `Result<_, _>`\n   |\n   = note: expected type `i64`\n              found enum `Result<_, _>`\n\nwarning: unused import: `std::str::FromStr`\n --> src/lib.rs:1:5\n  |\n1 | use std::str::FromStr;\n  |     ^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0599]: no associated function or constant named `from_str` found for type `i64` in the current scope\n  --> src/lib.rs:45:20\n   |\n45 |         match i64::from_str(digits_part) {\n   |                    ^^^^^^^^ associated function or constant not found in `i64`\n   |\n   = help: items from traits can only be used if the trait is in scope\nhelp: trait `FromStr` which provides `from_str` is implemented but not in scope; perhaps you want to import it\n   |\n 1 + use std::str::FromStr;\n   |\nhelp: there is an associated function `from` with a similar name\n   |\n45 -         match i64::from_str(digits_part) {\n45 +         match i64::from(digits_part) {\n   |",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 190
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 674
+ }
+}

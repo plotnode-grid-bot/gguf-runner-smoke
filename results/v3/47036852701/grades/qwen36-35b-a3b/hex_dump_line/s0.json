@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "371d764de8d4dfb51e6ea2e70b4cc9688f16629432f3e6b08992d319cdc10ef0",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8e6289f3bd7b71f6eff9bb16337d4427dbb16e896527b211def8730d02dd7857",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    if line.len() < 7 {\n        return None;\n    }\n\n    // Parse offset: first 4 chars must be hex digits\n    let offset_str = &line[..4];\n    if !offset_str.chars().all(|c| c.is_ascii_hexdigit()) {\n        return None;\n    }\n    let offset = u32::from_str_radix(offset_str, 16).ok()?;\n\n    // Next char must be ':'\n    if line.as_bytes()[4] != b':' {\n        return None;\n    }\n\n    // The rest of the string is the bytes section\n    let bytes_section = &line[5..];\n\n    // Must have at least one byte\n    if bytes_section.is_empty() {\n        return None;\n    }\n\n    // Each byte is \" XX\" (space + 2 hex digits)\n    // So the length must be even and >= 2\n    if bytes_section.len() % 2 != 0 {\n        return None;\n    }\n\n    let num_bytes = bytes_section.len() / 2;\n    if num_bytes < 1 || num_bytes > 16 {\n        return None;\n    }\n\n    // Check offset + num_bytes <= 65536\n    if offset + num_bytes as u32 > 65536 {\n        return None;\n    }\n\n    let mut bytes = Vec::with_capacity(num_bytes);\n    let bytes_bytes = bytes_section.as_bytes();\n\n    for i in 0..num_bytes {\n        // Each byte entry is 2 chars: space + hex + hex\n        let start = i * 2;\n        // Check space\n        if bytes_bytes[start] != b' ' {\n            return None;\n        }\n        // Check two hex digits\n        let hex1 = bytes_bytes[start + 1];\n        let hex2 = bytes_bytes[start + 2];\n        if !is_hex_digit(hex1) || !is_hex_digit(hex2) {\n            return None;\n        }\n        let byte_val = u8::from_str_radix(\n            &format!(\"{}\", char::from(hex1 as u8).to_ascii_lowercase()),\n            16,\n        )\n        .unwrap_or(0) * 16\n            + u8::from_str_radix(\n                &format!(\"{}\", char::from(hex2 as u8).to_ascii_lowercase()),\n                16,\n            )\n            .unwrap_or(0);\n        bytes.push(byte_val);\n    }\n\n    Some((offset, bytes))\n}\n\nfn is_hex_digit(b: u8) -> bool {\n    match b {\n        b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F' => true,\n        _ => false,\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2068,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 309
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1422
+   },
+   "wall_ms": 1468
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 3,
+     "input": "hex_dump_line(\"00FF: aB\")",
+     "want": "Some((255, [171]))"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "hex_dump_line(\"0010: 48 65 6c 6c 6f\")",
+     "want": "Some((16, [72, 101, 108, 108, 111]))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 389
+  },
+  {
+   "failures": [
+    {
+     "index": 13
+    },
+    {
+     "index": 102
+    },
+    {
+     "index": 129
+    },
+    {
+     "index": 205
+    },
+    {
+     "index": 231
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2070,
+    "cases_run": 2070,
+    "mismatches": 819,
+    "missing": 0,
+    "panics": 15,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2455
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "2fd174318046c9af9a0009b38024fc73dfc11456c82d8194a15b33fa5b53e655",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4853
+ }
+}

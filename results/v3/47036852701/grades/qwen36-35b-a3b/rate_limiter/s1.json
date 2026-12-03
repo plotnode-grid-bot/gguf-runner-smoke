@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a350ad7dda4bcb4cdef92ee7c2db6cd53e216b7083ea825ea609a6f42b44621f",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "rate_limiter"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:28:43\n   |\n28 |                 let new_tokens = tokens + gained;\n   |                                           ^^^^^^ expected `u32`, found `u64`\n\nerror[E0277]: cannot add `u64` to `u32`\n  --> src/lib.rs:28:41\n   |\n28 |                 let new_tokens = tokens + gained;\n   |                                         ^ no implementation for `u32 + u64`\n   |\n   = help: the trait `Add<u64>` is not implemented for `u32`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `u32` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&u32` implements `Add<u32>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `u32` implements `Add<&u32>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&u32` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:31\n   |\n33 |                     tokens += gained;\n   |                               ^^^^^^ expected `u32`, found `u64`\n\nerror[E0277]: cannot add-assign `u64` to `u32`\n  --> src/lib.rs:33:28\n   |\n33 |                     tokens += gained;\n   |                            ^^ no implementation for `u32 += u64`\n   |\n   = help: the trait `AddAssign<u64>` is not implemented for `u32`\nhelp: `u32` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u32>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn rate_limiter(times: &[u32], capacity: u32, refill_every: u32) -> Option<Vec<bool>> {\n    if capacity == 0 || refill_every == 0 {\n        return None;\n    }\n\n    for i in 1..times.len() {\n        if times[i] < times[i - 1] {\n            return None;\n        }\n    }\n\n    let mut result = Vec::with_capacity(times.len());\n    let mut tokens = capacity;\n    let mut timer: u64 = 0; // Use u64 to avoid overflow during calculations\n    let capacity_u64 = capacity as u64;\n    let refill_every_u64 = refill_every as u64;\n\n    for &t in times {\n        let t_u64 = t as u64;\n\n        // Refill step\n        if tokens == capacity {\n            // Bucket is full, reset timer to current tick\n            timer = t_u64;\n        } else {\n            let gained = (t_u64 - timer) / refill_every_u64;\n            if gained > 0 {\n                let new_tokens = tokens + gained;\n                if new_tokens >= capacity_u64 {\n                    tokens = capacity;\n                    timer = t_u64;\n                } else {\n                    tokens += gained;\n                    timer += gained * refill_every_u64;\n                }\n            }\n        }\n\n        // Decide step\n        if tokens >= 1 {\n            tokens -= 1;\n            result.push(true);\n        } else {\n            result.push(false);\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn rate_limiter(times: &[u32], capacity: u32, refill_every: u32) -> Option<Vec<bool>> {\n    if capacity == 0 || refill_every == 0 {\n        return None;\n    }\n\n    for i in 1..times.len() {\n        if times[i] < times[i - 1] {\n            return None;\n        }\n    }\n\n    let mut result = Vec::with_capacity(times.len());\n    let mut tokens = capacity;\n    let mut timer: u64 = 0; // Use u64 to avoid overflow during calculations\n    let capacity_u64 = capacity as u64;\n    let refill_every_u64 = refill_every as u64;\n\n    for &t in times {\n        let t_u64 = t as u64;\n\n        // Refill step\n        if tokens == capacity {\n            // Bucket is full, reset timer to current tick\n            timer = t_u64;\n        } else {\n            let gained = (t_u64 - timer) / refill_every_u64;\n            if gained > 0 {\n                let new_tokens = tokens + gained;\n                if u64::from(new_tokens) >= capacity_u64 {\n                    tokens = capacity;\n                    timer = t_u64;\n                } else {\n                    tokens += gained;\n                    timer += gained * refill_every_u64;\n                }\n            }\n        }\n\n        // Decide step\n        if tokens >= 1 {\n            tokens -= 1;\n            result.push(true);\n        } else {\n            result.push(false);\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1347,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 305
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 327
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:28:43\n   |\n28 |                 let new_tokens = tokens + gained;\n   |                                           ^^^^^^ expected `u32`, found `u64`\n\nerror[E0277]: cannot add `u64` to `u32`\n  --> src/lib.rs:28:41\n   |\n28 |                 let new_tokens = tokens + gained;\n   |                                         ^ no implementation for `u32 + u64`\n   |\n   = help: the trait `Add<u64>` is not implemented for `u32`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `u32` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&u32` implements `Add<u32>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `u32` implements `Add<&u32>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&u32` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:31\n   |\n33 |                     tokens += gained;\n   |                               ^^^^^^ expected `u32`, found `u64`\n\nerror[E0277]: cannot add-assign `u64` to `u32`\n  --> src/lib.rs:33:28\n   |\n33 |                     tokens += gained;\n   |                            ^^ no implementation for `u32 += u64`\n   |\n   = help: the trait `AddAssign<u64>` is not implemented for `u32`\nhelp: `u32` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u32>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:28:43\n   |\n28 |                 let new_tokens = tokens + gained;\n   |                                           ^^^^^^ expected `u32`, found `u64`\n\nerror[E0277]: cannot add `u64` to `u32`\n  --> src/lib.rs:28:41\n   |\n28 |                 let new_tokens = tokens + gained;\n   |                                         ^ no implementation for `u32 + u64`\n   |\n   = help: the trait `Add<u64>` is not implemented for `u32`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `u32` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&u32` implements `Add<u32>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `u32` implements `Add<&u32>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&u32` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:29:34\n   |\n29 |                 if new_tokens >= capacity_u64 {\n   |                    ----------    ^^^^^^^^^^^^ expected `u32`, found `u64`\n   |                    |\n   |                    expected because this is `u32`\n   |\nhelp: you can convert `new_tokens` from `u32` to `u64`, matching the type of `capacity_u64`\n   |\n29 |                 if u64::from(new_tokens) >= capacity_u64 {\n   |                    ++++++++++          +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:31\n   |\n33 |                     tokens += gained;\n   |                               ^^^^^^ expected `u32`, found `u64`\n\nerror[E0277]: cannot add-assign `u64` to `u32`\n  --> src/lib.rs:33:28\n   |\n33 |                     tokens += gained;\n   |                            ^^ no implementation for `u32 += u64`\n   |\n   = help: the trait `AddAssign<u64>` is not implemented for `u32`\nhelp: `u32` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u32>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 315
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "4d5854d410086d9fe450a01c13737c00051101ac17214e50a00a50f70d8dbf04",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 955
+ }
+}

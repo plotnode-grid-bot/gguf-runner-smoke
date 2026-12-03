@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "33cb0a5657a3b9e9a74d479e676a6d1036a0ff672153793f31401e94d3bf8c25",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 503.053
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "6497633935f0281c15da051a2f7f00a236c1ff113f9bf2262bff1a79eb659765",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\nuse std::str;\n\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn is_sep(c: char) -> bool {\n        matches!(c, ' ' | '\\t' | '\\n' | '\\r')\n    }\n    // Splits into tokens according to the specified separators.\n    fn tokens(expr: &str) -> Vec<&str> {\n        let mut res = Vec::new();\n        let mut start: Option<usize> = None;\n        for (i, c) in expr.char_indices() {\n            if is_sep(c) {\n                if let Some(s) = start {\n                    res.push(&expr[s..i]);\n                    start = None;\n                }\n            } else {\n                if start.is_none() {\n                    start = Some(i);\n                }\n            }\n        }\n        if let Some(s) = start {\n            res.push(&expr[s..]);\n        }\n        res\n    }\n\n    // Parse an integer token. Returns None on violation.\n    fn parse_int(tok: &str) -> Option<i64> {\n        if tok.is_empty() {\n            return None;\n        }\n        let mut chars = tok.chars();\n        let first = chars.next().unwrap();\n        if first == '+' {\n            return None; // plus not allowed\n        }\n        let neg = first == '-';\n        let rest = chars.collect::<String>();\n        // Rest must be digits, length >=1\n        if rest.is_empty() {\n            return None;\n        }\n        for ch in rest.chars() {\n            if !ch.is_ascii_digit() {\n                return None;\n            }\n        }\n        // Leading zeros check\n        if rest.len() > 1 && rest.starts_with('0') {\n            return None;\n        }\n        // No \"-0\"\n        if neg && rest == \"0\" {\n            return None;\n        }\n        // Numeric value\n        let mut_val: i64 = rest.parse::<u64>().ok()?.try_into().ok()?;\n        if neg {\n            if mut_val == i64::MIN.try_into().ok()? {\n                // can't represent -i64::MIN\n                return None;\n            }\n            mut_val = (-mut_val) as i64;\n        }\n        Some(mut_val)\n    }\n\n    // Apply operator with checked arithmetic.\n    fn apply_op(a: i64, b: i64, op: char) -> Option<i64> {\n        match op {\n            '+' => a.checked_add(b),\n            '-' => a.checked_sub(b),\n            '*' => a.checked_mul(b),\n            '/' => {\n                if b == 0 {\n                    None\n                } else if a == i64::MIN && b == -1 {\n                    None\n                } else {\n                    Some(a / b)\n                }\n            }\n            _ => None,\n        }\n    }\n\n    let mut_stack: Vec<i64> = Vec::new();\n\n    for tok in tokens(expr) {\n        if tok.len() == 1 && \"+-*/\".contains(tok) {\n            // operator\n            if let (Some(b), Some(a)) = (mut_stack.pop(), mut_stack.pop()) {\n                let res = apply_op(a, b, tok.chars().next().unwrap())?;\n                mut_stack.push(res);\n            } else {\n                return None;\n            }\n        } else {\n            // integer\n            let val = parse_int(tok)?;\n            mut_stack.push(val);\n        }\n    }\n\n    if mut_stack.len() == 1 {\n        mut_stack.pop()\n    } else {\n        None\n    }\n}\n```",
+ "reasoning_text": "Implement parse tokens with split_whitespace. Need custom split: treat any of space \\t \\n \\r as separators. That's default split_whitespace includes those plus others. But specification: only those: space, tab, newline, carriage return. Others like vertical tab or form feed must be part of token => meaning they are not separators. So we cannot use split_whitespace; need custom iterator: iterate over chars, accumulate when current char is separator, else break token. Use iterator over bytes? We'll use chars. Implementation: iterate with index, when encounter separator accumulate token, else break. We'll gather tokens as &str slice of original with positions tracked. Use split_while? leave manual. We'll loop index.\n\nWe also check validity of tokens. Use i64::checked_add/mul etc. Let's parse integer: optional single '-' sign, then digits. No '+' sign. No leading zero allowed except '0'. => pattern: if token starts with '-' then rest. We need to reject \"-0\" and leading zeros. Validate length and digits. Use i64::from_str_radix? We'll manually parse. Must fit i64. Use casting via checked conversion. Use i64::checked_add etc? Easiest: try to parse with str::parse::<i64>()? But 007 fails due to leading zero? parse will allow \"007\" as 7. So we need to reject. We'll implement custom parse: check pattern. For positive numbers: first char digit not '0' if length>1 else \"0\". For negative numbers: first char '-' then check rest similar but cannot be \"0\". So \"-0\" invalid. Leading zeros independent.\n\nCompute value using checked_mul, checked_add, checked_sub, checked_div? For division check zero divisor, overflow case i64::MIN / -1.\n\nFinally evaluate stack: Vec<i64>. On operators pop two. Compute. For overflow use checked_sub/add/mul then? For division use logic: division defined by (a / b) but check for overflow. But i64::checked_div? but it will overflow for MIN / -1. So we need to check ourselves: if divisor==0 return None. If a==i64::MIN && b==-1 return None. Else a / b.\n\nReturn final stack single value.\n\nEdge: empty stack at end => None.\n\nLet's code.",
+ "run_id": "47036852701",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "eval_rpn",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 480081.583,
+  "predicted_n": 1229,
+  "predicted_per_second": 2.5578985811667763,
+  "prompt_ms": 22730.196,
+  "prompt_n": 424,
+  "prompt_per_second": 18.65360069926366,
+  "wall_s": 503.053
+ },
+ "tokens": {
+  "generated": 1229,
+  "prompt": 536
+ },
+ "wrapped_completion": null
+}

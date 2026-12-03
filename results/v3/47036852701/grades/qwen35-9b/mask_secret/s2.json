@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7893bf351bf086b82479f2271aed568417f1b3da07790db9683123c9f5e3b9cb",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "mask_secret"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: a value of type `str` cannot be built from an iterator over elements of type `char`\n  --> src/lib.rs:31:58\n   |\n31 |                 result.push_str(&token_chars.into_iter().collect());\n   |                                                          ^^^^^^^ value of type `str` cannot be built from `std::iter::Iterator<Item=char>`\n   |\n   = help: the trait `FromIterator<char>` is not implemented for `str`\nhelp: the trait `FromIterator<char>` is implemented for `String`\n  --> <toolchain>/library/alloc/src/string.rs:2379:0\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:31:46\n   |\n 8 |             let mut token_chars: Vec<char> = Vec::new();\n   |                                              ---------- this expression has type `Vec<char>`\n...\n31 |                 result.push_str(&token_chars.into_iter().collect());\n   |                                              ^^^^^^^^^^^ `Iterator::Item` is `char` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4\n\nerror[E0277]: the size for values of type `str` cannot be known at compilation time\n  --> src/lib.rs:31:58\n   |\n31 |                 result.push_str(&token_chars.into_iter().collect());\n   |                                                          ^^^^^^^ doesn't have a size known at compile-time\n   |\n   = help: the trait `Sized` is not implemented for `str`\nnote: required by an implicit `Sized` bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn mask_secret(line: &str) -> String {\n    let mut result = String::new();\n    let mut chars = line.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if is_token_char(c) {\n            let mut token_start = true;\n            let mut token_chars: Vec<char> = Vec::new();\n\n            while let Some(curr) = chars.peek() {\n                if is_token_char(*curr) {\n                    token_chars.push(chars.next().unwrap());\n                    token_start = false;\n                } else {\n                    break;\n                }\n            }\n\n            if should_mask(&token_chars) {\n                let mut masked = String::with_capacity(token_chars.len());\n                let len = token_chars.len();\n                for i in 0..len {\n                    if i >= len - 4 {\n                        masked.push(token_chars[i]);\n                    } else {\n                        masked.push('*');\n                    }\n                }\n                result.push_str(&masked);\n            } else {\n                result.push_str(&token_chars.into_iter().collect());\n            }\n        } else {\n            result.push(c);\n        }\n    }\n\n    result\n}\n\nfn is_token_char(c: char) -> bool {\n    c.is_alphanumeric() || c == '_' || c == '-'\n}\n\nfn should_mask(chars: &[char]) -> bool {\n    let len = chars.len();\n    if len < 8 {\n        return false;\n    }\n    let all_letters = chars.iter().all(|c| c.is_alphabetic());\n    if all_letters && len < 12 {\n        return false;\n    }\n    true\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1527,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 239
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 241
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "11477143d5577b2e0b8a3292cd44df20ec4980fe2ac7e79a9472e616bd2ee6c3",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 483
+ }
+}

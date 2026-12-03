@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "403361d43d57591d048ea1c856d896509f2818f0af85bf6d42b071228a1f67ab",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0599",
+ "diagnostics": "error[E0277]: the trait bound `str: Copy` is not satisfied\n  --> src/lib.rs:45:43\n   |\n45 |         Some((parts, tag_part.into_iter().copied().flatten()))\n   |                                           ^^^^^^ the trait `Copy` is not implemented for `str`\n   |\nnote: required by a bound in `copied`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:3511:4\n\nerror[E0599]: `Copied<std::option::IntoIter<&str>>` is not an iterator\n  --> src/lib.rs:45:52\n   |\n45 |         Some((parts, tag_part.into_iter().copied().flatten()))\n   |                                                    ^^^^^^^ `Copied<std::option::IntoIter<&str>>` is not an iterator\n   |\n   = note: the following trait bounds were not satisfied:\n           `Copied<std::option::IntoIter<&str>>: Iterator`\n           which is required by `&mut Copied<std::option::IntoIter<&str>>: Iterator`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(v: &str) -> Option<(Vec<u32>, Option<&str>)> {\n        if v.is_empty() {\n            return None;\n        }\n        let (num_part, tag_part) = match v.find('-') {\n            Some(idx) => (&v[..idx], Some(&v[idx + 1..])),\n            None => (v, None),\n        };\n\n        if let Some(t) = tag_part {\n            if t.is_empty() {\n                return None;\n            }\n            for c in t.chars() {\n                if !matches!(c, 'a'..='z') {\n                    return None;\n                }\n            }\n        }\n\n        if num_part.is_empty() || num_part.starts_with('.') || num_part.ends_with('.') {\n            return None;\n        }\n\n        let mut parts = Vec::new();\n        for segment in num_part.split('.') {\n            if segment.is_empty() {\n                return None;\n            }\n            if segment.len() > 1 && segment.starts_with('0') {\n                return None;\n            }\n            let val = segment.parse::<u32>().ok()?;\n            if val > 65535 {\n                return None;\n            }\n            parts.push(val);\n        }\n\n        if parts.len() > 4 {\n            return None;\n        }\n\n        Some((parts, tag_part.copied().flatten()))\n    }\n\n    let (nums_a, tag_a) = parse_version(a)?;\n    let (nums_b, tag_b) = parse_version(b)?;\n\n    let mut max_len = nums_a.len().max(nums_b.len());\n    for i in 0..max_len {\n        let val_a = nums_a.get(i).cloned().unwrap_or(0);\n        let val_b = nums_b.get(i).cloned().unwrap_or(0);\n        match val_a.cmp(&val_b) {\n            std::cmp::Ordering::Equal => continue,\n            other => return Some(other),\n        }\n    }\n\n    match (tag_a, tag_b) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(ta), Some(tb)) => {\n            if ta == tb {\n                Some(std::cmp::Ordering::Equal)\n            } else {\n                Some(ta.cmp(tb))\n            }\n        }\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(v: &str) -> Option<(Vec<u32>, Option<&str>)> {\n        if v.is_empty() {\n            return None;\n        }\n        let (num_part, tag_part) = match v.find('-') {\n            Some(idx) => (&v[..idx], Some(&v[idx + 1..])),\n            None => (v, None),\n        };\n\n        if let Some(t) = tag_part {\n            if t.is_empty() {\n                return None;\n            }\n            for c in t.chars() {\n                if !matches!(c, 'a'..='z') {\n                    return None;\n                }\n            }\n        }\n\n        if num_part.is_empty() || num_part.starts_with('.') || num_part.ends_with('.') {\n            return None;\n        }\n\n        let mut parts = Vec::new();\n        for segment in num_part.split('.') {\n            if segment.is_empty() {\n                return None;\n            }\n            if segment.len() > 1 && segment.starts_with('0') {\n                return None;\n            }\n            let val = segment.parse::<u32>().ok()?;\n            if val > 65535 {\n                return None;\n            }\n            parts.push(val);\n        }\n\n        if parts.len() > 4 {\n            return None;\n        }\n\n        Some((parts, tag_part.into_iter().copied().flatten()))\n    }\n\n    let (nums_a, tag_a) = parse_version(a)?;\n    let (nums_b, tag_b) = parse_version(b)?;\n\n    let max_len = nums_a.len().max(nums_b.len());\n    for i in 0..max_len {\n        let val_a = nums_a.get(i).cloned().unwrap_or(0);\n        let val_b = nums_b.get(i).cloned().unwrap_or(0);\n        match val_a.cmp(&val_b) {\n            std::cmp::Ordering::Equal => continue,\n            other => return Some(other),\n        }\n    }\n\n    match (tag_a, tag_b) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(ta), Some(tb)) => {\n            if ta == tb {\n                Some(std::cmp::Ordering::Equal)\n            } else {\n                Some(ta.cmp(tb))\n            }\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2128,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 249
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 301
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0277]: the trait bound `str: Copy` is not satisfied\n  --> src/lib.rs:45:43\n   |\n45 |         Some((parts, tag_part.into_iter().copied().flatten()))\n   |                                           ^^^^^^ the trait `Copy` is not implemented for `str`\n   |\nnote: required by a bound in `copied`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:3511:4\n\nerror[E0599]: `Copied<std::option::IntoIter<&str>>` is not an iterator\n  --> src/lib.rs:45:52\n   |\n45 |         Some((parts, tag_part.into_iter().copied().flatten()))\n   |                                                    ^^^^^^^ `Copied<std::option::IntoIter<&str>>` is not an iterator\n   |\n   = note: the following trait bounds were not satisfied:\n           `Copied<std::option::IntoIter<&str>>: Iterator`\n           which is required by `&mut Copied<std::option::IntoIter<&str>>: Iterator`",
+   "diagnostics_before": "error[E0599]: no method named `copied` found for enum `Option<&str>` in the current scope\n  --> src/lib.rs:45:31\n   |\n45 |         Some((parts, tag_part.copied().flatten()))\n   |                               ^^^^^^ `Option<&str>` is not an iterator\n   |\nhelp: call `.into_iter()` first\n   |\n45 |         Some((parts, tag_part.into_iter().copied().flatten()))\n   |                               ++++++++++++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:51:9\n   |\n51 |     let mut max_len = nums_a.len().max(nums_b.len());\n   |         ----^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 804
+ }
+}

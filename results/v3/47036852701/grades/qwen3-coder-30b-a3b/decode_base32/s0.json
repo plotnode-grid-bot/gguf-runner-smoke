@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "64936bea9733c0318b5bc91351bae24bcf2517a40e93dc9cd86b12da2471e949",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:34:23\n   |\n34 |     let mut data: Vec<T> = Vec::new();\n   |                       ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn decode_base32<T>(s: &str) -> Option<Vec<u8>> {\n   |                     +++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(vec![]);\n    }\n\n    // Check case consistency\n    let has_lower = s.chars().any(|c| c.is_lowercase());\n    let has_upper = s.chars().any(|c| c.is_uppercase());\n    if has_lower && has_upper {\n        return None;\n    }\n\n    let s = if has_lower {\n        s.to_uppercase()\n    } else {\n        s.to_string()\n    };\n\n    // Check padding rules\n    let padding_count = s.chars().filter(|&c| c == '=').count();\n    let data_length = s.chars().take_while(|&c| c != '=').count();\n    \n    if data_length % 8 != 0 || padding_count == 0 {\n        return None;\n    }\n    \n    match padding_count {\n        0 | 1 | 3 | 4 | 6 => {},\n        _ => return None,\n    }\n\n    // Validate characters and build mapping\n    let mut chars = s.chars().peekable();\n    let mut data = Vec::new();\n    let mut bits = Vec::new();\n    \n    while let Some(ch) = chars.next() {\n        if ch == '=' {\n            break;\n        }\n        \n        let value = match ch {\n            'A'..='Z' => ch as u8 - b'A',\n            '2'..='7' => ch as u8 - b'2' + 26,\n            _ => return None,\n        };\n        \n        bits.extend((0..5).rev().map(|i| (value >> i) & 1 == 1));\n    }\n    \n    // Check that leftover bits are zero\n    let leftover_bits = bits.len() % 8;\n    if leftover_bits != 0 {\n        let bits_to_check = 8 - leftover_bits;\n        for i in 0..bits_to_check {\n            if bits[bits.len() - bits_to_check + i] {\n                return None;\n            }\n        }\n    }\n    \n    // Convert bits to bytes\n    let mut result = Vec::new();\n    for chunk in bits.chunks(8) {\n        let mut byte = 0u8;\n        for (i, &bit) in chunk.iter().enumerate() {\n            if bit {\n                byte |= 1 << (7 - i);\n            }\n        }\n        result.push(byte);\n    }\n    \n    Some(result)\n}\n",
+  "fixed": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(vec![]);\n    }\n\n    // Check case consistency\n    let has_lower = s.chars().any(|c| c.is_lowercase());\n    let has_upper = s.chars().any(|c| c.is_uppercase());\n    if has_lower && has_upper {\n        return None;\n    }\n\n    let s = if has_lower {\n        s.to_uppercase()\n    } else {\n        s.to_string()\n    };\n\n    // Check padding rules\n    let padding_count = s.chars().filter(|&c| c == '=').count();\n    let data_length = s.chars().take_while(|&c| c != '=').count();\n    \n    if data_length % 8 != 0 || padding_count == 0 {\n        return None;\n    }\n    \n    match padding_count {\n        0 | 1 | 3 | 4 | 6 => {},\n        _ => return None,\n    }\n\n    // Validate characters and build mapping\n    let mut chars = s.chars().peekable();\n    let mut data: Vec<T> = Vec::new();\n    let mut bits = Vec::new();\n    \n    while let Some(ch) = chars.next() {\n        if ch == '=' {\n            break;\n        }\n        \n        let value = match ch {\n            'A'..='Z' => ch as u8 - b'A',\n            '2'..='7' => ch as u8 - b'2' + 26,\n            _ => return None,\n        };\n        \n        bits.extend((0..5).rev().map(|i| (value >> i) & 1 == 1));\n    }\n    \n    // Check that leftover bits are zero\n    let leftover_bits = bits.len() % 8;\n    if leftover_bits != 0 {\n        let bits_to_check = 8 - leftover_bits;\n        for i in 0..bits_to_check {\n            if bits[bits.len() - bits_to_check + i] {\n                return None;\n            }\n        }\n    }\n    \n    // Convert bits to bytes\n    let mut result = Vec::new();\n    for chunk in bits.chunks(8) {\n        let mut byte = 0u8;\n        for (i, &bit) in chunk.iter().enumerate() {\n            if bit {\n                byte |= 1 << (7 - i);\n            }\n        }\n        result.push(byte);\n    }\n    \n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1876,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 321
+   },
+   "wall_ms": 373
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 473
+   },
+   "wall_ms": 546
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:34:23\n   |\n34 |     let mut data: Vec<T> = Vec::new();\n   |                       ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn decode_base32<T>(s: &str) -> Option<Vec<u8>> {\n   |                     +++",
+   "diagnostics_before": "error[E0282]: type annotations needed for `Vec<_>`\n  --> src/lib.rs:34:9\n   |\n34 |     let mut data = Vec::new();\n   |         ^^^^^^^^   ---------- type must be known at this point\n   |\nhelp: consider giving `data` an explicit type, where the type for type parameter `T` is specified\n   |\n34 |     let mut data: Vec<T> = Vec::new();\n   |                 ++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "wall_ms": 355
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1282
+ }
+}

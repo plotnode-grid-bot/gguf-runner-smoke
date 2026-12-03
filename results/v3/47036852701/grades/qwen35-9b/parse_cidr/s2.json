@@ -1,0 +1,91 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "efb8d29cd9fec34cf99b6acfdcaf930b020aea4bb55b38800246155e2a96ba3e",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "parse_cidr"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0599",
+ "diagnostics": "error[E0277]: expected a `FnMut(&u8)` closure, found `u8`\n  --> src/lib.rs:18:50\n   |\n18 |     let addr_parts: Vec<&[u8]> = addr_part.split(b'.').collect();\n   |                                            ----- ^^^^ expected an `FnMut(&u8)` closure, found `u8`\n   |                                            |\n   |                                            required by a bound introduced by this call\n   |\n   = help: the trait `for<'a> FnMut(&'a u8)` is not implemented for `u8`\nnote: required by a bound in `core::slice::<impl [T]>::split`\n  --> <toolchain>/library/core/src/slice/mod.rs:2245:4\n\nerror[E0277]: expected a `FnMut(&u8)` closure, found `u8`\n  --> src/lib.rs:18:44\n   |\n18 |     let addr_parts: Vec<&[u8]> = addr_part.split(b'.').collect();\n   |                                            ^^^^^ expected an `FnMut(&u8)` closure, found `u8`\n   |\n   = help: the trait `for<'a> FnMut(&'a u8)` is not implemented for `u8`\nnote: required by a bound in `std::slice::Split`\n  --> <toolchain>/library/core/src/slice/iter.rs:399:0\n\nerror[E0599]: the method `collect` exists for struct `std::slice::Split<'_, u8, u8>`, but its trait bounds were not satisfied\n  --> src/lib.rs:18:56\n   |\n18 |     let addr_parts: Vec<&[u8]> = addr_part.split(b'.').collect();\n   |                                                        ^^^^^^^ method cannot be called on `std::slice::Split<'_, u8, u8>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `<u8 as FnOnce<(&u8,)>>::Output = bool`\n           which is required by `std::slice::Split<'_, u8, u8>: Iterator`\n           `u8: FnMut<(&u8,)>`\n           which is required by `std::slice::Split<'_, u8, u8>: Iterator`\n           `std::slice::Split<'_, u8, u8>: Iterator`\n           which is required by `&mut std::slice::Split<'_, u8, u8>: Iterator`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:43:109\n   |\n43 |         v if v > 32 || v == 0 && prefix_part.len() > 1 || (prefix_part.len() > 1 && prefix_part.starts_with(&b'0')) => None,\n   |                                                                                                 ----------- ^^^^^ expected `&[u8]`, found `&u8`\n   |                                                                                                 |\n   |                                                                                                 arguments to this method are incorrect\n   |\n   = note: expected reference `&[u8]`\n              found reference `&u8`\nnote: method defined here\n  --> <toolchain>/library/core/src/slice/mod.rs:2620:11",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_cidr(s: &str) -> Option<(u32, u8)> {\n    let bytes = s.as_bytes();\n    if bytes.is_empty() {\n        return None;\n    }\n    let slash_idx = bytes.iter().position(|&b| b == b'/')?;\n    if slash_idx == 0 || slash_idx == bytes.len() - 1 {\n        return None;\n    }\n    if bytes.iter().any(|&b| b == b'.' || b == b'/' || b == b' ' || b == b'\\t' || b == b'\\n' || b.is_ascii_alphabetic()) {\n        return None;\n    }\n    let addr_part = &bytes[0..slash_idx];\n    let prefix_part = &bytes[slash_idx + 1..];\n    if addr_part.is_empty() || prefix_part.is_empty() {\n        return None;\n    }\n    let addr_parts: Vec<&[u8]> = addr_part.split(b'.').collect();\n    if addr_parts.len() != 4 {\n        return None;\n    }\n    let mut addr: u32 = 0;\n    for part in addr_parts {\n        if part.is_empty() {\n            return None;\n        }\n        if part.len() > 3 {\n            return None;\n        }\n        if part.len() > 1 && part.starts_with(&b'0') {\n            return None;\n        }\n        if !part.iter().all(|&b| b.is_ascii_digit()) {\n            return None;\n        }\n        let val: u32 = match part.iter().map(|&b| b - b'0').collect::<Vec<u32>>().into_iter().fold(0u32, |acc, x| acc * 10 + x) {\n            v if v > 255 => None,\n            v => Some(v),\n        }?;\n        addr = (addr << 8) | val;\n    }\n    let prefix: u8 = match prefix_part.iter().map(|&b| b - b'0').collect::<Vec<u8>>().into_iter().fold(0u8, |acc, x| acc * 10 + x) {\n        v if v > 32 || v == 0 && prefix_part.len() > 1 || (prefix_part.len() > 1 && prefix_part.starts_with(&b'0')) => None,\n        v => Some(v),\n    }?;\n    let host_bits = 32 - prefix as u32;\n    if host_bits > 0 && (addr & ((1u32 << host_bits) - 1)) != 0 {\n        return None;\n    }\n    Some((addr, prefix))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1775,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 239
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "4dafbb1fed2c9b2fd10d307ee2d20bee44eda79c81ed053559c0c6654026bf5b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 488
+ }
+}

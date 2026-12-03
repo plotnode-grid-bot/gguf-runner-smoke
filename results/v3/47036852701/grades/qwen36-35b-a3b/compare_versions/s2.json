@@ -1,0 +1,83 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "18dfc60b56a213d3a1b8e13ca932eabc30a41a9df1c1b58f66bac3304b8531e3",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: lifetime may not live long enough\n  --> src/lib.rs:68:33\n   |\n15 | fn parse_version(s: &str) -> Option<ParsedVersion> {\n   |                     - let's call the lifetime of this reference `'1`\n...\n68 |     Some(ParsedVersion { parts, tag })\n   |                                 ^^^ this usage requires that `'1` must outlive `'static`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    parse_version(a).and_then(|pa| {\n        parse_version(b).map(|pb| {\n            compare_parsed(pa, pb)\n        })\n    })\n}\n\n#[derive(Clone, Copy)]\nstruct ParsedVersion {\n    parts: [u16; 4],\n    tag: Option<&'static str>,\n}\n\nfn parse_version(s: &str) -> Option<ParsedVersion> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let (parts_str, tag) = if let Some(idx) = s.find('-') {\n        let parts_str = &s[..idx];\n        let tag_str = &s[idx + 1..];\n        if tag_str.is_empty() {\n            return None;\n        }\n        if !tag_str.chars().all(|c| c >= 'a' && c <= 'z') {\n            return None;\n        }\n        (parts_str, Some(tag_str))\n    } else {\n        (s, None)\n    };\n\n    if parts_str.is_empty() {\n        return None;\n    }\n    if parts_str.starts_with('.') || parts_str.ends_with('.') {\n        return None;\n    }\n\n    let mut parts = [0u16; 4];\n    let mut part_count = 0;\n\n    for part_str in parts_str.split('.') {\n        if part_str.is_empty() {\n            return None;\n        }\n        if part_count >= 4 {\n            return None;\n        }\n        // Check for leading zero\n        if part_str.len() > 1 && part_str.starts_with('0') {\n            return None;\n        }\n        // Parse number\n        let num: u16 = part_str.parse().ok()?;\n        if num > 65535 {\n            return None;\n        }\n        parts[part_count] = num;\n        part_count += 1;\n    }\n\n    if part_count == 0 || part_count > 4 {\n        return None;\n    }\n\n    Some(ParsedVersion { parts, tag })\n}\n\nfn compare_parsed(a: ParsedVersion, b: ParsedVersion) -> std::cmp::Ordering {\n    for i in 0..4 {\n        let part_a = a.parts[i];\n        let part_b = b.parts[i];\n        if part_a < part_b {\n            return std::cmp::Ordering::Less;\n        }\n        if part_a > part_b {\n            return std::cmp::Ordering::Greater;\n        }\n    }\n\n    // Parts are equal, compare tags\n    match (a.tag, b.tag) {\n        (None, None) => std::cmp::Ordering::Equal,\n        (None, Some(_)) => std::cmp::Ordering::Greater, // No tag is newer\n        (Some(_), None) => std::cmp::Ordering::Less,    // Has tag is older\n        (Some(tag_a), Some(tag_b)) => tag_a.cmp(tag_b),\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2270,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 310
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "wall_ms": 254
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 571
+ }
+}

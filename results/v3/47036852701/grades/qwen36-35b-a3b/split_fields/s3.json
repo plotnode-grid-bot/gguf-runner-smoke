@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "9435ee0a8cc5ee614e51c07c879be684fd1ad926c355f4031ea7688f1a55c514",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5dd30fceccab05220a440fcab7e7b97bdd5394a784ea74dd4811ae9593a5e05b",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "hidden: 603 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:12:61\n   |\n12 |                     if chars.clone().skip(1).next() == Some(&'\"') {\n   |                                                        ---- ^^^^ expected `char`, found `&char`\n   |                                                        |\n   |                                                        arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `&char` due to the type of the argument passed\n  --> src/lib.rs:12:56\n   |\n12 |                     if chars.clone().skip(1).next() == Some(&'\"') {\n   |                                                        ^^^^^----^\n   |                                                             |\n   |                                                             this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: consider removing the borrow\n   |\n12 -                     if chars.clone().skip(1).next() == Some(&'\"') {\n12 +                     if chars.clone().skip(1).next() == Some('\"') {\n   |",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut chars = line.chars().peekable();\n    let mut current_field = String::new();\n    let mut in_quotes = false;\n\n    while let Some(&ch) = chars.peek() {\n        if in_quotes {\n            match ch {\n                '\"' => {\n                    // Check if this is an escaped quote (two quotes)\n                    if chars.clone().skip(1).next() == Some(&'\"') {\n                        // Escaped quote: consume both, add one to field\n                        chars.next(); // first \"\n                        chars.next(); // second \"\n                        current_field.push('\"');\n                    } else {\n                        // Closing quote\n                        chars.next(); // consume the \"\n                        in_quotes = false;\n                        // Next character must be comma or end of line\n                        match chars.peek() {\n                            Some(&',') => {\n                                chars.next(); // consume comma\n                                fields.push(current_field);\n                                current_field = String::new();\n                            }\n                            None => {\n                                fields.push(current_field);\n                                current_field = String::new();\n                            }\n                            Some(_) => {\n                                // Invalid: anything else after closing quote\n                                return None;\n                            }\n                        }\n                    }\n                }\n                _ => {\n                    // Any character inside quotes is ordinary, including commas\n                    chars.next();\n                    current_field.push(ch);\n                }\n            }\n        } else {\n            match ch {\n                ',' => {\n                    chars.next(); // consume comma\n                    fields.push(current_field);\n                    current_field = String::new();\n                }\n                '\"' => {\n                    // Quoted field starts\n                    chars.next(); // consume opening quote\n                    in_quotes = true;\n                    current_field = String::new();\n                }\n                _ => {\n                    // Plain field character\n                    chars.next();\n                    current_field.push(ch);\n                }\n            }\n        }\n    }\n\n    // If we're still in quotes, it means no closing quote was found\n    if in_quotes {\n        return None;\n    }\n\n    // Push the last field\n    fields.push(current_field);\n\n    Some(fields)\n}\n",
+  "fixed": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut chars = line.chars().peekable();\n    let mut current_field = String::new();\n    let mut in_quotes = false;\n\n    while let Some(&ch) = chars.peek() {\n        if in_quotes {\n            match ch {\n                '\"' => {\n                    // Check if this is an escaped quote (two quotes)\n                    if chars.clone().skip(1).next() == Some('\"') {\n                        // Escaped quote: consume both, add one to field\n                        chars.next(); // first \"\n                        chars.next(); // second \"\n                        current_field.push('\"');\n                    } else {\n                        // Closing quote\n                        chars.next(); // consume the \"\n                        in_quotes = false;\n                        // Next character must be comma or end of line\n                        match chars.peek() {\n                            Some(&',') => {\n                                chars.next(); // consume comma\n                                fields.push(current_field);\n                                current_field = String::new();\n                            }\n                            None => {\n                                fields.push(current_field);\n                                current_field = String::new();\n                            }\n                            Some(_) => {\n                                // Invalid: anything else after closing quote\n                                return None;\n                            }\n                        }\n                    }\n                }\n                _ => {\n                    // Any character inside quotes is ordinary, including commas\n                    chars.next();\n                    current_field.push(ch);\n                }\n            }\n        } else {\n            match ch {\n                ',' => {\n                    chars.next(); // consume comma\n                    fields.push(current_field);\n                    current_field = String::new();\n                }\n                '\"' => {\n                    // Quoted field starts\n                    chars.next(); // consume opening quote\n                    in_quotes = true;\n                    current_field = String::new();\n                }\n                _ => {\n                    // Plain field character\n                    chars.next();\n                    current_field.push(ch);\n                }\n            }\n        }\n    }\n\n    // If we're still in quotes, it means no closing quote was found\n    if in_quotes {\n        return None;\n    }\n\n    // Push the last field\n    fields.push(current_field);\n\n    Some(fields)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2747,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 245
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:12:61\n   |\n12 |                     if chars.clone().skip(1).next() == Some(&'\"') {\n   |                                                        ---- ^^^^ expected `char`, found `&char`\n   |                                                        |\n   |                                                        arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `&char` due to the type of the argument passed\n  --> src/lib.rs:12:56\n   |\n12 |                     if chars.clone().skip(1).next() == Some(&'\"') {\n   |                                                        ^^^^^----^\n   |                                                             |\n   |                                                             this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: consider removing the borrow\n   |\n12 -                     if chars.clone().skip(1).next() == Some(&'\"') {\n12 +                     if chars.clone().skip(1).next() == Some('\"') {\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 188
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 765
+   },
+   "wall_ms": 793
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "status": "pass",
+   "wall_ms": 352
+  },
+  {
+   "failures": [
+    {
+     "index": 6
+    },
+    {
+     "index": 149
+    },
+    {
+     "index": 157
+    },
+    {
+     "index": 184
+    },
+    {
+     "index": 340
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 603,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2563
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "e9715309752191c0e49af9ec1c64a25c1ee0f0807a82de74bd8eef69ef7262cf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4548
+ }
+}

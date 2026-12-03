@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "066805718702824e03c1f1468d7859922f3f493949c3e8aae0c92cc6f43bf596",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "fa428d50c1a2cfb757da1afc9273ed67c6e4633772b136a640c2a93ba219f780",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": "hidden: 86 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n    \n    while i < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut j = i;\n        let mut is_overlong = false;\n        \n        loop {\n            if j >= bytes.len() {\n                return None; // Truncated\n            }\n            \n            let byte = bytes[j];\n            let payload = (byte & 0x7F) as u64;\n            \n            // Check for overlong encoding\n            // An integer is overlong if it has 2+ bytes and the last byte is 0x00\n            // We need to track if we've seen more than one byte and if the current byte is the last\n            // Actually, let's collect all bytes first, then check\n            \n            value |= payload << shift;\n            \n            // Check if this is the last byte of the integer\n            if byte & 0x80 == 0 {\n                // This is the last byte\n                // Check for overlong: if shift > 0 and payload == 0, it's overlong\n                if shift > 0 && payload == 0 {\n                    return None; // Overlong\n                }\n                \n                // Check for too big: if shift > 63, the value might exceed u64\n                // Actually, shift goes from 0 to 7*9=63 for 10 bytes. \n                // If shift >= 64, we have more than 10 bytes which is invalid\n                // But shift is at most 7*9 = 63 for 10 bytes (shift 0-9)\n                // If we have 10 bytes, shift can be 63. payload in the 10th byte\n                // must be 0 or 1. If it's 0, it's overlong (already checked).\n                // If it's 1, value can be up to (1 << 63) which fits in u64.\n                // If shift > 63, that would mean 11+ bytes, which is too many.\n                // But shift increments by 7 each time, so for 10 bytes, shift max is 63.\n                // So we just need to ensure we don't have more than 10 bytes.\n                \n                if j - i >= 10 {\n                    return None; // Too many bytes\n                }\n                \n                // Check if value exceeds u64 max\n                // Actually, with 10 bytes, the max value is (2^70 - 1) which overflows u64\n                // We need to check if value fits in u64\n                // But we're building it up. Let's check after constructing.\n                \n                // Actually, let's check if the value fits in u64 by checking if any bits above 63 are set\n                // But we're building it with shifts. Let's just check at the end.\n                \n                result.push(value);\n                i = j + 1;\n                break;\n            }\n            \n            // Not the last byte, so we continue\n            // Check if we've exceeded 10 bytes total\n            if j - i + 1 >= 10 {\n                // We have 10 bytes so far and this byte has continuation bit set\n                // That means we need an 11th byte, which is not allowed\n                return None;\n            }\n            \n            j += 1;\n            shift += 7;\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3166,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 0
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1067
+   },
+   "wall_ms": 1104
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "pass",
+   "wall_ms": 464
+  },
+  {
+   "failures": [
+    {
+     "index": 21
+    },
+    {
+     "index": 22
+    },
+    {
+     "index": 28
+    },
+    {
+     "index": 255
+    },
+    {
+     "index": 302
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 221
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 86,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2568
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "81c21786678ed92c8e6975845d346b28d7723d67191ef2ad39bad0655718e071",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4617
+ }
+}

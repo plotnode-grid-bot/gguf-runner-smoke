@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "b495a55c3c0f50bed1ffde3c7598bdcab0d2423b5da1096aacea50adea1ffbca",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1c8bc45706b41a0644fb08049c8feb54b075ba99cf6577ef085226ce25777017",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn is_key_char(c: char) -> bool {\n        c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-'\n    }\n    let mut map: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n    let mut values: Vec<(String, String)> = Vec::new();\n    for (lineno, line_raw) in text.lines().enumerate() {\n        let line = line_raw.trim_left_matches(|c: char| c == ' ' || c == '\\t');\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let mut split = line.splitn(2, '=');\n        let key_part = split.next()?;\n        let val_part = split.next()?;\n        if split.next().is_some() { return None; }\n        let key = key_part.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string();\n        if key.is_empty() || !key.chars().all(is_key_char) { return None; }\n        if map.get(&key).is_some() {\n            // update existing\n            let idx = map[&key];\n            values[idx].1 = parse_value(val_part)?;\n        } else {\n            map.insert(key.clone(), values.len());\n            values.push((key, parse_value(val_part)?));\n        }\n    }\n    Some(values)\n}\nfn parse_value(val: &str) -> Option<String> {\n    let trimmed = val.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n    if trimmed.is_empty() {\n        return Some(String::new());\n    }\n    let mut chars = trimmed.chars().peekable();\n    let c = chars.next()?;\n    if c == '\"' {\n        // quoted\n        let mut out = String::new();\n        while let Some(ch) = chars.next() {\n            if ch == '\"' {\n                // closing\n                // accept only blanks then optional comment\n                for rest in chars {\n                    if rest == ' ' || rest == '\\t' { continue; }\n                    if rest == '#' {\n                        // rest ignored\n                        break;\n                    } else {\n                        return None;\n                    }\n                }\n                return Some(out);\n            } else if ch == '\\\\' {\n                match chars.next() {\n                    Some('\"') => out.push('\"'),\n                    Some('\\\\') => out.push('\\\\'),\n                    _ => return None,\n                }\n            } else {\n                out.push(ch);\n            }\n        }\n        // reached end without closing\n        return None;\n    } else {\n        // plain\n        let mut out = String::new();\n        for ch in chars {\n            if ch == '#' {\n                break;\n            }\n            if ch == '\"' {\n                return None;\n            }\n            out.push(ch);\n        }\n        // trim end blanks\n        return Some(out.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string());\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2792,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 418
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1633
+   },
+   "wall_ms": 1680
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([(\"a\", \"\"), (\"b\", \"x # y\")])",
+     "index": 0,
+     "input": "kv_line(\"a = 1\\nb=\\\"x # y\\\" # note\\n\\n# skip\\na=2\")",
+     "want": "Some([(\"a\", \"2\"), (\"b\", \"x # y\")])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 443
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 7
+    },
+    {
+     "index": 36
+    },
+    {
+     "index": 43
+    },
+    {
+     "index": 5
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 742,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2516
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 5309
+ }
+}

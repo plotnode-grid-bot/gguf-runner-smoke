@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7da079df37f0bbf37515920e69601dbd1009fe5b638c8ea330db596eaf346c13",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "gnu_time_block"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:52:29\n   |\n52 |                 size = Some(parse_num(val));\n   |                        ---- ^^^^^^^^^^^^^^ expected `u64`, found `Option<u64>`\n   |                        |\n   |                        arguments to this enum variant are incorrect\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: the type constructed contains `Option<u64>` due to the type of the argument passed\n  --> src/lib.rs:52:24\n   |\n52 |                 size = Some(parse_num(val));\n   |                        ^^^^^--------------^\n   |                             |\n   |                             this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n52 |                 size = Some(parse_num(val)?);\n   |                                           +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:56:32\n   |\n56 |                 elapsed = Some(parse_elapsed(val));\n   |                           ---- ^^^^^^^^^^^^^^^^^^ expected `u64`, found `Option<u64>`\n   |                           |\n   |                           arguments to this enum variant are incorrect\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: the type constructed contains `Option<u64>` due to the type of the argument passed\n  --> src/lib.rs:56:27\n   |\n56 |                 elapsed = Some(parse_elapsed(val));\n   |                           ^^^^^------------------^\n   |                                |\n   |                                this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n56 |                 elapsed = Some(parse_elapsed(val)?);\n   |                                                  +",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_num(s: &str) -> Option<u64> {\n        if s.is_empty() || s.starts_with('0') && s.len() > 1 { return None; }\n        if s.bytes().all(|b| b.is_ascii_digit()) {\n            s.parse::<u64>().ok()\n        } else {\n            None\n        }\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(colon) = s.find(':') {\n            if s[colon+1..].contains(':') {\n                // h:mm:ss\n                let parts: Vec<&str> = s.split(':').collect();\n                if parts.len() != 3 { return None; }\n                let h = parse_num(parts[0])?;\n                let m = parse_num(parts[1])?;\n                let s = parse_num(parts[2])?;\n                if m >= 60 || s >= 60 { return None; }\n                let res = h.checked_mul(360000)? + m.checked_mul(6000)? + s.checked_mul(100)?;\n                Some(res)\n            } else {\n                // m:ss.cc\n                let parts: Vec<&str> = s.split(':').collect();\n                if parts.len() != 2 { return None; }\n                let m = parse_num(parts[0])?;\n                let rest = parts[1];\n                let dot = rest.find('.')?;\n                let sec = &rest[..dot];\n                let hund = &rest[dot+1..];\n                if hund.len() != 2 { return None; }\n                let s = parse_num(sec)?;\n                let h = parse_num(hund)?;\n                if s >= 60 { return None; }\n                Some(m*6000 + s*100 + h)\n            }\n        } else {\n            None\n        }\n    }\n    let mut lines = text.split('\\n').filter(|l| !l.is_empty()).peekable();\n    let mut header: Option<(Option<u32>, Option<u32>)> = None; // (Some(signal), None) or (None, Some(status))\n    let mut size: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n    while let Some(line) = lines.next() {\n        if line.starts_with('\\t') {\n            let payload = &line[1..];\n            if payload.starts_with(\"Maximum resident set size (kbytes): \") {\n                if size.is_some() { return None; }\n                let val = payload[36..].trim();\n                size = parse_num(val)?;\n            } else if payload.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                if elapsed.is_some() { return None; }\n                let val = payload[49..].trim();\n                elapsed = parse_elapsed(val)?;\n            } else if payload.starts_with(\"Exit status: \") {\n                if exit_status.is_some() { return None; }\n                let val = payload[12..].trim();\n                let x = parse_num(val)? as u32;\n                if x > 255 { return None; }\n                exit_status = Some(x);\n            } else {\n                continue;\n            }\n        } else {\n            if header.is_some() { return None; }\n            if line.starts_with(\"Command terminated by signal \") {\n                let rest = &line[27..];\n                let sig = parse_num(rest)? as u32;\n                if sig == 0 || sig > 64 { return None; }\n                header = Some((Some(sig), None));\n            } else if line.starts_with(\"Command exited with non-zero status \") {\n                let rest = &line[35..];\n                let st = parse_num(rest)? as u32;\n                if st == 0 || st > 255 { return None; }\n                header = Some((None, Some(st)));\n            } else {\n                return None;\n            }\n        }\n    }\n    let size = size?;\n    let elapsed = elapsed?;\n    let exit_status = exit_status?;\n    if let Some((Some(sig), None)) = header {\n        if exit_status > 255 { return None; }\n    } else if let Some((None, Some(st))) = header {\n        if exit_status != st { return None; }\n    } else {\n        if exit_status != 0 { return None; }\n    }\n    Some((size, elapsed, exit_status, header.and_then(|(s, _)| s)))\n}\n",
+  "fixed": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_num(s: &str) -> Option<u64> {\n        if s.is_empty() || s.starts_with('0') && s.len() > 1 { return None; }\n        if s.bytes().all(|b| b.is_ascii_digit()) {\n            s.parse::<u64>().ok()\n        } else {\n            None\n        }\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(colon) = s.find(':') {\n            if s[colon+1..].contains(':') {\n                // h:mm:ss\n                let parts: Vec<&str> = s.split(':').collect();\n                if parts.len() != 3 { return None; }\n                let h = parse_num(parts[0])?;\n                let m = parse_num(parts[1])?;\n                let s = parse_num(parts[2])?;\n                if m >= 60 || s >= 60 { return None; }\n                let res = h.checked_mul(360000)? + m.checked_mul(6000)? + s.checked_mul(100)?;\n                Some(res)\n            } else {\n                // m:ss.cc\n                let parts: Vec<&str> = s.split(':').collect();\n                if parts.len() != 2 { return None; }\n                let m = parse_num(parts[0])?;\n                let rest = parts[1];\n                let dot = rest.find('.')?;\n                let sec = &rest[..dot];\n                let hund = &rest[dot+1..];\n                if hund.len() != 2 { return None; }\n                let s = parse_num(sec)?;\n                let h = parse_num(hund)?;\n                if s >= 60 { return None; }\n                Some(m*6000 + s*100 + h)\n            }\n        } else {\n            None\n        }\n    }\n    let mut lines = text.split('\\n').filter(|l| !l.is_empty()).peekable();\n    let mut header: Option<(Option<u32>, Option<u32>)> = None; // (Some(signal), None) or (None, Some(status))\n    let mut size: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n    while let Some(line) = lines.next() {\n        if line.starts_with('\\t') {\n            let payload = &line[1..];\n            if payload.starts_with(\"Maximum resident set size (kbytes): \") {\n                if size.is_some() { return None; }\n                let val = payload[36..].trim();\n                size = Some(parse_num(val));\n            } else if payload.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                if elapsed.is_some() { return None; }\n                let val = payload[49..].trim();\n                elapsed = Some(parse_elapsed(val));\n            } else if payload.starts_with(\"Exit status: \") {\n                if exit_status.is_some() { return None; }\n                let val = payload[12..].trim();\n                let x = parse_num(val)? as u32;\n                if x > 255 { return None; }\n                exit_status = Some(x);\n            } else {\n                continue;\n            }\n        } else {\n            if header.is_some() { return None; }\n            if line.starts_with(\"Command terminated by signal \") {\n                let rest = &line[27..];\n                let sig = parse_num(rest)? as u32;\n                if sig == 0 || sig > 64 { return None; }\n                header = Some((Some(sig), None));\n            } else if line.starts_with(\"Command exited with non-zero status \") {\n                let rest = &line[35..];\n                let st = parse_num(rest)? as u32;\n                if st == 0 || st > 255 { return None; }\n                header = Some((None, Some(st)));\n            } else {\n                return None;\n            }\n        }\n    }\n    let size = size?;\n    let elapsed = elapsed?;\n    let exit_status = exit_status?;\n    if let Some((Some(sig), None)) = header {\n        if exit_status > 255 { return None; }\n    } else if let Some((None, Some(st))) = header {\n        if exit_status != st { return None; }\n    } else {\n        if exit_status != 0 { return None; }\n    }\n    Some((size, elapsed, exit_status, header.and_then(|(s, _)| s)))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3920,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 241
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:52:29\n   |\n52 |                 size = Some(parse_num(val));\n   |                        ---- ^^^^^^^^^^^^^^ expected `u64`, found `Option<u64>`\n   |                        |\n   |                        arguments to this enum variant are incorrect\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: the type constructed contains `Option<u64>` due to the type of the argument passed\n  --> src/lib.rs:52:24\n   |\n52 |                 size = Some(parse_num(val));\n   |                        ^^^^^--------------^\n   |                             |\n   |                             this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n52 |                 size = Some(parse_num(val)?);\n   |                                           +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:56:32\n   |\n56 |                 elapsed = Some(parse_elapsed(val));\n   |                           ---- ^^^^^^^^^^^^^^^^^^ expected `u64`, found `Option<u64>`\n   |                           |\n   |                           arguments to this enum variant are incorrect\n   |\n   = note: expected type `u64`\n              found enum `Option<u64>`\nhelp: the type constructed contains `Option<u64>` due to the type of the argument passed\n  --> src/lib.rs:56:27\n   |\n56 |                 elapsed = Some(parse_elapsed(val));\n   |                           ^^^^^------------------^\n   |                                |\n   |                                this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: use the `?` operator to extract the `Option<u64>` value, propagating an `Option::None` value to the caller\n   |\n56 |                 elapsed = Some(parse_elapsed(val)?);\n   |                                                  +",
+   "diagnostics_before": "error[E0308]: `?` operator has incompatible types\n  --> src/lib.rs:52:24\n   |\n52 |                 size = parse_num(val)?;\n   |                        ^^^^^^^^^^^^^^^ expected `Option<u64>`, found `u64`\n   |\n   = note: `?` operator cannot convert from `u64` to `Option<u64>`\n   = note: expected enum `Option<u64>`\n              found type `u64`\nhelp: try removing this `?`\n   |\n52 -                 size = parse_num(val)?;\n52 +                 size = parse_num(val);\n   |\nhelp: try wrapping the expression in `Some`\n   |\n52 |                 size = Some(parse_num(val)?);\n   |                        +++++               +\n\nerror[E0308]: `?` operator has incompatible types\n  --> src/lib.rs:56:27\n   |\n56 |                 elapsed = parse_elapsed(val)?;\n   |                           ^^^^^^^^^^^^^^^^^^^ expected `Option<u64>`, found `u64`\n   |\n   = note: `?` operator cannot convert from `u64` to `Option<u64>`\n   = note: expected enum `Option<u64>`\n              found type `u64`\nhelp: try removing this `?`\n   |\n56 -                 elapsed = parse_elapsed(val)?;\n56 +                 elapsed = parse_elapsed(val);\n   |\nhelp: try wrapping the expression in `Some`\n   |\n56 |                 elapsed = Some(parse_elapsed(val)?);\n   |                           +++++                   +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 189
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "047e64c40787369637376158f1c311298fafb752761912b66def108f48500ff9",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 681
+ }
+}

@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "ffcd21579cd4264d0b6899374dd944ae40155081d883498f72ed144cf26da933",
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "697b6845cbdf24c04a752514809953c0cd8a240be4fa54fe1c71ca0a6b61c5a3",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n\n    let mut result = std::collections::HashSet::new();\n    let mut start = 0;\n    let mut i = 0;\n\n    while i <= field.len() {\n        if i < field.len() && field.as_bytes()[i] == b',' {\n            if start == i {\n                return None; // Empty item\n            }\n            if parse_item(&field[start..i], min, max, &mut result).is_none() {\n                return None;\n            }\n            start = i + 1;\n        } else if i == field.len() {\n            if start == i {\n                return None; // Empty item at end\n            }\n            if parse_item(&field[start..i], min, max, &mut result).is_none() {\n                return None;\n            }\n            break;\n        }\n        i += 1;\n    }\n\n    let mut sorted: Vec<u32> = result.into_iter().collect();\n    sorted.sort_unstable();\n    Some(sorted)\n}\n\nfn parse_item(field: &str, min: u32, max: u32, result: &mut std::collections::HashSet<u32>) -> Option<()> {\n    if field.is_empty() {\n        return None;\n    }\n\n    let bytes = field.as_bytes();\n    let mut slash_pos = None;\n    let mut dash_pos = None;\n\n    for (i, &b) in bytes.iter().enumerate() {\n        if b == b'/' {\n            if slash_pos.is_some() {\n                return None; // Multiple slashes\n            }\n            slash_pos = Some(i);\n        } else if b == b'-' {\n            if dash_pos.is_some() {\n                return None; // Multiple dashes\n            }\n            dash_pos = Some(i);\n        } else if !b.is_ascii_digit() && b != b'*' {\n            return None; // Invalid character\n        }\n    }\n\n    let step = if let Some(pos) = slash_pos {\n        if pos == 0 || pos == bytes.len() - 1 {\n            return None; // Missing number before or after slash\n        }\n        let step_str = &field[pos + 1..];\n        if step_str.is_empty() {\n            return None; // Missing step\n        }\n        let step = step_str.parse::<u32>().ok()?;\n        if step == 0 {\n            return None; // Invalid step\n        }\n        step\n    } else {\n        1\n    };\n\n    let (lo, hi) = if let Some(pos) = dash_pos {\n        if pos == 0 || pos == bytes.len() - 1 {\n            return None; // Missing number before or after dash\n        }\n        let left = &field[..pos];\n        let right = &field[pos + 1..];\n        if left.is_empty() || right.is_empty() {\n            return None; // Missing range bounds\n        }\n        let lo = left.parse::<u32>().ok()?;\n        let hi = right.parse::<u32>().ok()?;\n        if lo > hi {\n            return None; // Invalid range\n        }\n        if lo < min || hi > max {\n            return None; // Out of range\n        }\n        (lo, hi)\n    } else if bytes.iter().any(|&b| b == b'*') {\n        if bytes.len() > 1 {\n            return None; // Star not alone\n        }\n        (min, max)\n    } else {\n        let num = field.parse::<u32>().ok()?;\n        if num < min || num > max {\n            return None; // Out of range\n        }\n        (num, num)\n    };\n\n    if step == 0 {\n        return None; // Invalid step\n    }\n\n    let mut current = lo;\n    while current <= hi {\n        result.insert(current);\n        if current > u32::MAX - step {\n            break; // Prevent overflow\n        }\n        current += step;\n    }\n\n    Some(())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3384,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 358
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1272
+   },
+   "wall_ms": 1303
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "parse_cron_field(\"*/20\", 0, 59)",
+     "want": "Some([0, 20, 40])"
+    },
+    {
+     "got": "None",
+     "index": 2,
+     "input": "parse_cron_field(\"*/10\", 1, 31)",
+     "want": "Some([1, 11, 21, 31])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "status": "wrong_answer",
+   "wall_ms": 277
+  },
+  {
+   "failures": [
+    {
+     "index": 8
+    },
+    {
+     "index": 9
+    },
+    {
+     "index": 10
+    },
+    {
+     "index": 11
+    },
+    {
+     "index": 12
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 167
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2082,
+    "cases_run": 2082,
+    "mismatches": 628,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2513
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 4640
+ }
+}

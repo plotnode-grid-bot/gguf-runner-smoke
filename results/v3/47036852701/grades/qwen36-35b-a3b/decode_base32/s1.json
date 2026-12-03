@@ -1,0 +1,142 @@
+{
+ "behaviour_hash": "6cebe5342c7fd82b73a85fa3569784f6c67f6c52b19ed24dad78e9697110b2cb",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5f4f24ebebb94148be3227a3ccdcc96e00e74240bd1d0cd1d6229dfdea982e94",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    // Check length is multiple of 8\n    if s.len() % 8 != 0 {\n        return None;\n    }\n\n    // Check for invalid characters and determine case\n    let mut has_upper = false;\n    let mut has_lower = false;\n    let mut last_data_idx = None;\n\n    for (i, &c) in s.as_bytes().iter().enumerate() {\n        match c {\n            b'A'..=b'Z' => {\n                has_upper = true;\n                last_data_idx = Some(i);\n            }\n            b'a'..=b'z' => {\n                has_lower = true;\n                last_data_idx = Some(i);\n            }\n            b'2'..=b'7' => {\n                last_data_idx = Some(i);\n            }\n            b'=' => {\n                // '=' is only allowed as padding at the end\n                // If we see '=' before the last data character, it's invalid\n                // But we need to know where the last data character is.\n                // We can check if there are any non-'=' characters after this position.\n                // Actually, let's just collect data chars and padding separately.\n            }\n            _ => return None, // Invalid character\n        }\n    }\n\n    // Case check: cannot have both upper and lower\n    if has_upper && has_lower {\n        return None;\n    }\n\n    // Find the last non-padding character\n    let last_data_idx = last_data_idx?;\n\n    // Check that all characters after the last data character are '='\n    for i in (last_data_idx + 1)..s.len() {\n        if s.as_bytes()[i] != b'=' {\n            return None;\n        }\n    }\n\n    // Check that all characters before the last data character are not '='\n    // Actually, we need to ensure no '=' appears before the last data character\n    // But wait, the last data character is the last non-'=' char.\n    // So any '=' before that would be caught by the fact that it's not the last data char?\n    // Let's re-check: any '=' that is not at the end is invalid.\n    // We already know that all chars after last_data_idx are '='.\n    // Now check that no '=' appears before last_data_idx.\n    for i in 0..=last_data_idx {\n        if s.as_bytes()[i] == b'=' {\n            return None;\n        }\n    }\n\n    // Count padding characters\n    let pad_count = s.len() - last_data_idx - 1;\n\n    // Valid padding counts: 0, 1, 3, 4, 6\n    match pad_count {\n        0 | 1 | 3 | 4 | 6 => {}\n        _ => return None,\n    }\n\n    // Now decode\n    let mut bytes = Vec::new();\n    let mut bit_buffer: u32 = 0;\n    let mut bits_in_buffer: u32 = 0;\n\n    for i in 0..=last_data_idx {\n        let c = s.as_bytes()[i] as char;\n        let val = match c {\n            'A'..='Z' => c as u32 - 'A' as u32,\n            'a'..='z' => c as u32 - 'a' as u32,\n            '2'..='7' => c as u32 - '2' as u32 + 26,\n            _ => return None, // Should not happen given earlier checks\n        };\n\n        // Append 5 bits to buffer\n        bit_buffer = (bit_buffer << 5) | val;\n        bits_in_buffer += 5;\n\n        // Extract bytes when we have 8 bits\n        while bits_in_buffer >= 8 {\n            bits_in_buffer -= 8;\n            bytes.push((bit_buffer >> bits_in_buffer) as u8);\n            bit_buffer &= (1u32 << bits_in_buffer) - 1;\n        }\n    }\n\n    // Check remaining bits are zero\n    if bits_in_buffer > 0 {\n        if bit_buffer != 0 {\n            return None;\n        }\n    }\n\n    Some(bytes)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3427,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 244
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 764
+   },
+   "wall_ms": 790
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 276
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 2450
+  }
+ ],
+ "status": "pass",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3976
+ }
+}

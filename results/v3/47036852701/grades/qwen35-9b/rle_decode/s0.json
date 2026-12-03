@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cd048eed96a03ce96c461cbfd3d36713cc1a2338f5dffaa16c3bf74775cd1bc4",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:49:26\n   |\n49 |             remaining -= take;\n   |                          ^^^^ expected `u128`, found `usize`\n\nerror[E0277]: cannot subtract-assign `usize` from `u128`\n  --> src/lib.rs:49:23\n   |\n49 |             remaining -= take;\n   |                       ^^ no implementation for `u128 -= usize`\n   |\n   = help: the trait `SubAssign<usize>` is not implemented for `u128`\nhelp: `u128` implements trait `SubAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:857:8\n   |\n   = note: `SubAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:870:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `SubAssign<&u128>`\n   = note: this error originates in the macro `sub_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut chars: Vec<char> = Vec::with_capacity(max_chars);\n    let mut i = 0;\n    let bytes = src.as_bytes();\n    let len = bytes.len();\n\n    while i < len {\n        let mut count_str = String::new();\n        while i < len && bytes[i] >= b'0' && bytes[i] <= b'9' {\n            count_str.push(bytes[i] as char);\n            i += 1;\n        }\n\n        if count_str.is_empty() {\n            return None;\n        }\n\n        if count_str.starts_with('0') {\n            return None;\n        }\n\n        if i >= len {\n            return None;\n        }\n\n        let c = bytes[i] as char;\n        i += 1;\n\n        let count: u128 = count_str.parse().unwrap_or(0);\n        if count == 0 {\n            return None;\n        }\n\n        let mut added = 0;\n        let mut remaining = count;\n        while remaining > 0 {\n            let take = if remaining > max_chars - added {\n                max_chars - added\n            } else {\n                remaining\n            };\n            if take == 0 {\n                return None;\n            }\n            for _ in 0..take {\n                chars.push(c);\n            }\n            added += take;\n            remaining -= take;\n        }\n\n        if added > max_chars {\n            return None;\n        }\n    }\n\n    if chars.len() > max_chars {\n        return None;\n    }\n\n    Some(chars.into_iter().collect())\n}\n",
+  "fixed": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut chars: Vec<char> = Vec::with_capacity(max_chars);\n    let mut i = 0;\n    let bytes = src.as_bytes();\n    let len = bytes.len();\n\n    while i < len {\n        let mut count_str = String::new();\n        while i < len && bytes[i] >= b'0' && bytes[i] <= b'9' {\n            count_str.push(bytes[i] as char);\n            i += 1;\n        }\n\n        if count_str.is_empty() {\n            return None;\n        }\n\n        if count_str.starts_with('0') {\n            return None;\n        }\n\n        if i >= len {\n            return None;\n        }\n\n        let c = bytes[i] as char;\n        i += 1;\n\n        let count: u128 = count_str.parse().unwrap_or(0);\n        if count == 0 {\n            return None;\n        }\n\n        let mut added = 0;\n        let mut remaining = count;\n        while remaining > 0 {\n            let take = if remaining > (max_chars - added).try_into().unwrap() {\n                max_chars - added\n            } else {\n                remaining.try_into().unwrap()\n            };\n            if take == 0 {\n                return None;\n            }\n            for _ in 0..take {\n                chars.push(c);\n            }\n            added += take;\n            remaining -= take;\n        }\n\n        if added > max_chars {\n            return None;\n        }\n    }\n\n    if chars.len() > max_chars {\n        return None;\n    }\n\n    Some(chars.into_iter().collect())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1420,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 247
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 296
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:49:26\n   |\n49 |             remaining -= take;\n   |                          ^^^^ expected `u128`, found `usize`\n\nerror[E0277]: cannot subtract-assign `usize` from `u128`\n  --> src/lib.rs:49:23\n   |\n49 |             remaining -= take;\n   |                       ^^ no implementation for `u128 -= usize`\n   |\n   = help: the trait `SubAssign<usize>` is not implemented for `u128`\nhelp: `u128` implements trait `SubAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:857:8\n   |\n   = note: `SubAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:870:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `SubAssign<&u128>`\n   = note: this error originates in the macro `sub_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:37:39\n   |\n37 |             let take = if remaining > max_chars - added {\n   |                           ---------   ^^^^^^^^^^^^^^^^^ expected `u128`, found `usize`\n   |                           |\n   |                           expected because this is `u128`\n   |\nhelp: you can convert a `usize` to a `u128` and panic if the converted value doesn't fit\n   |\n37 |             let take = if remaining > (max_chars - added).try_into().unwrap() {\n   |                                       +                 +++++++++++++++++++++\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:40:17\n   |\n37 |               let take = if remaining > max_chars - added {\n   |  ________________________-\n38 | |                 max_chars - added\n   | |                 ----------------- expected because of this\n39 | |             } else {\n40 | |                 remaining\n   | |                 ^^^^^^^^^ expected `usize`, found `u128`\n41 | |             };\n   | |_____________- `if` and `else` have incompatible types\n   |\nhelp: you can convert a `u128` to a `usize` and panic if the converted value doesn't fit\n   |\n40 |                 remaining.try_into().unwrap()\n   |                          ++++++++++++++++++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1ec16d179f15e005536bf9d90c64974cd72726700c7f3a7198b87086b576d9c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 796
+ }
+}

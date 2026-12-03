@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "b5150ad5412d7a7383ce35c972270e6be8cb879599b8c8b49b09549564d0e338",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 620.649
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "8f1a0b66924d96b5130628475db98f5cc518a836637d08c22d2ab977af42984d",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    fn parse_decimal_hundredths(s: &str) -> Option<u64> {\n        let mut parts = s.split('.');\n        let int_part = parts.next()?;\n        let frac_part = parts.next()?;\n        if parts.next().is_some() { return None; }\n        if int_part.len() > 1 && int_part.starts_with('0') { return None; }\n        if int_part.is_empty() { return None; }\n        if frac_part.len() != 2 { return None; }\n        if !frac_part.chars().all(|c| c.is_ascii_digit()) { return None; }\n        let int_val: u64 = int_part.parse().ok()?;\n        let frac_val: u64 = frac_part.parse().ok()?;\n        let val = int_val.checked_mul(100)?.checked_add(frac_val)?;\n        Some(val)\n    }\n    fn parse_whole(s: &str) -> Option<u64> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u64>().ok()\n    }\n    let timing_part = match line.rfind('|') {\n        Some(idx) => &line[idx+1..],\n        None => line,\n    };\n    let mut chars = timing_part.chars().peekable();\n    // skip leading spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // read label\n    let mut label = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_alphabetic() || c == ' ' {\n            label.push(c);\n            chars.next();\n        } else { break; }\n    }\n    let label = label.trim();\n    let kind = match label {\n        \"prompt eval time\" => \"prompt\",\n        \"eval time\" => \"eval\",\n        \"total time\" => \"total\",\n        _ => return None,\n    };\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect '='\n    if chars.next()? != '=' { return None; }\n    // skip spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // parse milliseconds decimal\n    let mut ms_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() || c == '.' {\n            ms_str.push(c);\n            chars.next();\n        } else { break; }\n    }\n    let ms = parse_decimal_hundredths(&ms_str)?;\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect \"ms\"\n    if chars.next()? != 'm' || chars.next()? != 's' { return None; }\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect '/'\n    if chars.next()? != '/' { return None; }\n    // skip spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // parse token count whole\n    let mut token_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            token_str.push(c);\n            chars.next();\n        } else { break; }\n    }\n    let tokens = parse_whole(&token_str)?;\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect \"tokens\"\n    if chars.next()? != 't' || chars.next()? != 'o' || chars.next()? != 'k' || chars.next()? != 'e' || chars.next()? != 'n' || chars.next()? != 's' { return None; }\n    if kind == \"total\" {\n        // ensure no more chars\n        if chars.next().is_some() { return None; }\n        return Some((kind.to_string(), ms, tokens, None));\n    }\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect '('\n    if chars.next()? != '(' { return None; }\n    // skip spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // parse ms per token decimal (ignored)\n    let mut per_token_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() || c == '.' {\n            per_token_str.push(c);\n            chars.next();\n        } else { break; }\n    }\n    if parse_decimal_hundredths(&per_token_str).is_none() { return None; }\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect \"ms per token,\"\n    for &c in b\"ms per token,\" {\n        if chars.next()? != c as char { return None; }\n    }\n    // skip spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // parse tokens per second decimal\n    let mut tps_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() || c == '.' {\n            tps_str.push(c);\n            chars.next();\n        } else { break; }\n    }\n    let tps = parse_decimal_hundredths(&tps_str)?;\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect \"tokens per second\"\n    for &c in b\"tokens per second\" {\n        if chars.next()? != c as char { return None; }\n    }\n    // expect ')'\n    if chars.next()? != ')' { return None; }\n    // ensure no more chars\n    if chars.next().is_some() { return None; }\n    Some((kind.to_string(), ms, tokens, Some(tps)))\n}\n```",
+ "reasoning_text": "Need regex-like parsing. Use manual scanning. Implement helper parse_decimal_hundredths. Ensure no leading zeros unless single. Use chars. Return None if overflow. Implement.",
+ "run_id": "47036852701",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "llama_timing_line",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 580007.241,
+  "predicted_n": 1378,
+  "predicted_per_second": 2.37410829152045,
+  "prompt_ms": 40325.639,
+  "prompt_n": 726,
+  "prompt_per_second": 18.003434489903555,
+  "wall_s": 620.649
+ },
+ "tokens": {
+  "generated": 1378,
+  "prompt": 838
+ },
+ "wrapped_completion": null
+}

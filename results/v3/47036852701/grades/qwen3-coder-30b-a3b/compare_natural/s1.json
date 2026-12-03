@@ -1,0 +1,177 @@
+{
+ "behaviour_hash": "1d1f10cf214f2ee70f5428a61fe947415563806a217e3d02481e799d6cdc3861",
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "58011308685c82136c84452d18f61dfb14fdbe53dac6d21b4a5338c04cd9bed3",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "public: 3 mismatches, 2 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    // Check if strings contain only printable ASCII\n    if !a.chars().all(|c| c >= ' ' && c <= '~') || !b.chars().all(|c| c >= ' ' && c <= '~') {\n        return None;\n    }\n\n    let chunks_a = chunk_string(a);\n    let chunks_b = chunk_string(b);\n\n    let mut i = 0;\n    let mut j = 0;\n\n    loop {\n        if i >= chunks_a.len() && j >= chunks_b.len() {\n            return Some(std::cmp::Ordering::Equal);\n        } else if i >= chunks_a.len() {\n            return Some(std::cmp::Ordering::Less);\n        } else if j >= chunks_b.len() {\n            return Some(std::cmp::Ordering::Greater);\n        }\n\n        let chunk_a = &chunks_a[i];\n        let chunk_b = &chunks_b[j];\n\n        let ordering = match (chunk_a, chunk_b) {\n            (Chunk::Number(n1), Chunk::Number(n2)) => {\n                compare_numbers(n1, n2)\n            }\n            (Chunk::Number(_), Chunk::Char(_)) => {\n                std::cmp::Ordering::Less\n            }\n            (Chunk::Char(_), Chunk::Number(_)) => {\n                std::cmp::Ordering::Greater\n            }\n            (Chunk::Char(c1), Chunk::Char(c2)) => {\n                c1.cmp(c2)\n            }\n        };\n\n        if ordering != std::cmp::Ordering::Equal {\n            return Some(ordering);\n        }\n\n        i += 1;\n        j += 1;\n    }\n}\n\n#[derive(Debug, Clone, PartialEq)]\nenum Chunk<'a> {\n    Number(&'a str),\n    Char(char),\n}\n\nfn chunk_string(s: &str) -> Vec<Chunk<'_>> {\n    let mut chunks = Vec::new();\n    let mut chars = s.chars().peekable();\n    let mut i = 0;\n\n    while let Some(ch) = chars.next() {\n        if ch.is_ascii_digit() {\n            // Collect digits\n            let start = i;\n            while chars.peek().map_or(false, |c| c.is_ascii_digit()) {\n                chars.next();\n                i += 1;\n            }\n            i += 1;\n            chunks.push(Chunk::Number(&s[start..=i]));\n        } else {\n            chunks.push(Chunk::Char(ch));\n            i += 1;\n        }\n    }\n\n    chunks\n}\n\nfn compare_numbers(n1: &str, n2: &str) -> std::cmp::Ordering {\n    // Remove leading zeros\n    let n1 = n1.trim_start_matches('0');\n    let n2 = n2.trim_start_matches('0');\n\n    // If one is empty, it's a zero\n    let n1 = if n1.is_empty() { \"0\" } else { n1 };\n    let n2 = if n2.is_empty() { \"0\" } else { n2 };\n\n    // Compare lengths first\n    match n1.len().cmp(&n2.len()) {\n        std::cmp::Ordering::Equal => {\n            // Compare digit by digit\n            for (d1, d2) in n1.chars().zip(n2.chars()) {\n                match d1.cmp(&d2) {\n                    std::cmp::Ordering::Equal => continue,\n                    other => return other,\n                }\n            }\n            std::cmp::Ordering::Equal\n        }\n        other => other,\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2816,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 308
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1327
+   },
+   "wall_ms": 1368
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 3,
+     "input": "compare_natural(\"a2\", \"a10\")",
+     "want": "Some(Less)"
+    },
+    {
+     "got": "Some(Equal)",
+     "index": 1,
+     "input": "compare_natural(\"x007y\", \"x7y\")",
+     "want": "Some(Greater)"
+    },
+    {
+     "got": "PANIC",
+     "index": 0,
+     "input": "compare_natural(\"file2\", \"file10\")",
+     "want": "Some(Less)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 3,
+    "missing": 0,
+    "panics": 2,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 553
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 89
+    },
+    {
+     "index": 331
+    },
+    {
+     "index": 374
+    },
+    {
+     "index": 448
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2077,
+    "cases_run": 2077,
+    "mismatches": 1443,
+    "missing": 0,
+    "panics": 1386,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2475
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4945
+ }
+}

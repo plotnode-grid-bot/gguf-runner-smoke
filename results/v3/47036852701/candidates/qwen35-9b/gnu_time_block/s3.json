@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 508.872
+ },
+ "gguf_sha256": "d784ce9eda1a5a7b51e8f705a9e6310844bf4f173654d115823c775fdea56d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen35-9b",
+ "prompt_sha256": "5e1187ceb0e0fc4c3b963951f2193b54bf82d70a3a25ffdfec4037c62ac971be",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let lines: Vec<&str> = text.split('\\n').collect();\n    if lines.is_empty() {\n        return None;\n    }\n    \n    let mut max_rss: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n    let mut signal_number: Option<u32> = None;\n    let mut first_line_is_header = false;\n    let mut header_found = false;\n    let mut exit_line_found = false;\n    let mut rss_line_found = false;\n    let mut elapsed_line_found = false;\n    let mut valid = true;\n\n    for (i, line) in lines.iter().enumerate() {\n        if line.is_empty() {\n            continue;\n        }\n\n        if i == 0 && !line.starts_with('\\t') {\n            if !line.starts_with(\"Command terminated by signal \") && !line.starts_with(\"Command exited with non-zero status \") {\n                return None;\n            }\n            first_line_is_header = true;\n            header_found = true;\n            \n            let rest = &line[30..];\n            if let Some(num) = extract_number(rest) {\n                if num > 64 {\n                    return None;\n                }\n                signal_number = Some(num);\n            } else {\n                return None;\n            }\n        } else if i == 0 && line.starts_with('\\t') {\n            // First line is a data line, no header allowed\n            return None;\n        } else if i > 0 && !line.starts_with('\\t') {\n            // Non-tab line after first line\n            return None;\n        } else if line.starts_with('\\t') {\n            let content = &line[1..];\n            let trimmed = content.trim_start();\n            \n            if trimmed.starts_with(\"Maximum resident set size (kbytes): \") {\n                if rss_line_found { return None; }\n                let val_str = trimmed[39..].trim_end();\n                if let Some(num) = extract_number(val_str) {\n                    max_rss = Some(num);\n                } else {\n                    return None;\n                }\n                rss_line_found = true;\n            } else if trimmed.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                if elapsed_line_found { return None; }\n                let val_str = trimmed[46..].trim_end();\n                let parsed = parse_elapsed(val_str);\n                if let Some(val) = parsed {\n                    elapsed = Some(val);\n                } else {\n                    return None;\n                }\n                elapsed_line_found = true;\n            } else if trimmed.starts_with(\"Exit status: \") {\n                if exit_line_found { return None; }\n                let val_str = trimmed[13..].trim_end();\n                if let Some(num) = extract_number(val_str) {\n                    exit_status = Some(num);\n                } else {\n                    return None;\n                }\n                exit_line_found = true;\n            } else {\n                // Ignored data line\n            }\n        } else {\n            // Header line in wrong position (not first)\n            return None;\n        }\n    }\n\n    if !rss_line_found || !elapsed_line_found || !exit_line_found {\n        return None;\n    }\n\n    let rss = max_rss?;\n    let wall_time = elapsed?;\n    let status = exit_status?;\n\n    if header_found {\n        if !signal_number.is_some() {\n            return None;\n        }\n        let sig = signal_number.unwrap();\n        // With signal header, exit status can be anything 0-255\n        if status > 255 {\n            return None;\n        }\n        return Some((rss, wall_time, status, Some(sig)));\n    } else {\n        // No header\n        if status != 0 {\n            return None;\n        }\n        return Some((rss, wall_time, status, None));\n    }\n}\n\nfn extract_number(s: &str) -> Option<u32> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut chars = s.chars().peekable();\n    let mut num_str = String::new();\n    \n    while let Some(c) = chars.next() {\n        if c.is",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 56,
+  "predicted_ms": 458291.002,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.232206164937971,
+  "prompt_ms": 50098.302,
+  "prompt_n": 961,
+  "prompt_per_second": 19.182286856748156,
+  "wall_s": 508.872
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 1017
+ },
+ "wrapped_completion": null
+}

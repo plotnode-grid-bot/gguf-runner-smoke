@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "f6c3bfa6dee9331f6c572eb41a06dd4dd78a241d12c50e65825dc3cf1f82383a",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "abd43457f0dc96266eb07e7f6a8d450cff1716ade35b0da602b88725eb6bf042",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "round_to_multiple"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn round_to_multiple(x: i64, step: i64) -> Option<i64> {\n    if step <= 0 {\n        return None;\n    }\n\n    let half_step = step / 2;\n    let remainder = x % step;\n    let abs_remainder = remainder.abs();\n\n    let mut candidate: i64;\n    let mut is_positive = x >= 0;\n\n    if abs_remainder <= half_step {\n        candidate = x - remainder;\n    } else {\n        if is_positive {\n            candidate = x + (step - remainder);\n        } else {\n            candidate = x - (step + remainder);\n        }\n    }\n\n    // Check for overflow or underflow when determining the candidate\n    if candidate < i64::MIN || candidate > i64::MAX {\n        return None;\n    }\n\n    // Re-check the tie-breaking condition explicitly to ensure correctness\n    // The logic above handles ties by rounding away from zero, which matches the requirement.\n    // However, we must ensure that the candidate is indeed the nearest multiple\n    // and that it handles the tie-breaking correctly for all cases.\n\n    // Let's re-verify the tie-breaking logic.\n    // If abs_remainder == half_step, we round away from zero.\n    // If x > 0, we round up (add step - remainder).\n    // If x < 0, we round down (subtract step + remainder).\n    // This is exactly what the code above does.\n\n    // But wait, there's a subtle issue: when x is negative, x % step can be positive in Rust.\n    // Example: x = -7, step = 2.\n    // -7 % 2 = 1.\n    // abs_remainder = 1.\n    // half_step = 1.\n    // abs_remainder <= half_step is true (1 <= 1).\n    // candidate = -7 - 1 = -8.\n    // This is correct.\n\n    // Example: x = -15, step = 10.\n    // -15 % 10 = 5.\n    // abs_remainder = 5.\n    // half_step = 5.\n    // abs_remainder <= half_step is true (5 <= 5).\n    // candidate = -15 - 5 = -20.\n    // This is correct.\n\n    // Example: x = 15, step = 10.\n    // 15 % 10 = 5.\n    // abs_remainder = 5.\n    // half_step = 5.\n    // abs_remainder <= half_step is true (5 <= 5).\n    // candidate = 15 - 5 = 10.\n    // Wait, this is wrong. 15 should round to 20.\n    // The issue is that for positive numbers, we should round up if there's a tie.\n    // My logic: if abs_remainder <= half_step, round down (towards zero).\n    // But for positive numbers, rounding towards zero is rounding down, which is correct for non-ties.\n    // For ties (abs_remainder == half_step), we need to round away from zero.\n    // For positive x, away from zero means rounding up (ceiling).\n    // For negative x, away from zero means rounding down (floor).\n\n    // So the condition should be:\n    // If abs_remainder < half_step: round towards zero.\n    // If abs_remainder > half_step: round away from zero.\n    // If abs_remainder == half_step: round away from zero.\n\n    // This simplifies to:\n    // If abs_remainder < half_step: round towards zero.\n    // Else: round away from zero.\n\n    // Let's re-implement with this logic.\n\n    if abs_remainder < half_step {\n        candidate = x - remainder;\n    } else {\n        if is_positive {\n            candidate = x + (step - remainder);\n        } else {\n            candidate = x - (step + remainder);\n        }\n    }\n\n    // Final check for overflow/underflow\n    if candidate < i64::MIN || candidate > i64::MAX {\n        return None;\n    }\n\n    Some(candidate)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3255,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 190
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 968
+   },
+   "wall_ms": 1000
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(9)",
+     "index": 0,
+     "input": "round_to_multiple(7, 3)",
+     "want": "Some(6)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "wrong_answer",
+   "wall_ms": 407
+  },
+  {
+   "failures": [
+    {
+     "index": 9
+    },
+    {
+     "index": 12
+    },
+    {
+     "index": 31
+    },
+    {
+     "index": 181
+    },
+    {
+     "index": 226
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2074,
+    "cases_run": 2074,
+    "mismatches": 319,
+    "missing": 0,
+    "panics": 140,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2610
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "626a3f9b4f446d2700af1f77e3fb32aa1367cda6bb6b33f0a6142c096392bbe0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4388
+ }
+}

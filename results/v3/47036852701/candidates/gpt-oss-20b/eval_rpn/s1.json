@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "33cb0a5657a3b9e9a74d479e676a6d1036a0ff672153793f31401e94d3bf8c25",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 478.448
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "ae87fed5734fbf470e18aaf559b72e301b56b6dff5f814f20d7f1627d1a99517",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    const SEP_SPACE: char = ' ';\n    const SEP_TAB: char = '\\t';\n    const SEP_LF: char = '\\n';\n    const SEP_CR: char = '\\r';\n    // Helper: split expr into tokens by the four separators only.\n    fn split_tokens(s: &str) -> Vec<&str> {\n        let mut tokens = Vec::new();\n        let mut start: Option<usize> = None;\n        for (i, c) in s.char_indices() {\n            if c == SEP_SPACE || c == SEP_TAB || c == SEP_LF || c == SEP_CR {\n                if let Some(st) = start {\n                    if st < i {\n                        tokens.push(&s[st..i]);\n                    }\n                    start = None;\n                }\n            } else if start.is_none() {\n                start = Some(i);\n            }\n        }\n        if let Some(st) = start {\n            if st < s.len() {\n                tokens.push(&s[st..]);\n            }\n        }\n        tokens\n    }\n\n    fn parse_int(tok: &str) -> Option<i64> {\n        let bytes = tok.as_bytes();\n        if bytes.is_empty() { return None; }\n        let mut idx = 0;\n        let neg = if bytes[0] == b'-' { idx = 1; true } else { false };\n        if neg && idx >= bytes.len() { return None; }\n        // At least one digit\n        if idx >= bytes.len() { return None; }\n        // Check digits\n        for &b in &bytes[idx..] {\n            if b < b'0' || b > b'9' { return None; }\n        }\n        // Leading zero check\n        if bytes.len() - idx > 1 && bytes[idx] == b'0' { return None; }\n        if neg && idx == bytes.len() - 1 && bytes[idx] == b'0' { return None; } // \"-0\"\n        // Parse\n        match tok.parse::<i64>() {\n            Ok(v) => Some(v),\n            Err(_) => None,\n        }\n    }\n\n    let tokens = split_tokens(expr);\n    if tokens.is_empty() { return None; }\n    let mut stack: Vec<i64> = Vec::new();\n    for tok in tokens {\n        match tok {\n            \"+\" | \"-\" | \"*\" | \"/\" => {\n                if stack.len() < 2 { return None; }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                let res = match tok {\n                    \"+\" => left.checked_add(right),\n                    \"-\" => left.checked_sub(right),\n                    \"*\" => left.checked_mul(right),\n                    \"/\" => {\n                        if right == 0 { None }\n                        else if left == i64::MIN && right == -1 { None }\n                        else { Some(left / right) }\n                    }\n                    _ => unreachable!(),\n                };\n                if let Some(v) = res { stack.push(v); } else { return None; }\n            }\n            _ => {\n                let v = parse_int(tok)?;\n                stack.push(v);\n            }\n        }\n    }\n    if stack.len() == 1 { Some(stack[0]) } else { None }\n}\n```",
+ "reasoning_text": "Need implement parsing and evaluation. Handle tokens with whitespace separators only ascii whitespace? They specify separators: space, tab, newline, carriage return. So only those count as separators. So we can split using regex? But we can iterate over chars. Let's create iterator that splits on those four characters. We can use split_whitespace but it includes other whitespace like vertical tab? That would incorrectly treat as separator. We need only those four. So implement manual split: use iterator over .char_indices, accumulate tokens. vertical tab is '\\x0b' not counted. So treat as part of token.\n\nImplement function split_tokens that returns Vec<String>.\n\nCheck token validity:\n\nIf token == \"+\" or \"-\" or \"*\" or \"/\" -> operator.\n\nElse parse integer: optional single '-' char, no '+' sign. No leading zeros. So check regex but manual.\n\nAlgorithm:\n\n- If token starts with '-' and length>1: sign=true, rest=token[1..].\n- else sign=false, rest=token.\n- For rest, first char must be digit '0'..'9'. If rest empty: bad.\n- If rest length >1 and start '0': bad. Similarly if it's \"0\" and sign still ok? Accept only single 0. For \"-0\" special.\n\n- For rest must have all digits.\n\n- For sign=false and rest==\"0\" ok.\n\n- For sign=true, rest must not be \"0\" => \"-0\" bad.\n\n- Convert to i64 via parse::<i64>(), but ensure no overflow beyond i64? parse fits.\n\nBut need to disallow values out of i64? parse will fail if > i64. Good.\n\nAlso check that integer doesn't have leading zero unless single zero. Already.\n\nEdge: negative sign: only single '-'.\n\nOk.\n\nThen evaluate: use Vec<i64> stack.\n\nFor operator: pop second, pop first, compute. Use checked_add/sub/mul/div? For division check special cases.\n\nImplement checked division: if right==0 => None. If left==i64::MIN && right==-1 => None. else use left / right. For division result in i64::div_truncating? standard division in Rust truncates toward zero, good.\n\nCompute via arithmetic: Use checked_add etc. For +, -, *: use checked_add/sub/mul.\n\nReturn None on overflow.\n\nFinally after all tokens, if stack len==1 -> Some(result) else None.\n\nEdge: empty input -> stack empty -> None. Works.\n\nOk implement.",
+ "run_id": "47036852701",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "eval_rpn",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 535,
+  "predicted_ms": 477885.621,
+  "predicted_n": 1216,
+  "predicted_per_second": 2.5424493782791595,
+  "prompt_ms": 292.496,
+  "prompt_n": 1,
+  "prompt_per_second": 3.418850172310049,
+  "wall_s": 478.448
+ },
+ "tokens": {
+  "generated": 1216,
+  "prompt": 536
+ },
+ "wrapped_completion": null
+}

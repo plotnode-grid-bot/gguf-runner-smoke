@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "48a5f98d6f2251e3b2377abd9ac2d5605f2fc6b4a4e085258b7243f9ad9a38dd",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: a value of type `Vec<u8>` cannot be built from an iterator over elements of type `char`\n  --> src/lib.rs:85:89\n   |\n85 |             (key_trimmed.to_string(), String::from_utf8(val_chars.into_iter().collect::<Vec<u8>>()).unwrap_or_default())\n   |                                                                               -------   ^^^^^^^ value of type `Vec<u8>` cannot be built from `std::iter::Iterator<Item=char>`\n   |                                                                               |\n   |                                                                               required by a bound introduced by this call\n   |\nhelp: the trait `FromIterator<char>` is not implemented for `Vec<u8>`\n      but trait `FromIterator<u8>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `u8`, found `char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:85:67\n   |\n61 |             let mut val_chars = Vec::new();\n   |                                 ---------- this expression has type `Vec<char>`\n...\n85 |             (key_trimmed.to_string(), String::from_utf8(val_chars.into_iter().collect::<Vec<u8>>()).unwrap_or_default())\n   |                                                                   ^^^^^^^^^^^ `Iterator::Item` is `char` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0061",
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut seen_keys: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let trimmed = line.trim_start_matches(' ', '\\t');\n        if trimmed.is_empty() || trimmed.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = trimmed.find('=').map(|p| p + 1)?;\n        let key_part = &trimmed[..eq_pos - 1];\n        let key_trimmed = key_part.trim_end_matches(' ', '\\t');\n        if key_trimmed.is_empty() {\n            return None;\n        }\n        if !key_trimmed\n            .chars()\n            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-')\n        {\n            return None;\n        }\n\n        let value_part = &trimmed[eq_pos..];\n        let value_start = value_part.trim_start_matches(' ', '\\t');\n\n        if value_part.is_empty() {\n            return None;\n        }\n\n        let (key, value) = if value_start.starts_with('\"') {\n            let chars: Vec<char> = value_start.chars().collect();\n            let mut i = 1;\n            let mut in_escape = false;\n            while i < chars.len() {\n                let c = chars[i];\n                if in_escape {\n                    if c == '\"' || c == '\\\\' {\n                        in_escape = false;\n                    } else {\n                        return None;\n                    }\n                } else {\n                    if c == '\\\\' {\n                        if i + 1 >= chars.len() {\n                            return None;\n                        }\n                        if chars[i + 1] != '\"' && chars[i + 1] != '\\\\' {\n                            return None;\n                        }\n                        in_escape = true;\n                    } else if c == '\"' {\n                        break;\n                    }\n                }\n                i += 1;\n            }\n            if i >= chars.len() {\n                return None;\n            }\n            let mut val_chars = Vec::new();\n            for (j, &c) in chars.iter().enumerate() {\n                if j < i {\n                    if c == '\\\\' {\n                        if j + 1 < i {\n                            val_chars.push(chars[j + 1]);\n                        } else {\n                            return None;\n                        }\n                    } else {\n                        val_chars.push(c);\n                    }\n                }\n            }\n            let rest = &value_start[i + 1..];\n            if !rest.is_empty() && !rest.chars().all(|c| c == ' ' || c == '\\t') {\n                return None;\n            }\n            if rest.starts_with('#') {\n                let comment_start = rest.find('#').unwrap_or(rest.len());\n                if !rest[comment_start..].is_empty() {\n                    return None;\n                }\n            }\n            (key_trimmed.to_string(), String::from_utf8(val_chars.into_iter().collect::<Vec<u8>>()).unwrap_or_default())\n        } else {\n            let end_pos = value_start.find('#').unwrap_or(value_start.len());\n            let val_part = &value_start[..end_pos];\n            let val_trimmed = val_part.trim_end_matches(' ', '\\t');\n            if val_trimmed.contains('\"') {\n                return None;\n            }\n            (key_trimmed.to_string(), val_trimmed.to_string())\n        };\n\n        if seen_keys.contains(&key) {\n            let idx = seen_keys.iter().position(|k| *k == &key).unwrap();\n            result[idx] = (key, value);\n        } else {\n            seen_keys.push(key.clone());\n            result.push((key, value));\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut seen_keys: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let trimmed = line.trim_start_matches(' ');\n        if trimmed.is_empty() || trimmed.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = trimmed.find('=').map(|p| p + 1)?;\n        let key_part = &trimmed[..eq_pos - 1];\n        let key_trimmed = key_part.trim_end_matches(' ');\n        if key_trimmed.is_empty() {\n            return None;\n        }\n        if !key_trimmed\n            .chars()\n            .all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-')\n        {\n            return None;\n        }\n\n        let value_part = &trimmed[eq_pos..];\n        let value_start = value_part.trim_start_matches(' ');\n\n        if value_part.is_empty() {\n            return None;\n        }\n\n        let (key, value) = if value_start.starts_with('\"') {\n            let chars: Vec<char> = value_start.chars().collect();\n            let mut i = 1;\n            let mut in_escape = false;\n            while i < chars.len() {\n                let c = chars[i];\n                if in_escape {\n                    if c == '\"' || c == '\\\\' {\n                        in_escape = false;\n                    } else {\n                        return None;\n                    }\n                } else {\n                    if c == '\\\\' {\n                        if i + 1 >= chars.len() {\n                            return None;\n                        }\n                        if chars[i + 1] != '\"' && chars[i + 1] != '\\\\' {\n                            return None;\n                        }\n                        in_escape = true;\n                    } else if c == '\"' {\n                        break;\n                    }\n                }\n                i += 1;\n            }\n            if i >= chars.len() {\n                return None;\n            }\n            let mut val_chars = Vec::new();\n            for (j, &c) in chars.iter().enumerate() {\n                if j < i {\n                    if c == '\\\\' {\n                        if j + 1 < i {\n                            val_chars.push(chars[j + 1]);\n                        } else {\n                            return None;\n                        }\n                    } else {\n                        val_chars.push(c);\n                    }\n                }\n            }\n            let rest = &value_start[i + 1..];\n            if !rest.is_empty() && !rest.chars().all(|c| c == ' ' || c == '\\t') {\n                return None;\n            }\n            if rest.starts_with('#') {\n                let comment_start = rest.find('#').unwrap_or(rest.len());\n                if !rest[comment_start..].is_empty() {\n                    return None;\n                }\n            }\n            (key_trimmed.to_string(), String::from_utf8(val_chars.into_iter().collect::<Vec<u8>>()).unwrap_or_default())\n        } else {\n            let end_pos = value_start.find('#').unwrap_or(value_start.len());\n            let val_part = &value_start[..end_pos];\n            let val_trimmed = val_part.trim_end_matches(' ');\n            if val_trimmed.contains('\"') {\n                return None;\n            }\n            (key_trimmed.to_string(), val_trimmed.to_string())\n        };\n\n        if seen_keys.contains(&key) {\n            let idx = seen_keys.iter().position(|k| *k == key).unwrap();\n            result[idx] = (key, value);\n        } else {\n            seen_keys.push(key.clone());\n            result.push((key, value));\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3679,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0061",
+    "E0277"
+   ],
+   "errors": 6,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 263
+   },
+   "wall_ms": 298
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 295
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: a value of type `Vec<u8>` cannot be built from an iterator over elements of type `char`\n  --> src/lib.rs:85:89\n   |\n85 |             (key_trimmed.to_string(), String::from_utf8(val_chars.into_iter().collect::<Vec<u8>>()).unwrap_or_default())\n   |                                                                               -------   ^^^^^^^ value of type `Vec<u8>` cannot be built from `std::iter::Iterator<Item=char>`\n   |                                                                               |\n   |                                                                               required by a bound introduced by this call\n   |\nhelp: the trait `FromIterator<char>` is not implemented for `Vec<u8>`\n      but trait `FromIterator<u8>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `u8`, found `char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:85:67\n   |\n61 |             let mut val_chars = Vec::new();\n   |                                 ---------- this expression has type `Vec<char>`\n...\n85 |             (key_trimmed.to_string(), String::from_utf8(val_chars.into_iter().collect::<Vec<u8>>()).unwrap_or_default())\n   |                                                                   ^^^^^^^^^^^ `Iterator::Item` is `char` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+   "diagnostics_before": "error[E0061]: this method takes 1 argument but 2 arguments were supplied\n --> src/lib.rs:6:28\n  |\n6 |         let trimmed = line.trim_start_matches(' ', '\\t');\n  |                            ^^^^^^^^^^^^^^^^^^      ---- unexpected argument #2 of type `char`\n  |\nnote: method defined here\n --> <toolchain>/library/core/src/str/mod.rs:2409:11\nhelp: remove the extra argument\n  |\n6 -         let trimmed = line.trim_start_matches(' ', '\\t');\n6 +         let trimmed = line.trim_start_matches(' ');\n  |\n\nerror[E0061]: this method takes 1 argument but 2 arguments were supplied\n  --> src/lib.rs:13:36\n   |\n13 |         let key_trimmed = key_part.trim_end_matches(' ', '\\t');\n   |                                    ^^^^^^^^^^^^^^^^      ---- unexpected argument #2 of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2627:11\nhelp: remove the extra argument\n   |\n13 -         let key_trimmed = key_part.trim_end_matches(' ', '\\t');\n13 +         let key_trimmed = key_part.trim_end_matches(' ');\n   |\n\nerror[E0061]: this method takes 1 argument but 2 arguments were supplied\n  --> src/lib.rs:25:38\n   |\n25 |         let value_start = value_part.trim_start_matches(' ', '\\t');\n   |                                      ^^^^^^^^^^^^^^^^^^      ---- unexpected argument #2 of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2409:11\nhelp: remove the extra argument\n   |\n25 -         let value_start = value_part.trim_start_matches(' ', '\\t');\n25 +         let value_start = value_part.trim_start_matches(' ');\n   |\n\nerror[E0277]: a value of type `Vec<u8>` cannot be built from an iterator over elements of type `char`\n  --> src/lib.rs:85:89\n   |\n85 |             (key_trimmed.to_string(), String::from_utf8(val_chars.into_iter().collect::<Vec<u8>>()).unwrap_or_default())\n   |                                                                               -------   ^^^^^^^ value of type `Vec<u8>` cannot be built from `std::iter::Iterator<Item=char>`\n   |                                                                               |\n   |                                                                               required by a bound introduced by this call\n   |\nhelp: the trait `FromIterator<char>` is not implemented for `Vec<u8>`\n      but trait `FromIterator<u8>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `u8`, found `char`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:85:67\n   |\n61 |             let mut val_chars = Vec::new();\n   |                                 ---------- this expression has type `Vec<char>`\n...\n85 |             (key_trimmed.to_string(), String::from_utf8(val_chars.into_iter().collect::<Vec<u8>>()).unwrap_or_default())\n   |                                                                   ^^^^^^^^^^^ `Iterator::Item` is `char` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4\n\nerror[E0061]: this method takes 1 argument but 2 arguments were supplied\n  --> src/lib.rs:89:40\n   |\n89 |             let val_trimmed = val_part.trim_end_matches(' ', '\\t');\n   |                                        ^^^^^^^^^^^^^^^^      ---- unexpected argument #2 of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2627:11\nhelp: remove the extra argument\n   |\n89 -             let val_trimmed = val_part.trim_end_matches(' ', '\\t');\n89 +             let val_trimmed = val_part.trim_end_matches(' ');\n   |\n\nerror[E0277]: can't compare `String` with `&String`\n  --> src/lib.rs:97:56\n   |\n97 |             let idx = seen_keys.iter().position(|k| *k == &key).unwrap();\n   |                                                        ^^ no implementation for `String == &String`\n   |\n   = help: the trait `PartialEq<&String>` is not implemented for `String`\nhelp: consider removing the\n[... diagnostics cut ...]",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 239
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 843
+ }
+}

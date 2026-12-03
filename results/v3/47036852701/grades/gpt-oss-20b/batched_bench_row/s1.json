@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "5b7f28e8d4d18d9420d354eb7602f5a11e93128466f4a8ddeb0586cfe08da0c3",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b1285a95f0518c1abc5b0b9d25c2d333a5002b16302a8fe86e2b34d7a64bd963",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "hidden: 493 mismatches, 3 panics",
+ "diagnostics": "error[E0004]: non-exhaustive patterns: `10_usize..` not covered\n  --> src/lib.rs:23:19\n   |\n23 |             match idx {\n   |                   ^^^ pattern `10_usize..` not covered\n   |\n   = note: the matched value is of type `usize`\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n   |\n66 ~                 },\n67 +                 10_usize.. => todo!()\n   |",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0004"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    // check start and end char\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    // trim the outer pipe characters\n    let inner = &line[1..line.len() - 1];\n    // split by pipe, expecting 10 cells\n    let cells: Vec<&str> = inner.split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n    // parse each cell after trimming spaces\n    let mutvals: Vec<u64> = cells\n        .iter()\n        .map(|cell| {\n            let trimmed = cell.trim_matches(' ');\n            if trimmed.is_empty() {\n                return None;\n            }\n            // detect type by position\n            let idx = cells.iter().position(|c| *c == *cell).unwrap();\n            match idx {\n                0 | 1 | 2 | 3 => { // PP TG B N_KV\n                    trimmed\n                        .chars()\n                        .all(|ch| ch.is_ascii_digit())\n                        .then(|| trimmed.parse::<u64>().ok())\n                        .flatten()\n                }\n                4 | 5 | 6 | 7 | 8 | 9 => { // decimals\n                    let parts: Vec<&str> = trimmed.split('.').collect();\n                    if parts.len() != 2 {\n                        return None;\n                    }\n                    let int_part = parts[0];\n                    let frac_part = parts[1];\n                    // leading zeros rules\n                    if int_part != \"0\" && int_part.starts_with('0') {\n                        return None;\n                    }\n                    if frac_part.starts_with('0') && int_part == \"0\" && frac_part.len() > 1 {\n                        return None;\n                    }\n                    // check digits\n                    if !int_part.chars().all(|ch| ch.is_ascii_digit()) {\n                        return None;\n                    }\n                    if !frac_part.chars().all(|ch| ch.is_ascii_digit()) {\n                        return None;\n                    }\n                    let frac_digits = frac_part.len();\n                    let required = match idx {\n                        4 | 6 | 8 => 3,\n                        5 | 7 | 9 => 2,\n                        _ => 0,\n                    };\n                    if frac_digits != required {\n                        return None;\n                    }\n                    // parse number\n                    let int_val = int_part.parse::<u64>().ok()?;\n                    let frac_val = frac_part.parse::<u64>().ok()?;\n                    let factor = 10u64.pow(required as u32);\n                    Some(int_val * factor + frac_val)\n                }\n            }\n        })\n        .flatten()\n        .collect();\n    if mutvals.len() != 10 {\n        return None;\n    }\n    let pp = mutvals[0];\n    let tg = mutvals[1];\n    let b = mutvals[2];\n    let n_kv = mutvals[3];\n    let t_pp = mutvals[4];\n    let t_tg = mutvals[6];\n    let t = mutvals[8];\n\n    if b < 1 {\n        return None;\n    }\n    // check sum * b\n    let sum = pp.checked_add(tg)?;\n    let sum_b = sum.checked_mul(b)?;\n    if sum_b != n_kv {\n        return None;\n    }\n    let t_sum = t_pp.checked_add(t_tg)?;\n    if t > t_sum + 1 || t < t_sum.saturating_sub(1) {\n        return None;\n    }\n    Some(mutvals)\n}\n",
+  "fixed": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    // check start and end char\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    // trim the outer pipe characters\n    let inner = &line[1..line.len() - 1];\n    // split by pipe, expecting 10 cells\n    let cells: Vec<&str> = inner.split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n    // parse each cell after trimming spaces\n    let mutvals: Vec<u64> = cells\n        .iter()\n        .map(|cell| {\n            let trimmed = cell.trim_matches(' ');\n            if trimmed.is_empty() {\n                return None;\n            }\n            // detect type by position\n            let idx = cells.iter().position(|c| *c == *cell).unwrap();\n            match idx {\n                0 | 1 | 2 | 3 => { // PP TG B N_KV\n                    trimmed\n                        .chars()\n                        .all(|ch| ch.is_ascii_digit())\n                        .then(|| trimmed.parse::<u64>().ok())\n                        .flatten()\n                }\n                4 | 5 | 6 | 7 | 8 | 9 => { // decimals\n                    let parts: Vec<&str> = trimmed.split('.').collect();\n                    if parts.len() != 2 {\n                        return None;\n                    }\n                    let int_part = parts[0];\n                    let frac_part = parts[1];\n                    // leading zeros rules\n                    if int_part != \"0\" && int_part.starts_with('0') {\n                        return None;\n                    }\n                    if frac_part.starts_with('0') && int_part == \"0\" && frac_part.len() > 1 {\n                        return None;\n                    }\n                    // check digits\n                    if !int_part.chars().all(|ch| ch.is_ascii_digit()) {\n                        return None;\n                    }\n                    if !frac_part.chars().all(|ch| ch.is_ascii_digit()) {\n                        return None;\n                    }\n                    let frac_digits = frac_part.len();\n                    let required = match idx {\n                        4 | 6 | 8 => 3,\n                        5 | 7 | 9 => 2,\n                        _ => 0,\n                    };\n                    if frac_digits != required {\n                        return None;\n                    }\n                    // parse number\n                    let int_val = int_part.parse::<u64>().ok()?;\n                    let frac_val = frac_part.parse::<u64>().ok()?;\n                    let factor = 10u64.pow(required as u32);\n                    Some(int_val * factor + frac_val)\n                },\n                10_usize.. => todo!()\n            }\n        })\n        .flatten()\n        .collect();\n    if mutvals.len() != 10 {\n        return None;\n    }\n    let pp = mutvals[0];\n    let tg = mutvals[1];\n    let b = mutvals[2];\n    let n_kv = mutvals[3];\n    let t_pp = mutvals[4];\n    let t_tg = mutvals[6];\n    let t = mutvals[8];\n\n    if b < 1 {\n        return None;\n    }\n    // check sum * b\n    let sum = pp.checked_add(tg)?;\n    let sum_b = sum.checked_mul(b)?;\n    if sum_b != n_kv {\n        return None;\n    }\n    let t_sum = t_pp.checked_add(t_tg)?;\n    if t > t_sum + 1 || t < t_sum.saturating_sub(1) {\n        return None;\n    }\n    Some(mutvals)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3285,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0004"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 358
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 359
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0004]: non-exhaustive patterns: `10_usize..` not covered\n  --> src/lib.rs:23:19\n   |\n23 |             match idx {\n   |                   ^^^ pattern `10_usize..` not covered\n   |\n   = note: the matched value is of type `usize`\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n   |\n66 ~                 },\n67 +                 10_usize.. => todo!()\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 273
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1725
+   },
+   "wall_ms": 1761
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 247
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 407
+  },
+  {
+   "failures": [
+    {
+     "index": 25
+    },
+    {
+     "index": 34
+    },
+    {
+     "index": 1897
+    },
+    {
+     "index": 624
+    },
+    {
+     "index": 651
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2067,
+    "cases_run": 2067,
+    "mismatches": 493,
+    "missing": 0,
+    "panics": 3,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2545
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6144
+ }
+}

@@ -1,0 +1,108 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "646578da54532d1e8f4fe2902e0ae1dd51e8354b3a118bfa8d8c6e3e6a350ac7",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error: expected type, found `|`\n  --> src/lib.rs:26:54\n   |\n26 |         let parts: Vec<&str> = s.split(|c: /* Type */| *c == separator.unwrap()).collect();\n   |                                                      ^ expected type",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut digits_str = String::new();\n    let mut separator: Option<char> = None;\n    let mut groups: Vec<&str> = Vec::new();\n\n    for (i, &c) in chars.iter().enumerate() {\n        if c.is_ascii_digit() {\n            digits_str.push(c);\n        } else if c == ' ' || c == '-' {\n            if separator.is_none() {\n                separator = Some(c);\n            } else if separator != Some(c) {\n                return false;\n            }\n        } else {\n            return false;\n        }\n    }\n\n    if separator.is_some() {\n        let parts: Vec<&str> = s.split(|c| *c == separator.unwrap()).collect();\n        groups = parts.into_iter().filter(|&g| !g.is_empty()).collect();\n\n        if groups.len() == 0 && s.contains(separator.unwrap()) {\n            return false;\n        }\n        if groups.len() == 0 && s.is_empty() {\n            return false; // Should be caught by initial check, but for safety\n        }\n\n        let first_group_len = groups[0].len();\n        let last_group_index = groups.len() - 1;\n\n        for (i, &group) in groups.iter().enumerate() {\n            let len = group.len();\n            if i < last_group_index {\n                if len != 4 {\n                    return false;\n                }\n            } else {\n                if !(1..=4).contains(&len) {\n                    return false;\n                }\n            }\n        }\n    } else {\n        groups = vec![s];\n    }\n\n    let total_digit_count = digits_str.len();\n    if !(13..=19).contains(&total_digit_count) {\n        return false;\n    }\n\n    if digits_str.chars().all(|c| c == '0') {\n        return false;\n    }\n\n    let digits: Vec<u32> = digits_str.chars().map(|c| c.to_digit(10).unwrap()).collect();\n\n    let mut sum = 0;\n    for (i, &digit) in digits.iter().enumerate().rev() {\n        let position_from_right = i + 1;\n        if position_from_right % 2 == 0 {\n            // Odd position from the right (1st, 3rd, 5th... from right => index 0, 2, 4... from right => 1st, 3rd, 5th... from left if counting 1-based from right)\n            // Rightmost digit is position 0 (even position), next is position 1 (odd position), etc.\n            // The problem states: \"starting from the rightmost digit as position 0, leave the digits at even positions as they are. Double each digit at an odd position (1, 3, 5, from the right).\"\n            // Rightmost digit (index N-1): position 0 (even) -> keep\n            // Second from right (index N-2): position 1 (odd) -> double\n            // Third from right (index N-3): position 2 (even) -> keep\n            // Fourth from right (index N-4): position 3 (odd) -> double\n\n            // i is index from left. N = total_digit_count.\n            // Position from right (0-indexed): N - 1 - i\n            let pos_from_right = total_digit_count - 1 - i;\n\n            if pos_from_right % 2 != 0 {\n                // Odd position from right (1, 3, 5...)\n                let doubled = digit * 2;\n                let result = if doubled > 9 { doubled - 9 } else { doubled };\n                sum += result;\n            } else {\n                // Even position from right (0, 2, 4...)\n                sum += digit;\n            }\n        }\n    }\n\n    sum % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut digits_str = String::new();\n    let mut separator: Option<char> = None;\n    let mut groups: Vec<&str> = Vec::new();\n\n    for (i, &c) in chars.iter().enumerate() {\n        if c.is_ascii_digit() {\n            digits_str.push(c);\n        } else if c == ' ' || c == '-' {\n            if separator.is_none() {\n                separator = Some(c);\n            } else if separator != Some(c) {\n                return false;\n            }\n        } else {\n            return false;\n        }\n    }\n\n    if separator.is_some() {\n        let parts: Vec<&str> = s.split(|c: /* Type */| *c == separator.unwrap()).collect();\n        groups = parts.into_iter().filter(|&g| !g.is_empty()).collect();\n\n        if groups.len() == 0 && s.contains(separator.unwrap()) {\n            return false;\n        }\n        if groups.len() == 0 && s.is_empty() {\n            return false; // Should be caught by initial check, but for safety\n        }\n\n        let first_group_len = groups[0].len();\n        let last_group_index = groups.len() - 1;\n\n        for (i, &group) in groups.iter().enumerate() {\n            let len = group.len();\n            if i < last_group_index {\n                if len != 4 {\n                    return false;\n                }\n            } else {\n                if !(1..=4).contains(&len) {\n                    return false;\n                }\n            }\n        }\n    } else {\n        groups = vec![s];\n    }\n\n    let total_digit_count = digits_str.len();\n    if !(13..=19).contains(&total_digit_count) {\n        return false;\n    }\n\n    if digits_str.chars().all(|c| c == '0') {\n        return false;\n    }\n\n    let digits: Vec<u32> = digits_str.chars().map(|c| c.to_digit(10).unwrap()).collect();\n\n    let mut sum = 0;\n    for (i, &digit) in digits.iter().enumerate().rev() {\n        let position_from_right = i + 1;\n        if position_from_right % 2 == 0 {\n            // Odd position from the right (1st, 3rd, 5th... from right => index 0, 2, 4... from right => 1st, 3rd, 5th... from left if counting 1-based from right)\n            // Rightmost digit is position 0 (even position), next is position 1 (odd position), etc.\n            // The problem states: \"starting from the rightmost digit as position 0, leave the digits at even positions as they are. Double each digit at an odd position (1, 3, 5, from the right).\"\n            // Rightmost digit (index N-1): position 0 (even) -> keep\n            // Second from right (index N-2): position 1 (odd) -> double\n            // Third from right (index N-3): position 2 (even) -> keep\n            // Fourth from right (index N-4): position 3 (odd) -> double\n\n            // i is index from left. N = total_digit_count.\n            // Position from right (0-indexed): N - 1 - i\n            let pos_from_right = total_digit_count - 1 - i;\n\n            if pos_from_right % 2 != 0 {\n                // Odd position from right (1, 3, 5...)\n                let doubled = digit * 2;\n                let result = if doubled > 9 { doubled - 9 } else { doubled };\n                sum += result;\n            } else {\n                // Even position from right (0, 2, 4...)\n                sum += digit;\n            }\n        }\n    }\n\n    sum % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3344,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 241
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected type, found `|`\n  --> src/lib.rs:26:54\n   |\n26 |         let parts: Vec<&str> = s.split(|c: /* Type */| *c == separator.unwrap()).collect();\n   |                                                      ^ expected type",
+   "diagnostics_before": "error[E0282]: type annotations needed\n  --> src/lib.rs:26:41\n   |\n26 |         let parts: Vec<&str> = s.split(|c| *c == separator.unwrap()).collect();\n   |                                         ^  -- type must be known at this point\n   |\nhelp: consider giving this closure parameter an explicit type\n   |\n26 |         let parts: Vec<&str> = s.split(|c: /* Type */| *c == separator.unwrap()).collect();\n   |                                          ++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 262
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "929c153b37940e181a175c1bbee55e7197f658a20045b67e1559fbd716e3d0f3",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 753
+ }
+}

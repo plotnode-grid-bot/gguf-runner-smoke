@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "33cb0a5657a3b9e9a74d479e676a6d1036a0ff672153793f31401e94d3bf8c25",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 356.373
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "dc7e0f4c91af8bbfbbd1440806dd147f48dd42a65db59b4c42c853afce9bf510",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn parse_number(token: &str) -> Option<i64> {\n        if token.is_empty() {\n            return None;\n        }\n        let mut chars = token.chars();\n        let first = chars.next()?;\n        let (sign, rest) = if first == '-' {\n            (Some('-'), chars.collect::<String>())\n        } else if first == '+' {\n            return None;\n        } else {\n            (None, format!(\"{}{}\", first, chars.collect::<String>()))\n        };\n        let rest = rest.as_str();\n        if rest.is_empty() || !rest.chars().all(|c| c.is_ascii_digit()) {\n            return None;\n        }\n        if rest.len() > 1 && rest.starts_with('0') {\n            return None;\n        }\n        if sign == Some('-') && rest == \"0\" {\n            return None;\n        }\n        i64::from_str_radix(rest, 10).ok()\n    }\n\n    let mut stack: Vec<i64> = Vec::new();\n    let mut token = String::new();\n\n    for ch in expr.chars().chain(std::iter::once(' ')) {\n        if ch == ' ' || ch == '\\t' || ch == '\\n' || ch == '\\r' {\n            if !token.is_empty() {\n                match token.as_str() {\n                    \"+\" | \"-\" | \"*\" | \"/\" => {\n                        if stack.len() < 2 {\n                            return None;\n                        }\n                        let right = stack.pop().unwrap();\n                        let left = stack.pop().unwrap();\n                        let res = match token.as_str() {\n                            \"+\" => left.checked_add(right),\n                            \"-\" => left.checked_sub(right),\n                            \"*\" => left.checked_mul(right),\n                            \"/\" => {\n                                if right == 0 {\n                                    return None;\n                                }\n                                left.checked_div(right)\n                            }\n                            _ => unreachable!(),\n                        };\n                        match res {\n                            Some(v) => stack.push(v),\n                            None => return None,\n                        }\n                    }\n                    _ => {\n                        let val = parse_number(&token)?;\n                        stack.push(val);\n                    }\n                }\n                token.clear();\n            }\n        } else {\n            token.push(ch);\n        }\n    }\n\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n```",
+ "reasoning_text": "Implement parse. Use split_whitespace? Need ignore any whitespace of space, tab, newline, carriage return. That's standard split_whitespace covers those and also others like \\r\\n etc. But vertical tab etc not considered whitespace. split_whitespace uses is_whitespace? It includes many, but not vertical tab? Might treat it as whitespace too. But spec: vertical tab, form feed or non-ASCII space is part of token. So we cannot use split_whitespace. Need manual split: iterate chars, if c is ' ' or '\\t' or '\\n' or '\\r' then separator. else accumulate. Implement. Then evaluate.\n\nParsing integer: check optional single -, then digits. No +. No leading zeros: if starts with '-', then next char cannot be '0'? But -007 bad. For zero: token \"0\" ok; \"-0\" bad. also \"007\" bad. So check. Use i64::from_str_radix? parse i64 but need overflow check. Use i64::from_str_radix returns Result<i64,_>. Accept. Also need value fits. Parse with i64::from_str_radix then check if maybe OK.\n\nAlso -9223372036854775808 defined? Is min? Actually i64::MIN is -9223372036854775808? Let's use parse.\n\nNow evaluate with Vec<i64>. For operator: need at least two operands else None. Do checked arithmetic. For add/sub/mul use checked_* methods. For division: check divisor zero. And handle MIN / -1 -> overflow (checked_div). Use checked_div.\n\nReturn None if any None.\n\nAfter all tokens, stack length must be 1 else None. Return that.\n\nImplement helper parse_token.\n\nEdge: token longer than 0 length; empty tokens ignore.\n\nLet's code.",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "eval_rpn",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 333398.737,
+  "predicted_n": 879,
+  "predicted_per_second": 2.6334832816118317,
+  "prompt_ms": 22733.605,
+  "prompt_n": 424,
+  "prompt_per_second": 18.650803513125172,
+  "wall_s": 356.373
+ },
+ "tokens": {
+  "generated": 879,
+  "prompt": 536
+ },
+ "wrapped_completion": null
+}

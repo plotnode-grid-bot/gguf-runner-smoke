@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9647ecad33888d05b2bd3307c8fb5195249899ce5391558c64679e3c5ea636a3",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "text_cursor"
+ },
+ "cases": 2000,
+ "detail": "E0499, E0596",
+ "diagnostics": "error[E0596]: cannot borrow `chars` as mutable, as it is not declared as mutable\n  --> src/lib.rs:2:9\n   |\n 2 |     let chars: Vec<char> = text.chars().collect();\n   |         ^^^^^ not mutable\n...\n28 |                 chars.remove(cursor);\n   |                 ----- cannot borrow as mutable\n...\n32 |                 chars.remove(cursor);\n   |                 ----- cannot borrow as mutable\n...\n39 |                         chars.insert(cursor, *insert_char);\n   |                         ----- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 2 |     let mut chars: Vec<char> = text.chars().collect();\n   |         +++\n\nerror[E0499]: cannot borrow `cmd_iter` as mutable more than once at a time\n  --> src/lib.rs:37:21\n   |\n35 |             if let Some(insert_char) = cmd_iter.peek() {\n   |                                        -------- first mutable borrow occurs here\n36 |                 if *insert_char >= ' ' && *insert_char <= '~' {\n37 |                     cmd_iter.next();\n   |                     ^^^^^^^^ second mutable borrow occurs here\n38 |                     if chars.len() < 16 {\n39 |                         chars.insert(cursor, *insert_char);\n   |                                              ------------ first borrow later used here",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0499",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn text_cursor(text: &str, cmds: &str) -> Option<(String, usize)> {\n    let chars: Vec<char> = text.chars().collect();\n    if chars.len() > 16 {\n        return None;\n    }\n    if chars.iter().any(|c| !c.is_ascii()) {\n        return None;\n    }\n    let mut cursor = chars.len();\n    let mut cmd_iter = cmds.chars().peekable();\n    \n    while let Some(cmd) = cmd_iter.next() {\n        if cmd == 'L' {\n            if cursor > 0 {\n                cursor -= 1;\n            }\n        } else if cmd == 'R' {\n            if cursor < chars.len() {\n                cursor += 1;\n            }\n        } else if cmd == 'H' {\n            cursor = 0;\n        } else if cmd == 'E' {\n            cursor = chars.len();\n        } else if cmd == 'B' {\n            if cursor > 0 {\n                cursor -= 1;\n                chars.remove(cursor);\n            }\n        } else if cmd == 'D' {\n            if cursor < chars.len() {\n                chars.remove(cursor);\n            }\n        } else if cmd == 'I' {\n            if let Some(insert_char) = cmd_iter.peek() {\n                if *insert_char >= ' ' && *insert_char <= '~' {\n                    cmd_iter.next();\n                    if chars.len() < 16 {\n                        chars.insert(cursor, *insert_char);\n                        cursor += 1;\n                    }\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n    \n    if chars.iter().any(|c| !c.is_ascii()) {\n        return None;\n    }\n\n    Some((String::from_utf8(chars.iter().flat_map(|c| c.to_string().into_bytes())).unwrap(), cursor))\n}\n",
+  "fixed": "pub fn text_cursor(text: &str, cmds: &str) -> Option<(String, usize)> {\n    let chars: Vec<char> = text.chars().collect();\n    if chars.len() > 16 {\n        return None;\n    }\n    if chars.iter().any(|c| !c.is_ascii()) {\n        return None;\n    }\n    let mut cursor = chars.len();\n    let mut cmd_iter = cmds.chars().peekable();\n    \n    while let Some(cmd) = cmd_iter.next() {\n        if cmd == 'L' {\n            if cursor > 0 {\n                cursor -= 1;\n            }\n        } else if cmd == 'R' {\n            if cursor < chars.len() {\n                cursor += 1;\n            }\n        } else if cmd == 'H' {\n            cursor = 0;\n        } else if cmd == 'E' {\n            cursor = chars.len();\n        } else if cmd == 'B' {\n            if cursor > 0 {\n                cursor -= 1;\n                chars.remove(cursor);\n            }\n        } else if cmd == 'D' {\n            if cursor < chars.len() {\n                chars.remove(cursor);\n            }\n        } else if cmd == 'I' {\n            if let Some(insert_char) = cmd_iter.peek() {\n                if *insert_char >= ' ' && *insert_char <= '~' {\n                    cmd_iter.next();\n                    if chars.len() < 16 {\n                        chars.insert(cursor, *insert_char);\n                        cursor += 1;\n                    }\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n    \n    if chars.iter().any(|c| !c.is_ascii()) {\n        return None;\n    }\n\n    Some((String::from_utf8(chars.iter().flat_map(|c| c.to_string().into_bytes()).collect()).unwrap(), cursor))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1697,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 300
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 263
+   },
+   "wall_ms": 301
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0499",
+    "E0596"
+   ],
+   "diagnostics_after": "error[E0596]: cannot borrow `chars` as mutable, as it is not declared as mutable\n  --> src/lib.rs:2:9\n   |\n 2 |     let chars: Vec<char> = text.chars().collect();\n   |         ^^^^^ not mutable\n...\n28 |                 chars.remove(cursor);\n   |                 ----- cannot borrow as mutable\n...\n32 |                 chars.remove(cursor);\n   |                 ----- cannot borrow as mutable\n...\n39 |                         chars.insert(cursor, *insert_char);\n   |                         ----- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 2 |     let mut chars: Vec<char> = text.chars().collect();\n   |         +++\n\nerror[E0499]: cannot borrow `cmd_iter` as mutable more than once at a time\n  --> src/lib.rs:37:21\n   |\n35 |             if let Some(insert_char) = cmd_iter.peek() {\n   |                                        -------- first mutable borrow occurs here\n36 |                 if *insert_char >= ' ' && *insert_char <= '~' {\n37 |                     cmd_iter.next();\n   |                     ^^^^^^^^ second mutable borrow occurs here\n38 |                     if chars.len() < 16 {\n39 |                         chars.insert(cursor, *insert_char);\n   |                                              ------------ first borrow later used here",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:57:29\n   |\n57 |     Some((String::from_utf8(chars.iter().flat_map(|c| c.to_string().into_bytes())).unwrap(), cursor))\n   |           ----------------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Vec<u8>`, found `FlatMap<Iter<'_, char>, Vec<u8>, ...>`\n   |           |\n   |           arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<_>`\n              found struct `FlatMap<std::slice::Iter<'_, char>, Vec<_>, {closure@src/lib.rs:57:51: 57:54}>`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\nhelp: consider using `.collect()` to convert the `Iterator` into a `Vec<u8>`\n   |\n57 |     Some((String::from_utf8(chars.iter().flat_map(|c| c.to_string().into_bytes()).collect()).unwrap(), cursor))\n   |                                                                                  ++++++++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 316
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "ca3579ec5d2ad97b896728ea398295bf026818b1d541779991b5e0384b51535d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 925
+ }
+}

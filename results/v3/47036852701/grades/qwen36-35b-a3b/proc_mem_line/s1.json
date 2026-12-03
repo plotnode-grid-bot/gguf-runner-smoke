@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "702112582875088b8a611aa8cb7f9c949ad9f99b86fef452dcca05c89e65aba6",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error[E0282]: type annotations needed\n  --> src/lib.rs:25:10\n   |\n25 |     let (value, has_kb): (_, _) = if rest.starts_with(\" kB\") {\n   |          ^^^^^ cannot infer type\n\nwarning: unreachable expression\n  --> src/lib.rs:41:5\n   |\n30 |             return Some((name, val, true));\n   |             ------------------------------ any code following this expression is unreachable\n...\n41 |     None\n   |     ^^^^ unreachable expression\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let line = line.trim_end();\n    if line.is_empty() {\n        return None;\n    }\n\n    // Find the colon\n    let colon_pos = line.find(':')?;\n    let name_part = &line[..colon_pos];\n    let rest = &line[colon_pos + 1..];\n\n    // Validate and extract name\n    let name = parse_name(name_part)?;\n\n    // Parse the rest: whitespace, number, optional unit\n    let rest = rest.trim_start();\n    if rest.is_empty() {\n        return None;\n    }\n\n    // Parse the number\n    let (num_str, rest) = parse_number(rest)?;\n\n    // Check if there is a unit kB\n    let (value, has_kb) = if rest.starts_with(\" kB\") {\n        let after_k = &rest[3..];\n        if after_k.is_empty() {\n            let n: u64 = num_str.parse().ok()?;\n            let val = n.checked_mul(1024)?;\n            return Some((name, val, true));\n        } else {\n            return None;\n        }\n    } else if rest.is_empty() {\n        let n: u64 = num_str.parse().ok()?;\n        return Some((name, n, false));\n    } else {\n        return None;\n    };\n\n    None\n}\n\nfn parse_name(name: &str) -> Option<String> {\n    if name.is_empty() {\n        return None;\n    }\n\n    let bytes = name.as_bytes();\n    let mut i = 0;\n\n    // Base: one or more ASCII letters, digits, underscores. First char must be ASCII letter.\n    if !bytes[i].is_ascii_alphabetic() {\n        return None;\n    }\n    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {\n        i += 1;\n    }\n\n    let base_end = i;\n\n    // Optional suffix: (lowercase letters)\n    if i < bytes.len() {\n        if bytes[i] == b'(' {\n            i += 1;\n            // Must have at least one lowercase letter\n            if i >= bytes.len() || !bytes[i].is_ascii_lowercase() {\n                return None;\n            }\n            while i < bytes.len() && bytes[i].is_ascii_lowercase() {\n                i += 1;\n            }\n            // Must end with )\n            if i >= bytes.len() || bytes[i] != b')' {\n                return None;\n            }\n            i += 1;\n        } else {\n            // Invalid character after base\n            return None;\n        }\n    }\n\n    // Name must consume the entire input\n    if i != bytes.len() {\n        return None;\n    }\n\n    Some(name.to_string())\n}\n\nfn parse_number(rest: &str) -> Option<(String, &str)> {\n    let bytes = rest.as_bytes();\n    if bytes.is_empty() {\n        return None;\n    }\n\n    let mut i = 0;\n    // Check for leading zero: if starts with '0' and has more digits, it's invalid\n    if bytes[i] == b'0' {\n        i += 1;\n        if i < bytes.len() && bytes[i].is_ascii_digit() {\n            return None;\n        }\n    } else {\n        // Must be a digit\n        if !bytes[i].is_ascii_digit() {\n            return None;\n        }\n        while i < bytes.len() && bytes[i].is_ascii_digit() {\n            i += 1;\n        }\n    }\n\n    let num_str = &rest[..i];\n    let after_num = &rest[i..];\n\n    Some((num_str.to_string(), after_num))\n}\n",
+  "fixed": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let line = line.trim_end();\n    if line.is_empty() {\n        return None;\n    }\n\n    // Find the colon\n    let colon_pos = line.find(':')?;\n    let name_part = &line[..colon_pos];\n    let rest = &line[colon_pos + 1..];\n\n    // Validate and extract name\n    let name = parse_name(name_part)?;\n\n    // Parse the rest: whitespace, number, optional unit\n    let rest = rest.trim_start();\n    if rest.is_empty() {\n        return None;\n    }\n\n    // Parse the number\n    let (num_str, rest) = parse_number(rest)?;\n\n    // Check if there is a unit kB\n    let (value, has_kb): (_, _) = if rest.starts_with(\" kB\") {\n        let after_k = &rest[3..];\n        if after_k.is_empty() {\n            let n: u64 = num_str.parse().ok()?;\n            let val = n.checked_mul(1024)?;\n            return Some((name, val, true));\n        } else {\n            return None;\n        }\n    } else if rest.is_empty() {\n        let n: u64 = num_str.parse().ok()?;\n        return Some((name, n, false));\n    } else {\n        return None;\n    };\n\n    None\n}\n\nfn parse_name(name: &str) -> Option<String> {\n    if name.is_empty() {\n        return None;\n    }\n\n    let bytes = name.as_bytes();\n    let mut i = 0;\n\n    // Base: one or more ASCII letters, digits, underscores. First char must be ASCII letter.\n    if !bytes[i].is_ascii_alphabetic() {\n        return None;\n    }\n    while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {\n        i += 1;\n    }\n\n    let _base_end = i;\n\n    // Optional suffix: (lowercase letters)\n    if i < bytes.len() {\n        if bytes[i] == b'(' {\n            i += 1;\n            // Must have at least one lowercase letter\n            if i >= bytes.len() || !bytes[i].is_ascii_lowercase() {\n                return None;\n            }\n            while i < bytes.len() && bytes[i].is_ascii_lowercase() {\n                i += 1;\n            }\n            // Must end with )\n            if i >= bytes.len() || bytes[i] != b')' {\n                return None;\n            }\n            i += 1;\n        } else {\n            // Invalid character after base\n            return None;\n        }\n    }\n\n    // Name must consume the entire input\n    if i != bytes.len() {\n        return None;\n    }\n\n    Some(name.to_string())\n}\n\nfn parse_number(rest: &str) -> Option<(String, &str)> {\n    let bytes = rest.as_bytes();\n    if bytes.is_empty() {\n        return None;\n    }\n\n    let mut i = 0;\n    // Check for leading zero: if starts with '0' and has more digits, it's invalid\n    if bytes[i] == b'0' {\n        i += 1;\n        if i < bytes.len() && bytes[i].is_ascii_digit() {\n            return None;\n        }\n    } else {\n        // Must be a digit\n        if !bytes[i].is_ascii_digit() {\n            return None;\n        }\n        while i < bytes.len() && bytes[i].is_ascii_digit() {\n            i += 1;\n        }\n    }\n\n    let num_str = &rest[..i];\n    let after_num = &rest[i..];\n\n    Some((num_str.to_string(), after_num))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3009,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 241
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 260
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "diagnostics_after": "error[E0282]: type annotations needed\n  --> src/lib.rs:25:10\n   |\n25 |     let (value, has_kb): (_, _) = if rest.starts_with(\" kB\") {\n   |          ^^^^^ cannot infer type\n\nwarning: unreachable expression\n  --> src/lib.rs:41:5\n   |\n30 |             return Some((name, val, true));\n   |             ------------------------------ any code following this expression is unreachable\n...\n41 |     None\n   |     ^^^^ unreachable expression\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0282]: type annotations needed for `(_, _)`\n  --> src/lib.rs:25:9\n   |\n25 |       let (value, has_kb) = if rest.starts_with(\" kB\") {\n   |  _________^^^^^^^^^^^^^^^___-\n26 | |         let after_k = &rest[3..];\n27 | |         if after_k.is_empty() {\n28 | |             let n: u64 = num_str.parse().ok()?;\n...  |\n38 | |         return None;\n39 | |     };\n   | |_____- type must be known at this point\n   |\nhelp: consider giving this pattern a type, where the placeholders `_` are specified\n   |\n25 |     let (value, has_kb): (_, _) = if rest.starts_with(\" kB\") {\n   |                        ++++++++\n\nwarning: unreachable expression\n  --> src/lib.rs:41:5\n   |\n30 |             return Some((name, val, true));\n   |             ------------------------------ any code following this expression is unreachable\n...\n41 |     None\n   |     ^^^^ unreachable expression\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `base_end`\n  --> src/lib.rs:60:9\n   |\n60 |     let base_end = i;\n   |         ^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_base_end`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 251
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 759
+ }
+}

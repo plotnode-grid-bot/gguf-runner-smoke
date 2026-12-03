@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "985203cf258e4ce72ae91dfe59614ef095541726f1d9fd07b7649f6aba0325d5",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "E0061, E0277",
+ "diagnostics": "error[E0061]: this function takes 1 argument but 0 arguments were supplied\n   --> src/lib.rs:101:38\n    |\n101 |     if !valid_int_part(int_part) || !valid_int_part(/* &str */)? // ignore? \n    |                                      ^^^^^^^^^^^^^^------------ argument #1 of type `&str` is missing\n    |\nnote: function defined here\n   --> src/lib.rs:125:4\n    |\n125 | fn valid_int_part(s: &str) -> bool {\n    |    ^^^^^^^^^^^^^^ -------\n\nerror[E0277]: the `?` operator can only be applied to values that implement `Try`\n   --> src/lib.rs:101:38\n    |\n101 |     if !valid_int_part(int_part) || !valid_int_part(/* &str */)? // ignore? \n    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ the `?` operator cannot be applied to type `bool`\n    |\n    = help: the nightly-only, unstable trait `Try` is not implemented for `bool`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0061",
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    // Find timing part: after last '|' else whole line\n    let timing = match line.rfind('|') {\n        Some(idx) => &line[idx + 1..],\n        None => line,\n    };\n    // trim leading spaces\n    let timing = timing.trim_start_matches(' ');\n    // parse label\n    let (kind, rest) = if let Some(rest) = timing.strip_prefix(\"prompt eval time\") {\n        (\"prompt\", rest)\n    } else if let Some(rest) = timing.strip_prefix(\"eval time\") {\n        (\"eval\", rest)\n    } else if let Some(rest) = timing.strip_prefix(\"total time\") {\n        (\"total\", rest)\n    } else {\n        return None;\n    };\n    let rest = rest.trim_start_matches(' ');\n    // expect '='\n    if !rest.starts_with('=') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse milliseconds decimal\n    let (ms, rest) = parse_decimal(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    // expect \"ms\"\n    if !rest.starts_with(\"ms\") {\n        return None;\n    }\n    let rest = &rest[2..];\n    let rest = rest.trim_start_matches(' ');\n    // expect '/'\n    if !rest.starts_with('/') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse token count whole number\n    let (tokens, rest) = parse_whole(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    // expect \"tokens\"\n    if !rest.starts_with(\"tokens\") {\n        return None;\n    }\n    let rest = &rest[6..];\n    if kind == \"total\" {\n        if rest.trim().is_empty() {\n            return Some((kind.to_string(), ms, tokens, None));\n        } else {\n            return None;\n        }\n    } else {\n        let rest = rest.trim_start_matches(' ');\n        if !rest.starts_with('(') {\n            return None;\n        }\n        let rest = &rest[1..];\n        let rest = rest.trim_start_matches(' ');\n        // parse decimal ms per token (ignored)\n        let (_ms_per_token, rest) = parse_decimal(rest)?;\n        let rest = rest.trim_start_matches(' ');\n        // expect \"ms per token,\"\n        if !rest.starts_with(\"ms per token,\") {\n            return None;\n        }\n        let rest = &rest[13..];\n        let rest = rest.trim_start_matches(' ');\n        // parse tokens per second decimal\n        let (tps, rest) = parse_decimal(rest)?;\n        let rest = rest.trim_start_matches(' ');\n        // expect \"tokens per second\"\n        if !rest.starts_with(\"tokens per second\") {\n            return None;\n        }\n        let rest = &rest[18..];\n        let rest = rest.trim_start_matches(' ');\n        if !rest.starts_with(')') {\n            return None;\n        }\n        let rest = &rest[1..];\n        // ensure no trailing\n        if rest.trim().is_empty() {\n            return Some((kind.to_string(), ms, tokens, Some(tps)));\n        }\n        None\n    }\n}\n\nfn parse_decimal(s: &str) -> Option<(u64, &str)> {\n    let dot = s.find('.')?;\n    let (int_part, rest) = s.split_at(dot);\n    let rest = &rest[1..]; // skip dot\n    if rest.len() != 2 {\n        return None;\n    }\n    let (frac_part, rest) = rest.split_at(2);\n    // check int_part validity\n    if !valid_int_part(int_part) || !valid_int_part(10usize, true)? // ignore? \n        { return None;}\n    // parse\n    let int_val: u64 = int_part.parse().ok()?;\n    let frac_val: u64 = format!(\"{}{}\", int_part, frac_part).parse().ok()?;\n    let hundredths = int_part.parse::<u64>().ok()? * 100 + frac_part.parse::<u64>().ok()?;\n    Some((hundredths, rest))\n}\nfn parse_whole(s: &str) -> Option<(u64, &str)> {\n    let mut idx = 0;\n    for (i, c) in s.char_indices() {\n        if !c.is_ascii_digit() {\n            break;\n        }\n        idx = i + 1;\n    }\n    if idx == 0 {\n        return None;\n    }\n    let whole = &s[..idx];\n    if !valid_int_part(whole) {return None;}\n    let num: u64 = whole.parse().ok()?;\n    Some((num, &s[idx..]))\n}\nfn valid_int_part(s: &str) -> bool {\n    if s.is_empty() {return false;}\n    if s.len() > 1 && s.starts_with('0') {return false;}\n    s.chars().all(|c| c.is_ascii_digit())\n}\n",
+  "fixed": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    // Find timing part: after last '|' else whole line\n    let timing = match line.rfind('|') {\n        Some(idx) => &line[idx + 1..],\n        None => line,\n    };\n    // trim leading spaces\n    let timing = timing.trim_start_matches(' ');\n    // parse label\n    let (kind, rest) = if let Some(rest) = timing.strip_prefix(\"prompt eval time\") {\n        (\"prompt\", rest)\n    } else if let Some(rest) = timing.strip_prefix(\"eval time\") {\n        (\"eval\", rest)\n    } else if let Some(rest) = timing.strip_prefix(\"total time\") {\n        (\"total\", rest)\n    } else {\n        return None;\n    };\n    let rest = rest.trim_start_matches(' ');\n    // expect '='\n    if !rest.starts_with('=') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse milliseconds decimal\n    let (ms, rest) = parse_decimal(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    // expect \"ms\"\n    if !rest.starts_with(\"ms\") {\n        return None;\n    }\n    let rest = &rest[2..];\n    let rest = rest.trim_start_matches(' ');\n    // expect '/'\n    if !rest.starts_with('/') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse token count whole number\n    let (tokens, rest) = parse_whole(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    // expect \"tokens\"\n    if !rest.starts_with(\"tokens\") {\n        return None;\n    }\n    let rest = &rest[6..];\n    if kind == \"total\" {\n        if rest.trim().is_empty() {\n            return Some((kind.to_string(), ms, tokens, None));\n        } else {\n            return None;\n        }\n    } else {\n        let rest = rest.trim_start_matches(' ');\n        if !rest.starts_with('(') {\n            return None;\n        }\n        let rest = &rest[1..];\n        let rest = rest.trim_start_matches(' ');\n        // parse decimal ms per token (ignored)\n        let (_ms_per_token, rest) = parse_decimal(rest)?;\n        let rest = rest.trim_start_matches(' ');\n        // expect \"ms per token,\"\n        if !rest.starts_with(\"ms per token,\") {\n            return None;\n        }\n        let rest = &rest[13..];\n        let rest = rest.trim_start_matches(' ');\n        // parse tokens per second decimal\n        let (tps, rest) = parse_decimal(rest)?;\n        let rest = rest.trim_start_matches(' ');\n        // expect \"tokens per second\"\n        if !rest.starts_with(\"tokens per second\") {\n            return None;\n        }\n        let rest = &rest[18..];\n        let rest = rest.trim_start_matches(' ');\n        if !rest.starts_with(')') {\n            return None;\n        }\n        let rest = &rest[1..];\n        // ensure no trailing\n        if rest.trim().is_empty() {\n            return Some((kind.to_string(), ms, tokens, Some(tps)));\n        }\n        None\n    }\n}\n\nfn parse_decimal(s: &str) -> Option<(u64, &str)> {\n    let dot = s.find('.')?;\n    let (int_part, rest) = s.split_at(dot);\n    let rest = &rest[1..]; // skip dot\n    if rest.len() != 2 {\n        return None;\n    }\n    let (frac_part, rest) = rest.split_at(2);\n    // check int_part validity\n    if !valid_int_part(int_part) || !valid_int_part(/* &str */)? // ignore? \n        { return None;}\n    // parse\n    let int_val: u64 = int_part.parse().ok()?;\n    let frac_val: u64 = format!(\"{}{}\", int_part, frac_part).parse().ok()?;\n    let hundredths = int_part.parse::<u64>().ok()? * 100 + frac_part.parse::<u64>().ok()?;\n    Some((hundredths, rest))\n}\nfn parse_whole(s: &str) -> Option<(u64, &str)> {\n    let mut idx = 0;\n    for (i, c) in s.char_indices() {\n        if !c.is_ascii_digit() {\n            break;\n        }\n        idx = i + 1;\n    }\n    if idx == 0 {\n        return None;\n    }\n    let whole = &s[..idx];\n    if !valid_int_part(whole) {return None;}\n    let num: u64 = whole.parse().ok()?;\n    Some((num, &s[idx..]))\n}\nfn valid_int_part(s: &str) -> bool {\n    if s.is_empty() {return false;}\n    if s.len() > 1 && s.starts_with('0') {return false;}\n    s.chars().all(|c| c.is_ascii_digit())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4096,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0061",
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 308
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 325
+   },
+   "wall_ms": 371
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0061",
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0061]: this function takes 1 argument but 0 arguments were supplied\n   --> src/lib.rs:101:38\n    |\n101 |     if !valid_int_part(int_part) || !valid_int_part(/* &str */)? // ignore? \n    |                                      ^^^^^^^^^^^^^^------------ argument #1 of type `&str` is missing\n    |\nnote: function defined here\n   --> src/lib.rs:125:4\n    |\n125 | fn valid_int_part(s: &str) -> bool {\n    |    ^^^^^^^^^^^^^^ -------\n\nerror[E0277]: the `?` operator can only be applied to values that implement `Try`\n   --> src/lib.rs:101:38\n    |\n101 |     if !valid_int_part(int_part) || !valid_int_part(/* &str */)? // ignore? \n    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^ the `?` operator cannot be applied to type `bool`\n    |\n    = help: the nightly-only, unstable trait `Try` is not implemented for `bool`",
+   "diagnostics_before": "error[E0061]: this function takes 1 argument but 2 arguments were supplied\n   --> src/lib.rs:101:38\n    |\n101 |     if !valid_int_part(int_part) || !valid_int_part(10usize, true)? // ignore? \n    |                                      ^^^^^^^^^^^^^^ -------  ---- unexpected argument #2 of type `bool`\n    |                                                     |\n    |                                                     expected `&str`, found `usize`\n    |\nnote: function defined here\n   --> src/lib.rs:125:4\n    |\n125 | fn valid_int_part(s: &str) -> bool {\n    |    ^^^^^^^^^^^^^^ -------\nhelp: remove the extra argument\n    |\n101 -     if !valid_int_part(int_part) || !valid_int_part(10usize, true)? // ignore? \n101 +     if !valid_int_part(int_part) || !valid_int_part(/* &str */)? // ignore? \n    |\n\nerror[E0277]: the `?` operator can only be applied to values that implement `Try`\n   --> src/lib.rs:101:38\n    |\n101 |     if !valid_int_part(int_part) || !valid_int_part(10usize, true)? // ignore? \n    |                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ the `?` operator cannot be applied to type `bool`\n    |\n    = help: the nightly-only, unstable trait `Try` is not implemented for `bool`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 360
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1051
+ }
+}

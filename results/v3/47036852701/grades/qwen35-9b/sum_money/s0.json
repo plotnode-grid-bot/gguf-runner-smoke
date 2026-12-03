@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3888940c63936326f8c3d94bc9943214fcd02eec9f7f33cb7876fc0918fe0221",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `char` cannot be dereferenced\n  --> src/lib.rs:24:12\n   |\n24 |         if *'c' == '-' {\n   |            ^^^^ can't be dereferenced\n\nerror[E0614]: type `char` cannot be dereferenced\n  --> src/lib.rs:27:19\n   |\n27 |         } else if *'c' == '+' {\n   |                   ^^^^ can't be dereferenced",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total: i64 = 0;\n    for s in items {\n        match parse_cents(s) {\n            Some(cents) => {\n                if total.checked_add(cents).is_none() {\n                    return None;\n                }\n                total += cents;\n            }\n            None => return None,\n        }\n    }\n    Some(format_money(total))\n}\n\nfn parse_cents(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n    let mut chars = s.chars().peekable();\n    let mut sign = 1;\n    if let Some(&'c') = chars.peek() {\n        if *'c' == '-' {\n            chars.next();\n            sign = -1;\n        } else if *'c' == '+' {\n            return None;\n        }\n    }\n    let mut whole_str = String::new();\n    let mut cents_str = String::new();\n    let mut found_dot = false;\n    let mut found_digit = false;\n    let mut valid = true;\n\n    for c in chars {\n        if c == '.' {\n            if found_dot {\n                valid = false;\n                break;\n            }\n            found_dot = true;\n            continue;\n        }\n        if c.is_ascii_digit() {\n            found_digit = true;\n            if found_dot {\n                cents_str.push(c);\n            } else {\n                whole_str.push(c);\n            }\n        } else {\n            valid = false;\n            break;\n        }\n    }\n\n    if !found_digit || !found_dot || cents_str.len() != 2 {\n        return None;\n    }\n\n    if whole_str.is_empty() {\n        return None;\n    }\n\n    if whole_str.len() > 1 && whole_str.starts_with('0') {\n        return None;\n    }\n\n    let whole: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let cents: i64 = match cents_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let value = sign * (whole * 100 + cents);\n    if value < -9223372036854775808 || value > 9223372036854775807 {\n        return None;\n    }\n    Some(value)\n}\n\nfn format_money(total: i64) -> String {\n    let abs_total = total.abs();\n    let whole = abs_total / 100;\n    let cents = abs_total % 100;\n    let sign = if total < 0 && total != 0 { \"-\" } else { \"\" };\n    let whole_str = if whole == 0 { \"0\" } else { &whole.to_string() };\n    let cents_str = format!(\"{:02}\", cents);\n    format!(\"{}{}{}\", sign, whole_str, \".\".to_string() + &cents_str)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2377,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 253
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 502
+ }
+}

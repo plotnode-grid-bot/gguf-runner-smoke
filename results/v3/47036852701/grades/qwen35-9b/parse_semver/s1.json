@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a4a9ccaf708f8932d47ed2789cb45a03102922367e77e787fc47f4a0248c9cda",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "parse_semver"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:63:29\n   |\n53 | fn parse_num(s: &str) -> Option<u64> {\n   | ------------------------------------ this function returns an `Option`\n...\n63 |     let num: u64 = s.parse()?;\n   |                             ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    let s = s.trim();\n    if s.is_empty() || s.starts_with('v') {\n        return None;\n    }\n\n    let dash_idx = s.find('-')?;\n    let core = &s[..dash_idx];\n    let pre = if dash_idx == s.len() - 1 {\n        return None;\n    } else {\n        &s[dash_idx + 1..]\n    };\n\n    let mut parts: Vec<&str> = core.split('.').collect();\n    if parts.len() != 3 {\n        return None;\n    }\n\n    let (major, minor, patch) = match (parse_num(parts[0]), parse_num(parts[1]), parse_num(parts[2])) {\n        (Some(m), Some(n), Some(p)) => (m, n, p),\n        _ => return None,\n    };\n\n    let mut sort_key = Vec::new();\n\n    if !pre.is_empty() {\n        let ids: Vec<&str> = pre.split('.').collect();\n        if ids.is_empty() {\n            return None;\n        }\n        for id in ids {\n            if id.is_empty() {\n                return None;\n            }\n            if let Some(num) = parse_num(id) {\n                sort_key.push((0, num, String::new()));\n            } else {\n                if id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {\n                    sort_key.push((1, 0, id.to_string()));\n                } else {\n                    return None;\n                }\n            }\n        }\n    } else {\n        sort_key.push((2, 0, String::new()));\n    }\n\n    Some((major, minor, patch, sort_key))\n}\n\nfn parse_num(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    if s.len() > 20 {\n        return None;\n    }\n    if s.len() > 1 && s.starts_with('0') {\n        return None;\n    }\n    let num: u64 = s.parse()?;\n    if num.to_string() != s {\n        return None;\n    }\n    Some(num)\n}\n",
+  "fixed": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    let s = s.trim();\n    if s.is_empty() || s.starts_with('v') {\n        return None;\n    }\n\n    let dash_idx = s.find('-')?;\n    let core = &s[..dash_idx];\n    let pre = if dash_idx == s.len() - 1 {\n        return None;\n    } else {\n        &s[dash_idx + 1..]\n    };\n\n    let parts: Vec<&str> = core.split('.').collect();\n    if parts.len() != 3 {\n        return None;\n    }\n\n    let (major, minor, patch) = match (parse_num(parts[0]), parse_num(parts[1]), parse_num(parts[2])) {\n        (Some(m), Some(n), Some(p)) => (m, n, p),\n        _ => return None,\n    };\n\n    let mut sort_key = Vec::new();\n\n    if !pre.is_empty() {\n        let ids: Vec<&str> = pre.split('.').collect();\n        if ids.is_empty() {\n            return None;\n        }\n        for id in ids {\n            if id.is_empty() {\n                return None;\n            }\n            if let Some(num) = parse_num(id) {\n                sort_key.push((0, num, String::new()));\n            } else {\n                if id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {\n                    sort_key.push((1, 0, id.to_string()));\n                } else {\n                    return None;\n                }\n            }\n        }\n    } else {\n        sort_key.push((2, 0, String::new()));\n    }\n\n    Some((major, minor, patch, sort_key))\n}\n\nfn parse_num(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    if s.len() > 20 {\n        return None;\n    }\n    if s.len() > 1 && s.starts_with('0') {\n        return None;\n    }\n    let num: u64 = s.parse()?;\n    if num.to_string() != s {\n        return None;\n    }\n    Some(num)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1713,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 319
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:63:29\n   |\n53 | fn parse_num(s: &str) -> Option<u64> {\n   | ------------------------------------ this function returns an `Option`\n...\n63 |     let num: u64 = s.parse()?;\n   |                             ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information",
+   "diagnostics_before": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:63:29\n   |\n53 | fn parse_num(s: &str) -> Option<u64> {\n   | ------------------------------------ this function returns an `Option`\n...\n63 |     let num: u64 = s.parse()?;\n   |                             ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:15:9\n   |\n15 |     let mut parts: Vec<&str> = core.split('.').collect();\n   |         ----^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "1e5fdf0f330d228fb00f3223f6a003932f1961f415fba3f343fb58206eae56a0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 876
+ }
+}

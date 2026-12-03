@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "d757325b5dd6c08b9d1c4cfba03fa13b7b90255229bdb6c423b3c869d42ee9b5",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 174.156
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "8c93a5cf365dd4f822ac45a8308f9fe05adf69df63191e01833982b94d484b8a",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rate_limiter(times: &[u32], capacity: u32, refill_every: u32) -> Option<Vec<bool>> {\n    if capacity == 0 || refill_every == 0 {\n        return None;\n    }\n\n    if times.len() > 0 {\n        for i in 1..times.len() {\n            if times[i] < times[i - 1] {\n                return None;\n            }\n        }\n    }\n\n    if times.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut tokens: u32 = capacity;\n    let mut timer: u32 = 0; // Initial timer, representing when the bucket was full (or started)\n    let mut results = Vec::with_capacity(times.len());\n\n    for &t in times {\n        let current_t = t;\n\n        let (new_tokens, new_timer) = {\n            if tokens == capacity {\n                (capacity, current_t)\n            } else {\n                let ticks_passed = if current_t >= timer {\n                    current_t - timer\n                } else {\n                    0\n                };\n\n                let gained = (ticks_passed / refill_every);\n\n                let potential_tokens = tokens.saturating_add(gained);\n\n                if potential_tokens >= capacity {\n                    (capacity, current_t)\n                } else {\n                    let new_tokens_val = potential_tokens;\n                    // new_timer = timer + (gained * refill_every)\n                    // Since we must avoid overflow, we rely on the fact that if potential_tokens < capacity,\n                    // then gained * refill_every < capacity * refill_every - tokens * refill_every, which is complex.\n                    // The requirement states: \"the timer moves forward by gained times refill_every, so the leftover ticks are kept for later.\"\n                    // This implies we only advance the timer by the amount used for full refills.\n                    // If we use integer math for \"leftover ticks\", it means the time advanced is gained * refill_every.\n                    let new_timer_val = if let Some(next_timer) = timer.checked_add(gained.checked_mul(refill_every).unwrap_or(u32::MAX)) {\n                        next_timer\n                    } else {\n                        u32::MAX\n                    };\n                    (new_tokens_val, new_timer_val)\n                }\n            }\n        };\n\n        tokens = new_tokens;\n        timer = new_timer;\n\n        // 2. Decide\n        let allowed = if tokens >= 1 {\n            tokens -= 1;\n            true\n        } else {\n            false\n        };\n\n        results.push(allowed);\n    }\n\n    Some(results)\n}\n```",
+ "run_id": "47036852701",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "rate_limiter",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 32,
+  "predicted_ms": 156924.687,
+  "predicted_n": 646,
+  "predicted_per_second": 4.110251945253203,
+  "prompt_ms": 16957.423,
+  "prompt_n": 510,
+  "prompt_per_second": 30.075324534865942,
+  "wall_s": 174.156
+ },
+ "tokens": {
+  "generated": 646,
+  "prompt": 542
+ },
+ "wrapped_completion": null
+}

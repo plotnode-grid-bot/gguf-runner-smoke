@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "b5150ad5412d7a7383ce35c972270e6be8cb879599b8c8b49b09549564d0e338",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 511.131
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "7532b69adca0f91e04e967ef9ec5e60e8899b1b77db8d7c6188f490ac5ab3066",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    // Find timing part: after last '|' else whole line\n    let timing = match line.rfind('|') {\n        Some(idx) => &line[idx + 1..],\n        None => line,\n    };\n    // trim leading spaces\n    let timing = timing.trim_start_matches(' ');\n    // parse label\n    let (kind, rest) = if let Some(rest) = timing.strip_prefix(\"prompt eval time\") {\n        (\"prompt\", rest)\n    } else if let Some(rest) = timing.strip_prefix(\"eval time\") {\n        (\"eval\", rest)\n    } else if let Some(rest) = timing.strip_prefix(\"total time\") {\n        (\"total\", rest)\n    } else {\n        return None;\n    };\n    let rest = rest.trim_start_matches(' ');\n    // expect '='\n    if !rest.starts_with('=') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse milliseconds decimal\n    let (ms, rest) = parse_decimal(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    // expect \"ms\"\n    if !rest.starts_with(\"ms\") {\n        return None;\n    }\n    let rest = &rest[2..];\n    let rest = rest.trim_start_matches(' ');\n    // expect '/'\n    if !rest.starts_with('/') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse token count whole number\n    let (tokens, rest) = parse_whole(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    // expect \"tokens\"\n    if !rest.starts_with(\"tokens\") {\n        return None;\n    }\n    let rest = &rest[6..];\n    if kind == \"total\" {\n        if rest.trim().is_empty() {\n            return Some((kind.to_string(), ms, tokens, None));\n        } else {\n            return None;\n        }\n    } else {\n        let rest = rest.trim_start_matches(' ');\n        if !rest.starts_with('(') {\n            return None;\n        }\n        let rest = &rest[1..];\n        let rest = rest.trim_start_matches(' ');\n        // parse decimal ms per token (ignored)\n        let (_ms_per_token, rest) = parse_decimal(rest)?;\n        let rest = rest.trim_start_matches(' ');\n        // expect \"ms per token,\"\n        if !rest.starts_with(\"ms per token,\") {\n            return None;\n        }\n        let rest = &rest[13..];\n        let rest = rest.trim_start_matches(' ');\n        // parse tokens per second decimal\n        let (tps, rest) = parse_decimal(rest)?;\n        let rest = rest.trim_start_matches(' ');\n        // expect \"tokens per second\"\n        if !rest.starts_with(\"tokens per second\") {\n            return None;\n        }\n        let rest = &rest[18..];\n        let rest = rest.trim_start_matches(' ');\n        if !rest.starts_with(')') {\n            return None;\n        }\n        let rest = &rest[1..];\n        // ensure no trailing\n        if rest.trim().is_empty() {\n            return Some((kind.to_string(), ms, tokens, Some(tps)));\n        }\n        None\n    }\n}\n\nfn parse_decimal(s: &str) -> Option<(u64, &str)> {\n    let dot = s.find('.')?;\n    let (int_part, rest) = s.split_at(dot);\n    let rest = &rest[1..]; // skip dot\n    if rest.len() != 2 {\n        return None;\n    }\n    let (frac_part, rest) = rest.split_at(2);\n    // check int_part validity\n    if !valid_int_part(int_part) || !valid_int_part(10usize, true)? // ignore? \n        { return None;}\n    // parse\n    let int_val: u64 = int_part.parse().ok()?;\n    let frac_val: u64 = format!(\"{}{}\", int_part, frac_part).parse().ok()?;\n    let hundredths = int_part.parse::<u64>().ok()? * 100 + frac_part.parse::<u64>().ok()?;\n    Some((hundredths, rest))\n}\nfn parse_whole(s: &str) -> Option<(u64, &str)> {\n    let mut idx = 0;\n    for (i, c) in s.char_indices() {\n        if !c.is_ascii_digit() {\n            break;\n        }\n        idx = i + 1;\n    }\n    if idx == 0 {\n        return None;\n    }\n    let whole = &s[..idx];\n    if !valid_int_part(whole) {return None;}\n    let num: u64 = whole.parse().ok()?;\n    Some((num, &s[idx..]))\n}\nfn valid_int_part(s: &str) -> bool {\n    if s.is_empty() {return false;}\n    if s.len() > 1 && s.starts_with('0') {return false;}\n    s.chars().all(|c| c.is_ascii_digit())\n}\n```",
+ "reasoning_text": "Implement regex manually. Use chars scanning. Simpler: use regex with std::regex? not available. We'll parse manually.\n\nWe'll create helper to parse decimal string returning hundredths. Steps: ensure digits1 (no leading zero unless single) optional decimal part .two digits. For decimal part with dot: also digits before dot not leading zero unless single. digits after dot exactly two.\n\nImplementation: iterate.\n\nLet's code.",
+ "run_id": "47036852701",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "llama_timing_line",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 470560.458,
+  "predicted_n": 1192,
+  "predicted_per_second": 2.531024398144393,
+  "prompt_ms": 40283.856,
+  "prompt_n": 726,
+  "prompt_per_second": 18.022107913403325,
+  "wall_s": 511.131
+ },
+ "tokens": {
+  "generated": 1192,
+  "prompt": 838
+ },
+ "wrapped_completion": null
+}

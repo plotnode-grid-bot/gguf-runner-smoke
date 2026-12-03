@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "25e1b48e9d7c7a40895ffaec9406def9cdac324ea4f1285bcddc086db44660d6",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "metrics_record"
+ },
+ "cases": 2000,
+ "detail": "E0282, E0596",
+ "diagnostics": "error: expected type, found `|`\n  --> src/lib.rs:17:85\n   |\n17 |     fn starts_gen_tps(v: &str) -> bool { v == \"null\" || v.starts_with(|c: /* Type */| c.is_ascii_digit()) }\n   |                                                                                     ^ expected type",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    // known required keys in order\n    const REQUIRED: &[&str] = &[\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n    ];\n    let mut_seen: std::collections::HashSet<String> = std::collections::HashSet::new();\n    // map key -> value string during step 1\n    let mut_values: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    // helper closures\n    fn is_ascii_digit(c: char) -> bool { c.is_ascii_digit() }\n    fn is_ast_lower(c: char) -> bool { c.is_ascii_lowercase() }\n    fn is_valid_name_part(c: char) -> bool {\n        c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_' || c == '.'\n    }\n    fn starts_error(v: &str) -> bool { v == \"null\" || v == \"\\\"compile\\\"\" || v == \"\\\"no-code\\\"\" }\n    fn starts_gen_tps(v: &str) -> bool { v == \"null\" || v.starts_with(|c| c.is_ascii_digit()) }\n    fn parse_decimal(v: &str) -> bool {\n        if v.is_empty() { return false; }\n        let mut i = 0;\n        while i < v.len() && v.as_bytes()[i].is_ascii_digit() {\n            i += 1;\n        }\n        if i == 0 { return false; }\n        if i < v.len() && v.as_bytes()[i] == b'.' {\n            i += 1;\n            if i == v.len() { return false; }\n            while i < v.len() && v.as_bytes()[i].is_ascii_digit() { i += 1; }\n            if i != v.len() { return false; }\n            true\n        } else {\n            i == v.len()\n        }\n    }\n    fn parse_whole(v: &str) -> bool {\n        if v.is_empty() { return false; }\n        let mut i = 0;\n        while i < v.len() && v.as_bytes()[i].is_ascii_digit() { i += 1; }\n        if i != v.len() { return false; }\n        // leading zero check\n        if v.len() > 1 && &v[0..1] == \"0\" { return false; }\n        true\n    }\n    fn parse_stringid(v: &str) -> bool {\n        if !v.starts_with('\\\"') || !v.ends_with('\\\"') { return false; }\n        let inner = &v[1..v.len()-1];\n        if inner.is_empty() { return false; }\n        let mut chars = inner.chars();\n        let first = match chars.next() {\n            Some(c) => c,\n            None => return false,\n        };\n        if !first.is_ascii_lowercase() && !first.is_ascii_digit() { return false; }\n        for c in chars {\n            if !is_valid_name_part(c) { return false; }\n        }\n        true\n    }\n    fn parse_bool_or_null(v: &str) -> bool {\n        v == \"true\" || v == \"false\" || v == \"null\"\n    }\n    fn parse_bool(v: &str) -> bool { v == \"true\" || v == \"false\" }\n    // step1\n    for (k, v) in fields {\n        // known key\n        let is_known = REQUIRED.contains(&k.as_str()) || k == \"repaired\" || k.starts_with(\"attempt0_\");\n        if !is_known { return Err(format!(\"unknown:{}\", k)); }\n        // duplicate\n        if mut_seen.contains(k) { return Err(format!(\"duplicate:{}\", k)); }\n        mut_seen.insert(k.clone());\n        // value check\n        let val_ok = match k.as_str() {\n            \"id\" | \"task\" => parse_stringid(v),\n            \"elapsed_sec\" => parse_decimal(v),\n            \"error\" => starts_error(v),\n            \"gen_tps\" | \"prompt_tps\" => starts_gen_tps(v),\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => parse_whole(v),\n            \"eval_tokens\" | \"prompt_tokens\" => parse_whole(v) || v == \"null\",\n            \"passed\" => parse_bool(v),\n            \"repaired\" => parse_bool_or_null(v),\n            _ => true, // attempt0_\n        };\n        if !val_ok { return Err(format!(\"value:{}\", k)); }\n        mut_values.insert(k.clone(), v.clone());\n    }\n    // step2\n    for r in REQUIRED {\n        if !mut_seen.contains(*r) {\n            return Err(format!(\"missing:{}\", r));\n        }\n    }\n    // step3\n    // 1. tests_passed <= tests_run\n    let tests_passed: u64 = {\n        let s = mut_values.get(\"tests_passed\").unwrap();\n        s.parse().unwrap()\n    };\n    let tests_run: u64 = {\n        let s = mut_values.get(\"tests_run\").unwrap();\n        s.parse().unwrap()\n    };\n    if tests_passed > tests_run { return Err(\"rule:tests\".into()); }\n    // 2. if error != null then tests_run==0\n    let error_val = mut_values.get(\"error\").unwrap();\n    if error_val != \"null\" && tests_run != 0 { return Err(\"rule:error_tests\".into()); }\n    // 3. passed logic\n    let passed_val = mut_values.get(\"passed\").unwrap();\n    let passed = passed_val == \"true\";\n    let error_null = error_val == \"null\";\n    let all_three = error_null && tests_run > 0 && tests_passed == tests_run;\n    if passed { if !all_three { return Err(\"rule:passed\".into()); } }\n    else { if all_three { return Err(\"rule:passed\".into()); } }\n    // 4. tokens\n    let prompt_tokens = mut_values.get(\"prompt_tokens\").unwrap();\n    let eval_tokens = mut_values.get(\"eval_tokens\").unwrap();\n    let prompt_null = prompt_tokens == \"null\";\n    let eval_null = eval_tokens == \"null\";\n    if prompt_null ^ eval_null { return Err(\"rule:tokens\".into()); }\n    Ok(())\n}\n",
+  "fixed": "pub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    // known required keys in order\n    const REQUIRED: &[&str] = &[\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n    ];\n    let mut mut_seen: std::collections::HashSet<String> = std::collections::HashSet::new();\n    // map key -> value string during step 1\n    let mut mut_values: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    // helper closures\n    fn is_ascii_digit(c: char) -> bool { c.is_ascii_digit() }\n    fn is_ast_lower(c: char) -> bool { c.is_ascii_lowercase() }\n    fn is_valid_name_part(c: char) -> bool {\n        c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_' || c == '.'\n    }\n    fn starts_error(v: &str) -> bool { v == \"null\" || v == \"\\\"compile\\\"\" || v == \"\\\"no-code\\\"\" }\n    fn starts_gen_tps(v: &str) -> bool { v == \"null\" || v.starts_with(|c: /* Type */| c.is_ascii_digit()) }\n    fn parse_decimal(v: &str) -> bool {\n        if v.is_empty() { return false; }\n        let mut i = 0;\n        while i < v.len() && v.as_bytes()[i].is_ascii_digit() {\n            i += 1;\n        }\n        if i == 0 { return false; }\n        if i < v.len() && v.as_bytes()[i] == b'.' {\n            i += 1;\n            if i == v.len() { return false; }\n            while i < v.len() && v.as_bytes()[i].is_ascii_digit() { i += 1; }\n            if i != v.len() { return false; }\n            true\n        } else {\n            i == v.len()\n        }\n    }\n    fn parse_whole(v: &str) -> bool {\n        if v.is_empty() { return false; }\n        let mut i = 0;\n        while i < v.len() && v.as_bytes()[i].is_ascii_digit() { i += 1; }\n        if i != v.len() { return false; }\n        // leading zero check\n        if v.len() > 1 && &v[0..1] == \"0\" { return false; }\n        true\n    }\n    fn parse_stringid(v: &str) -> bool {\n        if !v.starts_with('\\\"') || !v.ends_with('\\\"') { return false; }\n        let inner = &v[1..v.len()-1];\n        if inner.is_empty() { return false; }\n        let mut chars = inner.chars();\n        let first = match chars.next() {\n            Some(c) => c,\n            None => return false,\n        };\n        if !first.is_ascii_lowercase() && !first.is_ascii_digit() { return false; }\n        for c in chars {\n            if !is_valid_name_part(c) { return false; }\n        }\n        true\n    }\n    fn parse_bool_or_null(v: &str) -> bool {\n        v == \"true\" || v == \"false\" || v == \"null\"\n    }\n    fn parse_bool(v: &str) -> bool { v == \"true\" || v == \"false\" }\n    // step1\n    for (k, v) in fields {\n        // known key\n        let is_known = REQUIRED.contains(&k.as_str()) || k == \"repaired\" || k.starts_with(\"attempt0_\");\n        if !is_known { return Err(format!(\"unknown:{}\", k)); }\n        // duplicate\n        if mut_seen.contains(k) { return Err(format!(\"duplicate:{}\", k)); }\n        mut_seen.insert(k.clone());\n        // value check\n        let val_ok = match k.as_str() {\n            \"id\" | \"task\" => parse_stringid(v),\n            \"elapsed_sec\" => parse_decimal(v),\n            \"error\" => starts_error(v),\n            \"gen_tps\" | \"prompt_tps\" => starts_gen_tps(v),\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => parse_whole(v),\n            \"eval_tokens\" | \"prompt_tokens\" => parse_whole(v) || v == \"null\",\n            \"passed\" => parse_bool(v),\n            \"repaired\" => parse_bool_or_null(v),\n            _ => true, // attempt0_\n        };\n        if !val_ok { return Err(format!(\"value:{}\", k)); }\n        mut_values.insert(k.clone(), v.clone());\n    }\n    // step2\n    for r in REQUIRED {\n        if !mut_seen.contains(*r) {\n            return Err(format!(\"missing:{}\", r));\n        }\n    }\n    // step3\n    // 1. tests_passed <= tests_run\n    let tests_passed: u64 = {\n        let s = mut_values.get(\"tests_passed\").unwrap();\n        s.parse().unwrap()\n    };\n    let tests_run: u64 = {\n        let s = mut_values.get(\"tests_run\").unwrap();\n        s.parse().unwrap()\n    };\n    if tests_passed > tests_run { return Err(\"rule:tests\".into()); }\n    // 2. if error != null then tests_run==0\n    let error_val = mut_values.get(\"error\").unwrap();\n    if error_val != \"null\" && tests_run != 0 { return Err(\"rule:error_tests\".into()); }\n    // 3. passed logic\n    let passed_val = mut_values.get(\"passed\").unwrap();\n    let passed = passed_val == \"true\";\n    let error_null = error_val == \"null\";\n    let all_three = error_null && tests_run > 0 && tests_passed == tests_run;\n    if passed { if !all_three { return Err(\"rule:passed\".into()); } }\n    else { if all_three { return Err(\"rule:passed\".into()); } }\n    // 4. tokens\n    let prompt_tokens = mut_values.get(\"prompt_tokens\").unwrap();\n    let eval_tokens = mut_values.get(\"eval_tokens\").unwrap();\n    let prompt_null = prompt_tokens == \"null\";\n    let eval_null = eval_tokens == \"null\";\n    if prompt_null ^ eval_null { return Err(\"rule:tokens\".into()); }\n    Ok(())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 5002,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282",
+    "E0596"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 243
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 299
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected type, found `|`\n  --> src/lib.rs:17:85\n   |\n17 |     fn starts_gen_tps(v: &str) -> bool { v == \"null\" || v.starts_with(|c: /* Type */| c.is_ascii_digit()) }\n   |                                                                                     ^ expected type",
+   "diagnostics_before": "error[E0282]: type annotations needed\n  --> src/lib.rs:17:72\n   |\n17 |     fn starts_gen_tps(v: &str) -> bool { v == \"null\" || v.starts_with(|c| c.is_ascii_digit()) }\n   |                                                                        ^  - type must be known at this point\n   |\nhelp: consider giving this closure parameter an explicit type\n   |\n17 |     fn starts_gen_tps(v: &str) -> bool { v == \"null\" || v.starts_with(|c: /* Type */| c.is_ascii_digit()) }\n   |                                                                         ++++++++++++\n\nerror[E0596]: cannot borrow `mut_seen` as mutable, as it is not declared as mutable\n  --> src/lib.rs:70:9\n   |\n70 |         mut_seen.insert(k.clone());\n   |         ^^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 7 |     let mut mut_seen: std::collections::HashSet<String> = std::collections::HashSet::new();\n   |         +++\n\nerror[E0596]: cannot borrow `mut_values` as mutable, as it is not declared as mutable\n  --> src/lib.rs:84:9\n   |\n84 |         mut_values.insert(k.clone(), v.clone());\n   |         ^^^^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 9 |     let mut mut_values: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n   |         +++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 240
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "1a143918ba5e00450cdd54fe321829f3da495f781949522227b3e607e8c7b1bc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 792
+ }
+}

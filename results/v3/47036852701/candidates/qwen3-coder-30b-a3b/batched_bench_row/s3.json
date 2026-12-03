@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "23ad0251b3b2eae16503aa4435036b353e124819ab6b389f06d44cb8d0f3d182",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 293.009
+ },
+ "gguf_sha256": "d6b85d2b6633c55be3751848acc74fab40d28d93b27dabacd96ceabe10962057",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen3-coder-30b-a3b",
+ "prompt_sha256": "60d115b89e9888e08e7bfa98f03aa6cf56d7b8c789d1aa92ccd25d3e19247fbe",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    \n    let content = &line[1..line.len()-1];\n    let cells: Vec<&str> = content.split('|').collect();\n    \n    if cells.len() != 10 {\n        return None;\n    }\n    \n    let mut values = Vec::with_capacity(10);\n    \n    // Parse each cell\n    for i in 0..10 {\n        let cell = cells[i].trim_start().trim_end();\n        if cell.is_empty() {\n            return None;\n        }\n        \n        let value = match i {\n            0..=3 => {\n                // PP, TG, B, N_KV - integers\n                if !cell.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                cell.parse::<u64>().ok()?\n            }\n            4..=6 => {\n                // T_PP, T_TG, T - decimals with 3 digits after dot\n                parse_decimal(cell, 3)?\n            }\n            7..=9 => {\n                // S_PP, S_TG, S - decimals with 2 digits after dot\n                parse_decimal(cell, 2)?\n            }\n            _ => unreachable!()\n        };\n        \n        values.push(value);\n    }\n    \n    // Check constraints\n    let pp = values[0];\n    let tg = values[1];\n    let b = values[2];\n    let n_kv = values[3];\n    let t_pp = values[4];\n    let s_pp = values[5];\n    let t_tg = values[6];\n    let s_tg = values[7];\n    let t = values[8];\n    let s = values[9];\n    \n    // B must be at least 1\n    if b == 0 {\n        return None;\n    }\n    \n    // N_KV must equal (PP + TG) times B\n    let pp_plus_tg = pp + tg;\n    if pp_plus_tg.checked_mul(b).map_or(true, |x| x != n_kv) {\n        return None;\n    }\n    \n    // T must be within 1 of T_PP + T_TG\n    let t_pp_plus_tg = t_pp.checked_add(t_tg)?;\n    if t < t_pp_plus_tg || t > t_pp_plus_tg + 1 {\n        return None;\n    }\n    \n    Some(values)\n}\n\nfn parse_decimal(s: &str, decimals: usize) -> Option<u64> {\n    let mut parts = s.split('.');\n    \n    let before_dot = parts.next().unwrap_or(\"\");\n    let after_dot = parts.next().unwrap_or(\"\");\n    \n    // Ensure there's exactly one dot\n    if parts.next().is_some() {\n        return None;\n    }\n    \n    // Validate format\n    if before_dot.is_empty() || after_dot.len() != decimals {\n        return None;\n    }\n    \n    // Check for leading zeros (except for single \"0\")\n    if before_dot.len() > 1 && before_dot.starts_with('0') {\n        return None;\n    }\n    \n    if after_dot.is_empty() {\n        return None;\n    }\n    \n    // Check all characters are digits\n    if !before_dot.chars().all(|c| c.is_ascii_digit()) || !after_dot.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    \n    // Construct the number\n    let whole_number = before_dot.parse::<u64>().ok()?;\n    let fractional = after_dot.parse::<u64>().ok()?;\n    \n    // Combine into u64\n    let multiplier = 10u64.pow(decimals as u32);\n    let result = whole_number.checked_mul(multiplier)?.checked_add(fractional)?;\n    \n    Some(result)\n}\n```",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "batched_bench_row",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 884,
+  "predicted_ms": 292573.1,
+  "predicted_n": 832,
+  "predicted_per_second": 2.8403158048364667,
+  "prompt_ms": 280.241,
+  "prompt_n": 1,
+  "prompt_per_second": 3.5683572353795485,
+  "wall_s": 293.009
+ },
+ "tokens": {
+  "generated": 832,
+  "prompt": 885
+ },
+ "wrapped_completion": null
+}

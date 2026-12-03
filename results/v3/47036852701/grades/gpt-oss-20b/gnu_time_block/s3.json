@@ -1,0 +1,114 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2a0827547d93c37df15a357f2029a51d1c21a28781d9b045b76812d9ade72821",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "gnu_time_block"
+ },
+ "cases": 2000,
+ "detail": "E0599, E0614",
+ "diagnostics": "error[E0614]: type `Peekable<std::str::SplitInclusive<'_, char>>` cannot be dereferenced\n   --> src/lib.rs:100:71\n    |\n100 |         if let line = \"Command exited with non-zero status\".contains(&*lines) {\n    |                                                                       ^^^^^^ can't be dereferenced\n\nerror[E0599]: no method named `contains` found for struct `Peekable<I>` in the current scope\n   --> src/lib.rs:109:19\n    |\n109 |         if !lines.contains(\"Command terminated by signal\") {\n    |                   ^^^^^^^^ method not found in `Peekable<std::str::SplitInclusive<'_, char>>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0423",
+  "E0599",
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u32> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u32>().ok()\n    }\n    fn parse_resident(s: &str) -> Option<u64> {\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(idx) = s.find(':') {\n            let (pref, rest) = s.split_at(idx);\n            if rest.starts_with(':') { // h:mm:ss\n                let rest = &rest[1..];\n                let mut parts = rest.splitn(2, ':');\n                let mm = parts.next()?;\n                let ss = parts.next()?;\n                if mm.len() != 2 || ss.len() != 2 { return None; }\n                if let (Ok(h), Ok(m), Ok(s)) =\n                    (pref.parse::<u64>(), mm.parse::<u64>(), ss.parse::<u64>()) {\n                    let total = h.checked_mul(360000)?\n                                   .checked_add(m.checked_mul(6000)?)\n                                   .checked_add(s.checked_mul(100)?);\n                    return total;\n                }\n            } else { // m:ss.cc\n                if let Some(dot) = rest.find('.') {\n                    let secs_part = &rest[..dot];\n                    let hundredths = &rest[dot+1..];\n                    if let (Ok(m), Ok(ss), Ok(cc)) =\n                        (pref.parse::<u64>(), secs_part.parse::<u64>(), hundredths.parse::<u64>()) {\n                        if m > 59 || ss > 59 || cc > 99 { return None; }\n                        let total = m.checked_mul(6000)?\n                                   .checked_add(ss.checked_mul(100)?)\n                                   .checked_add(cc);\n                        return total;\n                    }\n                }\n            }\n        }\n        None\n    }\n\n    let mut lines = text.split_inclusive('\\n').peekable();\n    let mut header_sig: Option<u32> = None;\n    let mut seen_header = false;\n\n    let mut max_resident: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n\n    while let Some(line) = lines.next() {\n        let line = line.trim_end_matches('\\n');\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            if content.starts_with(\"Maximum resident set size (kbytes): \") {\n                let val = &content[\"Maximum resident set size (kbytes): \".len()..];\n                if max_resident.is_some() { return None; }\n                max_resident = parse_resident(val);\n            } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                let val = &content[\"Elapsed (wall clock) time (h:mm:ss or m:ss): \".len()..];\n                if elapsed.is_some() { return None; }\n                elapsed = parse_elapsed(val);\n            } else if content.starts_with(\"Exit status: \") {\n                let val = &content[\"Exit status: \".len()..];\n                if exit_status.is_some() { return None; }\n                exit_status = parse_number(val);\n            }\n        } else {\n            if seen_header { return None; }\n            seen_header = true;\n            if let Some((_, rest)) = line.split_once(\"Command terminated by signal \") {\n                header_sig = parse_number(rest);\n            } else if let Some((_, rest)) = line.split_once(\"Command exited with non-zero status \") {\n                header_sig = parse_number(rest);\n            } else {\n                return None;\n            }\n        }\n    }\n\n    let max_resident = max_resident?;\n    let elapsed = elapsed?;\n    let exit_status = exit_status?;\n\n    let header = header_sig;\n    if let Some(sig) = header {\n        if sig >= 1 && sig <= 64 {\n            // any exit_status allowed\n        } else {\n            return None;\n        }\n    } else {\n        // no header\n        if exit_status != 0 { return None; }\n    }\n\n    if let Some(sig) = header {\n        if line = \"Command exited with non-zero status\".contains(&*line) {\n            // already validated above\n        }\n        if let Some(exit_from_header) = header_sig {\n            if exit_from_header > 255 { return None; }\n        }\n    }\n\n    if let Some(sig) = header {\n        if !line.contains(\"Command terminated by signal\") {\n            return None;\n        }\n    }\n\n    let fourth = header.and_then(|n| if n >= 1 && n <= 64 { Some(n) } else { None });\n\n    Some((max_resident, elapsed, exit_status, fourth))\n}\n",
+  "fixed": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u32> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u32>().ok()\n    }\n    fn parse_resident(s: &str) -> Option<u64> {\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(idx) = s.find(':') {\n            let (pref, rest) = s.split_at(idx);\n            if rest.starts_with(':') { // h:mm:ss\n                let rest = &rest[1..];\n                let mut parts = rest.splitn(2, ':');\n                let mm = parts.next()?;\n                let ss = parts.next()?;\n                if mm.len() != 2 || ss.len() != 2 { return None; }\n                if let (Ok(h), Ok(m), Ok(s)) =\n                    (pref.parse::<u64>(), mm.parse::<u64>(), ss.parse::<u64>()) {\n                    let total = h.checked_mul(360000)?\n                                   .checked_add(m.checked_mul(6000)?)?\n                                   .checked_add(s.checked_mul(100)?);\n                    return total;\n                }\n            } else { // m:ss.cc\n                if let Some(dot) = rest.find('.') {\n                    let secs_part = &rest[..dot];\n                    let hundredths = &rest[dot+1..];\n                    if let (Ok(m), Ok(ss), Ok(cc)) =\n                        (pref.parse::<u64>(), secs_part.parse::<u64>(), hundredths.parse::<u64>()) {\n                        if m > 59 || ss > 59 || cc > 99 { return None; }\n                        let total = m.checked_mul(6000)?\n                                   .checked_add(ss.checked_mul(100)?)?\n                                   .checked_add(cc);\n                        return total;\n                    }\n                }\n            }\n        }\n        None\n    }\n\n    let mut lines = text.split_inclusive('\\n').peekable();\n    let mut header_sig: Option<u32> = None;\n    let mut seen_header = false;\n\n    let mut max_resident: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n\n    while let Some(line) = lines.next() {\n        let line = line.trim_end_matches('\\n');\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            if content.starts_with(\"Maximum resident set size (kbytes): \") {\n                let val = &content[\"Maximum resident set size (kbytes): \".len()..];\n                if max_resident.is_some() { return None; }\n                max_resident = parse_resident(val);\n            } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                let val = &content[\"Elapsed (wall clock) time (h:mm:ss or m:ss): \".len()..];\n                if elapsed.is_some() { return None; }\n                elapsed = parse_elapsed(val);\n            } else if content.starts_with(\"Exit status: \") {\n                let val = &content[\"Exit status: \".len()..];\n                if exit_status.is_some() { return None; }\n                exit_status = parse_number(val);\n            }\n        } else {\n            if seen_header { return None; }\n            seen_header = true;\n            if let Some((_, rest)) = line.split_once(\"Command terminated by signal \") {\n                header_sig = parse_number(rest);\n            } else if let Some((_, rest)) = line.split_once(\"Command exited with non-zero status \") {\n                header_sig = parse_number(rest);\n            } else {\n                return None;\n            }\n        }\n    }\n\n    let max_resident = max_resident?;\n    let elapsed = elapsed?;\n    let exit_status = exit_status?;\n\n    let header = header_sig;\n    if let Some(sig) = header {\n        if sig >= 1 && sig <= 64 {\n            // any exit_status allowed\n        } else {\n            return None;\n        }\n    } else {\n        // no header\n        if exit_status != 0 { return None; }\n    }\n\n    if let Some(sig) = header {\n        if let line = \"Command exited with non-zero status\".contains(&*lines) {\n            // already validated above\n        }\n        if let Some(exit_from_header) = header_sig {\n            if exit_from_header > 255 { return None; }\n        }\n    }\n\n    if let Some(sig) = header {\n        if !lines.contains(\"Command terminated by signal\") {\n            return None;\n        }\n    }\n\n    let fourth = header.and_then(|n| if n >= 1 && n <= 64 { Some(n) } else { None });\n\n    Some((max_resident, elapsed, exit_status, fourth))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4535,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0423",
+    "E0599"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 295
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 294
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0599",
+    "E0614"
+   ],
+   "diagnostics_after": "error[E0614]: type `Peekable<std::str::SplitInclusive<'_, char>>` cannot be dereferenced\n   --> src/lib.rs:100:71\n    |\n100 |         if let line = \"Command exited with non-zero status\".contains(&*lines) {\n    |                                                                       ^^^^^^ can't be dereferenced\n\nerror[E0599]: no method named `contains` found for struct `Peekable<I>` in the current scope\n   --> src/lib.rs:109:19\n    |\n109 |         if !lines.contains(\"Command terminated by signal\") {\n    |                   ^^^^^^^^ method not found in `Peekable<std::str::SplitInclusive<'_, char>>`",
+   "diagnostics_before": "error[E0423]: expected value, found macro `line`\n   --> src/lib.rs:100:12\n    |\n100 |         if line = \"Command exited with non-zero status\".contains(&*line) {\n    |            ^^^^ not a value\n    |\nhelp: you might have meant to use pattern matching\n    |\n100 |         if let line = \"Command exited with non-zero status\".contains(&*line) {\n    |            +++\n\nerror[E0423]: expected value, found macro `line`\n   --> src/lib.rs:100:68\n    |\n100 |         if line = \"Command exited with non-zero status\".contains(&*line) {\n    |                                                                    ^^^^ not a value\n    |\nhelp: a local variable with a similar name exists\n    |\n100 |         if line = \"Command exited with non-zero status\".contains(&*lines) {\n    |                                                                        +\n\nerror[E0423]: expected value, found macro `line`\n   --> src/lib.rs:109:13\n    |\n109 |         if !line.contains(\"Command terminated by signal\") {\n    |             ^^^^ not a value\n    |\nhelp: a local variable with a similar name exists\n    |\n109 |         if !lines.contains(\"Command terminated by signal\") {\n    |                 +\n\nerror[E0599]: no method named `checked_add` found for enum `Option<T>` in the current scope\n  --> src/lib.rs:23:37\n   |\n21 |                       let total = h.checked_mul(360000)?\n   |                                   ----------------------\n   |                                   |\n   |  _________________________________method `checked_add` is available on `u64`\n   | |\n22 | |                                    .checked_add(m.checked_mul(6000)?)\n23 | |                                    .checked_add(s.checked_mul(100)?);\n   | |                                    -^^^^^^^^^^^ method not found in `Option<u64>`\n   | |____________________________________|\n   |\n   |\nnote: the method `checked_add` exists on the type `u64`\n  --> <toolchain>/library/core/src/num/uint_macros.rs:888:8\n  --> <toolchain>/library/core/src/num/mod.rs:1318:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1342:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: use the `?` operator to extract the `u64` value, propagating an `Option::None` value to the caller\n   |\n22 |                                    .checked_add(m.checked_mul(6000)?)?\n   |                                                                      +\n\nerror[E0599]: no method named `checked_add` found for enum `Option<T>` in the current scope\n  --> src/lib.rs:35:37\n   |\n33 |                           let total = m.checked_mul(6000)?\n   |                                       --------------------\n   |                                       |\n   |  _____________________________________method `checked_add` is available on `u64`\n   | |\n34 | |                                    .checked_add(ss.checked_mul(100)?)\n35 | |                                    .checked_add(cc);\n   | |                                    -^^^^^^^^^^^ method not found in `Option<u64>`\n   | |____________________________________|\n   |\n   |\nnote: the method `checked_add` exists on the type `u64`\n  --> <toolchain>/library/core/src/num/uint_macros.rs:888:8\n  --> <toolchain>/library/core/src/num/mod.rs:1318:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1342:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: use the `?` operator to extract the `u64` value, propagating an `Option::None` value to the caller\n   |\n34 |                                    .checked_add(ss.checked_mul(100)?)?\n   |                                                                      +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "047e64c40787369637376158f1c311298fafb752761912b66def108f48500ff9",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 843
+ }
+}

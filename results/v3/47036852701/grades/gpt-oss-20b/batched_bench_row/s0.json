@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "5dad2d35a3b89751e5413aa88d95bc3e6e1904ef9b328fea7b96ea0ec799ac88",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6c029cceee2b8ede74a3676e40074436b9e24fcda6a619d54af28cc9fd2d6ef0",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "hidden: 37 mismatches, 31 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    // line must start and end with '|'\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    // remove outer '|'\n    let inner = &line[1..line.len() - 1];\n    // split by '|'\n    let cells: Vec<&str> = inner.split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n    // helper to trim spaces only\n    fn trim_spaces(s: &str) -> &str {\n        let start = s.find(|c: char| c != ' ').unwrap_or(s.len());\n        let end = s.rfind(|c: char| c != ' ').map_or(0, |i| i + 1);\n        &s[start..end]\n    }\n    // parse integer\n    fn parse_int(s: &str) -> Option<u64> {\n        if s.is_empty() || s.chars().any(|c| !c.is_ascii_digit()) {\n            return None;\n        }\n        s.parse::<u64>().ok()\n    }\n    // parse decimal with given fractional digits\n    fn parse_decimal(s: &str, frac: usize) -> Option<u64> {\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.len() != 2 {\n            return None;\n        }\n        let int_part = parts[0];\n        let frac_part = parts[1];\n        if int_part.is_empty() || frac_part.is_empty() {\n            return None;\n        }\n        if frac_part.len() != frac {\n            return None;\n        }\n        if int_part.chars().any(|c| !c.is_ascii_digit()) || frac_part.chars().any(|c| !c.is_ascii_digit()) {\n            return None;\n        }\n        // leading zero check\n        if int_part.len() > 1 && int_part.starts_with('0') {\n            return None;\n        }\n        let int_val = int_part.parse::<u64>().ok()?;\n        let frac_val = frac_part.parse::<u64>().ok()?;\n        let scale = 10u64.pow(frac as u32);\n        int_val.checked_mul(scale)?.checked_add(frac_val)\n    }\n    let mut vals = Vec::with_capacity(10);\n    for (i, cell) in cells.iter().enumerate() {\n        let trimmed = trim_spaces(cell);\n        if trimmed.is_empty() {\n            return None;\n        }\n        let val = match i {\n            0 | 1 | 2 | 3 => parse_int(trimmed)?,\n            4 | 6 | 8 => parse_decimal(trimmed, 3)?,\n            5 | 7 | 9 => parse_decimal(trimmed, 2)?,\n            _ => unreachable!(),\n        };\n        vals.push(val);\n    }\n    // checks\n    let pp = vals[0];\n    let tg = vals[1];\n    let b = vals[2];\n    let nkv = vals[3];\n    let t_pp = vals[4];\n    let t_tg = vals[6];\n    let t = vals[8];\n    if b < 1 {\n        return None;\n    }\n    let sum = pp.checked_add(tg)?;\n    let prod = sum.checked_mul(b)?;\n    if prod != nkv {\n        return None;\n    }\n    let t_sum = t_pp.checked_add(t_tg)?;\n    if t > t_sum + 1 || t < t_sum.saturating_sub(1) {\n        return None;\n    }\n    Some(vals)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2691,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 249
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1724
+   },
+   "wall_ms": 1771
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1161
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 402
+  },
+  {
+   "failures": [
+    {
+     "index": 25
+    },
+    {
+     "index": 63
+    },
+    {
+     "index": 582
+    },
+    {
+     "index": 1234
+    },
+    {
+     "index": 350
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2067,
+    "cases_run": 2067,
+    "mismatches": 37,
+    "missing": 0,
+    "panics": 31,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2549
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6318
+ }
+}

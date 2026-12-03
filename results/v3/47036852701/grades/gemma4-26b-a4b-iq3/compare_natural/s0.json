@@ -1,0 +1,83 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b2cffb8f14733cebd143b870f5b119b6a72e3b77013e28d23855c312a3321b57",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: unexpected closing delimiter: `}`\n  --> src/lib.rs:83:1\n   |\n 1 | pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n   |                                                                        - the nearest open delimiter\n 2 |     fn get_chunks(s: &str) -> Option<Vec<Chunk>) {\n   |                                                - missing open `(` for this delimiter\n...\n83 | }\n   | ^ unexpected closing delimiter",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn get_chunks(s: &str) -> Option<Vec<Chunk>) {\n        let mut chunks = Vec::new();\n        let bytes = s.as_bytes();\n        let mut i = 0;\n        while i < bytes.len() {\n            let c = bytes[i];\n            if !(32..=126).contains(&c) {\n                return None;\n            }\n            if c.is_ascii_digit() {\n                let start = i;\n                while i < bytes.len() && bytes[i].is_ascii_digit() {\n                    i += 1;\n                }\n                chunks.push(Chunk::Number(&bytes[start..i]));\n            } else {\n                chunks.push(Chunk::Char(c));\n                i += 1;\n            }\n        }\n        Some(chunks)\n    }\n\n    enum Chunk<'a> {\n        Number(&'a [u8]),\n        Char(u8),\n    }\n\n    let chunks_a = get_chunks(a)?;\n    let chunks_b = get_chunks(b)?;\n\n    let mut i = 0;\n    while i < chunks_a.len() && i < chunks_b.len() {\n        match (&chunks_a[i], &chunks_b[i]) {\n            (Chunk::Number(n1), Chunk::Number(n2)) => {\n                let s1 = n1.iter().skip_while(|&&b| b == b'0').count();\n                let s2 = n2.iter().skip_while(|&&b| b == b'0').count();\n                if s1 != s2 {\n                    return Some(std::cmp::Ordering::compare(&s1, &s2));\n                }\n                let v1 = n1.iter().skip_while(|&&b| b == b'0').collect::<Vec<_>>();\n                let v2 = n2.iter().skip_while(|&&b| b == b'0').collect::<Vec<_>>();\n                if v1.len() != v2.len() {\n                    return Some(std::cmp::Ordering::compare(&v1.len(), &v2.len()));\n                }\n                for j in 0..v1.len() {\n                    if v1[j] != v2[j] {\n                        return Some(std::cmp::Ordering::compare(v1[j], v2[j]));\n                    }\n                }\n            }\n            (Chunk::Char(c1), Chunk::Char(c2)) => {\n                if c1 != c2 {\n                    return Some(std::cmp::Ordering::compare(c1, c2));\n                }\n            }\n            (Chunk::Number(_), Chunk::Char(_)) => return Some(std::cmp::Ordering::Less),\n            (Chunk::Char(_), Chunk::Number(_)) => return Some(std::cmp::Ordering::Greater),\n        }\n        i += 1;\n    }\n\n    if i < chunks_a.len() {\n        return Some(std::cmp::Ordering::Greater);\n    }\n    if i < chunks_b.len() {\n        return Some(std::cmp::Ordering::Less);\n    }\n\n    for j in 0..chunks_a.len() {\n        match (&chunks_a[j], &chunks_b[j]) {\n            (Chunk::Number(n1), Chunk::Number(n2)) => {\n                if n1.len() != n2.len() {\n                    return Some(std::cmp::Ordering::compare(&n1.len(), &n2.len()));\n                }\n            }\n            _ => break,\n        }\n    }\n\n    Some(std::cmp::Ordering::Equal)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2791,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 254
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 253
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 515
+ }
+}

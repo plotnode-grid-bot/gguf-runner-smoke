@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8e935a0416d7f84dfa7f96b47e46ccaeb22a45f6fd98cc4cd1ddf9ecf2f354e7",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "parse_size"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `is_none` found for type `u64` in the current scope\n  --> src/lib.rs:38:15\n   |\n38 |     if result.is_none() { return None; }\n   |               ^^^^^^^ method not found in `u64`\n\nerror[E0599]: no method named `unwrap` found for type `u64` in the current scope\n  --> src/lib.rs:39:17\n   |\n39 |     Some(result.unwrap())\n   |                 ^^^^^^ method not found in `u64`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_size(s: &str) -> Option<u64> {\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n    if len == 0 { return None; }\n    let mut i = 0;\n    // parse digits\n    if !bytes[i].is_ascii_digit() { return None; }\n    // leading zero rule\n    if bytes[i] == b'0' && len > 1 && bytes[i+1].is_ascii_digit() { return None; }\n    while i < len && bytes[i].is_ascii_digit() { i += 1; }\n    // at this point i is first non-digit\n    let num = std::str::from_utf8(&bytes[..i]).ok()?.parse::<u64>().ok()?;\n    // remaining part\n    if i == len {\n        return Some(num);\n    }\n    // if next is space, consume it\n    if bytes[i] == b' ' {\n        i += 1;\n        if i == len { return None; }\n    }\n    // remaining should be unit\n    let unit_bytes = &bytes[i..];\n    let unit_str = std::str::from_utf8(unit_bytes).ok()?;\n    let multiplier: u64 = match unit_str {\n        \"B\" => 1,\n        \"KB\" => 1_000,\n        \"MB\" => 1_000_000,\n        \"GB\" => 1_000_000_000,\n        \"TB\" => 1_000_000_000_000,\n        \"KiB\" => 1_024,\n        \"MiB\" => 1_024*1_024,\n        \"GiB\" => 1_024*1_024*1_024,\n        \"TiB\" => 1_024*1_024*1_024*1_024,\n        _ => return None,\n    };\n    let result = num.checked_mul(multiplier)?;\n    if result.is_none() { return None; }\n    Some(result.unwrap())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1283,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 243
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "abb50bdd96e6c2fa45304c872ea5bf85bfa2976395cef8678dbf479bf18ea2e5",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 489
+ }
+}

@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "e6ac396ebd4c148ef1e6e8296cb42a2670dc38c76b66994ba0b3a437537b7baf",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d191349a672dde308416d0a7a0ffa583a247be5e06ab2ced4cea2740f0519eef",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 1 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let mut tokens = Vec::new();\n    while i < bytes.len() {\n        match bytes[i] as char {\n            ' ' => { i += 1; }\n            '\\t' | '\\n' => return Err(i),\n            '0'..='9' => {\n                let start = i;\n                while i < bytes.len() && bytes[i].is_ascii_digit() {\n                    i += 1;\n                }\n                let run = &src[start..i];\n                if run.len() > 1 && &run[0..1] == \"0\" {\n                    return Err(start);\n                }\n                // compute value\n                let mut val: u64 = 0;\n                for b in run.bytes() {\n                    val = val * 10 + (b - b'0') as u64;\n                    if val > 65535 {\n                        return Err(start);\n                    }\n                }\n                // check following character\n                if i < bytes.len() {\n                    let c = bytes[i] as char;\n                    if c.is_ascii_alphabetic() || c == '_' {\n                        return Err(start);\n                    }\n                }\n                tokens.push(format!(\"num:{}\", run));\n            }\n            'A'..='Z' | 'a'..='z' | '_' => {\n                let start = i;\n                while i < bytes.len() && (bytes[i] as char).is_ascii_alphabetic() || bytes[i].is_ascii_digit() || bytes[i] as char == '_' {\n                    i += 1;\n                }\n                let word = &src[start..i];\n                match word {\n                    \"let\" | \"fn\" | \"return\" => tokens.push(format!(\"key:{}\", word)),\n                    _ => tokens.push(format!(\"name:{}\", word)),\n                }\n            }\n            '=' | '!' | '<' | '>' | '+' | '-' | '*' | '/' | '(' | ')' | '{' | '}' | ';' | ',' => {\n                let ch = bytes[i] as char;\n                let two_ok = {\n                    if i + 1 < bytes.len() {\n                        let next = bytes[i + 1] as char;\n                        match (ch, next) {\n                            ('=', '=') | ('!', '=') | ('<', '=') | ('>', '=') | ('-', '>') => true,\n                            _ => false,\n                        }\n                    } else {\n                        false\n                    }\n                };\n                if two_ok {\n                    let op = format!(\"op:{}{}\", ch, bytes[i + 1] as char);\n                    tokens.push(op);\n                    i += 2;\n                } else {\n                    tokens.push(format!(\"op:{}\", ch));\n                    i += 1;\n                }\n            }\n            _ => return Err(i),\n        }\n    }\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2702,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 765
+   },
+   "wall_ms": 790
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 1,
+     "input": "tokenize(\"a>=b\")",
+     "want": "Ok([\"name:a\", \"op:>=\", \"name:b\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 279
+  },
+  {
+   "failures": [
+    {
+     "index": 16
+    },
+    {
+     "index": 25
+    },
+    {
+     "index": 215
+    },
+    {
+     "index": 381
+    },
+    {
+     "index": 409
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 461,
+    "missing": 0,
+    "panics": 371,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2611
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4111
+ }
+}

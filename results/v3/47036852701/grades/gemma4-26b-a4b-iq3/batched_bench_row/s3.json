@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7dc763c8d8f5c70358ece7c118fa486e1bf248a74e1a833ef6d64bfe8526ad40",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be applied to values that implement `Try`\n  --> src/lib.rs:63:25\n   |\n63 |     let expected_n_kv = (pp.checked_add(tg)?)?.checked_mul(b)?;\n   |                         ^^^^^^^^^^^^^^^^^^^^^^ the `?` operator cannot be applied to type `u64`\n   |\n   = help: the nightly-only, unstable trait `Try` is not implemented for `u64`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n\n    let mut cells = Vec::new();\n    let inner = &line[1..line.len() - 1];\n    for part in inner.split('|') {\n        let trimmed = part.trim_start_matches(' ').trim_end_matches(' ');\n        if trimmed.is_empty() || trimmed.contains('\\t') {\n            return None;\n        }\n        cells.push(trimmed);\n    }\n\n    if cells.len() != 10 {\n        return None;\n    }\n\n    let parse_whole = |s: &str| -> Option<u64> {\n        if s.is_empty() { return None; }\n        if s.starts_with('0') && s.len() > 1 { return None; }\n        let mut res: u64 = 0;\n        for c in s.chars() {\n            if !c.is_ascii_digit() { return None; }\n            res = res.checked_mul(10)?.checked_add(c.to_digit(10)? as u64)?;\n        }\n        Some(res)\n    };\n\n    let parse_decimal = |s: &str, decimals: usize| -> Option<u64> {\n        let dot_pos = s.find('.')?;\n        let integer_part = &s[..dot_pos];\n        let fractional_part = &s[dot_pos + 1..];\n\n        if fractional_part.len() != decimals { return None; }\n        if integer_part.is_empty() { return None; }\n        \n        let int_val = parse_whole(integer_part)?;\n        let mut frac_val: u64 = 0;\n        for c in fractional_part.chars() {\n            if !c.is_ascii_digit() { return None; }\n            frac_val = frac_val.checked_mul(10)?.checked_add(c.to_digit(10)? as u64)?;\n        }\n\n        let multiplier = 10u64.pow(decimals as u32);\n        int_val.checked_mul(multiplier)?.checked_add(frac_val)\n    };\n\n    let pp = parse_whole(cells[0])?;\n    let tg = parse_whole(cells[1])?;\n    let b = parse_whole(cells[2])?;\n    if b < 1 { return None; }\n    let n_kv = parse_whole(cells[3])?;\n\n    let t_pp = parse_decimal(cells[4], 3)?;\n    let s_pp = parse_decimal(cells[5], 2)?;\n    let t_tg = parse_decimal(cells[6], 3)?;\n    let s_tg = parse_decimal(cells[7], 2)?;\n    let t_total = parse_decimal(cells[8], 3)?;\n    let s_total = parse_decimal(cells[9], 2)?;\n\n    let expected_n_kv = (pp.checked_add(tg)?)?.checked_mul(b)?;\n    if n_kv != expected_n_kv { return None; }\n\n    let sum_t = t_pp.checked_add(t_tg)?;\n    let diff = if t_total > sum_t { t_total - sum_t } else { sum_t - t_total };\n    if diff > 1 { return None; }\n\n    Some(vec![pp, tg, b, n_kv, t_pp, s_pp, t_tg, s_tg, t_total, s_total])\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2400,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 289
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 303
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 599
+ }
+}

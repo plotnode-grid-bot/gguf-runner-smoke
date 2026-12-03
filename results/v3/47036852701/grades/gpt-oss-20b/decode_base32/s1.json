@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "32b4f8c2b35553bdfab3d5666a5b7e806892f050e85df6a19115154e0e5246fd",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `u8` cannot be dereferenced\n  --> src/lib.rs:57:19\n   |\n57 |         let val = *code?;\n   |                   ^^^^^^ can't be dereferenced",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    // Empty string is valid\n    if s.is_empty() { return Some(vec![]); }\n\n    // Check case consistency\n    let mut has_upper = false;\n    let mut has_lower = false;\n    for ch in s.chars() {\n        if ch.is_ascii_uppercase() {\n            has_upper = true;\n        } else if ch.is_ascii_lowercase() {\n            has_lower = true;\n        }\n    }\n    if has_upper && has_lower { return None; }\n\n    // Determine alphabet mapping (may lower)\n    let mut decode_map = [None; 128];\n    for (i, ch) in \"ABCDEFGHIJKLMNOPQRSTUVWXYZ234567\".chars().enumerate() {\n        decode_map[ch as usize] = Some(i as u8);\n        let low = ch.to_ascii_lowercase();\n        decode_map[low as usize] = Some(i as u8);\n    }\n\n    // Count padding\n    let mut pad = 0usize;\n    let mut idx = s.len();\n    for ch in s.chars().rev() {\n        if ch == '=' {\n            pad += 1;\n            idx -= 1;\n        } else {\n            break;\n        }\n    }\n\n    // total length must be multiple of 8\n    if s.len() % 8 != 0 { return None; }\n    // padding count allowed\n    match pad {\n        0 | 1 | 3 | 4 | 6 => {},\n        _ => return None,\n    }\n\n    // there must be no '=' before last data char\n    if pad > 0 {\n        let first_pad = s.len() - pad;\n        if s.as_bytes()[first_pad..].iter().any(|b| *b != b'=' ) { return None; }\n    }\n\n    // Gather data indices\n    let data_len = s.len() - pad;\n    let mut indices = Vec::with_capacity(data_len);\n    for ch in s.chars() {\n        if ch == '=' { break; }\n        let code = *decode_map.get(ch as usize).unwrap_or(&None);\n        let val = *code?;\n        indices.push(val);\n    }\n\n    // Convert 5-bit groups to bytes\n    let mut out = Vec::with_capacity(indices.len() * 5 / 8);\n    let mut bits_left = 0u8;\n    let mut bits_count = 0u8;\n    for idx_val in indices {\n        bits_left = (bits_left << 5) | idx_val;\n        bits_count += 5;\n        while bits_count >= 8 {\n            bits_count -= 8;\n            let byte = bits_left >> bits_count;\n            out.push(byte);\n        }\n    }\n\n    // Remaining bits must be zero\n    if bits_count > 0 {\n        let mask = (1u8 << bits_count) - 1;\n        if (bits_left & mask) != 0 { return None; }\n    }\n\n    Some(out)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2261,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 302
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 243
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 550
+ }
+}

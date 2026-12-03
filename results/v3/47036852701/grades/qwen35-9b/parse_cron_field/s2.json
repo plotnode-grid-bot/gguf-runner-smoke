@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ede5fdc58f3867c6f25189eb59cff9e15246d158921cd83b996d10d65e2431f3",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0425",
+ "diagnostics": "error[E0425]: cannot find value `end` in this scope\n  --> src/lib.rs:96:13\n   |\n96 |         i = end;\n   |             ^^^ not found in this scope\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:30:17\n   |\n23 |               let step_str = if end < chars.len() && chars[end] == '/' {\n   |  ____________________________-\n24 | |                 let mut s_end = end + 1;\n25 | |                 while s_end < chars.len() && chars[s_end] != ',' {\n26 | |                     s_end += 1;\n27 | |                 }\n28 | |                 &chars[end + 1..s_end]\n   | |                 ---------------------- expected because of this\n29 | |             } else {\n30 | |                 \"\"\n   | |                 ^^ expected `&[char]`, found `&str`\n31 | |             };\n   | |_____________- `if` and `else` have incompatible types\n   |\n   = note: expected reference `&[char]`\n              found reference `&str`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    let mut result = Vec::new();\n    let chars = field.chars().collect::<Vec<char>>();\n    if chars.is_empty() {\n        return None;\n    }\n\n    let mut i = 0;\n    while i < chars.len() {\n        if chars[i] == ',' {\n            i += 1;\n            continue;\n        }\n\n        let (base_str, step_str) = if chars[i] == '/' {\n            return None;\n        } else {\n            let mut end = i;\n            while end < chars.len() && chars[end] != ',' && chars[end] != '/' {\n                end += 1;\n            }\n            let base_str = &chars[i..end];\n            let step_str = if end < chars.len() && chars[end] == '/' {\n                let mut s_end = end + 1;\n                while s_end < chars.len() && chars[s_end] != ',' {\n                    s_end += 1;\n                }\n                &chars[end + 1..s_end]\n            } else {\n                \"\"\n            };\n            (base_str, step_str)\n        };\n\n        let (lo, hi) = if base_str == \"*\" {\n            (min, max)\n        } else if base_str.contains('-') {\n            let parts: Vec<&str> = base_str.split('-').collect();\n            if parts.len() != 2 {\n                return None;\n            }\n            let (lo_str, hi_str) = (parts[0], parts[1]);\n            let lo: u32 = match parse_u32_str(lo_str) {\n                Some(v) => v,\n                None => return None,\n            };\n            let hi: u32 = match parse_u32_str(hi_str) {\n                Some(v) => v,\n                None => return None,\n            };\n            if lo > hi || lo < min || hi > max {\n                return None;\n            }\n            (lo, hi)\n        } else {\n            let val: u32 = match parse_u32_str(base_str) {\n                Some(v) => v,\n                None => return None,\n            };\n            if val < min || val > max {\n                return None;\n            }\n            (val, max)\n        };\n\n        let step: u32 = match parse_u32_str(step_str) {\n            Some(v) => v,\n            None => return None,\n        };\n        if step == 0 {\n            return None;\n        }\n\n        if step_str.is_empty() {\n            if base_str == \"*\" {\n                for v in lo..=hi {\n                    result.push(v);\n                }\n            } else {\n                result.push(lo);\n            }\n        } else {\n            let mut current = lo;\n            while current <= hi {\n                if current < min || current > max {\n                    return None;\n                }\n                result.push(current);\n                match current.checked_add(step) {\n                    Some(next) => current = next,\n                    None => return None,\n                }\n            }\n        }\n\n        i = end;\n    }\n\n    if result.is_empty() {\n        return None;\n    }\n\n    result.sort();\n    result.dedup();\n    Some(result)\n}\n\nfn parse_u32_str(s: &str) -> Option<u32> {\n    if s.is_empty() {\n        return None;\n    }\n    let mut num: u32 = 0;\n    let mut valid = true;\n    for c in s.chars() {\n        if c < '0' || c > '9' {\n            valid = false;\n            break;\n        }\n        let digit = (c as u32) - ('0' as u32);\n        match num.checked_mul(10) {\n            Some(val) => match val.checked_add(digit) {\n                Some(n) => num = n,\n                None => return None,\n            },\n            None => return None,\n        }\n    }\n    if !valid {\n        None\n    } else {\n        Some(num)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3539,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0425"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 298
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 300
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 604
+ }
+}

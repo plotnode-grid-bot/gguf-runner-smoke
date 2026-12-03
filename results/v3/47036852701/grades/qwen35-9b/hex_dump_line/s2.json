@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "00acf5ef019f8cf08d7804bca0444a396d034f0226a9c62f7d06143c361f5e5c",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `chars` found for struct `Vec<char>` in the current scope\n  --> src/lib.rs:78:59\n   |\n78 |     if chars.len() > 0 && chars[chars.len() - 1] != chars.chars().last().unwrap() {\n   |                                                           ^^^^^ method not found in `Vec<char>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let chars: Vec<char> = line.chars().collect();\n    let len = chars.len();\n\n    if len < 6 {\n        return None;\n    }\n\n    // Check first four chars are hex digits\n    for i in 0..4 {\n        if !is_hex_digit(chars[i]) {\n            return None;\n        }\n    }\n\n    // Check colon at index 4\n    if chars[4] != ':' {\n        return None;\n    }\n\n    // Check byte count between 1 and 16\n    // Expected format: \"HHHH: H1 H2 ... Hn\" where n is 1..16\n    // Each byte is \" H\" where H is two hex digits.\n    // Total chars after colon: 1 (space) + 2*n (digits) = 1 + 2*n\n    // So len = 5 (prefix) + 1 + 2*n = 6 + 2*n\n    // n = (len - 6) / 2\n    let n = (len - 6) / 2;\n    if n < 1 || n > 16 {\n        return None;\n    }\n\n    // Verify the length matches exactly for the expected number of bytes\n    // We need exactly 2*n characters for the bytes part (spaces included)\n    // The bytes part starts at index 5.\n    // Expected length of bytes part: 1 + 2*n\n    // So total length should be 5 + 1 + 2*n = 6 + 2*n\n    if len != 6 + 2 * n {\n        return None;\n    }\n\n    let mut bytes = Vec::with_capacity(n);\n    let mut offset = 0u32;\n\n    // Parse offset\n    for i in 0..4 {\n        offset = offset * 16 + hex_val(chars[i]);\n    }\n\n    // Check overflow for offset + bytes\n    if offset.checked_add(n as u32).is_none() {\n        return None;\n    }\n\n    // Parse bytes\n    let mut byte_idx = 0;\n    let mut char_idx = 5;\n    while byte_idx < n {\n        // Expect a space\n        if chars[char_idx] != ' ' {\n            return None;\n        }\n        char_idx += 1;\n\n        // Expect two hex digits\n        let byte_val = hex_val(chars[char_idx]) * 16 + hex_val(chars[char_idx + 1]);\n        if byte_val == 0xFF {\n            // This is not a valid check, hex digits are 0-9, a-f, A-F\n            // But we need to ensure we don't have invalid chars.\n            // is_hex_digit already checked this.\n        }\n        bytes.push(byte_val);\n        char_idx += 2;\n        byte_idx += 1;\n    }\n\n    // Ensure no extra characters at the end (already checked by length)\n    // But let's double check the last character is the last digit\n    if chars.len() > 0 && chars[chars.len() - 1] != chars.chars().last().unwrap() {\n        // This is always true, so skip\n    }\n\n    Some((offset, bytes))\n}\n\nfn is_hex_digit(c: char) -> bool {\n    matches!(c, '0'..='9' | 'a'..='f' | 'A'..='F')\n}\n\nfn hex_val(c: char) -> u32 {\n    match c {\n        '0'..='9' => (c as u32) - ('0' as u32),\n        'a'..='f' => (c as u32) - ('a' as u32) + 10,\n        'A'..='F' => (c as u32) - ('A' as u32) + 10,\n        _ => 0,\n    }\n}\n",
+  "fixed": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let chars: Vec<char> = line.chars().collect();\n    let len = chars.len();\n\n    if len < 6 {\n        return None;\n    }\n\n    // Check first four chars are hex digits\n    for i in 0..4 {\n        if !is_hex_digit(chars[i]) {\n            return None;\n        }\n    }\n\n    // Check colon at index 4\n    if chars[4] != ':' {\n        return None;\n    }\n\n    // Check byte count between 1 and 16\n    // Expected format: \"HHHH: H1 H2 ... Hn\" where n is 1..16\n    // Each byte is \" H\" where H is two hex digits.\n    // Total chars after colon: 1 (space) + 2*n (digits) = 1 + 2*n\n    // So len = 5 (prefix) + 1 + 2*n = 6 + 2*n\n    // n = (len - 6) / 2\n    let n = (len - 6) / 2;\n    if n < 1 || n > 16 {\n        return None;\n    }\n\n    // Verify the length matches exactly for the expected number of bytes\n    // We need exactly 2*n characters for the bytes part (spaces included)\n    // The bytes part starts at index 5.\n    // Expected length of bytes part: 1 + 2*n\n    // So total length should be 5 + 1 + 2*n = 6 + 2*n\n    if len != 6 + 2 * n {\n        return None;\n    }\n\n    let mut bytes = Vec::with_capacity(n);\n    let mut offset = 0u32;\n\n    // Parse offset\n    for i in 0..4 {\n        offset = offset * 16 + hex_val(chars[i]);\n    }\n\n    // Check overflow for offset + bytes\n    if offset.checked_add(n as u32).is_none() {\n        return None;\n    }\n\n    // Parse bytes\n    let mut byte_idx = 0;\n    let mut char_idx = 5;\n    while byte_idx < n {\n        // Expect a space\n        if chars[char_idx] != ' ' {\n            return None;\n        }\n        char_idx += 1;\n\n        // Expect two hex digits\n        let byte_val = hex_val(chars[char_idx]) * 16 + hex_val(chars[char_idx + 1]);\n        if byte_val == 0xFF {\n            // This is not a valid check, hex digits are 0-9, a-f, A-F\n            // But we need to ensure we don't have invalid chars.\n            // is_hex_digit already checked this.\n        }\n        bytes.push(byte_val.try_into().unwrap());\n        char_idx += 2;\n        byte_idx += 1;\n    }\n\n    // Ensure no extra characters at the end (already checked by length)\n    // But let's double check the last character is the last digit\n    if chars.len() > 0 && chars[chars.len() - 1] != chars.chars().last().unwrap() {\n        // This is always true, so skip\n    }\n\n    Some((offset, bytes))\n}\n\nfn is_hex_digit(c: char) -> bool {\n    matches!(c, '0'..='9' | 'a'..='f' | 'A'..='F')\n}\n\nfn hex_val(c: char) -> u32 {\n    match c {\n        '0'..='9' => (c as u32) - ('0' as u32),\n        'a'..='f' => (c as u32) - ('a' as u32) + 10,\n        'A'..='F' => (c as u32) - ('A' as u32) + 10,\n        _ => 0,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2671,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 290
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 289
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `chars` found for struct `Vec<char>` in the current scope\n  --> src/lib.rs:78:59\n   |\n78 |     if chars.len() > 0 && chars[chars.len() - 1] != chars.chars().last().unwrap() {\n   |                                                           ^^^^^ method not found in `Vec<char>`",
+   "diagnostics_before": "error[E0599]: no method named `chars` found for struct `Vec<char>` in the current scope\n  --> src/lib.rs:78:59\n   |\n78 |     if chars.len() > 0 && chars[chars.len() - 1] != chars.chars().last().unwrap() {\n   |                                                           ^^^^^ method not found in `Vec<char>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:82:19\n   |\n71 |         bytes.push(byte_val);\n   |         -----      -------- this argument has type `u32`...\n   |         |\n   |         ... which causes `bytes` to have type `Vec<u32>`\n...\n82 |     Some((offset, bytes))\n   |                   ^^^^^ expected `Vec<u8>`, found `Vec<u32>`\n   |\n   = note: expected struct `Vec<u8>`\n              found struct `Vec<u32>`\nhelp: you can convert a `u32` to a `u8` and panic if the converted value doesn't fit\n   |\n71 |         bytes.push(byte_val.try_into().unwrap());\n   |                            ++++++++++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 244
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "2fd174318046c9af9a0009b38024fc73dfc11456c82d8194a15b33fa5b53e655",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 829
+ }
+}

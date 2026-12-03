@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1ca09ec4ac7fd304a2dc96126b641f3efe52272295defc276e625f5975118094",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:25:33\n   |\n25 |                 data_chars.push(c);\n   |                            ---- ^ expected `char`, found `&char`\n   |                            |\n   |                            arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider dereferencing the borrow\n   |\n25 |                 data_chars.push(*c);\n   |                                 +",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    let chars: Vec<char> = s.chars().collect();\n    if chars.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut case_set = None;\n    let mut data_chars: Vec<char> = Vec::new();\n    let mut padding_count = 0;\n\n    for c in chars {\n        match c {\n            '=' => {\n                if padding_count > 0 {\n                    return None;\n                }\n                padding_count += 1;\n            }\n            'A'..='Z' | '2'..='7' => {\n                if case_set.is_none() {\n                    case_set = Some(c.is_ascii_lowercase());\n                } else if case_set.unwrap() != c.is_ascii_lowercase() {\n                    return None;\n                }\n                data_chars.push(c);\n            }\n            'a'..='z' => {\n                if case_set.is_none() {\n                    case_set = Some(true);\n                } else if !case_set.unwrap() {\n                    return None;\n                }\n                data_chars.push(c.to_ascii_uppercase());\n            }\n            _ => return None,\n        }\n    }\n\n    if padding_count == 0 {\n        if chars.len() % 8 != 0 {\n            return None;\n        }\n    } else {\n        if padding_count != chars.len() - data_chars.len() {\n            return None;\n        }\n        if padding_count != 1 && padding_count != 2 && padding_count != 3 && padding_count != 4 {\n            return None;\n        }\n        if chars.len() % 8 != 0 {\n            return None;\n        }\n    }\n\n    let mut bits: Vec<u32> = Vec::new();\n    for c in data_chars {\n        let val = match c {\n            'A' => 0, 'B' => 1, 'C' => 2, 'D' => 3, 'E' => 4, 'F' => 5, 'G' => 6, 'H' => 7,\n            'I' => 8, 'J' => 9, 'K' => 10, 'L' => 11, 'M' => 12, 'N' => 13, 'O' => 14, 'P' => 15,\n            'Q' => 16, 'R' => 17, 'S' => 18, 'T' => 19, 'U' => 20, 'V' => 21, 'W' => 22, 'X' => 23,\n            'Y' => 24, 'Z' => 25, '2' => 26, '3' => 27, '4' => 28, '5' => 29, '6' => 30, '7' => 31,\n            _ => return None,\n        };\n        bits.push(val);\n    }\n\n    let mut result = Vec::new();\n    let mut bit_buffer = 0u32;\n    let mut bit_count = 0;\n\n    for val in bits {\n        bit_buffer = (bit_buffer << 5) | val as u32;\n        bit_count += 5;\n        while bit_count >= 8 {\n            result.push((bit_buffer & 0xFF) as u8);\n            bit_buffer >>= 8;\n            bit_count -= 8;\n        }\n    }\n\n    if bit_count > 0 {\n        if bit_buffer != 0 {\n            return None;\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    let chars: Vec<char> = s.chars().collect();\n    if chars.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut case_set = None;\n    let mut data_chars: Vec<char> = Vec::new();\n    let mut padding_count = 0;\n\n    for c in &chars {\n        match c {\n            '=' => {\n                if padding_count > 0 {\n                    return None;\n                }\n                padding_count += 1;\n            }\n            'A'..='Z' | '2'..='7' => {\n                if case_set.is_none() {\n                    case_set = Some(c.is_ascii_lowercase());\n                } else if case_set.unwrap() != c.is_ascii_lowercase() {\n                    return None;\n                }\n                data_chars.push(c);\n            }\n            'a'..='z' => {\n                if case_set.is_none() {\n                    case_set = Some(true);\n                } else if !case_set.unwrap() {\n                    return None;\n                }\n                data_chars.push(c.to_ascii_uppercase());\n            }\n            _ => return None,\n        }\n    }\n\n    if padding_count == 0 {\n        if chars.len() % 8 != 0 {\n            return None;\n        }\n    } else {\n        if padding_count != chars.len() - data_chars.len() {\n            return None;\n        }\n        if padding_count != 1 && padding_count != 2 && padding_count != 3 && padding_count != 4 {\n            return None;\n        }\n        if chars.len() % 8 != 0 {\n            return None;\n        }\n    }\n\n    let mut bits: Vec<u32> = Vec::new();\n    for c in data_chars {\n        let val = match c {\n            'A' => 0, 'B' => 1, 'C' => 2, 'D' => 3, 'E' => 4, 'F' => 5, 'G' => 6, 'H' => 7,\n            'I' => 8, 'J' => 9, 'K' => 10, 'L' => 11, 'M' => 12, 'N' => 13, 'O' => 14, 'P' => 15,\n            'Q' => 16, 'R' => 17, 'S' => 18, 'T' => 19, 'U' => 20, 'V' => 21, 'W' => 22, 'X' => 23,\n            'Y' => 24, 'Z' => 25, '2' => 26, '3' => 27, '4' => 28, '5' => 29, '6' => 30, '7' => 31,\n            _ => return None,\n        };\n        bits.push(val);\n    }\n\n    let mut result = Vec::new();\n    let mut bit_buffer = 0u32;\n    let mut bit_count = 0;\n\n    for val in bits {\n        bit_buffer = (bit_buffer << 5) | val as u32;\n        bit_count += 5;\n        while bit_count >= 8 {\n            result.push((bit_buffer & 0xFF) as u8);\n            bit_buffer >>= 8;\n            bit_count -= 8;\n        }\n    }\n\n    if bit_count > 0 {\n        if bit_buffer != 0 {\n            return None;\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2547,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 358
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 405
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:25:33\n   |\n25 |                 data_chars.push(c);\n   |                            ---- ^ expected `char`, found `&char`\n   |                            |\n   |                            arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider dereferencing the borrow\n   |\n25 |                 data_chars.push(*c);\n   |                                 +",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `chars`\n  --> src/lib.rs:44:29\n   |\n 2 |     let chars: Vec<char> = s.chars().collect();\n   |         ----- move occurs because `chars` has type `Vec<char>`, which does not implement the `Copy` trait\n...\n11 |     for c in chars {\n   |              ----- `chars` moved due to this implicit call to `.into_iter()`\n...\n44 |         if padding_count != chars.len() - data_chars.len() {\n   |                             ^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `chars`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: consider iterating over a slice of the `Vec<char>`'s content to avoid moving into the `for` loop\n   |\n11 |     for c in &chars {\n   |              +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 392
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1164
+ }
+}

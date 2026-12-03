@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "48253dded43698989a4eb5970e173a16f1296702c74fffa84de887f3185ad350",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "ring_ops"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:53:20\n   |\n 3 | pub fn ring_ops(capacity: usize, ops: &str) -> Result<(Vec<u8>, Vec<u8>), usize> {\n   |                                                --------------------------------- expected `Result<(Vec<u8>, Vec<u8>), usize>` because of return type\n...\n53 |             return res;\n   |                    ^^^ expected `Result<(Vec<u8>, Vec<u8>), usize>`, found `Result<(), usize>`\n   |\n   = note: expected enum `Result<(Vec<u8>, Vec<u8>), _>`\n              found enum `Result<(), _>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::collections::VecDeque;\n\npub fn ring_ops(capacity: usize, ops: &str) -> Result<(Vec<u8>, Vec<u8>), usize> {\n    let mut buffer: VecDeque<u8> = VecDeque::with_capacity(capacity);\n    let mut output: Vec<u8> = Vec::new();\n    for (idx, ch) in ops.chars().enumerate() {\n        let res = match ch {\n            '0'..='9' => {\n                let val = ch as u8 - b'0';\n                if capacity == 0 {\n                    return Err(idx);\n                }\n                if buffer.len() == capacity {\n                    buffer.pop_front();\n                }\n                buffer.push_back(val);\n                Ok(())\n            }\n            '<' => {\n                match buffer.pop_front() {\n                    Some(v) => {\n                        output.push(v);\n                        Ok(())\n                    }\n                    None => Err(idx)\n                }\n            }\n            '>' => {\n                match buffer.pop_back() {\n                    Some(_) => Ok(()),\n                    None => Err(idx)\n                }\n            }\n            '*' => {\n                match buffer.back() {\n                    Some(&v) => {\n                        if capacity == 0 {\n                            return Err(idx);\n                        }\n                        if buffer.len() == capacity {\n                            buffer.pop_front();\n                        }\n                        buffer.push_back(v);\n                        Ok(())\n                    }\n                    None => Err(idx)\n                }\n            }\n            ' ' | '\\u{00B7}' => Ok(()),\n            _ => Err(idx),\n        };\n        if res.is_err() {\n            return res;\n        }\n    }\n    Ok((output, buffer.into_iter().collect()))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1769,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 241
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 191
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "18bf46aae97df35e992d77c3d45ee39d52cf3ccb575bffc5879320bdcbe83fc8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 436
+ }
+}

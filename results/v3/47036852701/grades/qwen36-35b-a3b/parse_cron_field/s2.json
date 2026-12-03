@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "00aa10caf3e15bbc07a056c3b8dce55a92cb7de8e1f47b2e112a99fd3c37a99a",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cec9e07294adb81cbc6898a87a634dd4e31c5cfdc1108355ce92cc36ace035b9",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "hidden: 515 mismatches, 472 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n\n    let mut values: Vec<u32> = Vec::new();\n    let mut current = String::new();\n    let mut parts = field.split(',');\n\n    // We need to handle the split carefully because split(',') might return empty strings if there are trailing commas or double commas.\n    // Actually, split(',') returns all parts including empty ones if they exist.\n    // We can iterate over parts and check for empty strings.\n\n    for part in parts {\n        if part.is_empty() {\n            return None;\n        }\n        let result = parse_item(part, min, max);\n        match result {\n            Some(mut v) => values.append(&mut v),\n            None => return None,\n        }\n    }\n\n    if values.is_empty() {\n        return None;\n    }\n\n    values.sort();\n    values.dedup();\n    Some(values)\n}\n\nfn parse_item(item: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    // Check for slash\n    let (base, step) = if let Some(idx) = item.find('/') {\n        let base = &item[..idx];\n        let step_str = &item[idx + 1..];\n        if base.is_empty() || step_str.is_empty() {\n            return None;\n        }\n        // Check for another slash in base or step\n        if base.contains('/') || step_str.contains('/') {\n            return None;\n        }\n        (base, step_str)\n    } else {\n        (item, \"\")\n    };\n\n    // Parse step if present\n    let step = if !step.is_empty() {\n        let s = parse_u32(step)?;\n        if s == 0 {\n            return None;\n        }\n        s\n    } else {\n        1\n    };\n\n    // Parse base\n    let (lo, hi) = parse_base(base, min, max)?;\n\n    let mut values = Vec::new();\n    let mut current = lo;\n    loop {\n        if current > hi {\n            break;\n        }\n        values.push(current);\n        // Check for overflow\n        if current > hi - step {\n            break;\n        }\n        current = current.checked_add(step)?;\n    }\n\n    Some(values)\n}\n\nfn parse_base(base: &str, min: u32, max: u32) -> Option<(u32, u32)> {\n    if base == \"*\" {\n        return Some((min, max));\n    }\n\n    // Check for range\n    if let Some(idx) = base.find('-') {\n        let left = &base[..idx];\n        let right = &base[idx + 1..];\n        \n        // Check for another dash\n        if left.contains('-') || right.contains('-') {\n            return None;\n        }\n        \n        // Star inside range? \"check if left or right is '*'\"\n        if left == \"*\" || right == \"*\" {\n            return None;\n        }\n        \n        if left.is_empty() || right.is_empty() {\n            return None;\n        }\n\n        let n = parse_u32(left)?;\n        let m = parse_u32(right)?;\n\n        if n > m {\n            return None;\n        }\n        if n < min || m > max {\n            return None;\n        }\n\n        return Some((n, m));\n    }\n\n    // Single number\n    if base.is_empty() {\n        return None;\n    }\n    \n    // Check for other characters\n    if base.contains('-') || base.contains('*') {\n        return None;\n    }\n\n    let n = parse_u32(base)?;\n    if n < min || n > max {\n        return None;\n    }\n\n    Some((n, n))\n}\n\nfn parse_u32(s: &str) -> Option<u32> {\n    // Must be digits only\n    if s.is_empty() {\n        return None;\n    }\n    \n    // Check all characters are ASCII digits\n    for c in s.chars() {\n        if !c.is_ascii_digit() {\n            return None;\n        }\n    }\n\n    s.parse::<u32>().ok()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3468,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 238
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1218
+   },
+   "wall_ms": 1269
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "pass",
+   "wall_ms": 456
+  },
+  {
+   "failures": [
+    {
+     "index": 22
+    },
+    {
+     "index": 79
+    },
+    {
+     "index": 80
+    },
+    {
+     "index": 145
+    },
+    {
+     "index": 181
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2082,
+    "cases_run": 2082,
+    "mismatches": 515,
+    "missing": 0,
+    "panics": 472,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2606
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 4854
+ }
+}

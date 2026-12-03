@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "75b3811b4f2be86270e320d617c1b554c03c4f1c9a0b3c9ab2730c81950f9719",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "72c678267034cc6bfb51a401a6af87a7b07b60eaf99b8e0f613ba355410b3807",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 1 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn trim_leading_blank(line: &str) -> &str {\n        let mut i = 0;\n        let bytes = line.as_bytes();\n        while i < bytes.len() && (bytes[i] == b' ' || bytes[i] == b'\\t') {\n            i += 1;\n        }\n        &line[i..]\n    }\n    fn trim_trailing_blank(line: &str) -> &str {\n        let mut i = line.len();\n        while i > 0 {\n            let c = line.as_bytes()[i - 1];\n            if c == b' ' || c == b'\\t' {\n                i -= 1;\n            } else {\n                break;\n            }\n        }\n        &line[..i]\n    }\n    fn is_valid_key(key: &str) -> bool {\n        if key.is_empty() {\n            return false;\n        }\n        for b in key.as_bytes() {\n            match b {\n                b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'_' | b'.' | b'-' => {}\n                _ => return false,\n            }\n        }\n        true\n    }\n    let mut res: Vec<(String, String)> = Vec::new();\n    let mut index: std::collections::HashMap<String, usize> = std::collections::HashMap::new();\n    for raw_line in text.split('\\n') {\n        let line = trim_leading_blank(raw_line);\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let eq = match line.find('=') { Some(i) => i, None => return None };\n        let raw_key = &line[..eq];\n        let key = trim_trailing_blank(raw_key);\n        if !is_valid_key(key) {\n            return None;\n        }\n        let mut_value_start = &line[(eq + 1)..];\n        // interpret value\n        let mut_value_start = trim_leading_blank(mut_value_start);\n        if mut_value_start.is_empty() {\n            return Some(res);\n        }\n        let mut first = mut_value_start.as_bytes();\n        let first_char = first[0] as char;\n        let value_result = if first_char == '\"' {\n            // quoted\n            let mut chars = mut_value_start[1..].chars();\n            let mut out = String::new();\n            let mut escaped = false;\n            while let Some(ch) = chars.next() {\n                if escaped {\n                    match ch {\n                        '\"' | '\\\\' => { out.push(ch); escaped = false; }\n                        _ => return None,\n                    }\n                    continue;\n                }\n                if ch == '\\\\' {\n                    escaped = true;\n                    continue;\n                }\n                if ch == '\"' {\n                    // end of quoted\n                    let remaining: String = chars.collect();\n                    let remaining_str = remaining.as_str();\n                    let rem_bb = trim_leading_blank(remaining_str);\n                    if rem_bb.is_empty() {\n                        return Some(res);\n                    }\n                    if rem_bb.trim_start_matches(|c| c == ' ' || c == '\\t')\n                        .starts_with('#') {\n                        return Some(res);\n                    }\n                    if !trim_leading_blank(rem_bb).trim_start_matches(|c| c == ' ' || c == '\\t')\n                        .is_empty()\n                    {\n                        // check after # optional\n                        let after_hash = rem_bb.trim_start_matches(|c| c == ' ' || c == '\\t')\n                            .strip_prefix('#').unwrap_or(\"\");\n                        if !after_hash.is_empty() {\n                            // anything after optional comment is fine\n                        } else if rem_bb.trim_start_matches(|c| c == ' ' || c == '\\t')\n                                    .starts_with('#') {\n                            // comment only\n                        } else {\n                            // no comment but trailing blanks\n                        }\n                    }\n                    // but any non-blank non-comment after quote invalid\n                    let rem_after = rem_bb.trim_start_matches(|c| c == ' ' || c == '\\t');\n                    if rem_after.is_empty() {\n                        return Some(res);\n                    }\n                    if rem_after.starts_with('#') {\n                        return Some(res);\n                    } else {\n                        return None;\n                    }\n                }\n                out.push(ch);\n            }\n            if escaped || out.is_empty() { return None; }\n            out\n        } else {\n            // plain\n            let plain: String = mut_value_start\n                .split(|c| c == '#')\n                .next()\n                .unwrap_or(\"\")\n                .trim()\n                .replace('#', \"\") // keep rest unchanged\n                .to_string();\n            if plain.contains('\"') {\n                return None;\n            }\n            plain\n        };\n        let idx = index.entry(key.to_string()).or_insert_with(|| res.len());\n        res[*idx] = (key.to_string(), value_result);\n    }\n    Some(res)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4915,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 375
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1687
+   },
+   "wall_ms": 1727
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 0,
+     "input": "kv_line(\"a = 1\\nb=\\\"x # y\\\" # note\\n\\n# skip\\na=2\")",
+     "want": "Some([(\"a\", \"2\"), (\"b\", \"x # y\")])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 390
+  },
+  {
+   "failures": [
+    {
+     "index": 8
+    },
+    {
+     "index": 126
+    },
+    {
+     "index": 4
+    },
+    {
+     "index": 11
+    },
+    {
+     "index": 7
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 1287,
+    "missing": 0,
+    "panics": 713,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2438
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 5141
+ }
+}

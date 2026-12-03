@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "c5b045ac3daa304bcc2a24ae7ed0148d8ae0f6e4b9365cac94935a9493c4ac75",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5b8d0c87d689224df4202c656351615189e1d28c56628879174d780e5ce02d80",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // Collect all relevant points: starts and ends of keep and remove ranges.\n    // We'll use a sweep-line approach: collect events, sort them, and sweep.\n    // Events: (coordinate, type) where type is 0 for keep start, 1 for keep end, 2 for remove start, 3 for remove end.\n    // But we need to track coverage counts.\n    \n    // Actually, a simpler approach:\n    // 1. Collect all \"interesting\" coordinates from keep and remove ranges.\n    // 2. Sort and deduplicate these coordinates.\n    // 3. These coordinates define elementary intervals.\n    // 4. For each elementary interval, check if it's covered by any keep range and not covered by any remove range.\n    \n    let mut points: Vec<i32> = Vec::new();\n    for &(s, e) in keep {\n        if s < e {\n            points.push(s);\n            points.push(e);\n        }\n    }\n    for &(s, e) in remove {\n        if s < e {\n            points.push(s);\n            points.push(e);\n        }\n    }\n    \n    if points.is_empty() {\n        return Vec::new();\n    }\n    \n    points.sort();\n    points.dedup();\n    \n    // Now, for each interval [points[i], points[i+1]), check coverage.\n    // An interval [a, b) is covered by a keep range if there exists a keep range (ks, ke) such that ks <= a and b <= ke.\n    // Actually, since our elementary intervals are defined by all keep/remove boundaries,\n    // an elementary interval [p_i, p_{i+1}) is either fully inside a keep range or fully outside.\n    // Similarly for remove.\n    \n    let mut result = Vec::new();\n    \n    for i in 0..points.len() - 1 {\n        let start = points[i];\n        let end = points[i + 1];\n        \n        // Check if this elementary interval [start, end) is in keep\n        let in_keep = keep.iter().any(|&(ks, ke)| ks <= start && end <= ke);\n        if !in_keep {\n            continue;\n        }\n        \n        // Check if it is in remove\n        let in_remove = remove.iter().any(|&(rs, re)| rs <= start && end <= re);\n        if in_remove {\n            continue;\n        }\n        \n        // If we have a contiguous block of valid elementary intervals, we can merge them.\n        // But let's just collect them and merge later, or build ranges on the fly.\n        // Since we want the shortest list, we should merge consecutive valid intervals.\n        // Let's collect valid intervals as (start, end)\n        result.push((start, end));\n    }\n    \n    // Merge consecutive intervals that touch\n    if result.is_empty() {\n        return Vec::new();\n    }\n    \n    let mut merged = Vec::new();\n    merged.push(result[0]);\n    \n    for i in 1..result.len() {\n        let (rs, re) = result[i];\n        let (prev_s, prev_e) = merged.last().unwrap();\n        if rs == *prev_e {\n            // Merge\n            merged.push((*prev_s, re));\n        } else {\n            merged.push((rs, re));\n        }\n    }\n    \n    merged\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2947,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 263
+   },
+   "wall_ms": 306
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1329
+   },
+   "wall_ms": 1366
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "[(0, 2), (0, 4)]",
+     "index": 1,
+     "input": "interval_difference([(0, 2), (2, 4)], [])",
+     "want": "[(0, 4)]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "status": "wrong_answer",
+   "wall_ms": 504
+  },
+  {
+   "failures": [
+    {
+     "index": 16
+    },
+    {
+     "index": 17
+    },
+    {
+     "index": 19
+    },
+    {
+     "index": 220
+    },
+    {
+     "index": 435
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2031,
+    "cases_run": 2031,
+    "mismatches": 710,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2474
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "d2f5c18bd7b6410ca029cda15df9938baf9381d7e4e2cc036371ee75c4fdfb13",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4861
+ }
+}

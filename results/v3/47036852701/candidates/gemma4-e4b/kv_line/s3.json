@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "7b21097bacf0a8ddb7e2767c130beec624d53f67dc8988628b07eb495798c5b8",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 308.592
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "50f315ab010cf9f0855082c400a7fbe1805a9daeda21be7cf986cdcc9f0d26cc",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut parsed_lines: Vec<Option<(String, String)>> = Vec::new();\n    let mut final_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n\n    for line in text.lines() {\n        let trimmed_line = line.trim();\n        if trimmed_line.is_empty() || trimmed_line.starts_with('#') {\n            parsed_lines.push(None);\n            continue;\n        }\n\n        let parts: Vec<&str> = trimmed_line.splitn(2, '=').collect();\n        if parts.len() != 2 {\n            return None;\n        }\n\n        let raw_key = parts[0].trim_end_matches(|c: char| c.is_ascii_whitespace());\n        if raw_key.is_empty() {\n            return None;\n        }\n        if !raw_key.chars().all(|c| c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        let key = raw_key.to_string();\n\n        let raw_value_part = parts[1];\n\n        let value_str = if raw_value_part.starts_with('\"') {\n            if let Some(value) = parse_quoted_value(raw_value_part) {\n                // Check for content after closing quote\n                let remaining = raw_value_part.get(value.len() + 1..);\n                if remaining.map_or(true, |r| r.trim().starts_with('#') || r.trim().is_empty()) {\n                    Some(value)\n                } else {\n                    None\n                }\n            } else {\n                None\n            }\n        } else {\n            // Plain value\n            let comment_start = raw_value_part.find('#').unwrap_or(raw_value_part.len());\n            let raw_plain_value = &raw_value_part[..comment_start];\n            let value = raw_plain_value.trim_end_matches(|c: char| c.is_ascii_whitespace());\n\n            if raw_plain_value.contains('\"') {\n                None\n            } else {\n                Some(value.to_string())\n            }\n        };\n\n        if let Some(value) = value_str {\n            parsed_lines.push(Some((key, value)));\n            final_map.insert(key, value);\n        } else {\n            return None;\n        }\n    }\n\n    let mut ordered_keys = std::collections::HashSet::new();\n    let mut result: Vec<(String, String)> = Vec::new();\n\n    for (i, entry) in parsed_lines.iter().enumerate() {\n        if let Some((key, _)) = entry {\n            if ordered_keys.insert(key.clone()) {\n                let value = final_map.get(key).unwrap().clone();\n                result.push((key.clone(), value));\n            }\n        }\n    }\n\n    Some(result)\n}\n\nfn parse_quoted_value(s: &str) -> Option<String> {\n    if !s.starts_with('\"') {\n        return None;\n    }\n\n    let mut chars = s.chars().skip(1); // Skip opening quote\n    let mut result = String::new();\n    let mut found_closing_quote = false;\n\n    while let Some(c) = chars.next() {\n        if c == '\\\\' {\n            match chars.next() {\n                Some('\"') => result.push('\"'),\n                Some('\\\\') => result.push('\\\\'),\n                Some(other) => return None, // Invalid escape sequence\n                None => return None, // Backslash at the end\n            }\n        } else if c == '\"' {\n            found_closing_quote = true;\n            break;\n        } else {\n            result.push(c);\n        }\n    }\n\n    if !found_closing_quote {\n        return None; // Never found closing quote\n    }\n\n    Some(result)\n}\n```",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "kv_line",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 38,
+  "predicted_ms": 285546.031,
+  "predicted_n": 976,
+  "predicted_per_second": 3.414510776372864,
+  "prompt_ms": 22772.303,
+  "prompt_n": 656,
+  "prompt_per_second": 28.806923919816104,
+  "wall_s": 308.592
+ },
+ "tokens": {
+  "generated": 976,
+  "prompt": 694
+ },
+ "wrapped_completion": null
+}

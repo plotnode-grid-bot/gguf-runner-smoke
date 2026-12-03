@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "d99d0533d13cd4aff621e42e0b6663b851af80b1889bd3ce0b8b12bca863e56a",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6d7a91e2eaea20f6f580b1c2b5eaf63264bc1729f4d41ebaa7c416fbef30cc74",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "hidden: 176 mismatches, 176 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:89:9\n   |\n12 | fn parse_money(s: &str) -> Option<i64> {\n   |                            ----------- expected `Option<i64>` because of return type\n...\n89 |         -total_cents\n   |         ^^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n   |\n   = note: expected enum `Option<i64>`\n              found type `i64`\nhelp: try wrapping the expression in `Some`\n   |\n89 |         Some(-total_cents)\n   |         +++++            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:91:9\n   |\n12 | fn parse_money(s: &str) -> Option<i64> {\n   |                            ----------- expected `Option<i64>` because of return type\n...\n91 |         total_cents\n   |         ^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n   |\n   = note: expected enum `Option<i64>`\n              found type `i64`\nhelp: try wrapping the expression in `Some`\n   |\n91 |         Some(total_cents)\n   |         +++++           +",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_money(item)?;\n        total_cents = total_cents.checked_add(cents)?;\n    }\n\n    Some(format_cents(total_cents))\n}\n\nfn parse_money(s: &str) -> Option<i64> {\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n\n    if len < 4 {\n        return None;\n    }\n\n    let mut negative = false;\n    let mut start = 0;\n\n    if bytes[0] == b'-' {\n        negative = true;\n        start = 1;\n    } else if bytes[0] == b'+' {\n        return None;\n    }\n\n    // We need at least one digit before the dot and two digits after the dot\n    // So the minimal valid length is 1 (digit) + 1 (dot) + 2 (cents) = 4\n    // And we've already checked len >= 4.\n\n    // Find the dot\n    let dot_pos = start;\n    let mut i = start;\n    while i < len && bytes[i] != b'.' {\n        i += 1;\n    }\n\n    if i == len {\n        // No dot found\n        return None;\n    }\n\n    let dot_pos = i;\n    let whole_len = dot_pos - start;\n\n    if whole_len == 0 {\n        return None;\n    }\n\n    // Check for leading zeros in the whole part (except for \"0\" itself)\n    if whole_len > 1 && bytes[start] == b'0' {\n        return None;\n    }\n\n    // Check that all digits in the whole part are ASCII digits\n    for j in start..dot_pos {\n        if !bytes[j].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Check that there are exactly two digits after the dot\n    let cents_start = dot_pos + 1;\n    let cents_end = len;\n    if cents_end - cents_start != 2 {\n        return None;\n    }\n\n    for j in cents_start..cents_end {\n        if !bytes[j].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Parse the whole part\n    let whole_str = &s[start..dot_pos];\n    let whole: i64 = whole_str.parse().ok()?;\n\n    // Parse the cents part\n    let cents_str = &s[dot_pos + 1..];\n    let cents: i64 = cents_str.parse().ok()?;\n\n    let total_cents = whole * 100 + cents;\n\n    if negative {\n        -total_cents\n    } else {\n        total_cents\n    }\n}\n\nfn format_cents(cents: i64) -> String {\n    if cents == 0 {\n        return \"0.00\".to_string();\n    }\n\n    let negative = cents < 0;\n    let abs_cents = if negative { -cents } else { cents };\n\n    let whole = abs_cents / 100;\n    let rem_cents = abs_cents % 100;\n\n    let whole_str = if negative && whole == 0 {\n        \"0\".to_string()\n    } else {\n        format!(\"{}\", whole)\n    };\n\n    let cents_str = format!(\"{:02}\", rem_cents);\n\n    if negative {\n        format!(\"-{}.{}\", whole_str, cents_str)\n    } else {\n        format!(\"{}.{}\", whole_str, cents_str)\n    }\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_money(item)?;\n        total_cents = total_cents.checked_add(cents)?;\n    }\n\n    Some(format_cents(total_cents))\n}\n\nfn parse_money(s: &str) -> Option<i64> {\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n\n    if len < 4 {\n        return None;\n    }\n\n    let mut negative = false;\n    let mut start = 0;\n\n    if bytes[0] == b'-' {\n        negative = true;\n        start = 1;\n    } else if bytes[0] == b'+' {\n        return None;\n    }\n\n    // We need at least one digit before the dot and two digits after the dot\n    // So the minimal valid length is 1 (digit) + 1 (dot) + 2 (cents) = 4\n    // And we've already checked len >= 4.\n\n    // Find the dot\n    let dot_pos = start;\n    let mut i = start;\n    while i < len && bytes[i] != b'.' {\n        i += 1;\n    }\n\n    if i == len {\n        // No dot found\n        return None;\n    }\n\n    let dot_pos = i;\n    let whole_len = dot_pos - start;\n\n    if whole_len == 0 {\n        return None;\n    }\n\n    // Check for leading zeros in the whole part (except for \"0\" itself)\n    if whole_len > 1 && bytes[start] == b'0' {\n        return None;\n    }\n\n    // Check that all digits in the whole part are ASCII digits\n    for j in start..dot_pos {\n        if !bytes[j].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Check that there are exactly two digits after the dot\n    let cents_start = dot_pos + 1;\n    let cents_end = len;\n    if cents_end - cents_start != 2 {\n        return None;\n    }\n\n    for j in cents_start..cents_end {\n        if !bytes[j].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Parse the whole part\n    let whole_str = &s[start..dot_pos];\n    let whole: i64 = whole_str.parse().ok()?;\n\n    // Parse the cents part\n    let cents_str = &s[dot_pos + 1..];\n    let cents: i64 = cents_str.parse().ok()?;\n\n    let total_cents = whole * 100 + cents;\n\n    if negative {\n        Some(-total_cents)\n    } else {\n        Some(total_cents)\n    }\n}\n\nfn format_cents(cents: i64) -> String {\n    if cents == 0 {\n        return \"0.00\".to_string();\n    }\n\n    let negative = cents < 0;\n    let abs_cents = if negative { -cents } else { cents };\n\n    let whole = abs_cents / 100;\n    let rem_cents = abs_cents % 100;\n\n    let whole_str = if negative && whole == 0 {\n        \"0\".to_string()\n    } else {\n        format!(\"{}\", whole)\n    };\n\n    let cents_str = format!(\"{:02}\", rem_cents);\n\n    if negative {\n        format!(\"-{}.{}\", whole_str, cents_str)\n    } else {\n        format!(\"{}.{}\", whole_str, cents_str)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2645,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 299
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 363
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: unused variable: `dot_pos`\n  --> src/lib.rs:35:9\n   |\n35 |     let dot_pos = start;\n   |         ^^^^^^^ help: if this is intentional, prefix it with an underscore: `_dot_pos`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:89:9\n   |\n12 | fn parse_money(s: &str) -> Option<i64> {\n   |                            ----------- expected `Option<i64>` because of return type\n...\n89 |         -total_cents\n   |         ^^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n   |\n   = note: expected enum `Option<i64>`\n              found type `i64`\nhelp: try wrapping the expression in `Some`\n   |\n89 |         Some(-total_cents)\n   |         +++++            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:91:9\n   |\n12 | fn parse_money(s: &str) -> Option<i64> {\n   |                            ----------- expected `Option<i64>` because of return type\n...\n91 |         total_cents\n   |         ^^^^^^^^^^^ expected `Option<i64>`, found `i64`\n   |\n   = note: expected enum `Option<i64>`\n              found type `i64`\nhelp: try wrapping the expression in `Some`\n   |\n91 |         Some(total_cents)\n   |         +++++           +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 300
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 967
+   },
+   "wall_ms": 999
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 286
+  },
+  {
+   "failures": [
+    {
+     "index": 26
+    },
+    {
+     "index": 75
+    },
+    {
+     "index": 167
+    },
+    {
+     "index": 578
+    },
+    {
+     "index": 689
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 176,
+    "missing": 0,
+    "panics": 176,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2480
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4975
+ }
+}

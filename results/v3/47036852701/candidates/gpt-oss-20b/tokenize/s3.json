@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "d2b4bb22ee6efac3181e20a94fa43a2bd1727846b3121430048878107a09aecf",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 368.191
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "97530041c816570a41fda3824d35ea60a6fe8ec9f64fd8d144a116e41b11837b",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let mut tokens = Vec::new();\n    while i < bytes.len() {\n        match bytes[i] as char {\n            ' ' => { i += 1; }\n            '\\t' | '\\n' => return Err(i),\n            '0'..='9' => {\n                let start = i;\n                while i < bytes.len() && bytes[i].is_ascii_digit() {\n                    i += 1;\n                }\n                let run = &src[start..i];\n                if run.len() > 1 && &run[0..1] == \"0\" {\n                    return Err(start);\n                }\n                // compute value\n                let mut val: u64 = 0;\n                for b in run.bytes() {\n                    val = val * 10 + (b - b'0') as u64;\n                    if val > 65535 {\n                        return Err(start);\n                    }\n                }\n                // check following character\n                if i < bytes.len() {\n                    let c = bytes[i] as char;\n                    if c.is_ascii_alphabetic() || c == '_' {\n                        return Err(start);\n                    }\n                }\n                tokens.push(format!(\"num:{}\", run));\n            }\n            'A'..='Z' | 'a'..='z' | '_' => {\n                let start = i;\n                while i < bytes.len() && (bytes[i] as char).is_ascii_alphabetic() || bytes[i].is_ascii_digit() || bytes[i] as char == '_' {\n                    i += 1;\n                }\n                let word = &src[start..i];\n                match word {\n                    \"let\" | \"fn\" | \"return\" => tokens.push(format!(\"key:{}\", word)),\n                    _ => tokens.push(format!(\"name:{}\", word)),\n                }\n            }\n            '=' | '!' | '<' | '>' | '+' | '-' | '*' | '/' | '(' | ')' | '{' | '}' | ';' | ',' => {\n                let ch = bytes[i] as char;\n                let two_ok = {\n                    if i + 1 < bytes.len() {\n                        let next = bytes[i + 1] as char;\n                        match (ch, next) {\n                            ('=', '=') | ('!', '=') | ('<', '=') | ('>', '=') | ('-', '>') => true,\n                            _ => false,\n                        }\n                    } else {\n                        false\n                    }\n                };\n                if two_ok {\n                    let op = format!(\"op:{}{}\", ch, bytes[i + 1] as char);\n                    tokens.push(op);\n                    i += 2;\n                } else {\n                    tokens.push(format!(\"op:{}\", ch));\n                    i += 1;\n                }\n            }\n            _ => return Err(i),\n        }\n    }\n    Ok(tokens)\n}\n```",
+ "reasoning_text": "Implement iterator over bytes. Need offset in bytes. Use usize index. Process. Use while idx < len. Skip space only ' '. Tab/newline error. Handle number: check digit, collect run indices start..end. Check leading zero with >1. Convert to u32 via u32::from_str_radix by parsing as decimal possibly large? We can compute using u64 and check >65535. We must handle big runs: if >=32 bits overflow; we can parse with u64 and track if >65535. If run >32 digits and first char not '0' but still >65535. We'll just try parsing using u64::from_str_radix; if overflow -> error. Use checked_mul. Simpler: accumulate as u64 and if >65536 set flag overflow. After run, check following char digit? We already prevented digit. For letter/underscore word. Operators: check two char list. else single op if in set. Else error. Also check character right after run for errors: if next char is ascii letter or underscore -> error offset. After number we must check following char: if is ascii letter or underscore error. Also return Err(offset). return Ok tokens.\n\nEdge spaces.\n\nImplement.\n\n",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "tokenize",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 338603.606,
+  "predicted_n": 874,
+  "predicted_per_second": 2.5782359801566908,
+  "prompt_ms": 29328.076,
+  "prompt_n": 536,
+  "prompt_per_second": 18.276002830871004,
+  "wall_s": 368.191
+ },
+ "tokens": {
+  "generated": 874,
+  "prompt": 648
+ },
+ "wrapped_completion": null
+}

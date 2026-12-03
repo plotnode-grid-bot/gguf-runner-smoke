@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "44716e595289235b216537e77b85b867a89c01418c963510b95d0b032b70db6f",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the size for values of type `str` cannot be known at compilation time\n  --> src/lib.rs:40:46\n   |\n40 |                 Some(format!(\"{}({})\", base, suffix_part[1..suffix_part.len() - 1]))\n   |                                  --          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ doesn't have a size known at compile-time\n   |                                  |\n   |                                  required by this formatting parameter\n   |\n   = help: the trait `Sized` is not implemented for `str`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let name_part = parts[0].trim();\n    let value_part = parts[1];\n\n    let name = if name_part.is_empty() {\n        None\n    } else {\n        let mut chars = name_part.chars();\n        let base_start = chars.next();\n        if base_start.map_or(false, |c| !c.is_ascii_alphabetic()) {\n            None\n        } else {\n            let mut base_end = Some(name_part.len());\n            for (i, c) in name_part.chars().enumerate().skip(1) {\n                if c.is_ascii_alphanumeric() || c == '_' {\n                    continue;\n                } else {\n                    base_end = Some(i);\n                    break;\n                }\n            }\n            let base = name_part[..base_end.unwrap_or(name_part.len())].to_string();\n\n            let suffix_part = &name_part[base.len()..];\n            let mut is_valid_suffix = false;\n\n            if suffix_part.starts_with('(') && suffix_part.ends_with(')') && suffix_part.len() >= 3 {\n                let content = &suffix_part[1..suffix_part.len() - 1];\n                if content.chars().all(|c| c.is_ascii_lowercase()) {\n                    is_valid_suffix = true;\n                }\n            }\n\n            if is_valid_suffix {\n                Some(format!(\"{}({})\", base, suffix_part[1..suffix_part.len() - 1]))\n            } else if suffix_part.is_empty() {\n                Some(base)\n            } else {\n                None\n            }\n        }\n    };\n\n    let name = name?;\n\n    let trimmed_value_part = value_part.trim_start();\n\n    let (num_str, unit_str) = if trimmed_value_part.ends_with(\" kB\") {\n        let num_str = &trimmed_value_part[..trimmed_value_part.len() - 3];\n        let unit_str = Some(\"kB\");\n        (num_str, unit_str)\n    } else if trimmed_value_part.ends_with(\" KB\") {\n        let num_str = &trimmed_value_part[..trimmed_value_part.len() - 3];\n        let unit_str = Some(\"KB\");\n        (num_str, unit_str)\n    } else {\n        let num_str = trimmed_value_part;\n        let unit_str = None;\n        (num_str, unit_str)\n    };\n\n    if num_str.is_empty() {\n        return None;\n    }\n\n    let mut value: u64 = 0;\n    let mut has_kb = false;\n\n    match num_str.parse::<u64>() {\n        Ok(n) => {\n            value = n;\n            if unit_str.is_some() {\n                if let Some(u) = unit_str {\n                    has_kb = true;\n                    if u == \"kB\" || u == \"KB\" {\n                        value = n.checked_mul(1024).unwrap_or(u64::MAX);\n                    }\n                }\n            }\n        }\n        Err(_) => return None,\n    }\n\n    if has_kb {\n        Some((name, value, true))\n    } else {\n        Some((name, value, false))\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2834,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 307
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 292
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 604
+ }
+}

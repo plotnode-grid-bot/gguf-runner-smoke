@@ -1,0 +1,177 @@
+{
+ "behaviour_hash": "7f62351defca3df0a3cb28668773f73b2b0dab9ff248d4e7a0bd698b9b9319c0",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4e596542dbe2e85b4a7ebd4122e72dd6595d7fab4200db716ee9c209cd093467",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "public: 3 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pattern_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    if pattern_chars.is_empty() {\n        return if text_chars.is_empty() { Some(true) } else { Some(false) };\n    }\n\n    if pattern_chars.len() == 1 && pattern_chars[0] == '\\\\' {\n        return None;\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n    let mut star_found = false;\n    let mut star_match_start = 0;\n    let mut pattern_chars_iter = pattern_chars.iter();\n    let mut text_chars_iter = text_chars.iter();\n\n    while j < text_chars.len() {\n        let p_char = match pattern_chars_iter.next() {\n            Some(c) => *c,\n            None => break,\n        };\n\n        let t_char = *text_chars_iter.next().unwrap();\n\n        if p_char == '\\\\' {\n            let next_p = match pattern_chars_iter.next() {\n                Some(c) => *c,\n                None => return None,\n            };\n            if next_p == '\\\\' {\n                if t_char != '\\\\' {\n                    return Some(false);\n                }\n                i += 2;\n                continue;\n            }\n            // Escaped special characters or ordinary characters\n            if t_char != next_p {\n                return Some(false);\n            }\n            i += 2;\n            continue;\n        }\n\n        if p_char == '*' {\n            star_found = true;\n            star_match_start = j;\n            i += 1;\n            continue;\n        }\n\n        if p_char == '?' {\n            if j >= text_chars.len() {\n                return Some(false);\n            }\n            j += 1;\n            i += 1;\n            continue;\n        }\n\n        if p_char != t_char {\n            if star_found {\n                j = star_match_start;\n                star_match_start += 1;\n                if j >= text_chars.len() {\n                    return Some(false);\n                }\n                i = pattern_chars.iter().position(|&c| c == '*').unwrap_or(0) + 1;\n                continue;\n            } else {\n                return Some(false);\n            }\n        }\n\n        i += 1;\n        j += 1;\n    }\n\n    if j < text_chars.len() {\n        return Some(false);\n    }\n\n    while i < pattern_chars.len() {\n        let p_char = pattern_chars[i];\n        if p_char == '*' {\n            i += 1;\n            continue;\n        }\n        if p_char == '?' || p_char == '\\\\' {\n            if i + 1 >= pattern_chars.len() {\n                return None;\n            }\n            let next_p = pattern_chars[i + 1];\n            if p_char == '\\\\' && next_p == '\\\\' {\n                i += 2;\n                continue;\n            }\n            if p_char == '\\\\' {\n                // Escaped character\n                i += 2;\n                continue;\n            }\n            // Escaped special char\n            i += 2;\n            continue;\n        }\n        return Some(false);\n    }\n\n    Some(true)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2958,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 244
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 866
+   },
+   "wall_ms": 893
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(false)",
+     "index": 2,
+     "input": "glob_match(\"\\\\*x\", \"*x\")",
+     "want": "Some(true)"
+    },
+    {
+     "got": "Some(false)",
+     "index": 0,
+     "input": "glob_match(\"a*c\", \"abbc\")",
+     "want": "Some(true)"
+    },
+    {
+     "got": "Some(false)",
+     "index": 3,
+     "input": "glob_match(\"ab\\\\\", \"zzz\")",
+     "want": "None"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 3,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 392
+  },
+  {
+   "failures": [
+    {
+     "index": 6
+    },
+    {
+     "index": 60
+    },
+    {
+     "index": 736
+    },
+    {
+     "index": 855
+    },
+    {
+     "index": 916
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2056,
+    "cases_run": 2056,
+    "mismatches": 785,
+    "missing": 0,
+    "panics": 221,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2360
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "26dcfb2a0adaf002b3385442142c86d165218845dbcc53d007f288f834f5b11b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4071
+ }
+}

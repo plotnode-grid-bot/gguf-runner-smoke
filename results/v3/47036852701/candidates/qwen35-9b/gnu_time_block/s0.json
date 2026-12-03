@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 421.351
+ },
+ "gguf_sha256": "d784ce9eda1a5a7b51e8f705a9e6310844bf4f173654d115823c775fdea56d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen35-9b",
+ "prompt_sha256": "e6ea8bee046011ddf1cdaab0b03daa2c059475a2045fdf2c5f5be8dc09f8e6d6",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let lines: Vec<&str> = text.split('\\n').collect();\n    if lines.is_empty() {\n        return None;\n    }\n\n    let first_line = lines[0];\n    if !first_line.is_empty() && first_line != \"Command terminated by signal N\" && first_line != \"Command exited with non-zero status N\" {\n        // Check if it matches the pattern roughly to ensure it's not garbage\n        if !first_line.starts_with(\"Command terminated by signal \") && !first_line.starts_with(\"Command exited with non-zero status \") {\n            return None;\n        }\n    }\n\n    let mut max_rss: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n    let mut signal_num: Option<u32> = None;\n    let mut has_signal_header = false;\n    let mut has_exit_header = false;\n    let mut first_line_valid = false;\n\n    for (i, line) in lines.iter().enumerate() {\n        if line.is_empty() {\n            continue;\n        }\n\n        if i == 0 {\n            if line.starts_with(\"Command terminated by signal \") {\n                let num_str = &line[30..];\n                if let Some(n) = parse_number(num_str) {\n                    if n > 0 && n <= 64 {\n                        has_signal_header = true;\n                        signal_num = Some(n);\n                        first_line_valid = true;\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            } else if line.starts_with(\"Command exited with non-zero status \") {\n                let num_str = &line[36..];\n                if let Some(n) = parse_number(num_str) {\n                    if n > 0 && n <= 255 {\n                        has_exit_header = true;\n                        exit_status = Some(n);\n                        first_line_valid = true;\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        } else if !line.starts_with('\\t') {\n            return None;\n        } else {\n            let rest = &line[1..];\n            if rest.starts_with(\"Maximum resident set size (kbytes): \") {\n                if max_rss.is_some() {\n                    return None;\n                }\n                let val_str = &rest[36..];\n                if let Some(v) = parse_number(val_str) {\n                    max_rss = Some(v);\n                } else {\n                    return None;\n                }\n            } else if rest.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                if elapsed.is_some() {\n                    return None;\n                }\n                let val_str = &rest[46..];\n                let (val, ok) = parse_elapsed(val_str);\n                if !ok {\n                    return None;\n                }\n                elapsed = Some(val);\n            } else if rest.starts_with(\"Exit status: \") {\n                if exit_status.is_some() {\n                    return None;\n                }\n                let val_str = &rest[13..];\n                if let Some(v) = parse_number(val_str) {\n                    if v > 255 {\n                        return None;\n                    }\n                    exit_status = Some(v);\n                } else {\n                    return None;\n                }\n            } else {\n                // Ignore other data lines\n            }\n        }\n    }\n\n    if max_rss.is_none() || elapsed.is_none() || exit_status.is_none() {\n        return None;\n    }\n\n    let rss = max_rss.unwrap();\n    let wall = elapsed.unwrap();\n    let status = exit_status.unwrap();\n\n    if !has_signal_header && !has_exit_header {\n        if status != 0 {\n            return None;\n        }\n        return Some((rss, wall, status, None));\n    }\n\n    if has_signal_header && has_exit_header {\n        return None;\n    }\n\n    if has_exit_header {\n        if status != Some(signal_num.unwrap_or(0)) {\n            return None;\n        }\n        return Some((rss, wall, status.unwrap(), None));\n    }\n\n    if has_signal",
+ "run_id": "47036852701",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 56,
+  "predicted_ms": 370065.025,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.7643790439261315,
+  "prompt_ms": 50761.334,
+  "prompt_n": 961,
+  "prompt_per_second": 18.931732566366357,
+  "wall_s": 421.351
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 1017
+ },
+ "wrapped_completion": null
+}

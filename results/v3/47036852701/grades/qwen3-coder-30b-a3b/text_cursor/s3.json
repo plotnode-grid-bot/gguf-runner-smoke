@@ -1,0 +1,114 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5f2ddb6ce924a7819eca1a24bcd72dcc07047b6235da449572ef8af722fc5cf4",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "text_cursor"
+ },
+ "cases": 2000,
+ "detail": "E0109, E0308, E0435, E0610",
+ "diagnostics": "error: cast cannot be followed by a field access\n  --> src/lib.rs:45:20\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: try surrounding the expression in parentheses\n   |\n45 |                 if (insert_char as u8 < { 32 || insert_char as u8 } >).126 {\n   |                    +                                                 +\n\nerror[E0435]: attempt to use a non-constant value in a constant\n  --> src/lib.rs:45:48\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                                                ^^^^^^^^^^^ non-constant value\n   |\nhelp: consider using `const` instead of `let`\n   |\n43 -                 let insert_char = cmds_chars.next()?;\n43 +                 const insert_char: /* Type */ = cmds_chars.next()?;\n   |\n\nerror[E0109]: const arguments are not allowed on builtin type `u8`\n  --> src/lib.rs:45:40\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                                   --   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ const argument not allowed\n   |                                   |\n   |                                   not allowed on builtin type `u8`\n   |\nhelp: primitive type `u8` doesn't have generic parameters\n   |\n45 -                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n45 +                 if insert_char as u8.126 {\n   |\n\nerror[E0610]: `u8` is a primitive type and therefore doesn't have fields\n  --> src/lib.rs:45:70\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                                                                      ^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:42\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                                          ^^ expected `bool`, found integer",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0109",
+  "E0308",
+  "E0435",
+  "E0610"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn text_cursor(text: &str, cmds: &str) -> Option<(String, usize)> {\n    // Check if text contains non-ASCII characters or is too long\n    if text.chars().any(|c| c as u8 > 127) || text.len() > 16 {\n        return None;\n    }\n    \n    let mut buffer: Vec<char> = text.chars().collect();\n    let mut cursor = buffer.len();\n    \n    let mut cmds_chars = cmds.chars().peekable();\n    \n    while let Some(cmd) = cmds_chars.next() {\n        match cmd {\n            'L' => {\n                if cursor > 0 {\n                    cursor -= 1;\n                }\n            }\n            'R' => {\n                if cursor < buffer.len() {\n                    cursor += 1;\n                }\n            }\n            'H' => {\n                cursor = 0;\n            }\n            'E' => {\n                cursor = buffer.len();\n            }\n            'B' => {\n                if cursor > 0 {\n                    buffer.remove(cursor - 1);\n                    cursor -= 1;\n                }\n            }\n            'D' => {\n                if cursor < buffer.len() {\n                    buffer.remove(cursor);\n                }\n            }\n            'I' => {\n                // Check if there's a character to insert\n                let insert_char = cmds_chars.next()?;\n                // Check if insert_char is printable ASCII\n                if insert_char as u8 < 32 || insert_char as u8 > 126 {\n                    return None;\n                }\n                // Check if buffer has space\n                if buffer.len() < 16 {\n                    buffer.insert(cursor, insert_char);\n                    cursor += 1;\n                }\n            }\n            _ => {\n                // Any other command character makes the whole result None\n                return None;\n            }\n        }\n    }\n    \n    let result_text: String = buffer.into_iter().collect();\n    Some((result_text, cursor))\n}\n",
+  "fixed": "pub fn text_cursor(text: &str, cmds: &str) -> Option<(String, usize)> {\n    // Check if text contains non-ASCII characters or is too long\n    if text.chars().any(|c| c as u8 > 127) || text.len() > 16 {\n        return None;\n    }\n    \n    let mut buffer: Vec<char> = text.chars().collect();\n    let mut cursor = buffer.len();\n    \n    let mut cmds_chars = cmds.chars().peekable();\n    \n    while let Some(cmd) = cmds_chars.next() {\n        match cmd {\n            'L' => {\n                if cursor > 0 {\n                    cursor -= 1;\n                }\n            }\n            'R' => {\n                if cursor < buffer.len() {\n                    cursor += 1;\n                }\n            }\n            'H' => {\n                cursor = 0;\n            }\n            'E' => {\n                cursor = buffer.len();\n            }\n            'B' => {\n                if cursor > 0 {\n                    buffer.remove(cursor - 1);\n                    cursor -= 1;\n                }\n            }\n            'D' => {\n                if cursor < buffer.len() {\n                    buffer.remove(cursor);\n                }\n            }\n            'I' => {\n                // Check if there's a character to insert\n                let insert_char = cmds_chars.next()?;\n                // Check if insert_char is printable ASCII\n                if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n                    return None;\n                }\n                // Check if buffer has space\n                if buffer.len() < 16 {\n                    buffer.insert(cursor, insert_char);\n                    cursor += 1;\n                }\n            }\n            _ => {\n                // Any other command character makes the whole result None\n                return None;\n            }\n        }\n    }\n    \n    let result_text: String = buffer.into_iter().collect();\n    Some((result_text, cursor))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1910,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 189
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 242
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0109",
+    "E0308",
+    "E0435",
+    "E0610"
+   ],
+   "diagnostics_after": "error: cast cannot be followed by a field access\n  --> src/lib.rs:45:20\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: try surrounding the expression in parentheses\n   |\n45 |                 if (insert_char as u8 < { 32 || insert_char as u8 } >).126 {\n   |                    +                                                 +\n\nerror[E0435]: attempt to use a non-constant value in a constant\n  --> src/lib.rs:45:48\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                                                ^^^^^^^^^^^ non-constant value\n   |\nhelp: consider using `const` instead of `let`\n   |\n43 -                 let insert_char = cmds_chars.next()?;\n43 +                 const insert_char: /* Type */ = cmds_chars.next()?;\n   |\n\nerror[E0109]: const arguments are not allowed on builtin type `u8`\n  --> src/lib.rs:45:40\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                                   --   ^^^^^^^^^^^^^^^^^^^^^^^^^^^ const argument not allowed\n   |                                   |\n   |                                   not allowed on builtin type `u8`\n   |\nhelp: primitive type `u8` doesn't have generic parameters\n   |\n45 -                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n45 +                 if insert_char as u8.126 {\n   |\n\nerror[E0610]: `u8` is a primitive type and therefore doesn't have fields\n  --> src/lib.rs:45:70\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                                                                      ^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:42\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } >.126 {\n   |                                          ^^ expected `bool`, found integer",
+   "diagnostics_before": "error: expressions must be enclosed in braces to be used as const generic arguments\n  --> src/lib.rs:45:40\n   |\n45 |                 if insert_char as u8 < 32 || insert_char as u8 > 126 {\n   |                                        ^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: enclose the `const` expression in braces\n   |\n45 |                 if insert_char as u8 < { 32 || insert_char as u8 } > 126 {\n   |                                        +                         +\n\nerror: expected `{`, found `126`\n  --> src/lib.rs:45:66\n   |\n45 |                 if insert_char as u8 < 32 || insert_char as u8 > 126 {\n   |                                                                  ^^^ expected `{`\n   |\nnote: the `if` expression is missing a block after this condition\n  --> src/lib.rs:45:20\n   |\n45 |                 if insert_char as u8 < 32 || insert_char as u8 > 126 {\n   |                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nhelp: you might have meant to write a field access\n   |\n45 |                 if insert_char as u8 < 32 || insert_char as u8 >.126 {\n   |                                                                 +",
+   "errors": 5,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 253
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "ca3579ec5d2ad97b896728ea398295bf026818b1d541779991b5e0384b51535d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 688
+ }
+}

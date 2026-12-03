@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "242cabb7f339181fc2941cd2ee053975d46f86d5a786f97e7f407e1b280d5c91",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n --> src/lib.rs:7:16\n  |\n7 |         if let Err(_) = total_cents.checked_add(cents) {\n  |                ^^^^^^   ------------------------------ this expression has type `Option<i64>`\n  |                |\n  |                expected `Option<i64>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<i64>`\n             found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:99:9\n   |\n16 | fn parse_amount(s: &str) -> Option<i64> {\n   |                             ----------- expected `Option<i64>` because of return type\n...\n99 |         Ok(total.checked_neg().unwrap())\n   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `Result<i64, _>`\n   |\n   = note: expected enum `Option<i64>`\n              found enum `Result<i64, _>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:105:9\n    |\n 16 | fn parse_amount(s: &str) -> Option<i64> {\n    |                             ----------- expected `Option<i64>` because of return type\n...\n105 |         Ok(total)\n    |         ^^^^^^^^^ expected `Option<i64>`, found `Result<i64, _>`\n    |\n    = note: expected enum `Option<i64>`\n               found enum `Result<i64, _>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_amount(item)?;\n        // Check for overflow when adding\n        if let Err(_) = total_cents.checked_add(cents) {\n            return None;\n        }\n        total_cents = total_cents.checked_add(cents).unwrap();\n    }\n\n    format_total(total_cents)\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n    \n    // Check for leading or trailing space\n    if bytes[0] == b' ' || bytes[len - 1] == b' ' {\n        return None;\n    }\n\n    let mut idx = 0;\n    let mut is_negative = false;\n\n    // Check for sign\n    if bytes[idx] == b'-' {\n        is_negative = true;\n        idx += 1;\n    } else if bytes[idx] == b'+' {\n        // Invalid: +1.00\n        return None;\n    }\n\n    // Must have digits after sign (or no sign)\n    if idx >= len {\n        return None;\n    }\n\n    // Parse whole part\n    let start_whole = idx;\n    while idx < len && bytes[idx].is_ascii_digit() {\n        idx += 1;\n    }\n\n    // Must have a dot after whole part\n    if idx >= len || bytes[idx] != b'.' {\n        return None;\n    }\n    idx += 1;\n\n    // Parse cents part: exactly two digits\n    if idx + 1 >= len || bytes[idx + 1] != b'.' {\n        // Check if there are exactly two digits left\n        if idx + 1 == len - 1 && bytes[idx + 1].is_ascii_digit() {\n            // Only one digit for cents\n            return None;\n        }\n        // More than 2 digits or not digits\n        return None;\n    }\n    \n    // Check exactly two digits for cents\n    if !bytes[idx].is_ascii_digit() || !bytes[idx + 1].is_ascii_digit() {\n        return None;\n    }\n    idx += 2;\n\n    // No more characters allowed\n    if idx != len {\n        return None;\n    }\n\n    let whole_str = &s[start_whole..idx - 3]; // idx is now at len, so whole part is start_whole to len-3\n    let cents_str = &s[len - 2..];\n\n    // Validate whole part: no leading zero unless it is \"0\"\n    if whole_str.len() > 1 && whole_str.starts_with('0') {\n        return None;\n    }\n\n    // Parse whole part\n    let whole: i64 = whole_str.parse().ok()?;\n    let cents: i64 = cents_str.parse().ok()?;\n\n    let total = whole * 100 + cents;\n    \n    if is_negative {\n        // Check for overflow when negating\n        if let None = total.checked_neg() {\n            return None;\n        }\n        Ok(total.checked_neg().unwrap())\n    } else {\n        // Check for overflow (though unlikely for positive, but good practice)\n        if total < 0 {\n            return None;\n        }\n        Ok(total)\n    }\n}\n\nfn format_total(total_cents: i64) -> Option<String> {\n    if total_cents == 0 {\n        return Some(\"0.00\".to_string());\n    }\n\n    let negative = total_cents < 0;\n    let abs_cents = if negative {\n        total_cents.checked_neg().unwrap()\n    } else {\n        total_cents\n    };\n\n    let whole = abs_cents / 100;\n    let cents = abs_cents % 100;\n\n    let mut result = String::new();\n    if negative {\n        result.push('-');\n    }\n    result.push_str(&whole.to_string());\n    result.push('.');\n    \n    if cents < 10 {\n        result.push('0');\n    }\n    result.push_str(&cents.to_string());\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3291,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 430
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 271
+   },
+   "wall_ms": 307
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 745
+ }
+}

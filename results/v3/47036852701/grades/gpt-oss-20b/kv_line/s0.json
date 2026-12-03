@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "426954cb71082be9e5abc99b8cacff9474be10f98efa4efa61321687b3f1e87d",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "13406c22662f675d590dfa6886227120d94734a49991802b51e4ba1b56202d08",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0382]: borrow of moved value: `k`\n  --> src/lib.rs:96:62\n   |\n96 |     let result = order.into_iter().map(|k| (k, values.remove(&k).unwrap())).collect();\n   |                                         -   -                ^^ value borrowed here after move\n   |                                         |   |\n   |                                         |   value moved here\n   |                                         move occurs because `k` has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n96 |     let result = order.into_iter().map(|k| (k.clone(), values.remove(&k).unwrap())).collect();\n   |                                              ++++++++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:45:13\n   |\n45 |         let mut after = it.collect::<String>();\n   |             ----^^^^^\n   |             |\n   |             help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `val` is never read\n  --> src/lib.rs:35:23\n   |\n35 |         let mut val = String::new();\n   |                       ^^^^^^^^^^^^^ this value is reassigned later and never used\n...\n88 |             val = plain.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string();\n   |             --- `val` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::collections::HashMap;\n\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut order: Vec<String> = Vec::new();\n    let mut values: HashMap<String, String> = HashMap::new();\n\n    for line in text.split('\\n') {\n        let mut chars = line.chars().peekable();\n        // skip leading blanks\n        while let Some(&c) = chars.peek() {\n            if c == ' ' || c == '\\t' {\n                chars.next();\n            } else {\n                break;\n            }\n        }\n        let rest: String = chars.collect();\n        if rest.is_empty() || rest.starts_with('#') {\n            continue;\n        }\n        // find first '='\n        let eq_pos = rest.find('=')?;\n        let key_raw = &rest[..eq_pos];\n        let value_raw = &rest[eq_pos + 1..];\n        // key trim end blanks\n        let key = key_raw.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n        if key.is_empty() {\n            return None;\n        }\n        // validate key chars\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        // process value\n        let mut val = String::new();\n        let mut it = value_raw.chars().peekable();\n        // skip leading blanks\n        while let Some(&c) = it.peek() {\n            if c == ' ' || c == '\\t' {\n                it.next();\n            } else {\n                break;\n            }\n        }\n        let mut after = it.collect::<String>();\n        if after.starts_with('\"') {\n            // quoted\n            let mut inner = String::new();\n            let mut chars = after[1..].chars().peekable();\n            while let Some(c) = chars.next() {\n                if c == '\"' {\n                    // end\n                    // remaining must be blanks then optional # comment\n                    let rest = chars.collect::<String>();\n                    if rest.chars().any(|c| !(c == ' ' || c == '\\t' || c == '#')) {\n                        return None;\n                    }\n                    break;\n                } else if c == '\\\\' {\n                    let next = chars.next()?;\n                    if next == '\"' || next == '\\\\' {\n                        inner.push(next);\n                    } else {\n                        return None;\n                    }\n                } else {\n                    inner.push(c);\n                }\n            }\n            if !inner.ends_with('\"') && !after.ends_with('\"') {\n                // no closing quote\n                return None;\n            }\n            val = inner;\n        } else {\n            // plain\n            let mut plain = String::new();\n            let mut chars = after.chars().peekable();\n            while let Some(c) = chars.next() {\n                if c == '#' {\n                    break;\n                } else if c == '\"' {\n                    return None;\n                } else {\n                    plain.push(c);\n                }\n            }\n            val = plain.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string();\n        }\n        let key_str = key.to_string();\n        if !values.contains_key(&key_str) {\n            order.push(key_str.clone());\n        }\n        values.insert(key_str, val);\n    }\n    let result = order.into_iter().map(|k| (k, values.remove(&k).unwrap())).collect();\n    Some(result)\n}\n",
+  "fixed": "use std::collections::HashMap;\n\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut order: Vec<String> = Vec::new();\n    let mut values: HashMap<String, String> = HashMap::new();\n\n    for line in text.split('\\n') {\n        let mut chars = line.chars().peekable();\n        // skip leading blanks\n        while let Some(&c) = chars.peek() {\n            if c == ' ' || c == '\\t' {\n                chars.next();\n            } else {\n                break;\n            }\n        }\n        let rest: String = chars.collect();\n        if rest.is_empty() || rest.starts_with('#') {\n            continue;\n        }\n        // find first '='\n        let eq_pos = rest.find('=')?;\n        let key_raw = &rest[..eq_pos];\n        let value_raw = &rest[eq_pos + 1..];\n        // key trim end blanks\n        let key = key_raw.trim_end_matches(|c: char| c == ' ' || c == '\\t');\n        if key.is_empty() {\n            return None;\n        }\n        // validate key chars\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        // process value\n        let mut val = String::new();\n        let mut it = value_raw.chars().peekable();\n        // skip leading blanks\n        while let Some(&c) = it.peek() {\n            if c == ' ' || c == '\\t' {\n                it.next();\n            } else {\n                break;\n            }\n        }\n        let after = it.collect::<String>();\n        if after.starts_with('\"') {\n            // quoted\n            let mut inner = String::new();\n            let mut chars = after[1..].chars().peekable();\n            while let Some(c) = chars.next() {\n                if c == '\"' {\n                    // end\n                    // remaining must be blanks then optional # comment\n                    let rest = chars.collect::<String>();\n                    if rest.chars().any(|c| !(c == ' ' || c == '\\t' || c == '#')) {\n                        return None;\n                    }\n                    break;\n                } else if c == '\\\\' {\n                    let next = chars.next()?;\n                    if next == '\"' || next == '\\\\' {\n                        inner.push(next);\n                    } else {\n                        return None;\n                    }\n                } else {\n                    inner.push(c);\n                }\n            }\n            if !inner.ends_with('\"') && !after.ends_with('\"') {\n                // no closing quote\n                return None;\n            }\n            val = inner;\n        } else {\n            // plain\n            let mut plain = String::new();\n            let mut chars = after.chars().peekable();\n            while let Some(c) = chars.next() {\n                if c == '#' {\n                    break;\n                } else if c == '\"' {\n                    return None;\n                } else {\n                    plain.push(c);\n                }\n            }\n            val = plain.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string();\n        }\n        let key_str = key.to_string();\n        if !values.contains_key(&key_str) {\n            order.push(key_str.clone());\n        }\n        values.insert(key_str, val);\n    }\n    let result = order.into_iter().map(|k| (k.clone(), values.remove(&k).unwrap())).collect();\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3348,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 264
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 422
+   },
+   "wall_ms": 499
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: value assigned to `val` is never read\n  --> src/lib.rs:35:23\n   |\n35 |         let mut val = String::new();\n   |                       ^^^^^^^^^^^^^ this value is reassigned later and never used\n...\n88 |             val = plain.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string();\n   |             --- `val` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `k`\n  --> src/lib.rs:96:62\n   |\n96 |     let result = order.into_iter().map(|k| (k, values.remove(&k).unwrap())).collect();\n   |                                         -   -                ^^ value borrowed here after move\n   |                                         |   |\n   |                                         |   value moved here\n   |                                         move occurs because `k` has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n96 |     let result = order.into_iter().map(|k| (k.clone(), values.remove(&k).unwrap())).collect();\n   |                                              ++++++++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:45:13\n   |\n45 |         let mut after = it.collect::<String>();\n   |             ----^^^^^\n   |             |\n   |             help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `val` is never read\n  --> src/lib.rs:35:23\n   |\n35 |         let mut val = String::new();\n   |                       ^^^^^^^^^^^^^ this value is reassigned later and never used\n...\n88 |             val = plain.trim_end_matches(|c: char| c == ' ' || c == '\\t').to_string();\n   |             --- `val` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 301
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1541
+   },
+   "wall_ms": 1604
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "kv_line(\"a = 1\\nb=\\\"x # y\\\" # note\\n\\n# skip\\na=2\")",
+     "want": "Some([(\"a\", \"2\"), (\"b\", \"x # y\")])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "status": "wrong_answer",
+   "wall_ms": 447
+  },
+  {
+   "failures": [
+    {
+     "index": 20
+    },
+    {
+     "index": 13
+    },
+    {
+     "index": 15
+    },
+    {
+     "index": 22
+    },
+    {
+     "index": 14
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 486,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2514
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 5877
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "50fb367c41c0c9c2caa8c9a69550c2ffe31bb82f73846694fc9240053e2ba050",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 466.632
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "656015dd41999cd302710bf1e6530110d857cd62c88bb533e64303dfaae28c08",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if min > max || field.is_empty() {\n        return None;\n    }\n    // validate characters\n    if field.chars().any(|c| !c.is_ascii_digit() && c != '*' && c != ',' && c != '/' && c != '-') {\n        return None;\n    }\n    // no whitespace\n    if field.chars().any(|c| c.is_whitespace()) {\n        return None;\n    }\n\n    let mut_values: Vec<u32> = Vec::new();\n\n    for item in field.split(',') {\n        if item.is_empty() {\n            return None;\n        }\n        // split step\n        let mut_parts = item.split('/');\n        let base = match mut_parts.next() {\n            Some(b) => b,\n            None => return None,\n        };\n        if mut_parts.next().is_some() {\n            return None; // second slash\n        }\n\n        // parse base\n        let (lo, hi, step) = if base == \"*\" {\n            (min, max, None)\n        } else if let Some(idx) = base.find('-') {\n            // range\n            let left = &base[..idx];\n            let right = &base[idx + 1..];\n            if left.is_empty() || right.is_empty() {\n                return None;\n            }\n            let n = left.parse::<u32>().ok()?;\n            let m = right.parse::<u32>().ok()?;\n            if n < min || n > max || m < min || m > max || n > m {\n                return None;\n            }\n            (n, m, None)\n        } else {\n            // single number\n            let n = base.parse::<u32>().ok()?;\n            if n < min || n > max {\n                return None;\n            }\n            (n, n, None)\n        };\n\n        // parse step if present\n        let step = if let Some(s) = mut_parts.into_iter().next() {\n            let v = s.parse::<u32>().ok()?;\n            if v == 0 {\n                return None;\n            }\n            Some(v)\n        } else {\n            None\n        };\n\n        // determine final lo, hi\n        let final_lo;\n        let final_hi;\n        let final_step;\n        if let Some(st) = step {\n            if lo == min && hi == max && step.is_some() {\n                // star with step\n                final_lo = min;\n                final_hi = max;\n                final_step = st;\n            } else if lo == hi && step.is_some() {\n                // single number with step\n                final_lo = lo;\n                final_hi = max;\n                final_step = st;\n            } else if hi == max && step.is_some() {\n                // range with step\n                final_lo = lo;\n                final_hi = hi;\n                final_step = st;\n            } else {\n                return None; // unexpected format\n            }\n        } else {\n            final_lo = lo;\n            final_hi = hi;\n            final_step = (hi - lo).checked_add(1).unwrap(); // dummy, will not be used\n        }\n\n        // generate values\n        let mut_start = final_lo;\n        let mut_step = step.unwrap_or(1);\n        if mut_step == 0 {\n            return None;\n        }\n        let mut_hi = final_hi;\n        let mut_val = mut_start;\n        let mut_vals = &mut_values;\n        let mut_val_to_push = mut_val;\n        if mut_val_to_push < min || mut_val_to_push > max {\n            return None;\n        }\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n        let mut_val = mut_val_to_push;\n\n        let mut_usize_step = mut_step as u64;\n        let mut_val = mut_start as u64;\n        let mut_hi = mut_hi as u64;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        for v in (final_lo..=final_hi).step_by(step.unwrap_or(1) as usize) {\n            if v >= min && v <= max {\n                mut_values.push(v);\n            }\n        }\n    }\n\n    let mut_values = {\n        let mut_set: std::collections::BTreeSet<u32> = std::collections::BTreeSet::from_iter(mut_values);\n        mut_set.into_iter().collect::<Vec<u32>>()\n    };\n    Some(mut_values)\n}\n```",
+ "reasoning_text": "Need code. Implement parsing. Use split on commas, iterate items; parse each item: maybe with slash. Ensure only one slash. Parse base: star, number, range. For number parse u32. For range parse two numbers separated by '-'. Validate. After base parse step if exists. Step must be >=1.\n\nThen generate values: start lo, hi. For star: lo=min hi=max. For range: lo=start hi=end. For number with step: lo=number hi=max. For number no step: just number. For star with step: lo=min hi=max.\n\nGenerate by loop: let mut v=lo; while v<=hi {push; add step; check overflow}. Use checked_add.\n\nCollect into Vec<u32>, later dedup? We'll store in BTreeSet? but need Vec sorted unique. Since ranges small <=1000, can use Vec and sort+dedup. For each item we can accumulate into Vec and later sort+dedup.\n\nImplement helper parse_u32. Use s.parse::<u32>().ok? Also check not overflow.\n\nCheck no spaces: if field contains whitespace char return None. So we can pre-check .chars().any(|c| c.is_whitespace()). Also disallow any other chars? allow digits,*,-,/,comma. So validate char set. If invalid char return None.\n\nAlso ensure no empty items: split and check not empty.\n\nAlso ensure no double slash or dash: our parsing logic will detect.\n\nImplement parse_item.\n\nEdge cases: step 0 invalid. Also step missing number.\n\nImplement.\n\nReturn None if any error.\n\nFinally sort and dedup.\n\nLet's code.",
+ "run_id": "47036852701",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "parse_cron_field",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 432492.181,
+  "predicted_n": 1399,
+  "predicted_per_second": 3.232428380017349,
+  "prompt_ms": 33866.143,
+  "prompt_n": 617,
+  "prompt_per_second": 18.218785646774126,
+  "wall_s": 466.632
+ },
+ "tokens": {
+  "generated": 1399,
+  "prompt": 729
+ },
+ "wrapped_completion": null
+}

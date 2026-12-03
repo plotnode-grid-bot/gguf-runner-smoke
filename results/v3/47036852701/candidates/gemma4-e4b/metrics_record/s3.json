@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 320.527
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "139853b2650ea39ade8bb2d33b7015bad6e7bc0e3dffc4a62de75608fcdb82bf",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let required_keys = [\n        \"elapsed_sec\",\n        \"error\",\n        \"eval_tokens\",\n        \"gen_tps\",\n        \"id\",\n        \"passed\",\n        \"prompt_tokens\",\n        \"prompt_tps\",\n        \"rss_kib\",\n        \"task\",\n        \"tests_passed\",\n        \"tests_run\",\n    ];\n\n    let mut seen_keys = std::collections::HashSet::new();\n    let mut key_map = std::collections::HashMap::new();\n\n    for (i, &(key, value)) in fields.iter().enumerate() {\n        // Step 1: Check key validity and value form\n        let mut is_known = false;\n\n        // Check if key is one of the twelve required keys\n        if required_keys.contains(&key.as_str()) {\n            is_known = true;\n        }\n        // Check for optional key 'repaired'\n        else if key == \"repaired\" {\n            is_known = true;\n        }\n        // Check for keys starting with attempt0_\n        else if key.starts_with(\"attempt0_\") {\n            is_known = true;\n        }\n\n        if !is_known {\n            return Err(format!(\"unknown:{}\", key));\n        }\n\n        if seen_keys.contains(&key) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n\n        let value_ok = match key.as_str() {\n            \"id\" | \"task\" => is_valid_id_task_string(&value),\n            \"passed\" => is_valid_passed_string(&value),\n            \"repaired\" => is_valid_repaired_string(&value),\n            \"error\" => is_valid_error_string(&value),\n            \"elapsed_sec\" => is_valid_decimal_string(&value),\n            \"gen_tps\" | \"prompt_tps\" => is_valid_decimal_or_null_string(&value),\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => is_valid_whole_number_string(&value),\n            \"eval_tokens\" | \"prompt_tokens\" => is_valid_whole_number_or_null_string(&value),\n            _ if key.starts_with(\"attempt0_\") => true, // Any value is fine for attempt0_\n            _ => true, // Required keys are covered above\n        };\n\n        if !value_ok {\n            return Err(format!(\"value:{}\", key));\n        }\n\n        seen_keys.insert(key);\n        key_map.insert(key, value);\n    }\n\n    // Step 2: Check for presence of all required keys\n    for &key in required_keys.iter() {\n        if !seen_keys.contains(key) {\n            return Err(format!(\"missing:{}\", key));\n        }\n    }\n\n    // Step 3: Rules across fields\n    let get_value = |key: &str| -> Option<&String> {\n        key_map.get(key)\n    };\n\n    let tests_passed_str = get_value(\"tests_passed\").unwrap();\n    let tests_run_str = get_value(\"tests_run\").unwrap();\n    let error_str = get_value(\"error\").unwrap();\n    let passed_str = get_value(\"passed\").unwrap();\n    let prompt_tokens_str = get_value(\"prompt_tokens\").unwrap();\n    let eval_tokens_str = get_value(\"eval_tokens\").unwrap();\n\n    // 3.1 tests_passed <= tests_run\n    let tests_passed_val = parse_whole_number_string(tests_passed_str).unwrap();\n    let tests_run_val = parse_whole_number_string(tests_run_str).unwrap();\n    if tests_passed_val > tests_run_val {\n        return Err(\"rule:tests\".to_string());\n    }\n\n    // 3.2 If error is not null, tests_run must be 0\n    if error_str != \"null\" {\n        if tests_run_val != 0 {\n            return Err(\"rule:error_tests\".to_string());\n        }\n    }\n\n    // 3.3 passed must be true exactly when error is null, tests_run > 0 and tests_passed ==",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "metrics_record",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 36,
+  "predicted_ms": 284492.686,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.5958745174911106,
+  "prompt_ms": 35673.73,
+  "prompt_n": 955,
+  "prompt_per_second": 26.770399394736685,
+  "wall_s": 320.527
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 991
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3dc3f484da3e7f22abcaefc4d735c7430d0432af8bd1aa5f40441d13c281e9f0",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "title_case"
+ },
+ "cases": 2000,
+ "detail": "E0608",
+ "diagnostics": "error[E0608]: cannot index into a value of type `&usize`\n  --> src/lib.rs:16:56\n   |\n16 |     let words: Vec<&str> = parts.iter().map(|(s, e)| &s[s..e]).collect();\n   |                                                        ^^^^^^",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0608"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn title_case(s: &str) -> String {\n    let mut parts: Vec<(usize, usize)> = Vec::new();\n    let mut start = 0;\n    for (i, c) in s.chars().enumerate() {\n        if c == ' ' {\n            if start < i {\n                parts.push((start, i));\n            }\n            start = i + 1;\n        }\n    }\n    if start < s.len() {\n        parts.push((start, s.len()));\n    }\n\n    let words: Vec<&str> = parts.iter().map(|(s, e)| &s[s..e]).collect();\n\n    let first_word = if words.is_empty() { None } else { Some(0) };\n    let last_word = if words.is_empty() { None } else { Some(words.len() - 1) };\n\n    let small_words = [\"a\", \"an\", \"and\", \"as\", \"at\", \"but\", \"by\", \"for\", \"in\", \"of\", \"on\", \"or\", \"the\", \"to\"];\n\n    fn capitalize(word: &str) -> String {\n        let mut res = String::with_capacity(word.len());\n        let mut chars = word.chars().peekable();\n        if let Some(first) = chars.next() {\n            if first.is_ascii_alphabetic() {\n                res.push(first.to_ascii_uppercase());\n            } else {\n                res.push(first);\n            }\n        }\n        for c in chars {\n            res.push(c.to_ascii_lowercase());\n        }\n        res\n    }\n\n    let mut result = String::new();\n    for (i, word) in words.iter().enumerate() {\n        if word.contains('-') {\n            let mut split: Vec<&str> = word.split('-').collect();\n            let mut new_parts: Vec<String> = Vec::with_capacity(split.len());\n            for part in split {\n                new_parts.push(capitalize(part));\n            }\n            result.push_str(&new_parts.join(\"-\"));\n            result.push(' ');\n            continue;\n        }\n\n        let is_inner_capital = word.chars().skip(1).any(|c| c.is_ascii_uppercase());\n        if is_inner_capital {\n            result.push_str(word);\n            result.push(' ');\n            continue;\n        }\n\n        let lower_word = word.to_lowercase();\n        let is_small = small_words.contains(&lower_word.as_str());\n        let is_not_first = first_word.map_or(true, |idx| idx != i);\n        let is_not_last = last_word.map_or(true, |idx| idx != i);\n\n        if is_small && is_not_first && is_not_last {\n            result.push_str(word);\n            result.push(' ');\n            continue;\n        }\n\n        result.push_str(&capitalize(word));\n        result.push(' ');\n    }\n\n    result.trim_end_matches(' ').to_string()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2385,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0608"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "wall_ms": 257
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "30747e7cc304de1b0625567d1a67cfd8984bfaa4239dbdac9430dd64c10c6170",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 503
+ }
+}

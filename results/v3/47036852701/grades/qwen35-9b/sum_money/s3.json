@@ -1,0 +1,210 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "42a611dac3b7c18ee860f6939fd27071264b084b04bd26cf95c1b4b4f6d89992",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "55bbe55ea17e3e9a4d737c2601abc7b43a044ef5646f43691843dbdc66db86f9",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:16:5\n   |\n 1 | pub fn sum_money(items: &[&str]) -> Option<String> {\n   |                                     -------------- expected `Option<String>` because of return type\n...\n16 |     format_total(total)\n   |     ^^^^^^^^^^^^^^^^^^^ expected `Option<String>`, found `String`\n   |\n   = note: expected enum `Option<String>`\n            found struct `String`\nhelp: try wrapping the expression in `Some`\n   |\n16 |     Some(format_total(total))\n   |     +++++                   +\n\nwarning: unused variable: `whole_start`\n  --> src/lib.rs:36:9\n   |\n36 |     let whole_start = if sign == 1 && s.chars().next().unwrap() != '-' {\n   |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_whole_start`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total: i64 = 0;\n\n    for s in items {\n        match parse_amount(s) {\n            Some(cents) => {\n                if total.checked_add(cents).is_none() {\n                    return None;\n                }\n                total = total.checked_add(cents).unwrap();\n            }\n            None => return None,\n        }\n    }\n\n    format_total(total)\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n\n    let mut sign = 1;\n    if let Some(&c) = chars.peek() {\n        if c == '-' {\n            sign = -1;\n            chars.next();\n        } else if c == '+' {\n            return None;\n        }\n    }\n\n    let whole_start = if sign == 1 && s.chars().next().unwrap() != '-' {\n        0\n    } else {\n        1\n    };\n\n    if chars.peek().is_none() {\n        return None;\n    }\n\n    let mut whole_str = String::new();\n    let mut has_digit = false;\n\n    for c in chars.by_ref() {\n        if c == '.' {\n            if whole_str.is_empty() {\n                return None;\n            }\n            break;\n        }\n        if !c.is_ascii_digit() {\n            return None;\n        }\n        whole_str.push(c);\n        has_digit = true;\n    }\n\n    if whole_str.is_empty() {\n        return None;\n    }\n\n    if whole_str.len() > 1 && whole_str.starts_with('0') {\n        return None;\n    }\n\n    if !has_digit {\n        return None;\n    }\n\n    let whole_part: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let cents_start = chars.next().unwrap();\n    if cents_start != '.' {\n        return None;\n    }\n\n    let mut cents_str = String::new();\n    let mut valid_cents = true;\n\n    for _ in 0..2 {\n        match chars.next() {\n            Some(c) if c.is_ascii_digit() => cents_str.push(c),\n            Some(_) => {\n                valid_cents = false;\n                break;\n            }\n            None => {\n                valid_cents = false;\n                break;\n            }\n        }\n    }\n\n    if valid_cents && cents_str.len() == 2 {\n        let cents: i64 = match cents_str.parse() {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n\n        let total_cents = (whole_part * 100 + cents) * sign;\n\n        if total_cents > 9223372036854775807 || total_cents < -9223372036854775808 {\n            return None;\n        }\n\n        return Some(total_cents);\n    }\n\n    None\n}\n\nfn format_total(total: i64) -> String {\n    if total == 0 {\n        return \"0.00\".to_string();\n    }\n\n    let is_negative = total < 0;\n    let abs_total = if is_negative { -total } else { total };\n\n    let whole = abs_total / 100;\n    let cents = (abs_total % 100) as u32;\n\n    let whole_str = if whole == 0 {\n        \"0\".to_string()\n    } else {\n        whole.to_string()\n    };\n\n    let cents_str = format!(\"{:02}\", cents);\n\n    if is_negative {\n        format!(\"-{}{}\", whole_str, cents_str)\n    } else {\n        format!(\"{}{}\", whole_str, cents_str)\n    }\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total: i64 = 0;\n\n    for s in items {\n        match parse_amount(s) {\n            Some(cents) => {\n                if total.checked_add(cents).is_none() {\n                    return None;\n                }\n                total = total.checked_add(cents).unwrap();\n            }\n            None => return None,\n        }\n    }\n\n    Some(format_total(total))\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n\n    let mut sign = 1;\n    if let Some(&c) = chars.peek() {\n        if c == '-' {\n            sign = -1;\n            chars.next();\n        } else if c == '+' {\n            return None;\n        }\n    }\n\n    let _whole_start = if sign == 1 && s.chars().next().unwrap() != '-' {\n        0\n    } else {\n        1\n    };\n\n    if chars.peek().is_none() {\n        return None;\n    }\n\n    let mut whole_str = String::new();\n    let mut has_digit = false;\n\n    for c in chars.by_ref() {\n        if c == '.' {\n            if whole_str.is_empty() {\n                return None;\n            }\n            break;\n        }\n        if !c.is_ascii_digit() {\n            return None;\n        }\n        whole_str.push(c);\n        has_digit = true;\n    }\n\n    if whole_str.is_empty() {\n        return None;\n    }\n\n    if whole_str.len() > 1 && whole_str.starts_with('0') {\n        return None;\n    }\n\n    if !has_digit {\n        return None;\n    }\n\n    let whole_part: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let cents_start = chars.next().unwrap();\n    if cents_start != '.' {\n        return None;\n    }\n\n    let mut cents_str = String::new();\n    let mut valid_cents = true;\n\n    for _ in 0..2 {\n        match chars.next() {\n            Some(c) if c.is_ascii_digit() => cents_str.push(c),\n            Some(_) => {\n                valid_cents = false;\n                break;\n            }\n            None => {\n                valid_cents = false;\n                break;\n            }\n        }\n    }\n\n    if valid_cents && cents_str.len() == 2 {\n        let cents: i64 = match cents_str.parse() {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n\n        let total_cents = (whole_part * 100 + cents) * sign;\n\n        if total_cents > 9223372036854775807 || total_cents < -9223372036854775808 {\n            return None;\n        }\n\n        return Some(total_cents);\n    }\n\n    None\n}\n\nfn format_total(total: i64) -> String {\n    if total == 0 {\n        return \"0.00\".to_string();\n    }\n\n    let is_negative = total < 0;\n    let abs_total = if is_negative { -total } else { total };\n\n    let whole = abs_total / 100;\n    let cents = (abs_total % 100) as u32;\n\n    let whole_str = if whole == 0 {\n        \"0\".to_string()\n    } else {\n        whole.to_string()\n    };\n\n    let cents_str = format!(\"{:02}\", cents);\n\n    if is_negative {\n        format!(\"-{}{}\", whole_str, cents_str)\n    } else {\n        format!(\"{}{}\", whole_str, cents_str)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3059,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 238
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 298
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: comparison is useless due to type limits\n   --> src/lib.rs:110:12\n    |\n110 |         if total_cents > 9223372036854775807 || total_cents < -9223372036854775808 {\n    |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n    |\n    = note: `#[warn(unused_comparisons)]` on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:16:5\n   |\n 1 | pub fn sum_money(items: &[&str]) -> Option<String> {\n   |                                     -------------- expected `Option<String>` because of return type\n...\n16 |     format_total(total)\n   |     ^^^^^^^^^^^^^^^^^^^ expected `Option<String>`, found `String`\n   |\n   = note: expected enum `Option<String>`\n            found struct `String`\nhelp: try wrapping the expression in `Some`\n   |\n16 |     Some(format_total(total))\n   |     +++++                   +\n\nwarning: unused variable: `whole_start`\n  --> src/lib.rs:36:9\n   |\n36 |     let whole_start = if sign == 1 && s.chars().next().unwrap() != '-' {\n   |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_whole_start`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1074
+   },
+   "wall_ms": 1117
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "sum_money(&[\"1.00\", \"-1.25\"])",
+     "want": "Some(\"-0.25\")"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "sum_money(&[\"12.34\", \"-0.50\"])",
+     "want": "Some(\"11.84\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 270
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 533
+  },
+  {
+   "failures": [
+    {
+     "index": 108
+    },
+    {
+     "index": 1227
+    },
+    {
+     "index": 14
+    },
+    {
+     "index": 618
+    },
+    {
+     "index": 1072
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 1229,
+    "missing": 0,
+    "panics": 16,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2585
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5228
+ }
+}

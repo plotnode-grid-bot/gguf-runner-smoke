@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "fa90662f6837bbf7eaca95a6c18963416cc7136f726bdb8649d18fefff17d94a",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: borrow of moved value: `current_field`\n  --> src/lib.rs:30:33\n   |\n 4 |     let mut current_field = String::new();\n   |         ----------------- move occurs because `current_field` has type `String`, which does not implement the `Copy` trait\n...\n 7 |     while let Some(&c) = chars.peek() {\n   |     --------------------------------- inside of this loop\n...\n29 |                                 fields.push(current_field);\n   |                                             ------------- value moved here\n30 |                                 current_field.clear();\n   |                                 ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider moving the expression out of the loop so it is only moved once\n   |\n 7 ~     let mut value = fields.push(current_field);\n 8 ~     while let Some(&c) = chars.peek() {\n 9 |         if in_quotes {\n...\n29 |                                 in_quotes = false;\n30 ~                                 value;\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n29 |                                 fields.push(current_field.clone());\n   |                                                          ++++++++\n\nerror[E0382]: borrow of moved value: `current_field`\n  --> src/lib.rs:35:33\n   |\n 4 |     let mut current_field = String::new();\n   |         ----------------- move occurs because `current_field` has type `String`, which does not implement the `Copy` trait\n...\n 7 |     while let Some(&c) = chars.peek() {\n   |     --------------------------------- inside of this loop\n...\n34 |                                 fields.push(current_field);\n   |                                             ------------- value moved here\n35 |                                 current_field.clear();\n   |                                 ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider moving the expression out of the loop so it is only moved once\n   |\n 7 ~     let mut value = fields.push(current_field);\n 8 ~     while let Some(&c) = chars.peek() {\n 9 |         if in_quotes {\n...\n34 |                                 in_quotes = false;\n35 ~                                 value;\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n34 |                                 fields.push(current_field.clone());\n   |                                                          ++++++++\n\nerror[E0382]: borrow of moved value: `current_field`\n  --> src/lib.rs:56:25\n   |\n 4 |     let mut current_field = String::new();\n   |         ----------------- move occurs because `current_field` has type `String`, which does not implement the `Copy` trait\n...\n 7 |     while let Some(&c) = chars.peek() {\n   |     ---------------------------------\n   |     |\n   |     inside of this loop\n   |     inside of this loop\n   |     inside of this loop\n...\n29 |                                 fields.push(current_field);\n   |                                             ------------- value moved here, in previous iteration of loop\n...\n34 |                                 fields.push(current_field);\n   |                                             ------------- value moved here, in previous iteration of loop\n...\n56 |                     if !current_field.is_empty() {\n   |                         ^^^^^^^^^^^^^ value borrowed here after move\n...\n65 |                     fields.push(current_field);\n   |                                 ------------- value moved here, in previous iteration of loop\n   |\nhelp: consider moving the expression out of the loop so it is only moved once\n   |\n 7 ~     let mut value = fields.push(current_field);\n 8 ~     while let Some(&c) = chars.peek() {\n 9 |         if in_quotes {\n...\n65 |                     chars.next(); // consume comma\n66 ~                     value;\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n65 |                     fields.push(current_field.clone());\n   |\n[... diagnostics cut ...]",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut chars = line.chars().peekable();\n    let mut current_field = String::new();\n    let mut in_quotes = false;\n\n    while let Some(&c) = chars.peek() {\n        if in_quotes {\n            match c {\n                '\"' => {\n                    chars.next(); // consume the quote\n                    // Check if the next character is another quote (escaped quote)\n                    if chars.peek() == Some(&'\"') {\n                        chars.next(); // consume the second quote\n                        current_field.push('\"');\n                        current_field.push('\"'); // Wait, the spec says two double quotes in a row stand for one double quote character.\n                        // Actually, let's re-read: \"two double quotes in a row stand for one double quote character in the value.\"\n                        // So if we see \"\", we push one '\"' to the value.\n                        // But my loop above consumed the first '\"'. Let's restart the logic carefully.\n                        // Let's rewrite the loop logic.\n                        break; // Break to restart with cleaner logic\n                    } else {\n                        // Check if the next character is a comma or end of string\n                        chars.next(); // consume the closing quote\n                        match chars.peek() {\n                            Some(&',') => {\n                                chars.next(); // consume comma\n                                in_quotes = false;\n                                fields.push(current_field);\n                                current_field.clear();\n                            }\n                            None => {\n                                in_quotes = false;\n                                fields.push(current_field);\n                                current_field.clear();\n                            }\n                            _ => return None, // Invalid character after closing quote\n                        }\n                    }\n                }\n                _ => {\n                    current_field.push(c);\n                    chars.next();\n                }\n            }\n        } else {\n            match c {\n                '\"' => {\n                    // If we are not in quotes, a quote starts a quoted field.\n                    // But it must be the very first character of the field.\n                    // Since we are building `current_field` and it is empty (or we are at a field boundary),\n                    // this is the start of a quoted field.\n                    // However, if `current_field` is not empty, it means we had a plain field with a quote, which is invalid.\n                    // But wait, `current_field` is cleared after each comma. So if we are here, `current_field` should be empty.\n                    // Let's ensure that. If `current_field` is not empty, it means we had plain text then a quote.\n                    if !current_field.is_empty() {\n                        return None;\n                    }\n                    chars.next(); // consume opening quote\n                    in_quotes = true;\n                    current_field.clear(); // The value starts empty\n                }\n                ',' => {\n                    chars.next(); // consume comma\n                    fields.push(current_field);\n                    current_field.clear();\n                }\n                _ => {\n                    // Plain field character\n                    // If we are not in quotes, any character is fine except comma and quote.\n                    // But we handled comma above. What about quote?\n                    // If we see a quote in a plain field, it's invalid.\n                    if c == '\"' {\n                        return None;\n                    }\n                    current_field.push(c);\n                    chars.next();\n                }\n            }\n        }\n    }\n\n    // If we are still in quotes at the end of the string, it's invalid\n    if in_quotes {\n        return None;\n    }\n\n    // Push the last field\n    fields.push(current_field);\n\n    Some(fields)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4209,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 297
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 247
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "e9715309752191c0e49af9ec1c64a25c1ee0f0807a82de74bd8eef69ef7262cf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 549
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8cc357f6f9ac276eb5e856ee16d52107969350e144c0d7d3490034118fd5cd3d",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0716",
+ "diagnostics": "error[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:37:32\n   |\n37 |                 *last_group = &format!(\"{}{}\", last_group, c);\n   |                                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^- temporary value is freed at the end of this statement\n   |                                |\n   |                                creates a temporary value which is freed while still in use\n...\n61 |         if groups.len() != 1 {\n   |            ------ borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value\n\nerror[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:39:30\n   |\n39 |                 groups.push(&format!(\"{}\", c));\n   |                              ^^^^^^^^^^^^^^^^ - temporary value is freed at the end of this statement\n   |                              |\n   |                              creates a temporary value which is freed while still in use\n...\n61 |         if groups.len() != 1 {\n   |            ------ borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0716"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Check layout rules\n    let mut has_separator = false;\n    let mut separator_char = '\\0';\n    let mut groups: Vec<&str> = Vec::new();\n    let mut digit_count = 0;\n    let mut last_was_separator = false;\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut i = 0;\n\n    while i < chars.len() {\n        let c = chars[i];\n        if c == ' ' || c == '-' {\n            if last_was_separator {\n                return false; // Two separators in a row\n            }\n            if !has_separator {\n                separator_char = c;\n                has_separator = true;\n            } else if c != separator_char {\n                return false; // Mixed separators\n            }\n            last_was_separator = true;\n            i += 1;\n        } else if c >= '0' && c <= '9' {\n            if last_was_separator {\n                groups.push(\"\");\n                last_was_separator = false;\n            }\n            digit_count += 1;\n            if let Some(last_group) = groups.last_mut() {\n                *last_group = &format!(\"{}{}\", last_group, c);\n            } else {\n                groups.push(&format!(\"{}\", c));\n            }\n        } else {\n            return false; // Invalid character\n        }\n    }\n\n    // Check if all groups except last have exactly 4 digits\n    if has_separator {\n        for (idx, group) in groups.iter().enumerate() {\n            if idx == groups.len() - 1 {\n                if group.len() < 1 || group.len() > 4 {\n                    return false;\n                }\n            } else {\n                if group.len() != 4 {\n                    return false;\n                }\n            }\n        }\n    } else {\n        // No separators, so one group\n        if groups.len() != 1 {\n            return false;\n        }\n    }\n\n    // Check digit count\n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n\n    // Check for all zeros\n    if groups.iter().all(|g| g.chars().all(|c| c == '0')) {\n        return false;\n    }\n\n    // Now check Luhn algorithm\n    let mut digits = String::new();\n    for group in &groups {\n        digits.push_str(group);\n    }\n\n    let mut sum = 0;\n    let len = digits.len();\n    for (i, c) in digits.chars().enumerate() {\n        let digit = c as u32 - '0' as u32;\n        if (len - 1 - i) % 2 == 1 {\n            let doubled = digit * 2;\n            if doubled > 9 {\n                sum += doubled - 9;\n            } else {\n                sum += doubled;\n            }\n        } else {\n            sum += digit;\n        }\n    }\n\n    sum % 10 == 0\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2641,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0716"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 487
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 368
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "929c153b37940e181a175c1bbee55e7197f658a20045b67e1559fbd716e3d0f3",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 865
+ }
+}

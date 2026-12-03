@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "acd6c64e0a91fa5602d04308b00c73547e1435a9ca5ce2b2e59ae4e060d629f6",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0609",
+ "diagnostics": "error[E0609]: no field `parts` on type `(Vec<u16>, Option<String>)`\n --> src/lib.rs:4:45\n  |\n4 |     let num_cmp = compare_numeric_parts(&va.parts, &vb.parts);\n  |                                             ^^^^^ unknown field\n  |\n  = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `parts` on type `(Vec<u16>, Option<String>)`\n --> src/lib.rs:4:56\n  |\n4 |     let num_cmp = compare_numeric_parts(&va.parts, &vb.parts);\n  |                                                        ^^^^^ unknown field\n  |\n  = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `tag` on type `(Vec<u16>, Option<String>)`\n --> src/lib.rs:8:16\n  |\n8 |     match (&va.tag, &vb.tag) {\n  |                ^^^ unknown field\n  |\n  = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `tag` on type `(Vec<u16>, Option<String>)`\n --> src/lib.rs:8:25\n  |\n8 |     match (&va.tag, &vb.tag) {\n  |                         ^^^ unknown field\n  |\n  = note: available fields are: `0`, `1`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0609"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let va = parse_version(a)?;\n    let vb = parse_version(b)?;\n    let num_cmp = compare_numeric_parts(&va.parts, &vb.parts);\n    if num_cmp != Some(std::cmp::Ordering::Equal) {\n        return num_cmp;\n    }\n    match (&va.tag, &vb.tag) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(ta), Some(tb)) => {\n            if ta == tb {\n                Some(std::cmp::Ordering::Equal)\n            } else if ta.len() < tb.len() && tb.starts_with(ta) {\n                Some(std::cmp::Ordering::Less)\n            } else if ta.len() > tb.len() && ta.starts_with(tb) {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(ta.cmp(tb))\n            }\n        }\n    }\n}\n\nfn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n    if s.is_empty() {\n        return None;\n    }\n    let mut parts: Vec<u16> = Vec::new();\n    let mut tag: Option<String> = None;\n    let mut has_dash = false;\n    let mut current = String::new();\n    let mut i = 0;\n\n    while i < s.len() {\n        let c = s.as_bytes()[i];\n        if c == b'.' {\n            if current.is_empty() {\n                return None;\n            }\n            if let Ok(val) = current.parse::<u16>() {\n                if val > 65535 {\n                    return None;\n                }\n                // Check for leading zero\n                if current.len() > 1 && current.starts_with('0') {\n                    return None;\n                }\n                parts.push(val);\n            } else {\n                return None;\n            }\n            current.clear();\n            i += 1;\n        } else if c == b'-' {\n            if has_dash {\n                return None;\n            }\n            if !current.is_empty() {\n                if let Ok(val) = current.parse::<u16>() {\n                    if val > 65535 {\n                        return None;\n                    }\n                    if current.len() > 1 && current.starts_with('0') {\n                        return None;\n                    }\n                    parts.push(val);\n                } else {\n                    return None;\n                }\n            }\n            has_dash = true;\n            current.clear();\n            i += 1;\n        } else if c.is_ascii_digit() {\n            current.push(c as char);\n            i += 1;\n        } else if c.is_ascii_lowercase() && has_dash {\n            current.push(c as char);\n            i += 1;\n        } else {\n            return None;\n        }\n    }\n\n    if current.is_empty() {\n        return None;\n    }\n\n    if has_dash {\n        if current.is_empty() {\n            return None;\n        }\n        if !current.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n        tag = Some(current);\n    }\n\n    if parts.is_empty() {\n        return None;\n    }\n\n    if parts.len() > 4 {\n        return None;\n    }\n\n    while parts.len() < 4 {\n        parts.push(0);\n    }\n\n    Some((parts, tag))\n}\n\nfn compare_numeric_parts(a: &[u16], b: &[u16]) -> Option<std::cmp::Ordering> {\n    let len = a.len().max(b.len());\n    for i in 0..len {\n        let va = a.get(i).copied().unwrap_or(0);\n        let vb = b.get(i).copied().unwrap_or(0);\n        if va < vb {\n            return Some(std::cmp::Ordering::Less);\n        } else if va > vb {\n            return Some(std::cmp::Ordering::Greater);\n        }\n    }\n    Some(std::cmp::Ordering::Equal)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3603,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0609"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 241
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 190
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 436
+ }
+}

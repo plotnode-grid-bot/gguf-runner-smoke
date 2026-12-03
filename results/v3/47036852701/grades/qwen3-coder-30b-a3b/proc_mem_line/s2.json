@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "08a9bdad716e7cb814813ffdd35b9cdab82b866e40770cde3c07e5df86e6f8b1",
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "88a676a849152431e321179e72c112d9ae8d36b73f89493465451aa9ee7f6c78",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "hidden: 448 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    // Find the first colon to separate name from value\n    let colon_pos = line.find(':')?;\n    \n    // Extract the name part (everything before the colon)\n    let name_part = line[..colon_pos].trim_end();\n    \n    // Validate name format\n    let mut name_chars = name_part.chars().peekable();\n    if name_chars.next().map_or(true, |c| !c.is_ascii_alphabetic()) {\n        return None;\n    }\n    \n    // Check if name has valid format: letters, digits, underscores, optionally followed by (lowercase letters)\n    let mut name_end = name_part.len();\n    let mut has_parens = false;\n    let mut paren_content_start = 0;\n    \n    for (i, ch) in name_part.char_indices() {\n        if ch == '(' {\n            if has_parens {\n                return None; // Already found opening paren\n            }\n            has_parens = true;\n            paren_content_start = i;\n        } else if ch == ')' {\n            if !has_parens || i == paren_content_start + 1 {\n                return None; // No opening paren or empty content\n            }\n            name_end = i;\n            break;\n        } else if !ch.is_ascii_alphanumeric() && ch != '_' {\n            if !has_parens {\n                name_end = i;\n                break;\n            } else if ch != '(' && ch != ')' {\n                return None;\n            }\n        }\n    }\n    \n    if has_parens {\n        // Check that parentheses contain only lowercase letters\n        let paren_content = &name_part[paren_content_start + 1..name_end];\n        if !paren_content.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n    }\n    \n    let name = name_part[..name_end].to_string();\n    \n    // Skip the colon and any whitespace\n    let rest = &line[colon_pos + 1..];\n    let trimmed_rest = rest.trim_start();\n    \n    // Extract the number part\n    let mut num_end = 0;\n    for (i, ch) in trimmed_rest.char_indices() {\n        if !ch.is_ascii_digit() {\n            num_end = i;\n            break;\n        }\n        num_end = i + 1;\n    }\n    \n    if num_end == 0 {\n        return None;\n    }\n    \n    // Check if there's a space followed by \"kB\"\n    let has_kb = if num_end < trimmed_rest.len() {\n        let after_number = &trimmed_rest[num_end..];\n        if after_number.trim_start().starts_with(\"kB\") {\n            // Check that there's exactly one space before \"kB\"\n            if after_number.trim_start().len() == 2 && after_number.trim_start().starts_with(\"kB\") {\n                true\n            } else {\n                return None;\n            }\n        } else {\n            false\n        }\n    } else {\n        false\n    };\n    \n    // Parse the number\n    let num_str = &trimmed_rest[..num_end];\n    if num_str.len() > 1 && num_str.starts_with('0') {\n        return None; // Leading zero not allowed (except for \"0\" itself)\n    }\n    \n    let num = num_str.parse::<u64>().ok()?;\n    \n    // If it has \"kB\", multiply by 1024\n    let final_value = if has_kb {\n        num.checked_mul(1024)?\n    } else {\n        num\n    };\n    \n    Some((name, final_value, has_kb))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3119,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 249
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1117
+   },
+   "wall_ms": 1148
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "pass",
+   "wall_ms": 414
+  },
+  {
+   "failures": [
+    {
+     "index": 41
+    },
+    {
+     "index": 45
+    },
+    {
+     "index": 47
+    },
+    {
+     "index": 55
+    },
+    {
+     "index": 48
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2083,
+    "cases_run": 2083,
+    "mismatches": 448,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 167
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2494
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4534
+ }
+}

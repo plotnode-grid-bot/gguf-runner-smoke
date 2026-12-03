@@ -1,0 +1,183 @@
+{
+ "behaviour_hash": "7729d40253ed98219e246cf2573342dc8384267d004b9c5f0f202f1e541927d7",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6720d99848afc4f285de7a48abb47a7b69ed48de8730ef5b426550b472070820",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "unescape"
+ },
+ "cases": 2000,
+ "detail": "public: 4 mismatches, 4 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn unescape(s: &str) -> Option<String> {\n    let mut result = String::new();\n    let bytes = s.as_bytes();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        if bytes[i] == b'\\\\' {\n            if i + 1 >= bytes.len() {\n                return None;\n            }\n            let next = bytes[i + 1];\n            match next {\n                b'n' => {\n                    result.push('\\n');\n                    i += 2;\n                }\n                b't' => {\n                    result.push('\\t');\n                    i += 2;\n                }\n                b'\\\\' => {\n                    result.push('\\\\');\n                    i += 2;\n                }\n                b'\"' => {\n                    result.push('\"');\n                    i += 2;\n                }\n                b'x' => {\n                    if i + 3 > bytes.len() {\n                        return None;\n                    }\n                    let hex1 = bytes[i + 2];\n                    let hex2 = bytes[i + 3];\n                    if !hex_is_valid(hex1) || !hex_is_valid(hex2) {\n                        return None;\n                    }\n                    let code = ((hex1 as u8 - b'0') * 16 + (hex1 as u8 - b'a' + 10).max(0))\n                        as u32\n                        + ((hex2 as u8 - b'0') * 16 + (hex2 as u8 - b'a' + 10).max(0))\n                        as u32;\n                    // Re-calculate properly\n                    let h1_val = match hex1 {\n                        b'0'..=b'9' => hex1 - b'0',\n                        b'a'..=b'f' => hex1 - b'a' + 10,\n                        b'A'..=b'F' => hex1 - b'A' + 10,\n                        _ => return None,\n                    };\n                    let h2_val = match hex2 {\n                        b'0'..=b'9' => hex2 - b'0',\n                        b'a'..=b'f' => hex2 - b'a' + 10,\n                        b'A'..=b'F' => hex2 - b'A' + 10,\n                        _ => return None,\n                    };\n                    let code = (h1_val as u32) * 16 + (h2_val as u32);\n                    if code > 127 {\n                        return None;\n                    }\n                    result.push(code as u8 as char);\n                    i += 4;\n                }\n                _ => return None,\n            }\n        } else {\n            result.push(s.as_bytes()[i] as char);\n            i += 1;\n        }\n    }\n\n    Some(result)\n}\n\nfn hex_is_valid(b: u8) -> bool {\n    b >= b'0' && b <= b'9'\n        || b >= b'a' && b <= b'f'\n        || b >= b'A' && b <= b'F'\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2532,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 189
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 867
+   },
+   "wall_ms": 911
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 1,
+     "input": "unescape(\"\\\\x4\")",
+     "want": "None"
+    },
+    {
+     "got": "PANIC",
+     "index": 2,
+     "input": "unescape(\"\\\\x7f\")",
+     "want": "Some(\"\\\\u{7f}\")"
+    },
+    {
+     "got": "PANIC",
+     "index": 3,
+     "input": "unescape(\"\\\\x80\")",
+     "want": "None"
+    },
+    {
+     "got": "PANIC",
+     "index": 0,
+     "input": "unescape(\"a\\\\tb\\\\x41\")",
+     "want": "Some(\"a\\\\tbA\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 167
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 4,
+    "missing": 0,
+    "panics": 4,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 400
+  },
+  {
+   "failures": [
+    {
+     "index": 511
+    },
+    {
+     "index": 558
+    },
+    {
+     "index": 1163
+    },
+    {
+     "index": 1990
+    },
+    {
+     "index": 449
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 169
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2063,
+    "cases_run": 2063,
+    "mismatches": 1292,
+    "missing": 0,
+    "panics": 1241,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2483
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "9623414547aba4252af0e445a6d3a51f0be8d953778b2ada058161bbbcd6acc0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4173
+ }
+}

@@ -1,0 +1,83 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "efbdbbed8a3d96d6bc6fe06a8a71c5dd29ab1e3de668e2e7d5b731fe3a535024",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: expected one of `!`, `.`, `::`, `;`, `?`, `else`, `{`, or an operator, found `:`\n  --> src/lib.rs:55:35\n   |\n55 |                 let va = &_a_slice: &[u8] = &a_s.as_bytes()[sa + la0..sa + la];\n   |                                   ^ expected one of 8 possible tokens",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::cmp::Ordering;\n\npub fn compare_natural(a: &str, b: &str) -> Option<Ordering> {\n    fn is_valid(c: u8) -> bool {\n        c >= 0x20 && c <= 0x7e // space .. tilde\n    }\n    if !a.bytes().all(is_valid) || !b.bytes().all(is_valid) {\n        return None;\n    }\n\n    #[derive(Clone, Copy)]\n    enum Chunk<'s> {\n        Number { s: &'s str, start: usize, len: usize, lead: usize },\n        Char(u8),\n    }\n\n    fn chunks(s: &str) -> Vec<Chunk> {\n        let bytes = s.as_bytes();\n        let mut pos = 0usize;\n        let mut v = Vec::new();\n        while pos < bytes.len() {\n            let b = bytes[pos];\n            if b.is_ascii_digit() {\n                let start = pos;\n                while pos < bytes.len() && bytes[pos].is_ascii_digit() {\n                    pos += 1;\n                }\n                let len = pos - start;\n                let mut lead = 0;\n                while lead < len && bytes[start + lead] == b'0' {\n                    lead += 1;\n                }\n                v.push(Chunk::Number { s, start, len, lead });\n            } else {\n                v.push(Chunk::Char(b));\n                pos += 1;\n            }\n        }\n        v\n    }\n\n    let a_chunks = chunks(a);\n    let b_chunks = chunks(b);\n\n    let mut i = 0usize;\n    let mut len_a = a_chunks.len();\n    let mut len_b = b_chunks.len();\n    while i < len_a && i < len_b {\n        let ca = a_chunks[i];\n        let cb = b_chunks[i];\n        match (ca, cb) {\n            (Chunk::Number { s: a_s, start: sa, len: la, lead: la0 },\n             Chunk::Number { s: b_s, start: sb, len: lb, lead: lb0 }) => {\n                // skip leading zeros\n                let va = &_a_slice: &[u8] = &a_s.as_bytes()[sa + la0..sa + la];\n                let vb = &b_s.as_bytes()[sb + lb0..sb + lb];\n                let va_len = va.len();\n                let vb_len = vb.len();\n                if va_len < vb_len { return Some(Ordering::Less); }\n                if va_len > vb_len { return Some(Ordering::Greater); }\n                // same length, byte compare\n                match va.iter().zip(vb.iter()).find(|(&x, &y)| x != y) {\n                    Some((&x, &y)) => return if x < y { Some(Ordering::Less) } else { Some(Ordering::Greater) },\n                    None => {\n                        // same value, now consider leading zeros\n                        let a_full_len = la - la0;\n                        let b_full_len = lb - lb0;\n                        if a_full_len < b_full_len { return Some(Ordering::Less); }\n                        if a_full_len > b_full_len { return Some(Ordering::Greater); }\n                        // equal chunks, continue\n                    }\n                }\n            }\n            (Chunk::Char(x), Chunk::Char(y)) => {\n                if x < y { return Some(Ordering::Less); }\n                if x > y { return Some(Ordering::Greater); }\n            }\n            (Chunk::Number { .. }, Chunk::Char(_)) => return Some(Ordering::Less),\n            (Chunk::Char(_), Chunk::Number { .. }) => return Some(Ordering::Greater),\n        }\n        i += 1;\n    }\n    // one finished with all chunks equal\n    if i == len_a && i == len_b {\n        return Some(Ordering::Equal);\n    }\n    if i == len_a { return Some(Ordering::Less); }\n    Some(Ordering::Greater)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3286,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 14
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 4
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 4
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 314
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 299
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 640
+ }
+}

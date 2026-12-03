@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "37341566f12f16e5395de8a34fffd1279fdc66624e48d218e7e3e085e31b0564",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "elevator_plan"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:56:29\n   |\n56 |     let mut final_plan: Vec<T> = Vec::new();\n   |                             ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn elevator_plan<T>(floors: u32, start: u32, up: bool, requests: &[u32]) -> Option<Vec<u32>> {\n   |                     +++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn elevator_plan(floors: u32, start: u32, up: bool, requests: &[u32]) -> Option<Vec<u32>> {\n    if start >= floors {\n        return None;\n    }\n\n    let mut unique_requests: Vec<u32> = requests\n        .iter()\n        .filter(|&&r| r < floors)\n        .copied()\n        .collect();\n\n    let mut seen = std::collections::HashSet::new();\n    unique_requests.retain(|&r| seen.insert(r));\n\n    let mut ahead = Vec::new();\n    let mut behind = Vec::new();\n\n    for r in unique_requests {\n        if r == start {\n            ahead.push(r);\n        } else if up {\n            if r > start {\n                ahead.push(r);\n            } else {\n                behind.push(r);\n            }\n        } else {\n            if r < start {\n                ahead.push(r);\n            } else {\n                behind.push(r);\n            }\n        }\n    }\n\n    if up {\n        ahead.sort_unstable();\n        behind.sort_unstable();\n        behind.reverse();\n    } else {\n        ahead.sort_unstable();\n        ahead.reverse();\n        behind.sort_unstable();\n    }\n\n    let mut result = ahead;\n    result.extend(behind);\n\n    // The logic above handles the \"start is visited first\" requirement.\n    // However, if start was in requests, it is already in 'ahead'.\n    // If start was NOT in requests, the problem implies we only return requested floors.\n    // Re-reading: \"The floor it starts on counts as being on the way, so if start itself is requested it is visited first\".\n    // This implies if start is NOT requested, it is not in the output.\n    // Let's refine: the output should only contain floors from the 'requests' list.\n    \n    let mut final_plan = Vec::new();\n    let mut requested_set = std::collections::HashSet::new();\n    for &r in requests {\n        if r < floors {\n            requested_set.insert(r);\n        }\n    }\n\n    // Re-calculating based on the strict requirement: \"The plan is: the requested floors...\"\n    // If start is requested, it's the first.\n    \n    let mut sorted_reqs: Vec<u32> = requested_set.into_iter().collect();\n    \n    let mut part1 = Vec::new();\n    let mut part2 = Vec::new();\n\n    if up {\n        // Up: start <= r1 < r2 ... then ... r3 < r2 < start\n        // But wait, the rule is: \"requested floors from start upward in increasing order, \n        // then the requested floors below start in decreasing order.\"\n        // If start is requested, it's the first.\n        \n        let mut up_reqs: Vec<u32> = sorted_reqs.iter().filter(|&&r| r >= start).copied().collect();\n        up_reqs.sort_unstable();\n        \n        let mut down_reqs: Vec<u32> = sorted_reqs.iter().filter(|&&r| r < start).copied().collect();\n        down_reqs.sort_unstable();\n        down_reqs.reverse();\n        \n        part1 = up_reqs;\n        part2 = down_reqs;\n    } else {\n        // Down: start >= r1 > r2 ... then ... r3 < r2 < start\n        // \"requested floors from start downward in decreasing order, \n        // then the requested floors above start in increasing order.\"\n        \n        let mut down_reqs: Vec<u32> = sorted_reqs.iter().filter(|&&r| r <= start).copied().collect();\n        down_reqs.sort_unstable();\n        down_reqs.reverse();\n        \n        let mut up_reqs: Vec<u32> = sorted_reqs.iter().filter(|&&r| r > start).copied().collect();\n        up_reqs.sort_unstable();\n        \n        part1 = down_reqs;\n        part2 = up_reqs;\n    }\n\n    part1.extend(part2);\n    Some(part1)\n}\n",
+  "fixed": "pub fn elevator_plan(floors: u32, start: u32, up: bool, requests: &[u32]) -> Option<Vec<u32>> {\n    if start >= floors {\n        return None;\n    }\n\n    let mut unique_requests: Vec<u32> = requests\n        .iter()\n        .filter(|&&r| r < floors)\n        .copied()\n        .collect();\n\n    let mut seen = std::collections::HashSet::new();\n    unique_requests.retain(|&r| seen.insert(r));\n\n    let mut ahead = Vec::new();\n    let mut behind = Vec::new();\n\n    for r in unique_requests {\n        if r == start {\n            ahead.push(r);\n        } else if up {\n            if r > start {\n                ahead.push(r);\n            } else {\n                behind.push(r);\n            }\n        } else {\n            if r < start {\n                ahead.push(r);\n            } else {\n                behind.push(r);\n            }\n        }\n    }\n\n    if up {\n        ahead.sort_unstable();\n        behind.sort_unstable();\n        behind.reverse();\n    } else {\n        ahead.sort_unstable();\n        ahead.reverse();\n        behind.sort_unstable();\n    }\n\n    let mut result = ahead;\n    result.extend(behind);\n\n    // The logic above handles the \"start is visited first\" requirement.\n    // However, if start was in requests, it is already in 'ahead'.\n    // If start was NOT in requests, the problem implies we only return requested floors.\n    // Re-reading: \"The floor it starts on counts as being on the way, so if start itself is requested it is visited first\".\n    // This implies if start is NOT requested, it is not in the output.\n    // Let's refine: the output should only contain floors from the 'requests' list.\n    \n    let mut final_plan: Vec<T> = Vec::new();\n    let mut requested_set = std::collections::HashSet::new();\n    for &r in requests {\n        if r < floors {\n            requested_set.insert(r);\n        }\n    }\n\n    // Re-calculating based on the strict requirement: \"The plan is: the requested floors...\"\n    // If start is requested, it's the first.\n    \n    let mut sorted_reqs: Vec<u32> = requested_set.into_iter().collect();\n    \n    let mut part1 = Vec::new();\n    let mut part2 = Vec::new();\n\n    if up {\n        // Up: start <= r1 < r2 ... then ... r3 < r2 < start\n        // But wait, the rule is: \"requested floors from start upward in increasing order, \n        // then the requested floors below start in decreasing order.\"\n        // If start is requested, it's the first.\n        \n        let mut up_reqs: Vec<u32> = sorted_reqs.iter().filter(|&&r| r >= start).copied().collect();\n        up_reqs.sort_unstable();\n        \n        let mut down_reqs: Vec<u32> = sorted_reqs.iter().filter(|&&r| r < start).copied().collect();\n        down_reqs.sort_unstable();\n        down_reqs.reverse();\n        \n        part1 = up_reqs;\n        part2 = down_reqs;\n    } else {\n        // Down: start >= r1 > r2 ... then ... r3 < r2 < start\n        // \"requested floors from start downward in decreasing order, \n        // then the requested floors above start in increasing order.\"\n        \n        let mut down_reqs: Vec<u32> = sorted_reqs.iter().filter(|&&r| r <= start).copied().collect();\n        down_reqs.sort_unstable();\n        down_reqs.reverse();\n        \n        let mut up_reqs: Vec<u32> = sorted_reqs.iter().filter(|&&r| r > start).copied().collect();\n        up_reqs.sort_unstable();\n        \n        part1 = down_reqs;\n        part2 = up_reqs;\n    }\n\n    part1.extend(part2);\n    Some(part1)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3426,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 299
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 247
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:56:29\n   |\n56 |     let mut final_plan: Vec<T> = Vec::new();\n   |                             ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn elevator_plan<T>(floors: u32, start: u32, up: bool, requests: &[u32]) -> Option<Vec<u32>> {\n   |                     +++",
+   "diagnostics_before": "error[E0282]: type annotations needed for `Vec<_>`\n  --> src/lib.rs:56:9\n   |\n56 |     let mut final_plan = Vec::new();\n   |         ^^^^^^^^^^^^^^   ---------- type must be known at this point\n   |\nhelp: consider giving `final_plan` an explicit type, where the type for type parameter `T` is specified\n   |\n56 |     let mut final_plan: Vec<T> = Vec::new();\n   |                       ++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 299
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "05f45a44f58c61f91bea9e696e7416486dac7d887f73184e2ad07b129d2f1035",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 852
+ }
+}

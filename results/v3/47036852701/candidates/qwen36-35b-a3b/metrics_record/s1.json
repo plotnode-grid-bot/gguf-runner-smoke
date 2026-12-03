@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 343.898
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "8eb935fc12b2ff312e13b910111234c631e40708545d33e81b6c4891ae108b3e",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let required_keys = [\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\"\n    ];\n\n    let mut seen_keys: std::collections::HashSet<&str> = std::collections::HashSet::new();\n\n    for (key, value) in fields {\n        // Check 1: Key must be known\n        let is_known = match key.as_str() {\n            \"elapsed_sec\" | \"error\" | \"eval_tokens\" | \"gen_tps\" | \"id\" | \"passed\" |\n            \"prompt_tokens\" | \"prompt_tps\" | \"rss_kib\" | \"task\" | \"tests_passed\" | \"tests_run\" |\n            \"repaired\" => true,\n            _ => key.starts_with(\"attempt0_\"),\n        };\n\n        if !is_known {\n            return Err(format!(\"unknown:{}\", key));\n        }\n\n        // Check 2: Key must not have appeared\n        if !seen_keys.insert(key.as_str()) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n\n        // Check 3: Value form\n        if let Err(e) = validate_value(key, value) {\n            return Err(format!(\"value:{}\", key));\n        }\n    }\n\n    // Step 2: Check required keys present\n    for &key in &required_keys {\n        if !seen_keys.contains(key) {\n            return Err(format!(\"missing:{}\", key));\n        }\n    }\n\n    // Step 3: Rules across fields\n    // We need to retrieve values for specific keys. Since we only have the list of pairs,\n    // we can search through the fields again or store them. Storing them is easier.\n    // However, the problem statement says \"The record was one JSON object; it has already been split for you into (key, value) pairs\".\n    // We don't have a map. We have to search.\n    \n    // Helper to get value by key\n    let get_value = |key: &str| -> Option<&String> {\n        fields.iter().find(|(k, _)| k == key).map(|(_, v)| v)\n    };\n\n    // 3.1 tests_passed <= tests_run\n    let tests_passed_str = get_value(\"tests_passed\").unwrap();\n    let tests_run_str = get_value(\"tests_run\").unwrap();\n    let tests_passed: u64 = tests_passed_str.parse().unwrap();\n    let tests_run: u64 = tests_run_str.parse().unwrap();\n    \n    if tests_passed > tests_run {\n        return Err(\"rule:tests\".to_string());\n    }\n\n    // 3.2 If error is not null, tests_run must be 0\n    let error_str = get_value(\"error\").unwrap();\n    if error_str != \"null\" {\n        if tests_run != 0 {\n            return Err(\"rule:error_tests\".to_string());\n        }\n    }\n\n    // 3.3 passed must be true exactly when error is null, tests_run > 0 and tests_passed == tests_run\n    let passed_str = get_value(\"passed\").unwrap();\n    let passed = passed_str == \"true\";\n    \n    let error_null = error_str == \"null\";\n    let tests_run_gt_0 = tests_run > 0;\n    let tests_passed_eq_tests_run = tests_passed == tests_run;\n    \n    let expected_passed = error_null && tests_run_gt_0 && tests_passed_eq_tests_run;\n    \n    if passed != expected_passed {\n        return Err(\"rule:passed\".to_string());\n    }\n\n    // 3.4 prompt_tokens and eval_tokens must be both null or both not null\n    let prompt_tokens_str = get_value(\"prompt_tokens\").unwrap();\n    let eval_tokens_str = get_value(\"eval_tokens\").unwrap();\n    \n    let prompt_tokens_null = prompt_tokens_str == \"null\";\n    let eval_tokens_null = eval_tokens_str == \"null\";\n    \n    if prompt_tokens_null != eval_tokens_null {\n        return Err(\"rule:tokens\".to_string());\n    }\n\n    Ok(())\n}\n\nfn validate_value(key: &str, value: &str) -> Result<(), ()> {\n    if key.starts_with(\"attempt0_\") {\n        return Ok(());\n    }\n\n    match key {\n        \"id\" | \"task\" => {\n            // Must be \"...\" with valid characters inside\n            if !value.start",
+ "run_id": "47036852701",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "length",
+ "task": "metrics_record",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 946,
+  "predicted_ms": 343130.375,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.9813740622642344,
+  "prompt_ms": 485.122,
+  "prompt_n": 4,
+  "prompt_per_second": 8.24534859272513,
+  "wall_s": 343.898
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 950
+ },
+ "wrapped_completion": null
+}

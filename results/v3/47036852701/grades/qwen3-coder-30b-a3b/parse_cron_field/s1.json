@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e9bcaaf10da407406f0619a603096400d4a00a23627fb118e6c476922f89a981",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:62:42\n   |\n34 | fn parse_item(item: &str, min: u32, max: u32, result: &mut Vec<u32>) -> bool {\n   | ---------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n62 |         let step = parse_number(step_str)?;\n   |                                          ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:83:50\n   |\n34 | fn parse_item(item: &str, min: u32, max: u32, result: &mut Vec<u32>) -> bool {\n   | ---------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n83 |                 let left_num = parse_number(left)?;\n   |                                                  ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:84:52\n   |\n34 | fn parse_item(item: &str, min: u32, max: u32, result: &mut Vec<u32>) -> bool {\n   | ---------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n84 |                 let right_num = parse_number(right)?;\n   |                                                    ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:91:45\n   |\n34 | fn parse_item(item: &str, min: u32, max: u32, result: &mut Vec<u32>) -> bool {\n   | ---------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n91 |                 let num = parse_number(base)?;\n   |                                             ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n   --> src/lib.rs:115:46\n    |\n 34 | fn parse_item(item: &str, min: u32, max: u32, result: &mut Vec<u32>) -> bool {\n    | ---------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n115 |             let left_num = parse_number(left)?;\n    |                                              ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n   --> src/lib.rs:116:48\n    |\n 34 | fn parse_item(item: &str, min: u32, max: u32, result: &mut Vec<u32>) -> bool {\n    | ---------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n116 |             let right_num = parse_number(right)?;\n    |                                                ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n   --> src/lib.rs:125:41\n    |\n 34 | fn parse_item(item: &str, min: u32, max: u32, result: &mut Vec<u32>) -> bool {\n    | ---------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n125 |             let num = parse_number(item)?;\n    |                                         ^ cannot use the `?` o\n[... diagnostics cut ...]",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n\n    let mut result = Vec::new();\n    let mut start = 0;\n    let mut i = 0;\n\n    while i <= field.len() {\n        if i < field.len() && field.as_bytes()[i] == b',' {\n            if start == i {\n                return None; // Empty item\n            }\n            if !parse_item(&field[start..i], min, max, &mut result) {\n                return None;\n            }\n            start = i + 1;\n        }\n        i += 1;\n    }\n\n    if start < field.len() {\n        if !parse_item(&field[start..], min, max, &mut result) {\n            return None;\n        }\n    }\n\n    result.sort_unstable();\n    result.dedup();\n    Some(result)\n}\n\nfn parse_item(item: &str, min: u32, max: u32, result: &mut Vec<u32>) -> bool {\n    if item.is_empty() {\n        return false;\n    }\n\n    let bytes = item.as_bytes();\n    let mut i = 0;\n    let mut has_slash = false;\n    let mut slash_pos = 0;\n\n    // Find the slash position\n    while i < bytes.len() {\n        if bytes[i] == b'/' {\n            if has_slash {\n                return false; // Multiple slashes\n            }\n            has_slash = true;\n            slash_pos = i;\n        }\n        i += 1;\n    }\n\n    if has_slash {\n        let base = &item[..slash_pos];\n        let step_str = &item[slash_pos + 1..];\n        if step_str.is_empty() {\n            return false; // Empty step\n        }\n        let step = parse_number(step_str)?;\n        if step == 0 {\n            return false; // Invalid step\n        }\n\n        if base == \"*\" {\n            // Star with step\n            let mut current = min;\n            while current <= max {\n                result.push(current);\n                if current > u32::MAX - step {\n                    break;\n                }\n                current += step;\n            }\n        } else {\n            // Number or range with step\n            let (lo, hi) = if let Some(dash_pos) = base.find('-') {\n                // Range\n                let left = &base[..dash_pos];\n                let right = &base[dash_pos + 1..];\n                let left_num = parse_number(left)?;\n                let right_num = parse_number(right)?;\n                if left_num > right_num {\n                    return false; // Invalid range\n                }\n                (left_num, right_num)\n            } else {\n                // Single number\n                let num = parse_number(base)?;\n                (num, max)\n            };\n\n            let mut current = lo;\n            while current <= hi {\n                result.push(current);\n                if current > u32::MAX - step {\n                    break;\n                }\n                current += step;\n            }\n        }\n    } else {\n        // No step\n        if item == \"*\" {\n            // Star matches all values in range\n            for val in min..=max {\n                result.push(val);\n            }\n        } else if let Some(dash_pos) = item.find('-') {\n            // Range\n            let left = &item[..dash_pos];\n            let right = &item[dash_pos + 1..];\n            let left_num = parse_number(left)?;\n            let right_num = parse_number(right)?;\n            if left_num > right_num {\n                return false; // Invalid range\n            }\n            for val in left_num..=right_num {\n                result.push(val);\n            }\n        } else {\n            // Single number\n            let num = parse_number(item)?;\n            result.push(num);\n        }\n    }\n\n    true\n}\n\nfn parse_number(s: &str) -> Option<u32> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut result = 0u32;\n    for c in s.chars() {\n        if !c.is_ascii_digit() {\n            return None;\n        }\n        let digit = c as u32 - '0' as u32;\n        if let Some(new_result) = result.checked_mul(10).and_then(|r| r.checked_add(digit)) {\n            result = new_result;\n        } else {\n            return None;\n        }\n    }\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4038,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 5
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "wall_ms": 437
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 312
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 764
+ }
+}

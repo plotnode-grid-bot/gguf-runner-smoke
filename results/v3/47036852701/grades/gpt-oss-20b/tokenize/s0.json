@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7dbde76a6af58bf98c21a087580052231ff9600719ff4fe3d0a767a51bd9721d",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the size for values of type `str` cannot be known at compilation time\n  --> src/lib.rs:45:54\n   |\n45 |                         tokens.push(format!(\"op:{}\", src[i..i+1]));\n   |                                                 --   ^^^^^^^^^^^ doesn't have a size known at compile-time\n   |                                                 |\n   |                                                 required by this formatting parameter\n   |\n   = help: the trait `Sized` is not implemented for `str`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0usize;\n    let mut tokens = Vec::new();\n    while i < bytes.len() {\n        let b = bytes[i];\n        match b {\n            b' ' => { i += 1; continue; }\n            b'\\t' | b'\\n' | b'\\r' => return Err(i),\n            0x30..=0x39 => {\n                let start = i;\n                while i < bytes.len() && bytes[i].is_ascii_digit() { i += 1; }\n                let slice = &src[start..i];\n                if slice.len() > 1 && slice.as_bytes()[0] == b'0' { return Err(start); }\n                if let Ok(val) = slice.parse::<u32>() {\n                    if val > 65535 { return Err(start); }\n                } else { return Err(start); }\n                if i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i] == b'_') {\n                    return Err(start);\n                }\n                tokens.push(format!(\"num:{}\", slice));\n            }\n            0x41..=0x5A | 0x61..=0x7A | b'_' => {\n                let start = i;\n                while i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i].is_ascii_digit() || bytes[i] == b'_') {\n                    i += 1;\n                }\n                let slice = &src[start..i];\n                match slice {\n                    \"let\" | \"fn\" | \"return\" => tokens.push(format!(\"key:{}\", slice)),\n                    _ => tokens.push(format!(\"name:{}\", slice)),\n                }\n            }\n            _ => {\n                if i + 1 < bytes.len() {\n                    let two = &bytes[i..i+2];\n                    if two == b\"==\" || two == b\"!=\" || two == b\"<=\" || two == b\">=\" || two == b\"->\" {\n                        tokens.push(format!(\"op:{}\", std::str::from_utf8(two).unwrap()));\n                        i += 2;\n                        continue;\n                    }\n                }\n                match b {\n                    b'+' | b'-' | b'*' | b'/' | b'<' | b'>' | b'=' | b'(' | b')' | b'{' | b'}' | b';' | b',' => {\n                        tokens.push(format!(\"op:{}\", src[i..i+1]));\n                        i += 1;\n                        continue;\n                    }\n                    b'!' => return Err(i),\n                    _ => return Err(i),\n                }\n            }\n        }\n    }\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2322,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 311
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 313
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 628
+ }
+}

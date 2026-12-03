@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 279.108
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "c8a3d66b4cce6a7355f6090555e9253d8891a12e88016fecd280c64610137df3",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut cursor = 0;\n\n    while cursor < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut more_bytes = true;\n        let mut bytes_read = 0;\n\n        loop {\n            if bytes_read >= 10 {\n                return None; // Too many bytes for a u64\n            }\n\n            if cursor >= bytes.len() {\n                return None; // Truncated\n            }\n\n            let byte = bytes[cursor];\n            cursor += 1;\n            bytes_read += 1;\n\n            let payload = (byte & 0x7F) as u64;\n            value |= payload << shift;\n            shift += 7;\n\n            more_bytes = (byte & 0x80) != 0;\n\n            if !more_bytes {\n                break;\n            }\n        }\n\n        if more_bytes {\n            return None; // Should not happen if loop terminates correctly, but as a safeguard for logical errors\n        }\n\n        // Overlong check: An integer of two or more bytes whose last byte is 0x00.\n        // Also, check for values too large for u64 (shift > 63)\n        if shift > 63 && value > 0 {\n            // This should be caught by the bytes_read <= 10 check if we assume correct LEB128 encoding structure,\n            // but explicitly check for overflow beyond u64.\n            return None;\n        }\n        \n        // Overlong check specific: Check if the encoding is minimal.\n        // If the value is small enough to fit in N-1 bytes, but took N bytes, it's overlong.\n        // A simpler check derived from the prompt:\n        // If the value is 0, it must be encoded as a single byte 0x00.\n        if value == 0 && bytes_read > 1 {\n             return None;\n        }\n        \n        // More rigorous overlong check: If the value is positive, it must not start with 0x00 in the second byte or later if it's large enough.\n        // The prompt defines overlong as: \"an integer of two or more bytes whose last byte is 0x00.\"\n        // This is ambiguous. Let's interpret it as: if the value could have been encoded in fewer bytes.\n        \n        // A standard check for LEB128 minimal encoding:\n        // If value > 0 and the most significant bit of the payload of the first byte (after shifting) is 0,\n        // and we used more than one byte, it's overlong.\n        if bytes_read > 1 && value > 0 {\n            // Check if the value fits in (bytes_read - 1) * 7 bits.\n            // Max value for N-1 bytes is (2^(7*(N-1)) - 1).\n            // This is complex. Let's use the explicit rule provided:\n            // \"an integer of two or more bytes whose last byte is 0x00.\"\n            if bytes_read > 1 && (bytes[cursor - 1] & 0x7F) == 0x00 {\n                return None;\n            }\n        }\n\n\n        // The \"Too big\" check:\n        // \"A tenth byte of 0x02 to 0x7f would set bits above bit 63. So a tenth byte must be 0x00 (which is overlong, as above) or 0x01.\"\n        // If bytes_read == 10, the 10th byte (the last one) must be 0x00 or 0x01.\n        if bytes_read == 10 {\n            if (bytes[cursor - 1] & 0x7F) > 0x01 {\n                return None;\n            }\n        }\n\n\n        result.push(value);\n    }\n\n    Some(result)\n}\n```",
+ "run_id": "47036852701",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "decode_varint",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 533,
+  "predicted_ms": 277809.786,
+  "predicted_n": 958,
+  "predicted_per_second": 3.444803056721695,
+  "prompt_ms": 979.533,
+  "prompt_n": 5,
+  "prompt_per_second": 5.1044732540914906,
+  "wall_s": 279.108
+ },
+ "tokens": {
+  "generated": 958,
+  "prompt": 538
+ },
+ "wrapped_completion": null
+}

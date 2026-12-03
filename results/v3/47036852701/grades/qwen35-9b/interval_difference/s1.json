@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "afddeeb18a9b48bc31b2cb3caad8047aa4b08b738a70a52ea7bc24da1258a6ed",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0384",
+ "diagnostics": "error[E0384]: cannot assign twice to immutable variable `k_start`\n  --> src/lib.rs:26:21\n   |\n20 |         let (k_start, k_end) = mut_k[i];\n   |              ------- first assignment to `k_start`\n...\n26 |                     k_start = r_end;\n   |                     ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n20 |         let (mut k_start, k_end) = mut_k[i];\n   |              +++\nhelp: to modify the original value, take a borrow instead\n   |\n20 |         let (ref mut k_start, k_end) = mut_k[i];\n   |              +++++++\n\nerror[E0384]: cannot assign twice to immutable variable `k_start`\n  --> src/lib.rs:38:13\n   |\n20 |         let (k_start, k_end) = mut_k[i];\n   |              ------- first assignment to `k_start`\n...\n38 |             k_start = k_start;\n   |             ^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n20 |         let (mut k_start, k_end) = mut_k[i];\n   |              +++\nhelp: to modify the original value, take a borrow instead\n   |\n20 |         let (ref mut k_start, k_end) = mut_k[i];\n   |              +++++++\n\nerror[E0384]: cannot assign twice to immutable variable `k_end`\n  --> src/lib.rs:39:13\n   |\n20 |         let (k_start, k_end) = mut_k[i];\n   |                       ----- first assignment to `k_end`\n...\n39 |             k_end = k_end;\n   |             ^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n20 |         let (k_start, mut k_end) = mut_k[i];\n   |                       +++\nhelp: to modify the original value, take a borrow instead\n   |\n20 |         let (k_start, ref mut k_end) = mut_k[i];\n   |                       +++++++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:9:9\n  |\n9 |     let mut mut_r = r.clone();\n  |         ----^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:10:9\n   |\n10 |     let mut mut_k = k.clone();\n   |         ----^^^^^\n   |         |\n   |         help: remove this `mut`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut k = keep.iter().filter(|(s, e)| *s < *e).cloned().collect::<Vec<_>>();\n    let mut r = remove.iter().filter(|(s, e)| *s < *e).cloned().collect::<Vec<_>>();\n\n    k.sort_by_key(|(s, _)| *s);\n    r.sort_by_key(|(s, _)| *s);\n\n    let mut res = Vec::new();\n    let mut mut_r = r.clone();\n    let mut mut_k = k.clone();\n\n    if mut_k.is_empty() {\n        return Vec::new();\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n\n    while i < mut_k.len() {\n        let (k_start, k_end) = mut_k[i];\n\n        while j < mut_r.len() && mut_r[j].0 < k_end {\n            let (r_start, r_end) = mut_r[j];\n            if r_start < k_end {\n                if r_end > k_start {\n                    k_start = r_end;\n                }\n                if r_end >= k_end {\n                    break;\n                }\n                j += 1;\n            } else {\n                break;\n            }\n        }\n\n        if k_start < k_end {\n            k_start = k_start;\n            k_end = k_end;\n        }\n\n        if k_start < k_end {\n            res.push((k_start, k_end));\n        }\n\n        i += 1;\n    }\n\n    let mut final_res = Vec::new();\n    if res.is_empty() {\n        return final_res;\n    }\n\n    let mut merged_start = res[0].0;\n    let mut merged_end = res[0].1;\n\n    for (r_start, r_end) in res.iter().skip(1) {\n        if r_start <= merged_end {\n            merged_end = r_end.max(merged_end);\n        } else {\n            final_res.push((merged_start, merged_end));\n            merged_start = r_start;\n            merged_end = r_end;\n        }\n    }\n    final_res.push((merged_start, merged_end));\n\n    final_res\n}\n",
+  "fixed": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut k = keep.iter().filter(|(s, e)| *s < *e).cloned().collect::<Vec<_>>();\n    let mut r = remove.iter().filter(|(s, e)| *s < *e).cloned().collect::<Vec<_>>();\n\n    k.sort_by_key(|(s, _)| *s);\n    r.sort_by_key(|(s, _)| *s);\n\n    let mut res = Vec::new();\n    let mut mut_r = r.clone();\n    let mut mut_k = k.clone();\n\n    if mut_k.is_empty() {\n        return Vec::new();\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n\n    while i < mut_k.len() {\n        let (k_start, k_end) = mut_k[i];\n\n        while j < mut_r.len() && mut_r[j].0 < k_end {\n            let (r_start, r_end) = mut_r[j];\n            if r_start < k_end {\n                if r_end > k_start {\n                    k_start = r_end;\n                }\n                if r_end >= k_end {\n                    break;\n                }\n                j += 1;\n            } else {\n                break;\n            }\n        }\n\n        if k_start < k_end {\n            k_start = k_start;\n            k_end = k_end;\n        }\n\n        if k_start < k_end {\n            res.push((k_start, k_end));\n        }\n\n        i += 1;\n    }\n\n    let mut final_res = Vec::new();\n    if res.is_empty() {\n        return final_res;\n    }\n\n    let mut merged_start = res[0].0;\n    let mut merged_end = res[0].1;\n\n    for (r_start, r_end) in res.iter().skip(1) {\n        if *r_start <= merged_end {\n            merged_end = *r_end.max(&merged_end);\n        } else {\n            final_res.push((merged_start, merged_end));\n            merged_start = *r_start;\n            merged_end = *r_end;\n        }\n    }\n    final_res.push((merged_start, merged_end));\n\n    final_res\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1707,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 362
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 421
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0384"
+   ],
+   "diagnostics_after": "error[E0384]: cannot assign twice to immutable variable `k_start`\n  --> src/lib.rs:26:21\n   |\n20 |         let (k_start, k_end) = mut_k[i];\n   |              ------- first assignment to `k_start`\n...\n26 |                     k_start = r_end;\n   |                     ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n20 |         let (mut k_start, k_end) = mut_k[i];\n   |              +++\nhelp: to modify the original value, take a borrow instead\n   |\n20 |         let (ref mut k_start, k_end) = mut_k[i];\n   |              +++++++\n\nerror[E0384]: cannot assign twice to immutable variable `k_start`\n  --> src/lib.rs:38:13\n   |\n20 |         let (k_start, k_end) = mut_k[i];\n   |              ------- first assignment to `k_start`\n...\n38 |             k_start = k_start;\n   |             ^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n20 |         let (mut k_start, k_end) = mut_k[i];\n   |              +++\nhelp: to modify the original value, take a borrow instead\n   |\n20 |         let (ref mut k_start, k_end) = mut_k[i];\n   |              +++++++\n\nerror[E0384]: cannot assign twice to immutable variable `k_end`\n  --> src/lib.rs:39:13\n   |\n20 |         let (k_start, k_end) = mut_k[i];\n   |                       ----- first assignment to `k_end`\n...\n39 |             k_end = k_end;\n   |             ^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n20 |         let (k_start, mut k_end) = mut_k[i];\n   |                       +++\nhelp: to modify the original value, take a borrow instead\n   |\n20 |         let (k_start, ref mut k_end) = mut_k[i];\n   |                       +++++++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:9:9\n  |\n9 |     let mut mut_r = r.clone();\n  |         ----^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:10:9\n   |\n10 |     let mut mut_k = k.clone();\n   |         ----^^^^^\n   |         |\n   |         help: remove this `mut`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:58:23\n   |\n58 |         if r_start <= merged_end {\n   |                       ^^^^^^^^^^ expected `&i32`, found `i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n58 |         if *r_start <= merged_end {\n   |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:59:36\n   |\n59 |             merged_end = r_end.max(merged_end);\n   |                                --- ^^^^^^^^^^ expected `&i32`, found `i32`\n   |                                |\n   |                                arguments to this method are incorrect\n   |\nhelp: the return type of this call is `i32` due to the type of the argument passed\n  --> src/lib.rs:59:26\n   |\n59 |             merged_end = r_end.max(merged_end);\n   |                          ^^^^^^^^^^----------^\n   |                                    |\n   |                                    this argument influences the return type of `max`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1034:7\nhelp: consider borrowing here\n   |\n59 |             merged_end = r_end.max(&merged_end);\n   |                                    +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:59:26\n   |\n55 |     let mut merged_end = res[0].1;\n   |                          -------- expected due to this value\n...\n59 |             merged_end = r_end.max(merged_end);\n   |                          ^^^^^^^^^^^^^^^^^^^^^ expected `i32`, found `&i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n59 |             merged_end = *r_end.max(merged_end);\n   |                          +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:62:28\n   |\n54 |     let mut merged_start = res[0].0;\n   |                            -------- expected due to this value\n...\n62 |             merged_start = r_start;\n   |                            ^^^^^^^ expected `i32`, found `&i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n62 |             merged_start = *r_start;\n   |                            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:63:26\n   |\n55 |     let mut merged_end = res[0].1;\n   |                          -------- expected due to this value\n...\n63 |             merged_end = r_end;\n   |                          ^^^^^ expected `i32`, found `&i32`\n   |\nhelp: consider dereferencing the borrow\n   |\n63 |             merged_end = *r_end;\n   |                          +",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "d2f5c18bd7b6410ca029cda15df9938baf9381d7e4e2cc036371ee75c4fdfb13",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1098
+ }
+}

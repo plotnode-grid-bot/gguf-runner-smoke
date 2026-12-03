@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "19c017f5a3dacda51077fb3f558c81035bf042f581269b3e3477f4133cce9ad3",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:76:22\n   |\n76 |         Some((parts, tag_part))\n   |                      ^^^^^^^^ expected `Option<String>`, found `Option<&str>`\n   |\n   = note: expected enum `Option<String>`\n              found enum `Option<&str>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n        if s.is_empty() {\n            return None;\n        }\n\n        let (num_part, tag_part) = if let Some(dash_idx) = s.find('-') {\n            let num = &s[..dash_idx];\n            let tag = &s[dash_idx + 1..];\n            if tag.is_empty() {\n                return None;\n            }\n            if !tag.chars().all(|c| c.is_ascii_lowercase() && c >= 'a' && c <= 'z') {\n                return None;\n            }\n            (num, Some(tag))\n        } else {\n            (s, None)\n        };\n\n        if num_part.is_empty() {\n            return None;\n        }\n        if !num_part.chars().all(|c| c.is_ascii_digit()) {\n            return None;\n        }\n        if num_part.starts_with('0') && num_part.len() > 1 {\n            return None;\n        }\n\n        let mut parts: Vec<u16> = Vec::new();\n        let mut current = String::new();\n        for ch in num_part.chars() {\n            if ch == '.' {\n                if current.is_empty() {\n                    return None;\n                }\n                match current.parse::<u16>() {\n                    Ok(v) => {\n                        if v > 65535 {\n                            return None;\n                        }\n                        parts.push(v);\n                        current.clear();\n                    }\n                    Err(_) => return None,\n                }\n            } else {\n                current.push(ch);\n            }\n        }\n        if !current.is_empty() {\n            match current.parse::<u16>() {\n                Ok(v) => {\n                    if v > 65535 {\n                        return None;\n                    }\n                    parts.push(v);\n                }\n                Err(_) => return None,\n            }\n        }\n\n        if parts.is_empty() {\n            return None;\n        }\n\n        if parts.len() > 4 {\n            return None;\n        }\n\n        while parts.len() < 4 {\n            parts.push(0);\n        }\n\n        Some((parts, tag_part))\n    }\n\n    match (parse_version(a), parse_version(b)) {\n        (Some((pa, ta)), Some((pb, tb))) => {\n            for i in 0..4 {\n                if pa[i] != pb[i] {\n                    return Some(std::cmp::Ordering::from(pa[i].cmp(&pb[i])));\n                }\n            }\n\n            match (&ta, &tb) {\n                (None, None) => Some(std::cmp::Ordering::Equal),\n                (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n                (Some(_), None) => Some(std::cmp::Ordering::Less),\n                (Some(ref ta), Some(ref tb)) => {\n                    if ta == tb {\n                        Some(std::cmp::Ordering::Equal)\n                    } else if ta.len() < tb.len() && tb.starts_with(ta) {\n                        Some(std::cmp::Ordering::Less)\n                    } else if tb.len() < ta.len() && ta.starts_with(tb) {\n                        Some(std::cmp::Ordering::Greater)\n                    } else {\n                        Some(ta.cmp(tb))\n                    }\n                }\n            }\n        }\n        _ => None,\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3189,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 305
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 258
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 569
+ }
+}

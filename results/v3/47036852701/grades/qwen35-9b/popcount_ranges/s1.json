@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8e6acf8aef38114624bb07e51d0b9e5bf48d7c45f6a19151faf3b78f27bbc18d",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "popcount_ranges"
+ },
+ "cases": 2000,
+ "detail": "E0600",
+ "diagnostics": "error[E0600]: cannot apply unary operator `-` to type `u32`\n  --> src/lib.rs:38:27\n   |\n38 |             let lsb = x & -x;\n   |                           ^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated\n\nerror[E0600]: cannot apply unary operator `-` to type `u32`\n  --> src/lib.rs:44:37\n   |\n44 |                     let lsb_m = m & -m;\n   |                                     ^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384",
+  "E0600"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn popcount_ranges(lo: u32, hi: u32, k: u32) -> u64 {\n    if lo > hi || k > 32 {\n        return 0;\n    }\n    let count = |n: u32| -> u64 {\n        if k == 0 {\n            return (n == 0) as u64;\n        }\n        let mut total = 0u64;\n        for i in 0..k {\n            let mut mask = 0u32;\n            let mut bits = 0u32;\n            for j in 0..=31 {\n                if bits + (i - j) <= 31 && bits + (i - j) >= 0 {\n                    if (n >> j) & 1 == 1 {\n                        bits += 1;\n                    }\n                    if bits == i {\n                        mask |= 1u32 << j;\n                    }\n                }\n            }\n            total += (mask & n).count_ones() as u64;\n        }\n        total\n    };\n    if lo == 0 && hi == u32::MAX {\n        return if k == 0 { 1 } else { 0 };\n    }\n    let f = |n: u32| -> u64 {\n        if n == 0 {\n            return (k == 0) as u64;\n        }\n        let mut ans = 0u64;\n        let mut x = n;\n        let mut i = 0u32;\n        while x > 0 {\n            let lsb = x & -x;\n            let p = lsb.count_ones() as u32;\n            if p <= k {\n                let mut m = lsb - 1;\n                let mut c = 0u32;\n                while m > 0 {\n                    let lsb_m = m & -m;\n                    let p_m = lsb_m.count_ones() as u32;\n                    if p_m < p {\n                        let rem = k - p - p_m;\n                        if rem < 0 {\n                            m -= lsb_m;\n                            continue;\n                        }\n                        let ways = binom(31 - p - p_m, rem) as u64;\n                        ans += ways;\n                    }\n                    m -= lsb_m;\n                }\n            }\n            x -= lsb;\n            i += 1;\n            if i > 31 {\n                break;\n            }\n        }\n        if k == 0 {\n            1\n        } else {\n            ans\n        }\n    };\n    f(hi) - f(lo - 1)\n}\n\nfn binom(n: u32, k: u32) -> u32 {\n    if k > n {\n        return 0;\n    }\n    if k == 0 || k == n {\n        return 1;\n    }\n    let mut res = 1u32;\n    if k > n - k {\n        k = n - k;\n    }\n    for i in 0..k {\n        res = res * (n - i) / (i + 1);\n    }\n    res\n}\n",
+  "fixed": "pub fn popcount_ranges(lo: u32, hi: u32, k: u32) -> u64 {\n    if lo > hi || k > 32 {\n        return 0;\n    }\n    let count = |n: u32| -> u64 {\n        if k == 0 {\n            return (n == 0) as u64;\n        }\n        let mut total = 0u64;\n        for i in 0..k {\n            let mut mask = 0u32;\n            let mut bits = 0u32;\n            for j in 0..=31 {\n                if bits + (i - j) <= 31 && bits + (i - j) >= 0 {\n                    if (n >> j) & 1 == 1 {\n                        bits += 1;\n                    }\n                    if bits == i {\n                        mask |= 1u32 << j;\n                    }\n                }\n            }\n            total += (mask & n).count_ones() as u64;\n        }\n        total\n    };\n    if lo == 0 && hi == u32::MAX {\n        return if k == 0 { 1 } else { 0 };\n    }\n    let f = |n: u32| -> u64 {\n        if n == 0 {\n            return (k == 0) as u64;\n        }\n        let mut ans = 0u64;\n        let mut x = n;\n        let mut i = 0u32;\n        while x > 0 {\n            let lsb = x & -x;\n            let p = lsb.count_ones() as u32;\n            if p <= k {\n                let mut m = lsb - 1;\n                let mut c = 0u32;\n                while m > 0 {\n                    let lsb_m = m & -m;\n                    let p_m = lsb_m.count_ones() as u32;\n                    if p_m < p {\n                        let rem = k - p - p_m;\n                        if rem < 0 {\n                            m -= lsb_m;\n                            continue;\n                        }\n                        let ways = binom(31 - p - p_m, rem) as u64;\n                        ans += ways;\n                    }\n                    m -= lsb_m;\n                }\n            }\n            x -= lsb;\n            i += 1;\n            if i > 31 {\n                break;\n            }\n        }\n        if k == 0 {\n            1\n        } else {\n            ans\n        }\n    };\n    f(hi) - f(lo - 1)\n}\n\nfn binom(n: u32, mut k: u32) -> u32 {\n    if k > n {\n        return 0;\n    }\n    if k == 0 || k == n {\n        return 1;\n    }\n    let mut res = 1u32;\n    if k > n - k {\n        k = n - k;\n    }\n    for i in 0..k {\n        res = res * (n - i) / (i + 1);\n    }\n    res\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2216,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0384",
+    "E0600"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 241
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0600"
+   ],
+   "diagnostics_after": "error[E0600]: cannot apply unary operator `-` to type `u32`\n  --> src/lib.rs:38:27\n   |\n38 |             let lsb = x & -x;\n   |                           ^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated\n\nerror[E0600]: cannot apply unary operator `-` to type `u32`\n  --> src/lib.rs:44:37\n   |\n44 |                     let lsb_m = m & -m;\n   |                                     ^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated",
+   "diagnostics_before": "error[E0600]: cannot apply unary operator `-` to type `u32`\n  --> src/lib.rs:38:27\n   |\n38 |             let lsb = x & -x;\n   |                           ^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated\n\nerror[E0600]: cannot apply unary operator `-` to type `u32`\n  --> src/lib.rs:44:37\n   |\n44 |                     let lsb_m = m & -m;\n   |                                     ^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated\n\nerror[E0384]: cannot assign to immutable argument `k`\n  --> src/lib.rs:82:9\n   |\n82 |         k = n - k;\n   |         ^^^^^^^^^ cannot assign to immutable argument\n   |\nhelp: consider making this binding mutable\n   |\n73 | fn binom(n: u32, mut k: u32) -> u32 {\n   |                  +++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 199
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "ea7fe1fd1973a027f76d2c60e54e8b86d01e574d0c16d80ff787b069c10c4514",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 686
+ }
+}

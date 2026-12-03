@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "903a776b3d7fe96d855f9dc8b66b65fbf239f4da208b8067fee13bce5c393137",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e8f324f80d47d87e6cb1b82fe200a87a4c4d833e536ded871b4da345ddb0c697",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "parse_semver"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    // Parse MAJOR.MINOR.PATCH\n    let mut parts = s.split('.');\n    \n    let major = parse_u64_no_leading_zero(parts.next()?)?;\n    let minor = parse_u64_no_leading_zero(parts.next()?)?;\n    let patch = parse_u64_no_leading_zero(parts.next()?)?;\n    \n    // Check there are no more parts before the potential pre-release\n    // We need to check if the original string has more segments or a pre-release\n    let remaining = parts.next()?;\n    if !remaining.is_empty() {\n        return None;\n    }\n    \n    // Now check for pre-release\n    let pre_release = if let Some(rest) = s.strip_prefix(format!(\"{}.{}.{}\", major, minor, patch).as_str()) {\n        if rest.is_empty() {\n            return Some((major, minor, patch, vec![(2, 0, \"\".to_string())]));\n        }\n        if !rest.starts_with('-') {\n            return None;\n        }\n        &rest[1..]\n    } else {\n        return None;\n    };\n    \n    // Parse pre-release identifiers\n    let identifiers = parse_pre_release(pre_release)?;\n    \n    Some((major, minor, patch, identifiers))\n}\n\nfn parse_u64_no_leading_zero(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    // Check for leading zero\n    if s.len() > 1 && s.starts_with('0') {\n        return None;\n    }\n    s.parse::<u64>().ok()\n}\n\nfn parse_pre_release(s: &str) -> Option<Vec<(u8, u64, String)>> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    let mut identifiers = Vec::new();\n    let mut remaining = s;\n    \n    while !remaining.is_empty() {\n        let (ident, rest) = if let Some(pos) = remaining.find('.') {\n            (&remaining[..pos], &remaining[pos+1..])\n        } else {\n            (remaining, \"\")\n        };\n        \n        if ident.is_empty() {\n            return None;\n        }\n        \n        // Validate identifier characters: only ASCII letters, digits, dashes\n        if !ident.chars().all(|c| c.is_ascii_alphanumeric() || c == '-') {\n            return None;\n        }\n        \n        // Determine if numeric or alphanumeric\n        if ident.chars().all(|c| c.is_ascii_digit()) {\n            // Numeric identifier\n            if ident.len() > 1 && ident.starts_with('0') {\n                return None;\n            }\n            let value = ident.parse::<u64>().ok()?;\n            identifiers.push((0, value, String::new()));\n        } else {\n            // Alphanumeric identifier\n            identifiers.push((1, 0, ident.to_string()));\n        }\n        \n        remaining = rest;\n    }\n    \n    Some(identifiers)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2581,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 308
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1172
+   },
+   "wall_ms": 1200
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "parse_semver(\"1.2.3\")",
+     "want": "Some((1, 2, 3, [(2, 0, \"\")]))"
+    },
+    {
+     "got": "None",
+     "index": 1,
+     "input": "parse_semver(\"1.0.0-rc.1\")",
+     "want": "Some((1, 0, 0, [(1, 0, \"rc\"), (0, 1, \"\")]))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 382
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 90
+    },
+    {
+     "index": 128
+    },
+    {
+     "index": 187
+    },
+    {
+     "index": 194
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2053,
+    "cases_run": 2053,
+    "mismatches": 1082,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2513
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "1e5fdf0f330d228fb00f3223f6a003932f1961f415fba3f343fb58206eae56a0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4602
+ }
+}

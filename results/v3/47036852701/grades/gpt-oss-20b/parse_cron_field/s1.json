@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "65eacec6952d23fa8636379831e1c59a8c0b7cacf7686a1f4c34c2dbeb9b5d17",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error[E0282]: type annotations needed\n  --> src/lib.rs:32:24\n   |\n32 |             (min, max, None::</* Type */>)\n   |                        ^^^^^^^^^^^^^^^^^^ cannot infer type of the type parameter `T` declared on the enum `Option`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if min > max || field.is_empty() {\n        return None;\n    }\n    // validate characters\n    if field.chars().any(|c| !c.is_ascii_digit() && c != '*' && c != ',' && c != '/' && c != '-') {\n        return None;\n    }\n    // no whitespace\n    if field.chars().any(|c| c.is_whitespace()) {\n        return None;\n    }\n\n    let mut_values: Vec<u32> = Vec::new();\n\n    for item in field.split(',') {\n        if item.is_empty() {\n            return None;\n        }\n        // split step\n        let mut_parts = item.split('/');\n        let base = match mut_parts.next() {\n            Some(b) => b,\n            None => return None,\n        };\n        if mut_parts.next().is_some() {\n            return None; // second slash\n        }\n\n        // parse base\n        let (lo, hi, step) = if base == \"*\" {\n            (min, max, None)\n        } else if let Some(idx) = base.find('-') {\n            // range\n            let left = &base[..idx];\n            let right = &base[idx + 1..];\n            if left.is_empty() || right.is_empty() {\n                return None;\n            }\n            let n = left.parse::<u32>().ok()?;\n            let m = right.parse::<u32>().ok()?;\n            if n < min || n > max || m < min || m > max || n > m {\n                return None;\n            }\n            (n, m, None)\n        } else {\n            // single number\n            let n = base.parse::<u32>().ok()?;\n            if n < min || n > max {\n                return None;\n            }\n            (n, n, None)\n        };\n\n        // parse step if present\n        let step = if let Some(s) = mut_parts.into_iter().next() {\n            let v = s.parse::<u32>().ok()?;\n            if v == 0 {\n                return None;\n            }\n            Some(v)\n        } else {\n            None\n        };\n\n        // determine final lo, hi\n        let final_lo;\n        let final_hi;\n        let final_step;\n        if let Some(st) = step {\n            if lo == min && hi == max && step.is_some() {\n                // star with step\n                final_lo = min;\n                final_hi = max;\n                final_step = st;\n            } else if lo == hi && step.is_some() {\n                // single number with step\n                final_lo = lo;\n                final_hi = max;\n                final_step = st;\n            } else if hi == max && step.is_some() {\n                // range with step\n                final_lo = lo;\n                final_hi = hi;\n                final_step = st;\n            } else {\n                return None; // unexpected format\n            }\n        } else {\n            final_lo = lo;\n            final_hi = hi;\n            final_step = (hi - lo).checked_add(1).unwrap(); // dummy, will not be used\n        }\n\n        // generate values\n        let mut_start = final_lo;\n        let mut_step = step.unwrap_or(1);\n        if mut_step == 0 {\n            return None;\n        }\n        let mut_hi = final_hi;\n        let mut_val = mut_start;\n        let mut_vals = &mut_values;\n        let mut_val_to_push = mut_val;\n        if mut_val_to_push < min || mut_val_to_push > max {\n            return None;\n        }\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n        let mut_val = mut_val_to_push;\n\n        let mut_usize_step = mut_step as u64;\n        let mut_val = mut_start as u64;\n        let mut_hi = mut_hi as u64;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        for v in (final_lo..=final_hi).step_by(step.unwrap_or(1) as usize) {\n            if v >= min && v <= max {\n                mut_values.push(v);\n            }\n        }\n    }\n\n    let mut_values = {\n        let mut_set: std::collections::BTreeSet<u32> = std::collections::BTreeSet::from_iter(mut_values);\n        mut_set.into_iter().collect::<Vec<u32>>()\n    };\n    Some(mut_values)\n}\n",
+  "fixed": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if min > max || field.is_empty() {\n        return None;\n    }\n    // validate characters\n    if field.chars().any(|c| !c.is_ascii_digit() && c != '*' && c != ',' && c != '/' && c != '-') {\n        return None;\n    }\n    // no whitespace\n    if field.chars().any(|c| c.is_whitespace()) {\n        return None;\n    }\n\n    let mut_values: Vec<u32> = Vec::new();\n\n    for item in field.split(',') {\n        if item.is_empty() {\n            return None;\n        }\n        // split step\n        let mut_parts = item.split('/');\n        let base = match mut_parts.next() {\n            Some(b) => b,\n            None => return None,\n        };\n        if mut_parts.next().is_some() {\n            return None; // second slash\n        }\n\n        // parse base\n        let (lo, hi, step) = if base == \"*\" {\n            (min, max, None::</* Type */>)\n        } else if let Some(idx) = base.find('-') {\n            // range\n            let left = &base[..idx];\n            let right = &base[idx + 1..];\n            if left.is_empty() || right.is_empty() {\n                return None;\n            }\n            let n = left.parse::<u32>().ok()?;\n            let m = right.parse::<u32>().ok()?;\n            if n < min || n > max || m < min || m > max || n > m {\n                return None;\n            }\n            (n, m, None)\n        } else {\n            // single number\n            let n = base.parse::<u32>().ok()?;\n            if n < min || n > max {\n                return None;\n            }\n            (n, n, None)\n        };\n\n        // parse step if present\n        let step = if let Some(s) = mut_parts.into_iter().next() {\n            let v = s.parse::<u32>().ok()?;\n            if v == 0 {\n                return None;\n            }\n            Some(v)\n        } else {\n            None\n        };\n\n        // determine final lo, hi\n        let final_lo;\n        let final_hi;\n        let final_step;\n        if let Some(st) = step {\n            if lo == min && hi == max && step.is_some() {\n                // star with step\n                final_lo = min;\n                final_hi = max;\n                final_step = st;\n            } else if lo == hi && step.is_some() {\n                // single number with step\n                final_lo = lo;\n                final_hi = max;\n                final_step = st;\n            } else if hi == max && step.is_some() {\n                // range with step\n                final_lo = lo;\n                final_hi = hi;\n                final_step = st;\n            } else {\n                return None; // unexpected format\n            }\n        } else {\n            final_lo = lo;\n            final_hi = hi;\n            final_step = (hi - lo).checked_add(1).unwrap(); // dummy, will not be used\n        }\n\n        // generate values\n        let mut_start = final_lo;\n        let mut_step = step.unwrap_or(1);\n        if mut_step == 0 {\n            return None;\n        }\n        let mut_hi = final_hi;\n        let mut_val = mut_start;\n        let mut_vals = &mut_values;\n        let mut_val_to_push = mut_val;\n        if mut_val_to_push < min || mut_val_to_push > max {\n            return None;\n        }\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n        let mut_val = mut_val_to_push;\n\n        let mut_usize_step = mut_step as u64;\n        let mut_val = mut_start as u64;\n        let mut_hi = mut_hi as u64;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        let mut_val = mut_start;\n        let mut_step = mut_step;\n        let mut_hi = mut_hi;\n\n        for v in (final_lo..=final_hi).step_by(step.unwrap_or(1) as usize) {\n            if v >= min && v <= max {\n                mut_values.push(v);\n            }\n        }\n    }\n\n    let mut_values = {\n        let mut_set: std::collections::BTreeSet<u32> = std::collections::BTreeSet::from_iter(mut_values);\n        mut_set.into_iter().collect::<Vec<u32>>()\n    };\n    Some(mut_values)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4315,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 360
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 358
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "diagnostics_after": "error[E0282]: type annotations needed\n  --> src/lib.rs:32:24\n   |\n32 |             (min, max, None::</* Type */>)\n   |                        ^^^^^^^^^^^^^^^^^^ cannot infer type of the type parameter `T` declared on the enum `Option`",
+   "diagnostics_before": "error[E0282]: type annotations needed\n  --> src/lib.rs:32:24\n   |\n32 |             (min, max, None)\n   |                        ^^^^ cannot infer type of the type parameter `T` declared on the enum `Option`\n   |\nhelp: consider specifying a concrete type for the type parameter `T`\n   |\n32 |             (min, max, None::</* Type */>)\n   |                            ++++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "wall_ms": 276
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1008
+ }
+}

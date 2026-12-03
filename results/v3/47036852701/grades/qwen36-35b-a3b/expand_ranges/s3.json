@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "38b0e061939a55aa26875223e7d0a2c9d03a8755a548a130528b8a1e17194e88",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d53b54826af5e98975c5efe55e60e26b725561608d202a8ef3bc4ae496c9e9a1",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "expand_ranges"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn expand_ranges(s: &str, max_len: usize) -> Option<Vec<u32>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let items: Vec<&str> = s.split(',').collect();\n    for item in &items {\n        if item.is_empty() {\n            return None;\n        }\n    }\n\n    let mut ranges: Vec<(u32, u32)> = Vec::new();\n    let mut has_error = false;\n\n    for item in &items {\n        let trimmed = item.trim_start_matches(' ').trim_end_matches(' ');\n        \n        // Check for invalid characters or spaces inside\n        if trimmed.contains(' ') {\n            return None;\n        }\n        \n        if trimmed.is_empty() {\n            return None;\n        }\n\n        if let Some(pos) = trimmed.find('-') {\n            // It's a range N-M\n            let left_str = &trimmed[..pos];\n            let right_str = &trimmed[pos+1..];\n            \n            if left_str.is_empty() || right_str.is_empty() {\n                return None;\n            }\n            \n            let left = parse_number(left_str)?;\n            let right = parse_number(right_str)?;\n            \n            ranges.push((left, right));\n        } else {\n            // It's a single number\n            let n = parse_number(trimmed)?;\n            ranges.push((n, n));\n        }\n    }\n\n    if has_error {\n        return None;\n    }\n\n    // Check total count without expanding\n    let mut total_count: u64 = 0;\n    for &(n, m) in &ranges {\n        let count = (m as u64).wrapping_sub(n as u64) + 1;\n        total_count = total_count.saturating_add(count);\n        if total_count > max_len as u64 {\n            return None;\n        }\n    }\n\n    // Expand and collect\n    let mut result = Vec::new();\n    for &(n, m) in &ranges {\n        let start = n;\n        let end = m;\n        for val in start..=end {\n            result.push(val);\n        }\n    }\n\n    result.sort();\n    result.dedup();\n\n    if result.len() > max_len {\n        None\n    } else {\n        Some(result)\n    }\n}\n\nfn parse_number(s: &str) -> Option<u32> {\n    if s.is_empty() {\n        return None;\n    }\n    \n    // Check all chars are digits\n    for c in s.chars() {\n        if !c.is_ascii_digit() {\n            return None;\n        }\n    }\n    \n    // Parse as u32, handling potential overflow by parsing as u64 first\n    let val = s.parse::<u64>().ok()?;\n    if val > 0xFFFFFFFF {\n        None\n    } else {\n        Some(val as u32)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2392,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 306
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1724
+   },
+   "wall_ms": 1775
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "expand_ranges(\"5-3, 4,4\", 3)",
+     "want": "Some([3, 4, 5])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 167
+   },
+   "status": "wrong_answer",
+   "wall_ms": 405
+  },
+  {
+   "failures": [
+    {
+     "index": 11
+    },
+    {
+     "index": 1472
+    },
+    {
+     "index": 375
+    },
+    {
+     "index": 757
+    },
+    {
+     "index": 930
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2053,
+    "cases_run": 2053,
+    "mismatches": 364,
+    "missing": 0,
+    "panics": 38,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2449
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "e0c1d02c8fee0309a7ce52fcf267315a0ca4b46d39008705f0d583096909bf73",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5143
+ }
+}

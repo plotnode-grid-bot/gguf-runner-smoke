@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "aed17a3ec9b4012595f2526171ec5d1ebfd15db1ed72b93fdec823d29aa873b6",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "title_case"
+ },
+ "cases": 2000,
+ "detail": "E0597",
+ "diagnostics": "error[E0597]: `processed` does not live long enough\n  --> src/lib.rs:39:21\n   |\n 6 |     let words: Vec<&str> = s.split(' ').collect();\n   |         ----- variable `words` declared here\n...\n25 |         let processed = if has_inner_capital(word) {\n   |             --------- binding `processed` declared here\n...\n39 |         result.push(&processed);\n   |                     ^^^^^^^^^^ borrowed value does not live long enough\n40 |     }\n   |     - `processed` dropped here while still borrowed\n41 |     \n42 |     result.join(\" \")\n   |     ------ borrow later used here\n   |\n   = note: `words` is a collection that stores borrowed references, but `processed` does not live long enough to be stored in it\n   = help: buffer reuse with borrowed references requires unsafe code or restructuring\n\nwarning: unused variable: `first_word`\n  --> src/lib.rs:12:9\n   |\n12 |     let first_word = words.first().copied().unwrap();\n   |         ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_first_word`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `last_word`\n  --> src/lib.rs:13:9\n   |\n13 |     let last_word = words.last().copied().unwrap();\n   |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_last_word`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0597"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn title_case(s: &str) -> String {\n    if s.is_empty() {\n        return String::new();\n    }\n    \n    let words: Vec<&str> = s.split(' ').collect();\n    if words.is_empty() {\n        return String::new();\n    }\n    \n    let mut result = Vec::new();\n    let first_word = words.first().copied().unwrap();\n    let last_word = words.last().copied().unwrap();\n    \n    for (i, word) in words.iter().enumerate() {\n        let word = *word;\n        if word.is_empty() {\n            result.push(word);\n            continue;\n        }\n        \n        let is_first = i == 0;\n        let is_last = i == words.len() - 1;\n        \n        let processed = if has_inner_capital(word) {\n            word.to_string()\n        } else if word.contains('-') {\n            let parts: Vec<String> = word\n                .split('-')\n                .map(|part| capitalize(part))\n                .collect();\n            parts.join(\"-\")\n        } else if !is_first && !is_last && is_small_word(word) {\n            word.to_lowercase()\n        } else {\n            capitalize(word)\n        };\n        \n        result.push(processed);\n    }\n    \n    result.join(\" \")\n}\n\nfn has_inner_capital(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n    let chars: Vec<char> = s.chars().collect();\n    if chars.is_empty() {\n        return false;\n    }\n    for (i, &c) in chars.iter().enumerate() {\n        if i == 0 {\n            continue;\n        }\n        if c.is_ascii_uppercase() {\n            return true;\n        }\n    }\n    false\n}\n\nfn is_small_word(word: &str) -> bool {\n    let lower = word.to_lowercase();\n    matches!(\n        lower.as_str(),\n        \"a\" | \"an\" | \"and\" | \"as\" | \"at\" | \"but\" | \"by\" | \"for\" | \"in\" | \"of\" | \"on\" | \"or\" | \"the\" | \"to\"\n    )\n}\n\nfn capitalize(s: &str) -> String {\n    if s.is_empty() {\n        return String::new();\n    }\n    let mut chars = s.chars();\n    match chars.next() {\n        None => String::new(),\n        Some(first) => {\n            let first_upper = if first.is_ascii_alphabetic() {\n                first.to_ascii_uppercase()\n            } else {\n                first\n            };\n            format!(\"{}{}\", first_upper, chars.as_str().to_lowercase())\n        }\n    }\n}\n",
+  "fixed": "pub fn title_case(s: &str) -> String {\n    if s.is_empty() {\n        return String::new();\n    }\n    \n    let words: Vec<&str> = s.split(' ').collect();\n    if words.is_empty() {\n        return String::new();\n    }\n    \n    let mut result = Vec::new();\n    let first_word = words.first().copied().unwrap();\n    let last_word = words.last().copied().unwrap();\n    \n    for (i, word) in words.iter().enumerate() {\n        let word = *word;\n        if word.is_empty() {\n            result.push(word);\n            continue;\n        }\n        \n        let is_first = i == 0;\n        let is_last = i == words.len() - 1;\n        \n        let processed = if has_inner_capital(word) {\n            word.to_string()\n        } else if word.contains('-') {\n            let parts: Vec<String> = word\n                .split('-')\n                .map(|part| capitalize(part))\n                .collect();\n            parts.join(\"-\")\n        } else if !is_first && !is_last && is_small_word(word) {\n            word.to_lowercase()\n        } else {\n            capitalize(word)\n        };\n        \n        result.push(&processed);\n    }\n    \n    result.join(\" \")\n}\n\nfn has_inner_capital(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n    let chars: Vec<char> = s.chars().collect();\n    if chars.is_empty() {\n        return false;\n    }\n    for (i, &c) in chars.iter().enumerate() {\n        if i == 0 {\n            continue;\n        }\n        if c.is_ascii_uppercase() {\n            return true;\n        }\n    }\n    false\n}\n\nfn is_small_word(word: &str) -> bool {\n    let lower = word.to_lowercase();\n    matches!(\n        lower.as_str(),\n        \"a\" | \"an\" | \"and\" | \"as\" | \"at\" | \"but\" | \"by\" | \"for\" | \"in\" | \"of\" | \"on\" | \"or\" | \"the\" | \"to\"\n    )\n}\n\nfn capitalize(s: &str) -> String {\n    if s.is_empty() {\n        return String::new();\n    }\n    let mut chars = s.chars();\n    match chars.next() {\n        None => String::new(),\n        Some(first) => {\n            let first_upper = if first.is_ascii_alphabetic() {\n                first.to_ascii_uppercase()\n            } else {\n                first\n            };\n            format!(\"{}{}\", first_upper, chars.as_str().to_lowercase())\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2215,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 321
+   },
+   "wall_ms": 378
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 418
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0597"
+   ],
+   "diagnostics_after": "error[E0597]: `processed` does not live long enough\n  --> src/lib.rs:39:21\n   |\n 6 |     let words: Vec<&str> = s.split(' ').collect();\n   |         ----- variable `words` declared here\n...\n25 |         let processed = if has_inner_capital(word) {\n   |             --------- binding `processed` declared here\n...\n39 |         result.push(&processed);\n   |                     ^^^^^^^^^^ borrowed value does not live long enough\n40 |     }\n   |     - `processed` dropped here while still borrowed\n41 |     \n42 |     result.join(\" \")\n   |     ------ borrow later used here\n   |\n   = note: `words` is a collection that stores borrowed references, but `processed` does not live long enough to be stored in it\n   = help: buffer reuse with borrowed references requires unsafe code or restructuring\n\nwarning: unused variable: `first_word`\n  --> src/lib.rs:12:9\n   |\n12 |     let first_word = words.first().copied().unwrap();\n   |         ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_first_word`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `last_word`\n  --> src/lib.rs:13:9\n   |\n13 |     let last_word = words.last().copied().unwrap();\n   |         ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_last_word`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:39:21\n   |\n18 |             result.push(word);\n   |             ------      ---- this argument has type `&str`...\n   |             |\n   |             ... which causes `result` to have type `Vec<&str>`\n...\n39 |         result.push(processed);\n   |                ---- ^^^^^^^^^ expected `&str`, found `String`\n   |                |\n   |                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider borrowing here\n   |\n39 |         result.push(&processed);\n   |                     +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 312
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "30747e7cc304de1b0625567d1a67cfd8984bfaa4239dbdac9430dd64c10c6170",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1117
+ }
+}

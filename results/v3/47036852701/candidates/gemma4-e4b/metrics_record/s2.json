@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 338.604
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "00405e16951b1c22e95cb0b5f04b6f8baf08eb6d80cfbf5e5bb449035602831b",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let known_keys = vec![\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\", \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n        \"repaired\",\n    ];\n\n    let mut seen_keys = std::collections::HashSet::new();\n    let mut key_presence = std::collections::HashMap::new();\n\n    for (i, (key, value)) in fields.iter().enumerate() {\n        // Step 1: Key checks\n        if !is_known_key(key, &known_keys) && !key.starts_with(\"attempt0_\") {\n            return Err(format!(\"unknown:{}\", key));\n        }\n        if seen_keys.contains(key) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n\n        // Step 1: Value checks\n        if let Err(e) = check_value_format(key, value) {\n            return Err(format!(\"value:{}\", key));\n        }\n\n        seen_keys.insert(key.clone());\n        key_presence.insert(key.clone(), true);\n    }\n\n    // Step 2: Required keys presence check\n    let required_keys = vec![\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\", \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n    ];\n    for key in required_keys {\n        if !key_presence.contains_key(key) {\n            return Err(format!(\"missing:{}\", key));\n        }\n    }\n\n    // Step 3: Rules across fields\n    let values: std::collections::HashMap<String, String> = fields.iter().map(|(k, v)| (k.clone(), v.clone())).collect();\n\n    // Helper to safely retrieve values for rules\n    let get_val = |key: &str| values.get(key).cloned().unwrap_or_default();\n\n    // 1. tests_passed must not be greater than tests_run.\n    if let (Ok(tp), Ok(tr)) = (parse_whole_number(&get_val(\"tests_passed\")), parse_whole_number(&get_val(\"tests_run\"))) {\n        if tp > tr {\n            return Err(\"rule:tests\".to_string());\n        }\n    }\n\n    // 2. If error is not null, tests_run must be 0.\n    let error_val = &get_val(\"error\");\n    if error_val != \"null\" {\n        if let Ok(tr) = parse_whole_number(&get_val(\"tests_run\")) {\n            if tr != 0 {\n                return Err(\"rule:error_tests\".to_string());\n            }\n        }\n    }\n\n    // 3. passed must be true exactly when error is null, tests_run is greater than 0 and tests_passed equals tests_run.\n    let passed_val = &get_val(\"passed\");\n    let error_null = error_val == \"null\";\n    let tests_run_gt_zero = match parse_whole_number(&get_val(\"tests_run\")) {\n        Ok(tr) => tr > 0,\n        Err(_) => false, // Should not happen if Step 2 passed, but for safety\n    };\n    let tests_passed_equals_tests_run = match (\n        parse_whole_number(&get_val(\"tests_passed\")),\n        parse_whole_number(&get_val(\"tests_run\")),\n    ) {\n        (Ok(tp), Ok(tr)) => tp == tr,\n        _ => false,\n    };\n\n    let expected_passed_state = error_null && tests_run_gt_zero && tests_passed_equals_tests_run;\n    let actual_passed_state = passed_val == \"true\";\n\n    if expected_passed_state != actual_passed_state {\n        return Err(\"rule:passed\".to_string());\n    }\n\n    // 4. prompt_tokens and eval_tokens must be both null or both not null.\n    let pt_val = &get_val(\"prompt_tokens\");\n    let et_val = &get_val(\"",
+ "run_id": "47036852701",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "metrics_record",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 33,
+  "predicted_ms": 302275.864,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.384325782623518,
+  "prompt_ms": 36032.513,
+  "prompt_n": 958,
+  "prompt_per_second": 26.587099267819596,
+  "wall_s": 338.604
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 991
+ },
+ "wrapped_completion": null
+}

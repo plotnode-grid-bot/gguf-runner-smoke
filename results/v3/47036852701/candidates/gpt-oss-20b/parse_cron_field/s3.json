@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "50fb367c41c0c9c2caa8c9a69550c2ffe31bb82f73846694fc9240053e2ba050",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 297.887
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "6c993171914955d41f9c102e7469bdfe8f5aa28b043f56d8788555b8aa4752a1",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\nuse std::collections::HashSet;\n\npub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() || min > max || max - min > 1000 {\n        return None;\n    }\n    let mut set: HashSet<u32> = HashSet::new();\n    for item in field.split(',') {\n        if item.is_empty() {\n            return None;\n        }\n        let mut base_and_step = item.split('/');\n        let base = base_and_step.next()?;\n        if base_and_step.next().is_some() {\n            return None; // second slash\n        }\n        let step = match base_and_step.next() {\n            None => Some(1),\n            Some(s) => {\n                let val = parse_uint32(s)?;\n                if val == 0 { return None; }\n                Some(val)\n            }\n        };\n        let (lo, hi) = parse_base(base, min, max)?;\n        let step_val = step.unwrap();\n        let mut v = lo;\n        loop {\n            set.insert(v);\n            let next = checked_add(v, step_val);\n            if next.is_none() || next.unwrap() > hi {\n                break;\n            }\n            v = next.unwrap();\n        }\n    }\n    let mut vec: Vec<u32> = set.into_iter().collect();\n    vec.sort();\n    Some(vec)\n}\n\nfn parse_base(b: &str, min: u32, max: u32) -> Option<(u32, u32)> {\n    if b == \"*\" {\n        return Some((min, max));\n    }\n    if let Some(idx) = b.find('-') {\n        if b[idx+1..].contains('-') {\n            return None; // second dash\n        }\n        let lo = parse_uint32(&b[..idx])?;\n        let hi = parse_uint32(&b[idx+1..])?;\n        if lo > hi { return None; }\n        if lo < min || hi > max { return None; }\n        return Some((lo, hi));\n    }\n    let val = parse_uint32(b)?;\n    if val < min || val > max {\n        return None;\n    }\n    Some((val, val))\n}\n\nfn parse_uint32(s: &str) -> Option<u32> {\n    if s.is_empty() { return None; }\n    if s.bytes().any(|c| !c.is_ascii_digit()) {\n        return None;\n    }\n    s.parse::<u32>().ok()\n}\n\nfn checked_add(a: u32, b: u32) -> Option<u32> {\n    a.checked_add(b)\n}\n```",
+ "reasoning_text": "Implement parser. Use split(','). For each item, parse base and optional /step. Validate. Use iterators to generate values. Collect into HashSet from std::collections::HashSet. Finally convert to Vec and sort. Ensure no overflow: use checked_add. Use u64 to calculate. Also check characters allowed.\n\nImplement helper parse_u32(s) -> Option<u32>. Validate digits.\n\nCheck base: if '*' => lo=min,hi=max. if contains '-' => parse range. else number.\n\nImplement: for each item, if base has '/', split. Validate only one slash.\n\nFor range: check only one '-'.\n\nFor step: parse step u32>0.\n\nGenerate values: let mut v=lo; loop { push v; ... } but careful overflow: use checked_add.\n\nReturn None on any error.\n\nEdge cases: empty field or empty item after split. Also if any leading/trailing spaces - any ' ' char also invalid. So we can check field contains ' ' -> invalid. Also other chars like letters.\n\nSimpler: iterate through chars ensure each is digit, '*', '-', '/', ',' only. But this may allow invalid placements? We'll validate via parsing logic.\n\nImplement.",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "parse_cron_field",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 724,
+  "predicted_ms": 296817.749,
+  "predicted_n": 809,
+  "predicted_per_second": 2.7222091762443763,
+  "prompt_ms": 816.406,
+  "prompt_n": 5,
+  "prompt_per_second": 6.124403789291113,
+  "wall_s": 297.887
+ },
+ "tokens": {
+  "generated": 809,
+  "prompt": 729
+ },
+ "wrapped_completion": null
+}

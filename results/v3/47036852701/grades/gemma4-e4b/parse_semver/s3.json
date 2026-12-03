@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8b2a8f9c450f5fd65d3d7e2662acd1bcf4f5b2177a20793e7e652ba2799ffa3f",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "parse_semver"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:53:54\n   |\n 1 | pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n   | ------------------------------------------------------------------------------- this function returns an `Option`\n...\n53 |                 let value = identifier.parse::<u64>()?;\n   |                                                      ^ use `.ok()?` if you want to discard the `Result<Infallible, ParseIntError>` error information",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    let mut parts = s.splitn(4, '-').collect::<Vec<_>>();\n    if parts.len() > 1 && s.contains('+') {\n        return None;\n    }\n\n    let core_part = parts[0];\n    let pre_release_part = if parts.len() > 1 { Some(parts[1]) } else { None };\n\n    let core_numbers: Vec<&str> = core_part.split('.').collect();\n    if core_numbers.len() != 3 {\n        return None;\n    }\n\n    let parse_num = |s_str: &str| -> Option<u64> {\n        if s_str.is_empty() {\n            return None;\n        }\n        if s_str.len() > 1 && s_str.starts_with('0') {\n            return None;\n        }\n        s_str.parse::<u64>().ok()\n    };\n\n    let major = parse_num(core_numbers[0])?;\n    let minor = parse_num(core_numbers[1])?;\n    let patch = parse_num(core_numbers[2])?;\n\n    let mut pre_release_vector = Vec::new();\n\n    if let Some(pr_str) = pre_release_part {\n        if pr_str.is_empty() {\n            return None;\n        }\n\n        let identifiers: Vec<&str> = pr_str.split('.').collect();\n\n        if identifiers.is_empty() {\n            return None;\n        }\n\n        for identifier in identifiers {\n            if identifier.is_empty() {\n                return None;\n            }\n\n            let is_numeric = identifier.chars().all(|c| c.is_ascii_digit());\n\n            if is_numeric {\n                if identifier.len() > 1 && identifier.starts_with('0') {\n                    return None;\n                }\n                let value = identifier.parse::<u64>()?;\n                pre_release_vector.push((0, value, String::new()));\n            } else {\n                // Alphanumeric identifier\n                // Check if it contains only allowed characters (letters, digits, dashes)\n                if identifier.chars().any(|c| !c.is_ascii_alphanumeric() && c != '-') {\n                    return None;\n                }\n                // Note: The rules state \"A dash inside the pre-release is an ordinary character, so \"1.0.0-a-b\" has the single identifier \"a-b\"\"\n                // but splitting by '.' takes care of the dot separation. If the identifier itself contains dashes, it is fine.\n                pre_release_vector.push((1, 0, identifier.to_string()));\n            }\n        }\n    } else {\n        pre_release_vector.push((2, 0, String::new()));\n    }\n\n    Some((major, minor, patch, pre_release_vector))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2402,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 310
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 368
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "1e5fdf0f330d228fb00f3223f6a003932f1961f415fba3f343fb58206eae56a0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 684
+ }
+}

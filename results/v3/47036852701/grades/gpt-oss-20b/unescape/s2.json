@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "92a045ce03eac4d0dd568ddde3d310acbb27e050ff58c1477d2bff0161604946",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "unescape"
+ },
+ "cases": 2000,
+ "detail": "E0596",
+ "diagnostics": "error[E0596]: cannot borrow `mut_bytes` as mutable, as it is not declared as mutable\n  --> src/lib.rs:2:9\n   |\n 2 |     let mut_bytes = Vec::with_capacity(s.len());\n   |         ^^^^^^^^^ not mutable\n...\n 6 |             mut_bytes.extend_from_slice(c.to_string().as_bytes());\n   |             --------- cannot borrow as mutable\n...\n26 |         mut_bytes.push(decoded);\n   |         --------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 2 |     let mut mut_bytes = Vec::with_capacity(s.len());\n   |         +++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn unescape(s: &str) -> Option<String> {\n    let mut_bytes = Vec::with_capacity(s.len());\n    let mut chars = s.chars();\n    while let Some(c) = chars.next() {\n        if c != '\\\\' {\n            mut_bytes.extend_from_slice(c.to_string().as_bytes());\n            continue;\n        }\n        let next = chars.next()?;\n        let decoded = match next {\n            'n' => 10u8,\n            't' => 9u8,\n            '\\\\' => b'\\\\',\n            '\"' => b'\"',\n            'x' => {\n                let h1 = chars.next()?;\n                let h2 = chars.next()?;\n                let high = h1.to_digit(16)?;\n                let low = h2.to_digit(16)?;\n                let val = (high << 4) | low;\n                if val > 0x7F { return None; }\n                val\n            }\n            _ => return None,\n        };\n        mut_bytes.push(decoded);\n    }\n    Some(String::from_utf8(mut_bytes).ok()?)\n}\n",
+  "fixed": "pub fn unescape(s: &str) -> Option<String> {\n    let mut_bytes = Vec::with_capacity(s.len());\n    let mut chars = s.chars();\n    while let Some(c) = chars.next() {\n        if c != '\\\\' {\n            mut_bytes.extend_from_slice(c.to_string().as_bytes());\n            continue;\n        }\n        let next = chars.next()?;\n        let decoded = match next {\n            'n' => 10u8,\n            't' => 9u8,\n            '\\\\' => b'\\\\',\n            '\"' => b'\"',\n            'x' => {\n                let h1 = chars.next()?;\n                let h2 = chars.next()?;\n                let high = h1.to_digit(16)?;\n                let low = h2.to_digit(16)?;\n                let val = (high << 4) | low;\n                if val > 0x7F { return None; }\n                val.try_into().unwrap()\n            }\n            _ => return None,\n        };\n        mut_bytes.push(decoded);\n    }\n    Some(String::from_utf8(mut_bytes).ok()?)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 899,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 0
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 303
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 306
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0596"
+   ],
+   "diagnostics_after": "error[E0596]: cannot borrow `mut_bytes` as mutable, as it is not declared as mutable\n  --> src/lib.rs:2:9\n   |\n 2 |     let mut_bytes = Vec::with_capacity(s.len());\n   |         ^^^^^^^^^ not mutable\n...\n 6 |             mut_bytes.extend_from_slice(c.to_string().as_bytes());\n   |             --------- cannot borrow as mutable\n...\n26 |         mut_bytes.push(decoded);\n   |         --------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 2 |     let mut mut_bytes = Vec::with_capacity(s.len());\n   |         +++",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:22:17\n   |\n10 |           let decoded = match next {\n   |  _______________________-\n11 | |             'n' => 10u8,\n   | |                    ---- this is found to be of type `u8`\n12 | |             't' => 9u8,\n   | |                    --- this is found to be of type `u8`\n13 | |             '\\\\' => b'\\\\',\n   | |                     ----- this is found to be of type `u8`\n14 | |             '\"' => b'\"',\n   | |                    ---- this is found to be of type `u8`\n...  |\n22 | |                 val\n   | |                 ^^^ expected `u8`, found `u32`\n23 | |             }\n24 | |             _ => return None,\n25 | |         };\n   | |_________- `match` arms have incompatible types\n   |\nhelp: you can convert a `u32` to a `u8` and panic if the converted value doesn't fit\n   |\n22 |                 val.try_into().unwrap()\n   |                    ++++++++++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 322
+   },
+   "wall_ms": 382
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9623414547aba4252af0e445a6d3a51f0be8d953778b2ada058161bbbcd6acc0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 996
+ }
+}

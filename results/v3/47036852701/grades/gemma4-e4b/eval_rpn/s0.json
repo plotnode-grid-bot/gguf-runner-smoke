@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "af2b839f09b867976f25057e137b2c5764578d928e77cdcf6cb669ce3be1324c",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error: expected `,` following `match` arm\n  --> src/lib.rs:25:19\n   |\n25 |                 }?\n   |                   ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n25 |                 }?,\n   |                   +\n\nerror[E0382]: borrow of moved value: `digits_str`\n  --> src/lib.rs:96:16\n   |\n62 |     let mut digits_str = String::new();\n   |         -------------- move occurs because `digits_str` has type `String`, which does not implement the `Copy` trait\n...\n90 |         digits_str\n   |         ---------- value moved here\n...\n96 |             if digits_str.len() > 1 && digits_str.starts_with('0') {\n   |                ^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n90 |         digits_str.clone()\n   |                   ++++++++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:3:9\n  |\n3 |     let mut tokens = expr.split_whitespace();\n  |         ----^^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut tokens = expr.split_whitespace();\n\n    for token in tokens {\n        if token.len() == 1 && \"+-*/\".contains(token) {\n            let op = token.chars().next().unwrap();\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n            let result = match op {\n                '+' => left.checked_add(right)?,\n                '-' => left.checked_sub(right)?,\n                '*' => left.checked_mul(right)?,\n                '/' => {\n                    if right == 0 {\n                        return None;\n                    }\n                    if left == i64::MIN && right == -1 {\n                        return None;\n                    }\n                    Some(left / right)\n                }\n                _ => unreachable!(),\n            };\n            stack.push(result);\n        } else if let Ok(num) = parse_integer(token) {\n            stack.push(num);\n        } else {\n            return None;\n        }\n    }\n\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n\nfn parse_integer(s: &str) -> Result<i64, ()> {\n    if s.is_empty() {\n        return Err(());\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut is_negative = false;\n\n    if let Some(c) = chars.next() {\n        if c == '-' {\n            is_negative = true;\n        } else if c != '-' && c != '+' {\n            // Must start with a digit or '-'\n            if c != '-' {\n                return Err(());\n            }\n        }\n    }\n\n    let mut digits_str = String::new();\n    while let Some(c) = chars.peek() {\n        if c.is_ascii_digit() {\n            digits_str.push(c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if digits_str.is_empty() {\n        return Err(());\n    }\n\n    if is_negative && digits_str.is_empty() {\n        return Err(());\n    }\n\n    if s.starts_with(\"-0\") && s.len() > 2 {\n        return Err(());\n    }\n    if s == \"-0\" {\n        return Err(());\n    }\n\n    let num_str = if is_negative {\n        format!(\"-{}\", digits_str)\n    } else {\n        digits_str\n    };\n\n    match num_str.parse::<i64>() {\n        Ok(n) => {\n            // Check for leading zeros rule: only '0' is allowed if it's the single digit.\n            if digits_str.len() > 1 && digits_str.starts_with('0') {\n                return Err(());\n            }\n            Ok(n)\n        }\n        Err(_) => Err(()),\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut tokens = expr.split_whitespace();\n\n    for token in tokens {\n        if token.len() == 1 && \"+-*/\".contains(token) {\n            let op = token.chars().next().unwrap();\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n            let result = match op {\n                '+' => left.checked_add(right)?,\n                '-' => left.checked_sub(right)?,\n                '*' => left.checked_mul(right)?,\n                '/' => {\n                    if right == 0 {\n                        return None;\n                    }\n                    if left == i64::MIN && right == -1 {\n                        return None;\n                    }\n                    Some(left / right)\n                }?\n                _ => unreachable!(),\n            };\n            stack.push(result);\n        } else if let Ok(num) = parse_integer(token) {\n            stack.push(num);\n        } else {\n            return None;\n        }\n    }\n\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n\nfn parse_integer(s: &str) -> Result<i64, ()> {\n    if s.is_empty() {\n        return Err(());\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut is_negative = false;\n\n    if let Some(c) = chars.next() {\n        if c == '-' {\n            is_negative = true;\n        } else if c != '-' && c != '+' {\n            // Must start with a digit or '-'\n            if c != '-' {\n                return Err(());\n            }\n        }\n    }\n\n    let mut digits_str = String::new();\n    while let Some(c) = chars.peek() {\n        if c.is_ascii_digit() {\n            digits_str.push(*c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if digits_str.is_empty() {\n        return Err(());\n    }\n\n    if is_negative && digits_str.is_empty() {\n        return Err(());\n    }\n\n    if s.starts_with(\"-0\") && s.len() > 2 {\n        return Err(());\n    }\n    if s == \"-0\" {\n        return Err(());\n    }\n\n    let num_str = if is_negative {\n        format!(\"-{}\", digits_str)\n    } else {\n        digits_str\n    };\n\n    match num_str.parse::<i64>() {\n        Ok(n) => {\n            // Check for leading zeros rule: only '0' is allowed if it's the single digit.\n            if digits_str.len() > 1 && digits_str.starts_with('0') {\n                return Err(());\n            }\n            Ok(n)\n        }\n        Err(_) => Err(()),\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2579,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 472
+   },
+   "wall_ms": 566
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 421
+   },
+   "wall_ms": 471
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "diagnostics_after": "error: expected `,` following `match` arm\n  --> src/lib.rs:25:19\n   |\n25 |                 }?\n   |                   ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n25 |                 }?,\n   |                   +\n\nerror[E0382]: borrow of moved value: `digits_str`\n  --> src/lib.rs:96:16\n   |\n62 |     let mut digits_str = String::new();\n   |         -------------- move occurs because `digits_str` has type `String`, which does not implement the `Copy` trait\n...\n90 |         digits_str\n   |         ---------- value moved here\n...\n96 |             if digits_str.len() > 1 && digits_str.starts_with('0') {\n   |                ^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n90 |         digits_str.clone()\n   |                   ++++++++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:3:9\n  |\n3 |     let mut tokens = expr.split_whitespace();\n  |         ----^^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:24:21\n   |\n13 |               let result = match op {\n   |  __________________________-\n14 | |                 '+' => left.checked_add(right)?,\n   | |                        ------------------------ this is found to be of type `i64`\n15 | |                 '-' => left.checked_sub(right)?,\n   | |                        ------------------------ this is found to be of type `i64`\n16 | |                 '*' => left.checked_mul(right)?,\n   | |                        ------------------------ this is found to be of type `i64`\n...  |\n24 | |                     Some(left / right)\n   | |                     ^^^^^^^^^^^^^^^^^^ expected `i64`, found `Option<i64>`\n25 | |                 }\n26 | |                 _ => unreachable!(),\n27 | |             };\n   | |_____________- `match` arms have incompatible types\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n25 |                 }?\n   |                  +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:65:29\n   |\n65 |             digits_str.push(c);\n   |                        ---- ^ expected `char`, found `&char`\n   |                        |\n   |                        arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/string.rs:1425:11\nhelp: consider dereferencing the borrow\n   |\n65 |             digits_str.push(*c);\n   |                             +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 303
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1349
+ }
+}

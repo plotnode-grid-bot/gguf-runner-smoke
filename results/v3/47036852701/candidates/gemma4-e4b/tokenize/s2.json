@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "d2b4bb22ee6efac3181e20a94fa43a2bd1727846b3121430048878107a09aecf",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 323.156
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "9b75f560c0083fcb1fc4b704988486731c969dadf777f81be18ca59c449dc9b0",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let n = bytes.len();\n\n    while i < n {\n        let current_char = bytes[i] as char;\n\n        if current_char.is_ascii_whitespace() {\n            if current_char == ' ' {\n                i += 1;\n                continue;\n            } else {\n                return Err(i);\n            }\n        }\n\n        // ASCII digit\n        if current_char.is_ascii_digit() {\n            let start = i;\n            let mut j = i;\n            while j < n && bytes[j].is_ascii_digit() {\n                j += 1;\n            }\n            let digits_str = std::str::from_utf8(&bytes[start..j]).unwrap();\n            let digits_len = digits_str.len();\n\n            if digits_len > 1 && digits_str.starts_with('0') {\n                return Err(start);\n            }\n\n            let num_str = if let Ok(val) = digits_str.parse::<u32>() {\n                if val > 65535 {\n                    return Err(start);\n                }\n                digits_str.to_string()\n            } else {\n                // This case should ideally not happen if it's ASCII digits and length check passes,\n                // but for robustness, if parsing fails unexpectedly based on constraints, treat it as error.\n                return Err(start);\n            };\n\n            // Check character right after the run\n            let next_char_ok = if j < n {\n                let next_char = bytes[j] as char;\n                !next_char.is_ascii_alphabetic() && next_char != '_'\n            } else {\n                true\n            };\n\n            if !next_char_ok {\n                return Err(start);\n            }\n\n            tokens.push(format!(\"num:{}\", num_str));\n            i = j;\n            continue;\n        }\n\n        // ASCII letter or underscore (Word start)\n        if current_char.is_ascii_alphabetic() || current_char == '_' {\n            let start = i;\n            let mut j = i;\n            while j < n {\n                let current_byte = bytes[j];\n                if current_byte.is_ascii_alphanumeric() || current_byte == b'_' {\n                    j += 1;\n                } else {\n                    break;\n                }\n            }\n            let word = std::str::from_utf8(&bytes[start..j]).unwrap();\n\n            let token_prefix = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                \"key:\"\n            } else {\n                \"name:\"\n            };\n            tokens.push(format!(\"{}{}\", token_prefix, word));\n            i = j;\n            continue;\n        }\n\n        // Operators and single character symbols\n        let mut matched = false;\n\n        // Two-character operators\n        if i + 1 < n {\n            let two_char = std::str::from_utf8(&bytes[i..i+2]).unwrap();\n            match two_char {\n                \"==\" | \"!=\" | \"<=\" | \">=\" | \"->\" => {\n                    tokens.push(format!(\"op:{}\", two_char));\n                    i += 2;\n                    matched = true;\n                }\n                _ => {}\n            }\n        }\n\n        if matched {\n            continue;\n        }\n\n        // Single character operators/symbols\n        let char_at_i = bytes[i] as char;\n        match char_at_i {\n            '=' | '!' | '<' | '>' | '(' | ')' | '{' | '}' | ';' | ',' | '+' | '-' | '*' | '/' | '_' => {\n                // Handle '!=' if it wasn't caught by the two-char check (e.g., if only one char was processed, but we need to check here)\n                // The logic above handles ==, !=, <=, >=, -> if they exist.\n                // If we reach here, it means the two-char check failed OR we are looking at a single operator char.\n                // We must re-check single characters if the two-char check didn't consume both.\n                if char_at_i == '=' {\n                    ",
+ "run_id": "47036852701",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "tokenize",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 37,
+  "predicted_ms": 302682.307,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.3797812965658416,
+  "prompt_ms": 20195.918,
+  "prompt_n": 588,
+  "prompt_per_second": 29.114794385677342,
+  "wall_s": 323.156
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 625
+ },
+ "wrapped_completion": null
+}

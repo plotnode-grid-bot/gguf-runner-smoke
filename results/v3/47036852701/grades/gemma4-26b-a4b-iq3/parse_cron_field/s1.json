@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "3bef2e455502d2ba2c1f06fbcbb831ba2d04211c73e42a4244f88bcc676b995d",
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "05a2bc6dc34147ba8bef318eb5ac22a2e01d74564bf8340261fe23d0911c69c4",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "hidden: 29 mismatches, 0 panics",
+ "diagnostics": "error[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:25:44\n   |\n25 |         let (mut lo, mut hi) = if base_str == \"*\" {\n   |                                            ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n25 |         let (mut lo, mut hi) = if *base_str == \"*\" {\n   |                                   +\n\nerror[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:55:50\n   |\n55 |         let (actual_lo, actual_hi) = if base_str == \"*\" {\n   |                                                  ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n55 |         let (actual_lo, actual_hi) = if *base_str == \"*\" {\n   |                                         +",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n\n    let mut result_set = std::collections::BTreeSet::new();\n    let items = field.split(',');\n\n    for item in items {\n        if item.is_empty() {\n            return None;\n        }\n\n        let parts: Vec<&str> = item.split('/').collect();\n        if parts.len() > 2 {\n            return None;\n        }\n\n        let (base_str, step) = match parts.as_slice() {\n            [b] => (b, None),\n            [b, s] => (b, Some(s)),\n            _ => unreachable!(),\n        };\n\n        let (mut lo, mut hi) = if base_str == \"*\" {\n            (min, max)\n        } else {\n            let dash_parts: Vec<&str> = base_str.split('-').collect();\n            if dash_parts.len() > 2 {\n                return None;\n            }\n            if dash_parts.len() == 2 {\n                let n = dash_parts[0].parse::<u32>().ok()?;\n                let m = dash_parts[1].parse::<u32>().ok()?;\n                if n > m || n < min || m > max || base_str.contains('*') {\n                    return None;\n                }\n                (n, m)\n            } else {\n                let n = base_str.parse::<u32>().ok()?;\n                if n < min || n > max {\n                    return None;\n                }\n                (n, n)\n            }\n        };\n\n        // If it was a single number N with a step \"N/S\", hi is max.\n        // If it was a star with a step \"*/S\", hi is max.\n        // If it was a range with a step \"N-M/S\", hi is M.\n        // Note: The logic for \"N/S\" where N is a single number is: lo = N, hi = max.\n        // But our range logic currently sets hi = lo for single numbers.\n        // Let's refine the logic.\n        \n        let (actual_lo, actual_hi) = if base_str == \"*\" {\n            (min, max)\n        } else {\n            let dash_parts: Vec<&str> = base_str.split('-').collect();\n            if dash_parts.len() == 2 {\n                let n = dash_parts[0].parse::<u32>().ok()?;\n                let m = dash_parts[1].parse::<u32>().ok()?;\n                if n > m || n < min || m > max || base_str.contains('*') {\n                    return None;\n                }\n                (n, m)\n            } else {\n                let n = base_str.parse::<u32>().ok()?;\n                if n < min || n > max {\n                    return None;\n                }\n                if parts.len() == 2 {\n                    (n, max)\n                } else {\n                    (n, n)\n                }\n            }\n        };\n\n        let s = if let Some(s_str) = step {\n            let val = s_str.parse::<u32>().ok()?;\n            if val == 0 {\n                return None;\n            }\n            val\n        } else {\n            1\n        };\n\n        let mut current = actual_lo;\n        while current <= actual_hi {\n            result_set.insert(current);\n            match current.checked_add(s) {\n                Some(next) => current = next,\n                None => break,\n            }\n        }\n    }\n\n    Some(result_set.into_iter().collect())\n}\n",
+  "fixed": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n\n    let mut result_set = std::collections::BTreeSet::new();\n    let items = field.split(',');\n\n    for item in items {\n        if item.is_empty() {\n            return None;\n        }\n\n        let parts: Vec<&str> = item.split('/').collect();\n        if parts.len() > 2 {\n            return None;\n        }\n\n        let (base_str, step) = match parts.as_slice() {\n            [b] => (b, None),\n            [b, s] => (b, Some(s)),\n            _ => unreachable!(),\n        };\n\n        let (mut lo, mut hi) = if *base_str == \"*\" {\n            (min, max)\n        } else {\n            let dash_parts: Vec<&str> = base_str.split('-').collect();\n            if dash_parts.len() > 2 {\n                return None;\n            }\n            if dash_parts.len() == 2 {\n                let n = dash_parts[0].parse::<u32>().ok()?;\n                let m = dash_parts[1].parse::<u32>().ok()?;\n                if n > m || n < min || m > max || base_str.contains('*') {\n                    return None;\n                }\n                (n, m)\n            } else {\n                let n = base_str.parse::<u32>().ok()?;\n                if n < min || n > max {\n                    return None;\n                }\n                (n, n)\n            }\n        };\n\n        // If it was a single number N with a step \"N/S\", hi is max.\n        // If it was a star with a step \"*/S\", hi is max.\n        // If it was a range with a step \"N-M/S\", hi is M.\n        // Note: The logic for \"N/S\" where N is a single number is: lo = N, hi = max.\n        // But our range logic currently sets hi = lo for single numbers.\n        // Let's refine the logic.\n        \n        let (actual_lo, actual_hi) = if *base_str == \"*\" {\n            (min, max)\n        } else {\n            let dash_parts: Vec<&str> = base_str.split('-').collect();\n            if dash_parts.len() == 2 {\n                let n = dash_parts[0].parse::<u32>().ok()?;\n                let m = dash_parts[1].parse::<u32>().ok()?;\n                if n > m || n < min || m > max || base_str.contains('*') {\n                    return None;\n                }\n                (n, m)\n            } else {\n                let n = base_str.parse::<u32>().ok()?;\n                if n < min || n > max {\n                    return None;\n                }\n                if parts.len() == 2 {\n                    (n, max)\n                } else {\n                    (n, n)\n                }\n            }\n        };\n\n        let s = if let Some(s_str) = step {\n            let val = s_str.parse::<u32>().ok()?;\n            if val == 0 {\n                return None;\n            }\n            val\n        } else {\n            1\n        };\n\n        let mut current = actual_lo;\n        while current <= actual_hi {\n            result_set.insert(current);\n            match current.checked_add(s) {\n                Some(next) => current = next,\n                None => break,\n            }\n        }\n    }\n\n    Some(result_set.into_iter().collect())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3104,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 307
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 312
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n  --> src/lib.rs:25:14\n   |\n25 |         let (mut lo, mut hi) = if *base_str == \"*\" {\n   |              ----^^\n   |              |\n   |              help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:25:22\n   |\n25 |         let (mut lo, mut hi) = if *base_str == \"*\" {\n   |                      ----^^\n   |                      |\n   |                      help: remove this `mut`\n\nwarning: unused variable: `lo`\n  --> src/lib.rs:25:14\n   |\n25 |         let (mut lo, mut hi) = if *base_str == \"*\" {\n   |              ^^^^^^ help: if this is intentional, prefix it with an underscore: `_lo`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `hi`\n  --> src/lib.rs:25:22\n   |\n25 |         let (mut lo, mut hi) = if *base_str == \"*\" {\n   |                      ^^^^^^ help: if this is intentional, prefix it with an underscore: `_hi`",
+   "diagnostics_before": "error[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:25:44\n   |\n25 |         let (mut lo, mut hi) = if base_str == \"*\" {\n   |                                            ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n25 |         let (mut lo, mut hi) = if *base_str == \"*\" {\n   |                                   +\n\nerror[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:55:50\n   |\n55 |         let (actual_lo, actual_hi) = if base_str == \"*\" {\n   |                                                  ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n55 |         let (actual_lo, actual_hi) = if *base_str == \"*\" {\n   |                                         +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 452
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1677
+   },
+   "wall_ms": 1715
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 682
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 400
+  },
+  {
+   "failures": [
+    {
+     "index": 29
+    },
+    {
+     "index": 18
+    },
+    {
+     "index": 566
+    },
+    {
+     "index": 1343
+    },
+    {
+     "index": 361
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2082,
+    "cases_run": 2082,
+    "mismatches": 29,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2501
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 6615
+ }
+}

@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "cf12ffb14bbcdcec15a88466cc68c4fb2677ab63d5d8cf567af8ffd82341938a",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "fd48fbdcbd6cf16c3866c1df4682bcdbb726fe7a5508e176b7f22746e7c2dba3",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.splitn(3, '\\n');\n    let header = lines.next()?;\n    let second = lines.next();\n    // parse header\n    let mut parts = header.splitn(2, ':');\n    let level = parts.next()?;\n    let rest = parts.next()?;\n    if !matches!(level, \"error\" | \"warning\" | \"note\" | \"help\") {\n        return None;\n    }\n    let level = level.to_string();\n    let mut code: Option<u16> = None;\n    let mut message = rest.trim_start();\n    if level == \"error\" {\n        if let Some(start) = message.find('[') {\n            if let Some(end) = message[start..].find(']') {\n                let code_str = &message[start + 1..start + end];\n                if code_str.starts_with('E') && code_str.len() == 5 && code_str[1..].chars().all(|c| c.is_ascii_digit()) {\n                    let num = code_str[1..].parse::<u16>().ok()?;\n                    code = Some(num);\n                    message = &message[start + end + 1..];\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        }\n    } else {\n        if message.starts_with('[') {\n            return None;\n        }\n    }\n    let message = message.trim();\n    if message.is_empty() || message.starts_with([' ', '\\t', '\\r']) || message.ends_with([' ', '\\t', '\\r']) {\n        return None;\n    }\n    // parse second line\n    let location = second.and_then(|l| {\n        let l = l.trim_start();\n        if !l.starts_with(\"-->\") {\n            return None;\n        }\n        let place = &l[3..].trim_start();\n        if place.is_empty() {\n            return None;\n        }\n        let last_col = place.rfind(':')?;\n        let before_last = &place[..last_col];\n        let after_last = &place[last_col + 1..];\n        if after_last.is_empty() || !after_last.chars().all(|c| c.is_ascii_digit()) {\n            return None;\n        }\n        let line_str = before_last.rfind(':');\n        let (path, line, column) = if let Some(colon) = line_str {\n            let line_part = &before_last[colon + 1..];\n            let path = &before_last[..colon];\n            if line_part.is_empty() || !line_part.chars().all(|c| c.is_ascii_digit()) {\n                return None;\n            }\n            let line_num = line_part.parse::<u32>().ok()?;\n            if line_num == 0 {\n                return None;\n            }\n            let col_num = after_last.parse::<u32>().ok()?;\n            (path, line_num, Some(col_num))\n        } else {\n            let path = before_last;\n            if after_last.is_empty() || !after_last.chars().all(|c| c.is_ascii_digit()) {\n                return None;\n            }\n            let line_num = after_last.parse::<u32>().ok()?;\n            if line_num == 0 {\n                return None;\n            }\n            (path, line_num, None)\n        };\n        if path.is_empty() || path.contains([' ', '\\t']) {\n            return None;\n        }\n        Some((path.to_string(), line, column))\n    });\n    Some((level, code, message.to_string(), location))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3137,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 255
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1279
+   },
+   "wall_ms": 1327
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "rustc_diag_header(\"error[E0425]: cannot find value `x` in this scope\\n --> src/main.rs:7:13\\n  |\")",
+     "want": "Some((\"error\", Some(425), \"cannot find value `x` in this scope\", Some((\"src/main.rs\", 7, Some(13)))))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "status": "wrong_answer",
+   "wall_ms": 463
+  },
+  {
+   "failures": [
+    {
+     "index": 880
+    },
+    {
+     "index": 38
+    },
+    {
+     "index": 1296
+    },
+    {
+     "index": 39
+    },
+    {
+     "index": 43
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2096,
+    "cases_run": 2096,
+    "mismatches": 860,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2471
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4734
+ }
+}

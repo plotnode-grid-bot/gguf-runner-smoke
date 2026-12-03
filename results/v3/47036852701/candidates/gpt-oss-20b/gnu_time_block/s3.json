@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 381.713
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "3944b56884688f7f5fbba9af2465ca5857901c2f4e60ee575ad38a3467511cd1",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u32> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u32>().ok()\n    }\n    fn parse_resident(s: &str) -> Option<u64> {\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(idx) = s.find(':') {\n            let (pref, rest) = s.split_at(idx);\n            if rest.starts_with(':') { // h:mm:ss\n                let rest = &rest[1..];\n                let mut parts = rest.splitn(2, ':');\n                let mm = parts.next()?;\n                let ss = parts.next()?;\n                if mm.len() != 2 || ss.len() != 2 { return None; }\n                if let (Ok(h), Ok(m), Ok(s)) =\n                    (pref.parse::<u64>(), mm.parse::<u64>(), ss.parse::<u64>()) {\n                    let total = h.checked_mul(360000)?\n                                   .checked_add(m.checked_mul(6000)?)\n                                   .checked_add(s.checked_mul(100)?);\n                    return total;\n                }\n            } else { // m:ss.cc\n                if let Some(dot) = rest.find('.') {\n                    let secs_part = &rest[..dot];\n                    let hundredths = &rest[dot+1..];\n                    if let (Ok(m), Ok(ss), Ok(cc)) =\n                        (pref.parse::<u64>(), secs_part.parse::<u64>(), hundredths.parse::<u64>()) {\n                        if m > 59 || ss > 59 || cc > 99 { return None; }\n                        let total = m.checked_mul(6000)?\n                                   .checked_add(ss.checked_mul(100)?)\n                                   .checked_add(cc);\n                        return total;\n                    }\n                }\n            }\n        }\n        None\n    }\n\n    let mut lines = text.split_inclusive('\\n').peekable();\n    let mut header_sig: Option<u32> = None;\n    let mut seen_header = false;\n\n    let mut max_resident: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n\n    while let Some(line) = lines.next() {\n        let line = line.trim_end_matches('\\n');\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            if content.starts_with(\"Maximum resident set size (kbytes): \") {\n                let val = &content[\"Maximum resident set size (kbytes): \".len()..];\n                if max_resident.is_some() { return None; }\n                max_resident = parse_resident(val);\n            } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                let val = &content[\"Elapsed (wall clock) time (h:mm:ss or m:ss): \".len()..];\n                if elapsed.is_some() { return None; }\n                elapsed = parse_elapsed(val);\n            } else if content.starts_with(\"Exit status: \") {\n                let val = &content[\"Exit status: \".len()..];\n                if exit_status.is_some() { return None; }\n                exit_status = parse_number(val);\n            }\n        } else {\n            if seen_header { return None; }\n            seen_header = true;\n            if let Some((_, rest)) = line.split_once(\"Command terminated by signal \") {\n                header_sig = parse_number(rest);\n            } else if let Some((_, rest)) = line.split_once(\"Command exited with non-zero status \") {\n                header_sig = parse_number(rest);\n            } else {\n                return None;\n            }\n        }\n    }\n\n    let max_resident = max_resident?;\n    let elapsed = elapsed?;\n    let exit_status = exit_status?;\n\n    let header = header_sig;\n    if let Some(sig) = header {\n        if sig >= 1 && sig <= 64 {\n            // any exit_status allowed\n        } else {\n            return None;\n        }\n    } else {\n        // no header\n        if exit_status != 0 { return None; }\n    }\n\n    if let Some(sig) = header {\n        if line = \"Command exited with non-zero status\".contains(&*line) {\n            // already validated above\n        }\n        if let Some(exit_from_header) = header_sig {\n            if exit_from_header > 255 { return None; }\n        }\n    }\n\n    if let Some(sig) = header {\n        if !line.contains(\"Command terminated by signal\") {\n            return None;\n        }\n    }\n\n    let fourth = header.and_then(|n| if n >= 1 && n <= 64 { Some(n) } else { None });\n\n    Some((max_resident, elapsed, exit_status, fourth))\n}\n```",
+ "reasoning_text": "Implement parsing. Use helper functions.",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "gnu_time_block",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 332354.613,
+  "predicted_n": 1092,
+  "predicted_per_second": 3.2826383547142157,
+  "prompt_ms": 49115.383,
+  "prompt_n": 882,
+  "prompt_per_second": 17.95771398138135,
+  "wall_s": 381.713
+ },
+ "tokens": {
+  "generated": 1092,
+  "prompt": 994
+ },
+ "wrapped_completion": null
+}

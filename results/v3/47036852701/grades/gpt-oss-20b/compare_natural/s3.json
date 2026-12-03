@@ -1,0 +1,185 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "84b242129939c549a994626b3c31c98da4f6cf93d2cba91afdb571d85cc55d96",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b4cf59f0ffc0be669f2961b613af9e4c0eb5bc9d750180e1c15a438dfd7d3eb4",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0277]: can't compare `&u8` with `u8`\n  --> src/lib.rs:87:23\n   |\n87 |                 if ac != *bc {\n   |                       ^^ no implementation for `&u8 == u8`\n   |\n   = help: the trait `PartialEq<u8>` is not implemented for `&u8`\nhelp: consider dereferencing here\n   |\n87 |                 if *ac != *bc {\n   |                    +\n\nerror[E0596]: cannot borrow `mut_vec` as mutable, as it is not declared as mutable\n  --> src/lib.rs:20:13\n   |\n20 |         let mut_vec = Vec::new();\n   |             ^^^^^^^ not mutable\n...\n29 |                 mut_vec.push(Chunk::Number(&s[start..mut_i]));\n   |                 ------- cannot borrow as mutable\n30 |             } else {\n31 |                 mut_vec.push(Chunk::Char(b));\n   |                 ------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n20 |         let mut mut_vec = Vec::new();\n   |             +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_i`\n  --> src/lib.rs:25:17\n   |\n19 |         let mut_i = 0;\n   |             ----- first assignment to `mut_i`\n...\n25 |                 mut_i += 1;\n   |                 ^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n19 |         let mut mut_i = 0;\n   |             +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_i`\n  --> src/lib.rs:27:21\n   |\n19 |         let mut_i = 0;\n   |             ----- first assignment to `mut_i`\n...\n27 |                     mut_i += 1;\n   |                     ^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n19 |         let mut mut_i = 0;\n   |             +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_i`\n  --> src/lib.rs:32:17\n   |\n19 |         let mut_i = 0;\n   |             ----- first assignment to `mut_i`\n...\n32 |                 mut_i += 1;\n   |                 ^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n19 |         let mut mut_i = 0;\n   |             +++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0384",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::cmp::Ordering;\n\npub fn compare_natural(a: &str, b: &str) -> Option<Ordering> {\n    #[derive(Clone, Copy, Debug)]\n    enum Chunk<'a> {\n        Number(&'a str), // slice of digits\n        Char(u8),          // single byte\n    }\n\n    fn is_printable_ascii(b: u8) -> bool {\n        b >= 0x20 && b <= 0x7E\n    }\n\n    fn chunks<'a>(s: &'a str) -> Option<Vec<Chunk<'a>>> {\n        if !s.is_ascii() || s.as_bytes().iter().any(|&b| !is_printable_ascii(b)) {\n            return None;\n        }\n        let bytes = s.as_bytes();\n        let mut_i = 0;\n        let mut_vec = Vec::new();\n        while mut_i < bytes.len() {\n            let b = bytes[mut_i];\n            if b.is_ascii_digit() {\n                let start = mut_i;\n                mut_i += 1;\n                while mut_i < bytes.len() && bytes[mut_i].is_ascii_digit() {\n                    mut_i += 1;\n                }\n                mut_vec.push(Chunk::Number(&s[start..mut_i]));\n            } else {\n                mut_vec.push(Chunk::Char(b));\n                mut_i += 1;\n            }\n        }\n        Some(mut_vec)\n    }\n\n    let a_chunks = chunks(a)?;\n    let b_chunks = chunks(b)?;\n    let mut_iter_a = a_chunks.iter();\n    let mut_iter_b = b_chunks.iter();\n\n    let mut_a_len = a_chunks.len();\n    let mut_b_len = b_chunks.len();\n    let mut_a_index: usize = 0;\n    let mut_b_index: usize = 0;\n\n    let mut_a = &a_chunks;\n    let mut_b = &b_chunks;\n\n    let mut_a_chunks_iter = mut_a.iter();\n    let mut_b_chunks_iter = mut_b.iter();\n\n    let mut_a_chunks = mut_a_chunks_iter.clone();\n    let mut_b_chunks = mut_b_chunks_iter.clone();\n\n    for (i, (ca, cb)) in mut_a_chunks.zip(mut_b_chunks).enumerate() {\n        match (ca, cb) {\n            (Chunk::Number(sa), Chunk::Number(sb)) => {\n                // strip leading zeros\n                let sa_trimmed = sa.trim_start_matches('0');\n                let sb_trimmed = sb.trim_start_matches('0');\n\n                // compare value\n                match sa_trimmed.len().cmp(&sb_trimmed.len()) {\n                    Ordering::Less => return Some(Ordering::Less),\n                    Ordering::Greater => return Some(Ordering::Greater),\n                    Ordering::Equal => {\n                        match sa_trimmed.cmp(sb_trimmed) {\n                            Ordering::Less => return Some(Ordering::Less),\n                            Ordering::Greater => return Some(Ordering::Greater),\n                            Ordering::Equal => {\n                                // values equal; break tie by length of trimmed part\n                                match sa_trimmed.len().cmp(&sb_trimmed.len()) {\n                                    Ordering::Less => return Some(Ordering::Less),\n                                    Ordering::Greater => return Some(Ordering::Greater),\n                                    Ordering::Equal => {}\n                                }\n                            }\n                        }\n                    }\n                }\n            }\n            (Chunk::Number(_), Chunk::Char(_)) => return Some(Ordering::Less),\n            (Chunk::Char(_), Chunk::Number(_)) => return Some(Ordering::Greater),\n            (Chunk::Char(ac), Chunk::Char(bc)) => {\n                if ac != *bc {\n                    return Some(ac.cmp(bc));\n                }\n            }\n        }\n    }\n\n    // All compared up to length of shorter\n    if mut_a_len < mut_b_len {\n        return Some(Ordering::Less);\n    }\n    if mut_b_len < mut_a_len {\n        return Some(Ordering::Greater);\n    }\n\n    // same number of chunks, check zero-length tie-break\n    for (ca, cb) in a_chunks.iter().zip(b_chunks.iter()) {\n        if let (Chunk::Number(sa), Chunk::Number(sb)) = (ca, cb) {\n            if sa.len() != sb.len() {\n                return Some(sa.len().cmp(&sb.len()));\n            }\n        }\n    }\n    Some(Ordering::Equal)\n}\n",
+  "fixed": "use std::cmp::Ordering;\n\npub fn compare_natural(a: &str, b: &str) -> Option<Ordering> {\n    #[derive(Clone, Copy, Debug)]\n    enum Chunk<'a> {\n        Number(&'a str), // slice of digits\n        Char(u8),          // single byte\n    }\n\n    fn is_printable_ascii(b: u8) -> bool {\n        b >= 0x20 && b <= 0x7E\n    }\n\n    fn chunks<'a>(s: &'a str) -> Option<Vec<Chunk<'a>>> {\n        if !s.is_ascii() || s.as_bytes().iter().any(|&b| !is_printable_ascii(b)) {\n            return None;\n        }\n        let bytes = s.as_bytes();\n        let mut mut_i = 0;\n        let mut mut_vec = Vec::new();\n        while mut_i < bytes.len() {\n            let b = bytes[mut_i];\n            if b.is_ascii_digit() {\n                let start = mut_i;\n                mut_i += 1;\n                while mut_i < bytes.len() && bytes[mut_i].is_ascii_digit() {\n                    mut_i += 1;\n                }\n                mut_vec.push(Chunk::Number(&s[start..mut_i]));\n            } else {\n                mut_vec.push(Chunk::Char(b));\n                mut_i += 1;\n            }\n        }\n        Some(mut_vec)\n    }\n\n    let a_chunks = chunks(a)?;\n    let b_chunks = chunks(b)?;\n    let mut_iter_a = a_chunks.iter();\n    let mut_iter_b = b_chunks.iter();\n\n    let mut_a_len = a_chunks.len();\n    let mut_b_len = b_chunks.len();\n    let mut_a_index: usize = 0;\n    let mut_b_index: usize = 0;\n\n    let mut_a = &a_chunks;\n    let mut_b = &b_chunks;\n\n    let mut_a_chunks_iter = mut_a.iter();\n    let mut_b_chunks_iter = mut_b.iter();\n\n    let mut_a_chunks = mut_a_chunks_iter.clone();\n    let mut_b_chunks = mut_b_chunks_iter.clone();\n\n    for (i, (ca, cb)) in mut_a_chunks.zip(mut_b_chunks).enumerate() {\n        match (ca, cb) {\n            (Chunk::Number(sa), Chunk::Number(sb)) => {\n                // strip leading zeros\n                let sa_trimmed = sa.trim_start_matches('0');\n                let sb_trimmed = sb.trim_start_matches('0');\n\n                // compare value\n                match sa_trimmed.len().cmp(&sb_trimmed.len()) {\n                    Ordering::Less => return Some(Ordering::Less),\n                    Ordering::Greater => return Some(Ordering::Greater),\n                    Ordering::Equal => {\n                        match sa_trimmed.cmp(sb_trimmed) {\n                            Ordering::Less => return Some(Ordering::Less),\n                            Ordering::Greater => return Some(Ordering::Greater),\n                            Ordering::Equal => {\n                                // values equal; break tie by length of trimmed part\n                                match sa_trimmed.len().cmp(&sb_trimmed.len()) {\n                                    Ordering::Less => return Some(Ordering::Less),\n                                    Ordering::Greater => return Some(Ordering::Greater),\n                                    Ordering::Equal => {}\n                                }\n                            }\n                        }\n                    }\n                }\n            }\n            (Chunk::Number(_), Chunk::Char(_)) => return Some(Ordering::Less),\n            (Chunk::Char(_), Chunk::Number(_)) => return Some(Ordering::Greater),\n            (Chunk::Char(ac), Chunk::Char(bc)) => {\n                if *ac != *bc {\n                    return Some(ac.cmp(bc));\n                }\n            }\n        }\n    }\n\n    // All compared up to length of shorter\n    if mut_a_len < mut_b_len {\n        return Some(Ordering::Less);\n    }\n    if mut_b_len < mut_a_len {\n        return Some(Ordering::Greater);\n    }\n\n    // same number of chunks, check zero-length tie-break\n    for (ca, cb) in a_chunks.iter().zip(b_chunks.iter()) {\n        if let (Chunk::Number(sa), Chunk::Number(sb)) = (ca, cb) {\n            if sa.len() != sb.len() {\n                return Some(sa.len().cmp(&sb.len()));\n            }\n        }\n    }\n    Some(Ordering::Equal)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3870,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0277",
+    "E0384",
+    "E0596"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 300
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 372
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: unused variable: `mut_iter_a`\n  --> src/lib.rs:40:9\n   |\n40 |     let mut_iter_a = a_chunks.iter();\n   |         ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_mut_iter_a`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `mut_iter_b`\n  --> src/lib.rs:41:9\n   |\n41 |     let mut_iter_b = b_chunks.iter();\n   |         ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_mut_iter_b`\n\nwarning: unused variable: `mut_a_index`\n  --> src/lib.rs:45:9\n   |\n45 |     let mut_a_index: usize = 0;\n   |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_mut_a_index`\n\nwarning: unused variable: `mut_b_index`\n  --> src/lib.rs:46:9\n   |\n46 |     let mut_b_index: usize = 0;\n   |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_mut_b_index`\n\nwarning: unused variable: `i`\n  --> src/lib.rs:57:10\n   |\n57 |     for (i, (ca, cb)) in mut_a_chunks.zip(mut_b_chunks).enumerate() {\n   |          ^ help: if this is intentional, prefix it with an underscore: `_i`",
+   "diagnostics_before": "error[E0277]: can't compare `&u8` with `u8`\n  --> src/lib.rs:87:23\n   |\n87 |                 if ac != *bc {\n   |                       ^^ no implementation for `&u8 == u8`\n   |\n   = help: the trait `PartialEq<u8>` is not implemented for `&u8`\nhelp: consider dereferencing here\n   |\n87 |                 if *ac != *bc {\n   |                    +\n\nerror[E0596]: cannot borrow `mut_vec` as mutable, as it is not declared as mutable\n  --> src/lib.rs:20:13\n   |\n20 |         let mut_vec = Vec::new();\n   |             ^^^^^^^ not mutable\n...\n29 |                 mut_vec.push(Chunk::Number(&s[start..mut_i]));\n   |                 ------- cannot borrow as mutable\n30 |             } else {\n31 |                 mut_vec.push(Chunk::Char(b));\n   |                 ------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n20 |         let mut mut_vec = Vec::new();\n   |             +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_i`\n  --> src/lib.rs:25:17\n   |\n19 |         let mut_i = 0;\n   |             ----- first assignment to `mut_i`\n...\n25 |                 mut_i += 1;\n   |                 ^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n19 |         let mut mut_i = 0;\n   |             +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_i`\n  --> src/lib.rs:27:21\n   |\n19 |         let mut_i = 0;\n   |             ----- first assignment to `mut_i`\n...\n27 |                     mut_i += 1;\n   |                     ^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n19 |         let mut mut_i = 0;\n   |             +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_i`\n  --> src/lib.rs:32:17\n   |\n19 |         let mut_i = 0;\n   |             ----- first assignment to `mut_i`\n...\n32 |                 mut_i += 1;\n   |                 ^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n19 |         let mut mut_i = 0;\n   |             +++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 301
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 967
+   },
+   "wall_ms": 1012
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 72
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 337
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2077,
+    "cases_run": 2077,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 2575
+  }
+ ],
+ "status": "pass",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5157
+ }
+}

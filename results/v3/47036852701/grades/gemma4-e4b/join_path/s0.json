@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d0017b9a40e1c8cb1d51ebd86df81592ada2ce412c06b54c3426681e40d6b6f7",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "join_path"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: borrow of moved value: `segment_iter`\n  --> src/lib.rs:22:39\n   |\n15 |     let segment_iter = current_rel.split('/');\n   |         ------------ move occurs because `segment_iter` has type `std::str::Split<'_, char>`, which does not implement the `Copy` trait\n...\n20 |     for segment in segment_iter {\n   |                    ------------ `segment_iter` moved due to this implicit call to `.into_iter()`\n21 |         if segment.is_empty() {\n22 |             if last_char_was_slash && segment_iter.clone().count() == 1 {\n   |                                       ^^^^^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `segment_iter`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\n\nwarning: variable `has_valid_segments` is assigned to, but never used\n  --> src/lib.rs:18:9\n   |\n18 |     let mut has_valid_segments = false;\n   |         ^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = note: consider using `_has_valid_segments` instead\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `has_valid_segments` is never read\n  --> src/lib.rs:46:13\n   |\n46 |             has_valid_segments = true;\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn join_path(base: &str, rel: &str) -> Option<String> {\n    if rel.is_empty() {\n        return Some(base.to_string());\n    }\n\n    let mut segments: Vec<&str> = Vec::new();\n    let mut current_rel = rel;\n    let mut last_char_was_slash = false;\n\n    if rel.ends_with('/') {\n        current_rel = &rel[..rel.len() - 1];\n        last_char_was_slash = true;\n    }\n\n    let mut segment_iter = current_rel.split('/');\n    let mut segments_list: Vec<&str> = Vec::new();\n\n    let mut has_valid_segments = false;\n\n    for segment in segment_iter {\n        if segment.is_empty() {\n            if last_char_was_slash && segment_iter.clone().count() == 1 {\n                // This handles the case where rel was just \"/\" or \"a/\" and we are processing the last empty segment\n                // which is allowed if it's the only one after stripping the trailing slash.\n                // However, the logic needs to be more precise about empty segments.\n                // An empty segment is invalid unless it's the allowed trailing slash case.\n                // Since we stripped the trailing slash if present, any empty segment here\n                // must come from \"//\" or a leading \"/\".\n                if rel.starts_with('/') && segment_iter.clone().count() > 1 {\n                    return None; // Leading '/' or \"//\"\n                }\n                if segment_iter.clone().count() > 1 && segment.is_empty() {\n                    // This handles \"//\" in the middle\n                    return None;\n                }\n                // If it's the only segment and it's empty, it means rel was \"/\" or \"\" (handled above)\n                // If rel was just \"/\", it's handled by the initial check if we consider the split behavior.\n                // Let's rely on the explicit check for empty segments below.\n            } else if segment.is_empty() {\n                // Empty segment is invalid unless it's the allowed trailing slash case,\n                // which we handled by stripping it.\n                // This catches leading '/', '//', or internal empty segments.\n                return None;\n            }\n        } else {\n            has_valid_segments = true;\n            match segment {\n                \".\" => {\n                    // No change\n                }\n                \"..\" => {\n                    if segments_list.is_empty() {\n                        // If the list is empty, we check if we are at the base.\n                        // If base is \"/\", we cannot go above it.\n                        if base == \"/\" {\n                            return None;\n                        }\n                        // If base is \"/srv\", and list is empty, \"..\" means we try to go above \"/srv\", which is None.\n                        return None;\n                    }\n                    segments_list.pop();\n                }\n                _ => {\n                    // Any other non-empty segment\n                    segments_list.push(segment);\n                }\n            }\n        }\n        last_char_was_slash = segment.is_empty();\n    }\n\n    // Final check for the allowed trailing slash case:\n    // If rel ended with '/', and we processed segments, we must ensure no invalid empty segments were encountered.\n    // The logic above should handle this by returning None if an invalid empty segment was found.\n\n    // Reconstruct the path\n    let mut result = base.to_string();\n\n    if segments_list.is_empty() {\n        // If the list is empty, the result is the base unchanged.\n        return Some(result);\n    }\n\n    // If base is \"/\", we must not produce a double slash.\n    if base == \"/\" {\n        result.push('/');\n    } else {\n        result.push('/');\n    }\n\n    for (i, name) in segments_list.iter().enumerate() {\n        result.push_str(name);\n        if i < segments_list.len() - 1 {\n            result.push('/');\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn join_path(base: &str, rel: &str) -> Option<String> {\n    if rel.is_empty() {\n        return Some(base.to_string());\n    }\n\n    let _segments: Vec<&str> = Vec::new();\n    let mut current_rel = rel;\n    let mut last_char_was_slash = false;\n\n    if rel.ends_with('/') {\n        current_rel = &rel[..rel.len() - 1];\n        last_char_was_slash = true;\n    }\n\n    let segment_iter = current_rel.split('/');\n    let mut segments_list: Vec<&str> = Vec::new();\n\n    let mut has_valid_segments = false;\n\n    for segment in segment_iter {\n        if segment.is_empty() {\n            if last_char_was_slash && segment_iter.clone().count() == 1 {\n                // This handles the case where rel was just \"/\" or \"a/\" and we are processing the last empty segment\n                // which is allowed if it's the only one after stripping the trailing slash.\n                // However, the logic needs to be more precise about empty segments.\n                // An empty segment is invalid unless it's the allowed trailing slash case.\n                // Since we stripped the trailing slash if present, any empty segment here\n                // must come from \"//\" or a leading \"/\".\n                if rel.starts_with('/') && segment_iter.clone().count() > 1 {\n                    return None; // Leading '/' or \"//\"\n                }\n                if segment_iter.clone().count() > 1 && segment.is_empty() {\n                    // This handles \"//\" in the middle\n                    return None;\n                }\n                // If it's the only segment and it's empty, it means rel was \"/\" or \"\" (handled above)\n                // If rel was just \"/\", it's handled by the initial check if we consider the split behavior.\n                // Let's rely on the explicit check for empty segments below.\n            } else if segment.is_empty() {\n                // Empty segment is invalid unless it's the allowed trailing slash case,\n                // which we handled by stripping it.\n                // This catches leading '/', '//', or internal empty segments.\n                return None;\n            }\n        } else {\n            has_valid_segments = true;\n            match segment {\n                \".\" => {\n                    // No change\n                }\n                \"..\" => {\n                    if segments_list.is_empty() {\n                        // If the list is empty, we check if we are at the base.\n                        // If base is \"/\", we cannot go above it.\n                        if base == \"/\" {\n                            return None;\n                        }\n                        // If base is \"/srv\", and list is empty, \"..\" means we try to go above \"/srv\", which is None.\n                        return None;\n                    }\n                    segments_list.pop();\n                }\n                _ => {\n                    // Any other non-empty segment\n                    segments_list.push(segment);\n                }\n            }\n        }\n        last_char_was_slash = segment.is_empty();\n    }\n\n    // Final check for the allowed trailing slash case:\n    // If rel ended with '/', and we processed segments, we must ensure no invalid empty segments were encountered.\n    // The logic above should handle this by returning None if an invalid empty segment was found.\n\n    // Reconstruct the path\n    let mut result = base.to_string();\n\n    if segments_list.is_empty() {\n        // If the list is empty, the result is the base unchanged.\n        return Some(result);\n    }\n\n    // If base is \"/\", we must not produce a double slash.\n    if base == \"/\" {\n        result.push('/');\n    } else {\n        result.push('/');\n    }\n\n    for (i, name) in segments_list.iter().enumerate() {\n        result.push_str(name);\n        if i < segments_list.len() - 1 {\n            result.push('/');\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 4
+  },
+  {
+   "chars": 3887,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 9
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 320
+   },
+   "wall_ms": 352
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 360
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "diagnostics_after": "error[E0382]: borrow of moved value: `segment_iter`\n  --> src/lib.rs:22:39\n   |\n15 |     let segment_iter = current_rel.split('/');\n   |         ------------ move occurs because `segment_iter` has type `std::str::Split<'_, char>`, which does not implement the `Copy` trait\n...\n20 |     for segment in segment_iter {\n   |                    ------------ `segment_iter` moved due to this implicit call to `.into_iter()`\n21 |         if segment.is_empty() {\n22 |             if last_char_was_slash && segment_iter.clone().count() == 1 {\n   |                                       ^^^^^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `segment_iter`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\n\nwarning: variable `has_valid_segments` is assigned to, but never used\n  --> src/lib.rs:18:9\n   |\n18 |     let mut has_valid_segments = false;\n   |         ^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = note: consider using `_has_valid_segments` instead\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `has_valid_segments` is never read\n  --> src/lib.rs:46:13\n   |\n46 |             has_valid_segments = true;\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `segment_iter`\n  --> src/lib.rs:22:39\n   |\n15 |     let mut segment_iter = current_rel.split('/');\n   |         ---------------- move occurs because `segment_iter` has type `std::str::Split<'_, char>`, which does not implement the `Copy` trait\n...\n20 |     for segment in segment_iter {\n   |                    ------------ `segment_iter` moved due to this implicit call to `.into_iter()`\n21 |         if segment.is_empty() {\n22 |             if last_char_was_slash && segment_iter.clone().count() == 1 {\n   |                                       ^^^^^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `segment_iter`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:6:9\n  |\n6 |     let mut segments: Vec<&str> = Vec::new();\n  |         ----^^^^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:15:9\n   |\n15 |     let mut segment_iter = current_rel.split('/');\n   |         ----^^^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n\nwarning: unused variable: `segments`\n --> src/lib.rs:6:9\n  |\n6 |     let mut segments: Vec<&str> = Vec::new();\n  |         ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_segments`\n  |\n  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable `has_valid_segments` is assigned to, but never used\n  --> src/lib.rs:18:9\n   |\n18 |     let mut has_valid_segments = false;\n   |         ^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = note: consider using `_has_valid_segments` instead\n\nwarning: value assigned to `has_valid_segments` is never read\n  --> src/lib.rs:46:13\n   |\n46 |             has_valid_segments = true;\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 313
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "8a870fe69763260e47dc190b3d5e6787bc478d786fc9eae1e8d45793cb38a7e4",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1044
+ }
+}

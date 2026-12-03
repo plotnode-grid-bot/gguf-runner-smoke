@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "06272cdeb7332f61085cd0a2a7660ac2a9baad28fc98b475fa64920c5681c880",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0599",
+ "diagnostics": "error[E0277]: the trait bound `&char: Pattern` is not satisfied\n  --> src/lib.rs:56:40\n   |\n56 |         let parts: Vec<&str> = s.split(&separator_char).collect();\n   |                                  ----- ^^^^^^^^^^^^^^^ the trait `Fn(char)` is not implemented for `char`\n   |                                  |\n   |                                  required by a bound introduced by this call\n   |\nhelp: the trait `Pattern` is implemented for `char`\n  --> <toolchain>/library/core/src/str/pattern.rs:562:0\n   = note: required for `&char` to implement `FnOnce(char)`\n   = note: required for `&char` to implement `Pattern`\nnote: required by a bound in `core::str::<impl str>::split`\n  --> <toolchain>/library/core/src/str/mod.rs:1655:4\n\nerror[E0599]: the method `collect` exists for struct `std::str::Split<'_, &char>`, but its trait bounds were not satisfied\n  --> src/lib.rs:56:57\n   |\n56 |         let parts: Vec<&str> = s.split(&separator_char).collect();\n   |                                                         ^^^^^^^ method cannot be called on `std::str::Split<'_, &char>` due to unsatisfied trait bounds\n   |\n   = note: the following trait bounds were not satisfied:\n           `&char: Pattern`\n           which is required by `std::str::Split<'_, &char>: Iterator`\n           `std::str::Split<'_, &char>: Iterator`\n           which is required by `&mut std::str::Split<'_, &char>: Iterator`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Check layout rules\n    let mut has_separator = false;\n    let mut separator_char = '\\0';\n    let mut groups: Vec<&str> = Vec::new();\n    let mut digit_count = 0;\n    let mut last_was_separator = false;\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut i = 0;\n\n    while i < chars.len() {\n        let c = chars[i];\n        if c.is_ascii_digit() {\n            if last_was_separator {\n                return false; // trailing separator or consecutive separators\n            }\n            digit_count += 1;\n            i += 1;\n        } else if c == ' ' || c == '-' {\n            if !has_separator {\n                separator_char = c;\n                has_separator = true;\n            } else if c != separator_char {\n                return false; // mixed separators\n            }\n            if last_was_separator {\n                return false; // consecutive separators\n            }\n            // Start new group\n            groups.push(&s[i..i+1]);\n            i += 1;\n            last_was_separator = true;\n        } else {\n            return false; // invalid character\n        }\n    }\n\n    // Check digit count\n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n\n    // Check for all zeros\n    if s.chars().all(|c| c == '0') {\n        return false;\n    }\n\n    // Validate groups\n    if has_separator {\n        // Split by separator\n        let parts: Vec<&str> = s.split(&separator_char).collect();\n        if parts.is_empty() || parts[0].is_empty() || parts[parts.len()-1].is_empty() {\n            return false; // leading or trailing separator\n        }\n        \n        for (i, part) in parts.iter().enumerate() {\n            if i == parts.len() - 1 {\n                if part.len() < 1 || part.len() > 4 {\n                    return false;\n                }\n            } else {\n                if part.len() != 4 {\n                    return false;\n                }\n            }\n        }\n    }\n\n    // Extract digits\n    let digits: Vec<u32> = s.chars()\n        .filter(|c| c.is_ascii_digit())\n        .map(|c| c.to_digit(10).unwrap())\n        .collect();\n\n    // Apply Luhn algorithm\n    let mut total = 0;\n    let len = digits.len();\n    for (i, &digit) in digits.iter().enumerate() {\n        let position_from_right = len - 1 - i;\n        if position_from_right % 2 == 1 {\n            let doubled = digit * 2;\n            if doubled > 9 {\n                total += doubled - 9;\n            } else {\n                total += doubled;\n            }\n        } else {\n            total += digit;\n        }\n    }\n\n    total % 10 == 0\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2676,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 333
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 435
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "929c153b37940e181a175c1bbee55e7197f658a20045b67e1559fbd716e3d0f3",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 779
+ }
+}

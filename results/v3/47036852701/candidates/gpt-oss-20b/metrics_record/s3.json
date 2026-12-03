@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 393.428
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "03ea07688e8a20dd484a4f2a29682841ed106c626853655ee95cda84cc881cf9",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let required = [\n        \"elapsed_sec\",\n        \"error\",\n        \"eval_tokens\",\n        \"gen_tps\",\n        \"id\",\n        \"passed\",\n        \"prompt_tokens\",\n        \"prompt_tps\",\n        \"rss_kib\",\n        \"task\",\n        \"tests_passed\",\n        \"tests_run\",\n    ];\n    let mut_seen = std::collections::HashSet::new();\n    let mut_vals = std::collections::HashMap::new();\n\n    for (key, value) in fields.iter() {\n        // known?\n        let known = required.contains(&key.as_str())\n            || key == \"repaired\"\n            || (key.starts_with(\"attempt0_\") && !key.is_empty());\n        if !known {\n            return Err(format!(\"unknown:{}\", key));\n        }\n        // duplicate?\n        if mut_seen.contains(key) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n        mut_seen.insert(key.clone());\n\n        // value check\n        let valid = match key.as_str() {\n            \"id\" | \"task\" => {\n                if value.len() < 2 || !value.starts_with('\"') || !value.ends_with('\"') {\n                    false\n                } else {\n                    let inner = &value[1..value.len() - 1];\n                    let mut = true;\n                    inner.chars().all(|c| {\n                        if !c.is_ascii_lowercase()\n                            && !c.is_ascii_digit()\n                            && c != '-'\n                            && c != '_'\n                            && c != '.'\n                        {\n                            return false;\n                        }\n                        mut && !c.is_ascii_whitespace()\n                    })\n                }\n            }\n            \"passed\" => value == \"true\" || value == \"false\",\n            \"repaired\" => value == \"true\" || value == \"false\" || value == \"null\",\n            \"error\" => value == \"null\" || value == \"\\\"compile\\\"\" || value == \"\\\"no-code\\\"\",\n            \"elapsed_sec\" => is_decimal(value),\n            \"gen_tps\" | \"prompt_tps\" => is_decimal(value) || value == \"null\",\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => is_whole(value),\n            \"eval_tokens\" | \"prompt_tokens\" => is_whole(value) || value == \"null\",\n            _ => true, // attempt0_\n        };\n        if !valid {\n            return Err(format!(\"value:{}\", key));\n        }\n        mut_vals.insert(key, value);\n    }\n\n    for key in required.iter() {\n        if !mut_seen.contains(*key) {\n            return Err(format!(\"missing:{}\", key));\n        }\n    }\n\n    let tests_passed: u64 = mut_vals.get(\"tests_passed\").unwrap().parse().unwrap();\n    let tests_run: u64 = mut_vals.get(\"tests_run\").unwrap().parse().unwrap();\n\n    if tests_passed > tests_run {\n        return Err(\"rule:tests\".to_string());\n    }\n    let error = mut_vals.get(\"error\").unwrap();\n    if error != \"null\" && tests_run != 0 {\n        return Err(\"rule:error_tests\".to_string());\n    }\n    let passed = mut_vals.get(\"passed\").unwrap() == \"true\";\n    if passed {\n        if error != \"null\" || tests_run == 0 || tests_passed != tests_run {\n            return Err(\"rule:passed\".to_string());\n        }\n    } else {\n        if error == \"null\" && tests_run > 0 && tests_passed == tests_run {\n            return Err(\"rule:passed\".to_string());\n        }\n    }\n    let prompt_tokens = mut_vals.get(\"prompt_tokens\").unwrap();\n    let eval_tokens = mut_vals.get(\"eval_tokens\").unwrap();\n    if (prompt_tokens == \"null\") != (eval_tokens == \"null\") {\n        return Err(\"rule:tokens\".to_string());\n    }\n    Ok(())\n}\n\nfn is_whole(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n    for (i, c) in s.chars().enumerate() {\n        if !c.is_ascii_digit() {\n            return false;\n        }\n        if i == 0 && c == '0' && s.len() > 1 {\n            return false;\n        }\n    }\n    match s.parse::<u64>() {\n        Ok(_) => true,\n        Err(_) => false,\n    }\n}\n\nfn is_decimal(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n    let mut seen_dot = false;\n    for (i, c) in s.chars().enumerate() {\n        if c.is_ascii_digit() {\n            continue;\n        }\n        if c == '.' {\n            if seen_dot {\n                return false;\n            }\n            seen_dot = true;\n            if i == 0 || i == s.len() - 1 {\n                return false;\n            }\n            continue;\n        }\n        return false;\n    }\n    true\n}\n```",
+ "reasoning_text": "Implement checks. Use regex or manual. Provide helper to validate value per key. Use order arrays.",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "metrics_record",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 345035.355,
+  "predicted_n": 1095,
+  "predicted_per_second": 3.1706895660011423,
+  "prompt_ms": 48136.834,
+  "prompt_n": 861,
+  "prompt_per_second": 17.88651077468036,
+  "wall_s": 393.428
+ },
+ "tokens": {
+  "generated": 1095,
+  "prompt": 973
+ },
+ "wrapped_completion": null
+}

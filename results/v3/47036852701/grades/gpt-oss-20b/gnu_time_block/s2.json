@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "520e62b1aac529c13702fd5a7834345a696f8d52b0cc197188684657d2e12cc8",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "gnu_time_block"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n   --> src/lib.rs:100:9\n    |\n 99 | /     if res_size.is_some() && elapsed.is_some() && exit.is_some() {\n100 | |         Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal))\n    | |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `()`, found `Option<(u64, u64, u32, Option<u32>)>`\n101 | |     } else { return None; }\n    | |___________________________- expected this to be `()`\n    |\n    = note: expected unit type `()`\n                    found enum `Option<(u64, u64, u32, Option<u32>)>`\nhelp: consider using a semicolon here\n    |\n100 |         Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal));\n    |                                                                      +\nhelp: consider using a semicolon here\n    |\n101 |     } else { return None; };\n    |                            +\nhelp: you might have meant to return this value\n    |\n100 |         return Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal));\n    |         ++++++                                                              +\n\nerror[E0308]: mismatched types\n --> src/lib.rs:1:38\n  |\n1 | pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n  |        --------------                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<(u64, u64, u32, Option<u32>)>`, found `()`\n  |        |\n  |        implicitly returns `()` as its body has no tail or `return` expression\n  |\n  = note:   expected enum `Option<(u64, u64, u32, Option<u32>)>`\n          found unit type `()`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    // helper to parse unsigned integer without leading zeros unless \"0\"\n    fn parse_uint(s: &str) -> Option<u64> {\n        let mut val: u64 = 0;\n        for (i,ch) in s.chars().enumerate() {\n            if !ch.is_ascii_digit() { return None; }\n            if i > 0 && s.as_bytes()[0] == b'0' { return None; }\n            val = val*10 + (ch as u8 - b'0') as u64;\n        }\n        Some(val)\n    }\n\n    let mut lines = text.splitn(2, '\\n').flat_map(|s| s.split('\\n'));\n    // But we need to handle only newline, not splitn\n    let mut iter = text.split('\\n').peekable();\n    // track whether we already saw a header line\n    let mut header_done = false;\n\n    let mut res_size: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit: Option<u32> = None;\n    let mut signal: Option<u32> = None;\n    let mut header_ok = true;\n\n    // check first line for header\n    if let Some(first_line) = iter.peek() {\n        if !first_line.starts_with('\\t') {\n            let header_line = iter.next().unwrap();\n            if header_line.starts_with(\"Command terminated by signal \") {\n                if let Some(num_str) = header_line.strip_prefix(\"Command terminated by signal \") {\n                    if let Some(num) = parse_uint(num_str) {\n                        if num <= 64 {\n                            signal = Some(num as u32);\n                        } else { header_ok = false; }\n                    } else { header_ok = false; }\n                } else { header_ok = false; }\n            } else if header_line.starts_with(\"Command exited with non-zero status \") {\n                if let Some(num_str) = header_line.strip_prefix(\"Command exited with non-zero status \") {\n                    if let Some(num) = parse_uint(num_str) {\n                        if num <= 255 {\n                            exit = Some(num as u32);\n                        } else { header_ok = false; }\n                    } else { header_ok = false; }\n                } else { header_ok = false; }\n            } else {\n                header_ok = false;\n            }\n            header_done = true;\n        } else {\n            iter.next(); // consume empty first line\n        }\n    }\n\n    // iterate remaining lines\n    for line in iter {\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            if content.starts_with(\"Maximum resident set size (kbytes): \") {\n                let val = &content[34..];\n                if val.chars().all(|c| c.is_ascii_digit()) {\n                    if let Some(num) = parse_uint(val) {\n                        res_size = Some(num);\n                    } else { return None; }\n                } else { return None; }\n            } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                let val = &content[39..];\n                if let Some(e) = parse_elapsed(val) {\n                    elapsed = Some(e);\n                } else { return None; }\n            } else if content.starts_with(\"Exit status: \") {\n                let val = &content[12..];\n                if let Some(num) = parse_uint(val) {\n                    if num <= 255 {\n                        exit = Some(num as u32);\n                    } else { return None; }\n                } else { return None; }\n            }\n        } else {\n            // non-tab line after first\n            header_ok = false;\n            break;\n        }\n    }\n\n    let mut exit_val: u32 = 0;\n    if !header_ok { return None; }\n    if signal.is_some() {\n        exit_val = exit.unwrap_or(0);\n    } else {\n        if let Some(e) = exit {\n            if e != 0 { return None; }\n            exit_val = 0;\n        } else {\n            exit_val = 0;\n        }\n    }\n\n    if res_size.is_some() && elapsed.is_some() && exit.is_some() {\n        Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal))\n    } else { None }\n\n    // helper for elapsed parsing\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(dot_pos) = s.find('.') {\n            // m:ss.cc\n            let before = &s[..dot_pos];\n            let after = &s[dot_pos+1..];\n            if after.len() != 2 { return None; }\n            let parts: Vec<&str> = before.split(':').collect();\n            if parts.len() != 2 { return None; }\n            let m = parts[0];\n            let ss = parts[1];\n            if m.chars().any(|c| !c.is_ascii_digit()) || ss.chars().any(|c| !c.is_ascii_digit()) { return None; }\n            let m_val = parse_uint(m)?;\n            let ss_val = parse_uint(ss)?;\n            if ss_val > 59 { return None; }\n            let hundredth = parse_uint(after)?;\n            if hundredth > 99 { return None; }\n            let total = m_val*6000 + ss_val*100 + hundredth;\n            Some(total)\n        } else {\n            // h:mm:ss\n            let parts: Vec<&str> = s.split(':').collect();\n            if parts.len() != 3 { return None; }\n            let h = parts[0];\n            let mm = parts[1];\n            let ss = parts[2];\n            if mm.chars().any(|c| !c.is_ascii_digit()) || ss.chars().any(|c| !c.is_ascii_digit()) { return None; }\n            if mm.len() != 2 || ss.len() != 2 { return None; }\n            let h_val = parse_uint(h)?;\n            let mm_val = parse_uint(mm)?;\n            let ss_val = parse_uint(ss)?;\n            if mm_val > 59 || ss_val > 59 { return None; }\n            let total = h_val*360000 + mm_val*6000 + ss_val*100;\n            Some(total)\n        }\n    }\n}\n",
+  "fixed": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    // helper to parse unsigned integer without leading zeros unless \"0\"\n    fn parse_uint(s: &str) -> Option<u64> {\n        let mut val: u64 = 0;\n        for (i,ch) in s.chars().enumerate() {\n            if !ch.is_ascii_digit() { return None; }\n            if i > 0 && s.as_bytes()[0] == b'0' { return None; }\n            val = val*10 + (ch as u8 - b'0') as u64;\n        }\n        Some(val)\n    }\n\n    let mut lines = text.splitn(2, '\\n').flat_map(|s| s.split('\\n'));\n    // But we need to handle only newline, not splitn\n    let mut iter = text.split('\\n').peekable();\n    // track whether we already saw a header line\n    let mut header_done = false;\n\n    let mut res_size: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit: Option<u32> = None;\n    let mut signal: Option<u32> = None;\n    let mut header_ok = true;\n\n    // check first line for header\n    if let Some(first_line) = iter.peek() {\n        if !first_line.starts_with('\\t') {\n            let header_line = iter.next().unwrap();\n            if header_line.starts_with(\"Command terminated by signal \") {\n                if let Some(num_str) = header_line.strip_prefix(\"Command terminated by signal \") {\n                    if let Some(num) = parse_uint(num_str) {\n                        if num <= 64 {\n                            signal = Some(num as u32);\n                        } else { header_ok = false; }\n                    } else { header_ok = false; }\n                } else { header_ok = false; }\n            } else if header_line.starts_with(\"Command exited with non-zero status \") {\n                if let Some(num_str) = header_line.strip_prefix(\"Command exited with non-zero status \") {\n                    if let Some(num) = parse_uint(num_str) {\n                        if num <= 255 {\n                            exit = Some(num as u32);\n                        } else { header_ok = false; }\n                    } else { header_ok = false; }\n                } else { header_ok = false; }\n            } else {\n                header_ok = false;\n            }\n            header_done = true;\n        } else {\n            iter.next(); // consume empty first line\n        }\n    }\n\n    // iterate remaining lines\n    for line in iter {\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            if content.starts_with(\"Maximum resident set size (kbytes): \") {\n                let val = &content[34..];\n                if val.chars().all(|c| c.is_ascii_digit()) {\n                    if let Some(num) = parse_uint(val) {\n                        res_size = Some(num);\n                    } else { return None; }\n                } else { return None; }\n            } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                let val = &content[39..];\n                if let Some(e) = parse_elapsed(val) {\n                    elapsed = Some(e);\n                } else { return None; }\n            } else if content.starts_with(\"Exit status: \") {\n                let val = &content[12..];\n                if let Some(num) = parse_uint(val) {\n                    if num <= 255 {\n                        exit = Some(num as u32);\n                    } else { return None; }\n                } else { return None; }\n            }\n        } else {\n            // non-tab line after first\n            header_ok = false;\n            break;\n        }\n    }\n\n    let mut exit_val: u32 = 0;\n    if !header_ok { return None; }\n    if signal.is_some() {\n        exit_val = exit.unwrap_or(0);\n    } else {\n        if let Some(e) = exit {\n            if e != 0 { return None; }\n            exit_val = 0;\n        } else {\n            exit_val = 0;\n        }\n    }\n\n    if res_size.is_some() && elapsed.is_some() && exit.is_some() {\n        Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal))\n    } else { return None; }\n\n    // helper for elapsed parsing\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(dot_pos) = s.find('.') {\n            // m:ss.cc\n            let before = &s[..dot_pos];\n            let after = &s[dot_pos+1..];\n            if after.len() != 2 { return None; }\n            let parts: Vec<&str> = before.split(':').collect();\n            if parts.len() != 2 { return None; }\n            let m = parts[0];\n            let ss = parts[1];\n            if m.chars().any(|c| !c.is_ascii_digit()) || ss.chars().any(|c| !c.is_ascii_digit()) { return None; }\n            let m_val = parse_uint(m)?;\n            let ss_val = parse_uint(ss)?;\n            if ss_val > 59 { return None; }\n            let hundredth = parse_uint(after)?;\n            if hundredth > 99 { return None; }\n            let total = m_val*6000 + ss_val*100 + hundredth;\n            Some(total)\n        } else {\n            // h:mm:ss\n            let parts: Vec<&str> = s.split(':').collect();\n            if parts.len() != 3 { return None; }\n            let h = parts[0];\n            let mm = parts[1];\n            let ss = parts[2];\n            if mm.chars().any(|c| !c.is_ascii_digit()) || ss.chars().any(|c| !c.is_ascii_digit()) { return None; }\n            if mm.len() != 2 || ss.len() != 2 { return None; }\n            let h_val = parse_uint(h)?;\n            let mm_val = parse_uint(mm)?;\n            let ss_val = parse_uint(ss)?;\n            if mm_val > 59 || ss_val > 59 { return None; }\n            let total = h_val*360000 + mm_val*6000 + ss_val*100;\n            Some(total)\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 5568,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 247
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 294
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n   --> src/lib.rs:100:9\n    |\n 99 | /     if res_size.is_some() && elapsed.is_some() && exit.is_some() {\n100 | |         Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal))\n    | |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `()`, found `Option<(u64, u64, u32, Option<u32>)>`\n101 | |     } else { return None; }\n    | |___________________________- expected this to be `()`\n    |\n    = note: expected unit type `()`\n                    found enum `Option<(u64, u64, u32, Option<u32>)>`\nhelp: consider using a semicolon here\n    |\n100 |         Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal));\n    |                                                                      +\nhelp: consider using a semicolon here\n    |\n101 |     } else { return None; };\n    |                            +\nhelp: you might have meant to return this value\n    |\n100 |         return Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal));\n    |         ++++++                                                              +\n\nerror[E0308]: mismatched types\n --> src/lib.rs:1:38\n  |\n1 | pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n  |        --------------                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<(u64, u64, u32, Option<u32>)>`, found `()`\n  |        |\n  |        implicitly returns `()` as its body has no tail or `return` expression\n  |\n  = note:   expected enum `Option<(u64, u64, u32, Option<u32>)>`\n          found unit type `()`",
+   "diagnostics_before": "error[E0308]: mismatched types\n   --> src/lib.rs:100:9\n    |\n 99 | /     if res_size.is_some() && elapsed.is_some() && exit.is_some() {\n100 | |         Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal))\n    | |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `()`, found `Option<(u64, u64, u32, Option<u32>)>`\n101 | |     } else { None }\n    | |___________________- expected this to be `()`\n    |\n    = note: expected unit type `()`\n                    found enum `Option<(u64, u64, u32, Option<u32>)>`\nhelp: consider using a semicolon here\n    |\n100 |         Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal));\n    |                                                                      +\nhelp: consider using a semicolon here\n    |\n101 |     } else { None };\n    |                    +\nhelp: you might have meant to return this value\n    |\n100 |         return Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal));\n    |         ++++++                                                              +\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:101:14\n    |\n 99 | /     if res_size.is_some() && elapsed.is_some() && exit.is_some() {\n100 | |         Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal))\n101 | |     } else { None }\n    | |______________^^^^_- expected this to be `()`\n    |                |\n    |                expected `()`, found `Option<_>`\n    |\n    = note: expected unit type `()`\n                    found enum `Option<_>`\nhelp: you might have meant to return this value\n    |\n101 |     } else { return None; }\n    |              ++++++     +\n\nerror[E0308]: mismatched types\n --> src/lib.rs:1:38\n  |\n1 | pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n  |        --------------                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<(u64, u64, u32, Option<u32>)>`, found `()`\n  |        |\n  |        implicitly returns `()` as its body has no tail or `return` expression\n  |\n  = note:   expected enum `Option<(u64, u64, u32, Option<u32>)>`\n          found unit type `()`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 244
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "047e64c40787369637376158f1c311298fafb752761912b66def108f48500ff9",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 794
+ }
+}

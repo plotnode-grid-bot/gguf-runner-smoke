@@ -1,0 +1,119 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8b17efe1a5af1920cfc8c445ac921b93ac695b49ba3ee785121295d975097b15",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0405, E0425, E0599, E0658",
+ "diagnostics": "error[E0405]: cannot find trait `Example` in this scope\n --> src/lib.rs:7:77\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |                                                                             ^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find type `LinkedList` in this scope\n --> src/lib.rs:7:58\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |                                                          ^^^^^^^^^^ not found in this scope\n  |\nhelp: consider importing this struct\n  |\n1 + use std::collections::LinkedList;\n  |\n\nerror[E0658]: use of unstable library feature `linked_list_remove`\n  --> src/lib.rs:25:41\n   |\n25 |                 let key_to_move = cache.remove(index).unwrap();\n   |                                         ^^^^^^\n   |\n   = note: see issue #69210 <https://github.com/rust-lang/rust/issues/69210> for more information\n\nerror[E0599]: no method named `unwrap` found for type `u16` in the current scope\n  --> src/lib.rs:25:55\n   |\n25 |                 let key_to_move = cache.remove(index).unwrap();\n   |                                                       ^^^^^^ method not found in `u16`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0223",
+  "E0405",
+  "E0425",
+  "E0599",
+  "E0658"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: std::collections::LinkedList<u16> = std::collections::LinkedList::new();\n    let mut key_to_node: std::collections::HashMap<u16, std::collections::LinkedList<u16>::Cursor> = std::collections::HashMap::new();\n    let mut evictions: u32 = 0;\n\n    for &key in accesses {\n        if let Some(cursor) = key_to_node.get(&key) {\n            // Hit: Move to front (most recently used)\n            let key_to_move = *cursor.current();\n            let mut node = cursor.remove_current().unwrap();\n            cache.push_front(key_to_move);\n            key_to_node.insert(key, cache.iter().position(|&k| k == key).unwrap() as u16); // Re-inserting cursor is complex, simpler to rebuild/re-find if needed, but for simplicity, we just update the position conceptually. Since we are using LinkedList, we must update the cursor reference if we want O(1) access, but for this simulation, we can rely on the fact that the key is now at the front.\n            // A proper implementation would update the cursor in the map, but since we are simulating, we just ensure the key is at the front.\n            // For simplicity in this constrained environment, we will just rely on the fact that the key is now at the front and update the map entry to point to the new front position if we were to use indices, but since we are using LinkedList, we just ensure the key is in the list and at the front.\n            // Let's simplify the cursor management for this specific problem constraint: we only need to know if it's present and move it to the front.\n\n            // Re-implementing the hit logic without complex cursor management for simplicity:\n            // 1. Remove the key from its current position.\n            // 2. Insert it at the front.\n            if let Some(index) = cache.iter().position(|&k| k == key) {\n                let key_to_move = cache.remove(index).unwrap();\n                cache.push_front(key_to_move);\n            }\n        } else {\n            // Miss\n            if cache.len() == capacity {\n                // Evict LRU (tail)\n                if let Some(lru_key) = cache.pop_back() {\n                    key_to_node.remove(&lru_key);\n                    evictions += 1;\n                }\n            }\n            // Add new key to front (MRU)\n            cache.push_front(key);\n            // Update map (though we are not using the map for O(1) lookup in the simplified structure above, we keep it for conceptual completeness if we were to use it)\n        }\n    }\n\n    let final_keys: Vec<u16> = cache.iter().cloned().collect();\n    (final_keys, evictions)\n}\n",
+  "fixed": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: std::collections::LinkedList<u16> = std::collections::LinkedList::new();\n    let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n    let mut evictions: u32 = 0;\n\n    for &key in accesses {\n        if let Some(cursor) = key_to_node.get(&key) {\n            // Hit: Move to front (most recently used)\n            let key_to_move = *cursor.current();\n            let mut node = cursor.remove_current().unwrap();\n            cache.push_front(key_to_move);\n            key_to_node.insert(key, cache.iter().position(|&k| k == key).unwrap() as u16); // Re-inserting cursor is complex, simpler to rebuild/re-find if needed, but for simplicity, we just update the position conceptually. Since we are using LinkedList, we must update the cursor reference if we want O(1) access, but for this simulation, we can rely on the fact that the key is now at the front.\n            // A proper implementation would update the cursor in the map, but since we are simulating, we just ensure the key is at the front.\n            // For simplicity in this constrained environment, we will just rely on the fact that the key is now at the front and update the map entry to point to the new front position if we were to use indices, but since we are using LinkedList, we just ensure the key is in the list and at the front.\n            // Let's simplify the cursor management for this specific problem constraint: we only need to know if it's present and move it to the front.\n\n            // Re-implementing the hit logic without complex cursor management for simplicity:\n            // 1. Remove the key from its current position.\n            // 2. Insert it at the front.\n            if let Some(index) = cache.iter().position(|&k| k == key) {\n                let key_to_move = cache.remove(index).unwrap();\n                cache.push_front(key_to_move);\n            }\n        } else {\n            // Miss\n            if cache.len() == capacity {\n                // Evict LRU (tail)\n                if let Some(lru_key) = cache.pop_back() {\n                    key_to_node.remove(&lru_key);\n                    evictions += 1;\n                }\n            }\n            // Add new key to front (MRU)\n            cache.push_front(key);\n            // Update map (though we are not using the map for O(1) lookup in the simplified structure above, we keep it for conceptual completeness if we were to use it)\n        }\n    }\n\n    let final_keys: Vec<u16> = cache.iter().cloned().collect();\n    (final_keys, evictions)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2729,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0223",
+    "E0599",
+    "E0658"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 299
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 293
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0405",
+    "E0425",
+    "E0599",
+    "E0658"
+   ],
+   "diagnostics_after": "error[E0405]: cannot find trait `Example` in this scope\n --> src/lib.rs:7:77\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |                                                                             ^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find type `LinkedList` in this scope\n --> src/lib.rs:7:58\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |                                                          ^^^^^^^^^^ not found in this scope\n  |\nhelp: consider importing this struct\n  |\n1 + use std::collections::LinkedList;\n  |\n\nerror[E0658]: use of unstable library feature `linked_list_remove`\n  --> src/lib.rs:25:41\n   |\n25 |                 let key_to_move = cache.remove(index).unwrap();\n   |                                         ^^^^^^\n   |\n   = note: see issue #69210 <https://github.com/rust-lang/rust/issues/69210> for more information\n\nerror[E0599]: no method named `unwrap` found for type `u16` in the current scope\n  --> src/lib.rs:25:55\n   |\n25 |                 let key_to_move = cache.remove(index).unwrap();\n   |                                                       ^^^^^^ method not found in `u16`",
+   "diagnostics_before": "error[E0223]: ambiguous associated type\n --> src/lib.rs:7:57\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, std::collections::LinkedList<u16>::Cursor> = std::collections::HashMap::new();\n  |                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  |\nhelp: if there were a trait named `Example` with associated type `Cursor` implemented for `LinkedList<u16>`, you could use the fully-qualified path\n  |\n7 -     let mut key_to_node: std::collections::HashMap<u16, std::collections::LinkedList<u16>::Cursor> = std::collections::HashMap::new();\n7 +     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |\n\nerror[E0658]: use of unstable library feature `linked_list_remove`\n  --> src/lib.rs:25:41\n   |\n25 |                 let key_to_move = cache.remove(index).unwrap();\n   |                                         ^^^^^^\n   |\n   = note: see issue #69210 <https://github.com/rust-lang/rust/issues/69210> for more information\n\nerror[E0599]: no method named `unwrap` found for type `u16` in the current scope\n  --> src/lib.rs:25:55\n   |\n25 |                 let key_to_move = cache.remove(index).unwrap();\n   |                                                       ^^^^^^ method not found in `u16`",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 303
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a4c374abddf9d7d5553132408fa7d5df1dfe3548d7cb751e96e03f39102ec65b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 900
+ }
+}

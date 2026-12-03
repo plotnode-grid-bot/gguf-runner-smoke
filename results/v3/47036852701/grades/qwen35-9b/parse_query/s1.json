@@ -1,0 +1,91 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "69e488491d05e4ac191fad771805366d3a5d7492a9dddab7d8267924a174f449",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "parse_query"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0599",
+ "diagnostics": "error[E0277]: cannot add `RangeFull` to `usize`\n  --> src/lib.rs:14:40\n   |\n14 |         value.push_str(&segment[eq_pos + ..]);\n   |                                        ^ no implementation for `usize + RangeFull`\n   |\n   = help: the trait `Add<RangeFull>` is not implemented for `usize`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `usize` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&usize` implements `Add<usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `usize` implements `Add<&usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&usize` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:44:20\n   |\n44 |             if let Err(e) = output.push(byte as char) {\n   |                    ^^^^^^   ------------------------- this expression has type `()`\n   |                    |\n   |                    expected `()`, found `Result<_, _>`\n   |\n   = note: expected unit type `()`\n                   found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:48:20\n   |\n48 |             if let Err(e) = output.push(' ') {\n   |                    ^^^^^^   ---------------- this expression has type `()`\n   |                    |\n   |                    expected `()`, found `Result<_, _>`\n   |\n   = note: expected unit type `()`\n                   found enum `Result<_, _>`\n\nerror[E0599]: no method named `is_utf8` found for struct `String` in the current scope\n  --> src/lib.rs:56:16\n   |\n56 |     if !output.is_utf8() {\n   |                ^^^^^^^ method not found in `String`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut result: Vec<(String, String)> = Vec::new();\n\n    for segment in s.split('&') {\n        let mut key = String::new();\n        let mut value = String::new();\n\n        let eq_pos = segment.find('=').unwrap_or(segment.len());\n        key.push_str(&segment[..eq_pos]);\n        value.push_str(&segment[eq_pos + ..]);\n\n        if key.is_empty() {\n            return None;\n        }\n\n        key = decode_string(&key)?;\n        value = decode_string(&value)?;\n\n        result.push((key, value));\n    }\n\n    Some(result)\n}\n\nfn decode_string(s: &str) -> Option<String> {\n    let mut output = String::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c == '%' {\n            let hex_chars: String = chars.by_ref().take(2).collect();\n            if hex_chars.len() != 2 {\n                return None;\n            }\n            let hex_upper = hex_chars.to_uppercase();\n            if !hex_upper.chars().all(|ch| ch.is_ascii_hexdigit()) {\n                return None;\n            }\n            let byte = u8::from_str_radix(&hex_upper, 16).ok()?;\n            if let Err(e) = output.push(byte as char) {\n                return None;\n            }\n        } else if c == '+' {\n            if let Err(e) = output.push(' ') {\n                return None;\n            }\n        } else {\n            output.push(c);\n        }\n    }\n\n    if !output.is_utf8() {\n        return None;\n    }\n\n    Some(output)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1573,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 368
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 362
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b4008e22a95cf299052f71a4962364d105c8a8709361a4e6a24d5af86e43afa",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 737
+ }
+}

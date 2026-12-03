@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1160ac409b3cb2f59f641d76fafc708721c1b835a22fc6625cac6fcbf8271e7a",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:11:13\n   |\n11 |     if line[4] != ':' {\n   |             ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    if line.len() < 7 {\n        return None;\n    }\n    \n    // Parse offset (4 hex digits)\n    let offset_str = &line[0..4];\n    let offset = u32::from_str_radix(offset_str, 16).ok()?;\n    \n    // Check colon\n    if line[4] != ':' {\n        return None;\n    }\n    \n    // Parse bytes\n    let bytes_str = line[6..].trim();\n    if bytes_str.is_empty() {\n        return None;\n    }\n    \n    let mut bytes = Vec::new();\n    let mut chars = bytes_str.chars().peekable();\n    let mut pos = 0;\n    \n    while let Some(ch) = chars.next() {\n        // Skip spaces between bytes\n        if ch == ' ' {\n            continue;\n        }\n        \n        // Get next two hex digits\n        let digit1 = chars.next()?;\n        let digit2 = chars.next()?;\n        \n        // Validate hex digits\n        if !is_hex_digit(ch) || !is_hex_digit(digit1) || !is_hex_digit(digit2) {\n            return None;\n        }\n        \n        // Parse byte value\n        let byte_val = u8::from_str_radix(&[ch, digit1, digit2].iter().collect::<String>(), 16).ok()?;\n        bytes.push(byte_val);\n        pos += 1;\n        \n        // Check if we have a space after the byte\n        if let Some(next_ch) = chars.peek() {\n            if *next_ch == ' ' {\n                chars.next(); // consume the space\n            } else if !chars.peek().is_none() {\n                // If there's something else and it's not the end, this is invalid\n                return None;\n            }\n        }\n    }\n    \n    // Check byte count\n    if bytes.len() < 1 || bytes.len() > 16 {\n        return None;\n    }\n    \n    // Check offset + byte count doesn't exceed 65536\n    if offset + bytes.len() as u32 > 65536 {\n        return None;\n    }\n    \n    Some((offset, bytes))\n}\n\nfn is_hex_digit(ch: char) -> bool {\n    ch.is_ascii_digit() || ('a' <= ch && ch <= 'f') || ('A' <= ch && ch <= 'F')\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1909,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 297
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "2fd174318046c9af9a0009b38024fc73dfc11456c82d8194a15b33fa5b53e655",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 546
+ }
+}

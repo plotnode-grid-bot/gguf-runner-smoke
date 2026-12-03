@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "23ad0251b3b2eae16503aa4435036b353e124819ab6b389f06d44cb8d0f3d182",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 282.616
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "925aabaf628a4bfd0a3e27f0d3d756e157a26b3be143d095cd52507bbcdd5504",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    // check start and end char\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    // trim the outer pipe characters\n    let inner = &line[1..line.len() - 1];\n    // split by pipe, expecting 10 cells\n    let cells: Vec<&str> = inner.split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n    // parse each cell after trimming spaces\n    let mutvals: Vec<u64> = cells\n        .iter()\n        .map(|cell| {\n            let trimmed = cell.trim_matches(' ');\n            if trimmed.is_empty() {\n                return None;\n            }\n            // detect type by position\n            let idx = cells.iter().position(|c| *c == *cell).unwrap();\n            match idx {\n                0 | 1 | 2 | 3 => { // PP TG B N_KV\n                    trimmed\n                        .chars()\n                        .all(|ch| ch.is_ascii_digit())\n                        .then(|| trimmed.parse::<u64>().ok())\n                        .flatten()\n                }\n                4 | 5 | 6 | 7 | 8 | 9 => { // decimals\n                    let parts: Vec<&str> = trimmed.split('.').collect();\n                    if parts.len() != 2 {\n                        return None;\n                    }\n                    let int_part = parts[0];\n                    let frac_part = parts[1];\n                    // leading zeros rules\n                    if int_part != \"0\" && int_part.starts_with('0') {\n                        return None;\n                    }\n                    if frac_part.starts_with('0') && int_part == \"0\" && frac_part.len() > 1 {\n                        return None;\n                    }\n                    // check digits\n                    if !int_part.chars().all(|ch| ch.is_ascii_digit()) {\n                        return None;\n                    }\n                    if !frac_part.chars().all(|ch| ch.is_ascii_digit()) {\n                        return None;\n                    }\n                    let frac_digits = frac_part.len();\n                    let required = match idx {\n                        4 | 6 | 8 => 3,\n                        5 | 7 | 9 => 2,\n                        _ => 0,\n                    };\n                    if frac_digits != required {\n                        return None;\n                    }\n                    // parse number\n                    let int_val = int_part.parse::<u64>().ok()?;\n                    let frac_val = frac_part.parse::<u64>().ok()?;\n                    let factor = 10u64.pow(required as u32);\n                    Some(int_val * factor + frac_val)\n                }\n            }\n        })\n        .flatten()\n        .collect();\n    if mutvals.len() != 10 {\n        return None;\n    }\n    let pp = mutvals[0];\n    let tg = mutvals[1];\n    let b = mutvals[2];\n    let n_kv = mutvals[3];\n    let t_pp = mutvals[4];\n    let t_tg = mutvals[6];\n    let t = mutvals[8];\n\n    if b < 1 {\n        return None;\n    }\n    // check sum * b\n    let sum = pp.checked_add(tg)?;\n    let sum_b = sum.checked_mul(b)?;\n    if sum_b != n_kv {\n        return None;\n    }\n    let t_sum = t_pp.checked_add(t_tg)?;\n    if t > t_sum + 1 || t < t_sum.saturating_sub(1) {\n        return None;\n    }\n    Some(mutvals)\n}\n```",
+ "reasoning_text": "Implement parsing with checks.",
+ "run_id": "47036852701",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "batched_bench_row",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 857,
+  "predicted_ms": 281629.336,
+  "predicted_n": 781,
+  "predicted_per_second": 2.7695978376343575,
+  "prompt_ms": 738.583,
+  "prompt_n": 5,
+  "prompt_per_second": 6.769719855452942,
+  "wall_s": 282.616
+ },
+ "tokens": {
+  "generated": 781,
+  "prompt": 862
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 535.212
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "8e87bc4c3a8c139a3da901d06f683eb09dc8410289b0b4cb31b8ea181a4117c1",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    // helper to parse unsigned integer without leading zeros unless \"0\"\n    fn parse_uint(s: &str) -> Option<u64> {\n        let mut val: u64 = 0;\n        for (i,ch) in s.chars().enumerate() {\n            if !ch.is_ascii_digit() { return None; }\n            if i > 0 && s.as_bytes()[0] == b'0' { return None; }\n            val = val*10 + (ch as u8 - b'0') as u64;\n        }\n        Some(val)\n    }\n\n    let mut lines = text.splitn(2, '\\n').flat_map(|s| s.split('\\n'));\n    // But we need to handle only newline, not splitn\n    let mut iter = text.split('\\n').peekable();\n    // track whether we already saw a header line\n    let mut header_done = false;\n\n    let mut res_size: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit: Option<u32> = None;\n    let mut signal: Option<u32> = None;\n    let mut header_ok = true;\n\n    // check first line for header\n    if let Some(first_line) = iter.peek() {\n        if !first_line.starts_with('\\t') {\n            let header_line = iter.next().unwrap();\n            if header_line.starts_with(\"Command terminated by signal \") {\n                if let Some(num_str) = header_line.strip_prefix(\"Command terminated by signal \") {\n                    if let Some(num) = parse_uint(num_str) {\n                        if num <= 64 {\n                            signal = Some(num as u32);\n                        } else { header_ok = false; }\n                    } else { header_ok = false; }\n                } else { header_ok = false; }\n            } else if header_line.starts_with(\"Command exited with non-zero status \") {\n                if let Some(num_str) = header_line.strip_prefix(\"Command exited with non-zero status \") {\n                    if let Some(num) = parse_uint(num_str) {\n                        if num <= 255 {\n                            exit = Some(num as u32);\n                        } else { header_ok = false; }\n                    } else { header_ok = false; }\n                } else { header_ok = false; }\n            } else {\n                header_ok = false;\n            }\n            header_done = true;\n        } else {\n            iter.next(); // consume empty first line\n        }\n    }\n\n    // iterate remaining lines\n    for line in iter {\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            if content.starts_with(\"Maximum resident set size (kbytes): \") {\n                let val = &content[34..];\n                if val.chars().all(|c| c.is_ascii_digit()) {\n                    if let Some(num) = parse_uint(val) {\n                        res_size = Some(num);\n                    } else { return None; }\n                } else { return None; }\n            } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                let val = &content[39..];\n                if let Some(e) = parse_elapsed(val) {\n                    elapsed = Some(e);\n                } else { return None; }\n            } else if content.starts_with(\"Exit status: \") {\n                let val = &content[12..];\n                if let Some(num) = parse_uint(val) {\n                    if num <= 255 {\n                        exit = Some(num as u32);\n                    } else { return None; }\n                } else { return None; }\n            }\n        } else {\n            // non-tab line after first\n            header_ok = false;\n            break;\n        }\n    }\n\n    let mut exit_val: u32 = 0;\n    if !header_ok { return None; }\n    if signal.is_some() {\n        exit_val = exit.unwrap_or(0);\n    } else {\n        if let Some(e) = exit {\n            if e != 0 { return None; }\n            exit_val = 0;\n        } else {\n            exit_val = 0;\n        }\n    }\n\n    if res_size.is_some() && elapsed.is_some() && exit.is_some() {\n        Some((res_size.unwrap(), elapsed.unwrap(), exit_val, signal))\n    } else { None }\n\n    // helper for elapsed parsing\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(dot_pos) = s.find('.') {\n            // m:ss.cc\n            let before = &s[..dot_pos];\n            let after = &s[dot_pos+1..];\n            if after.len() != 2 { return None; }\n            let parts: Vec<&str> = before.split(':').collect();\n            if parts.len() != 2 { return None; }\n            let m = parts[0];\n            let ss = parts[1];\n            if m.chars().any(|c| !c.is_ascii_digit()) || ss.chars().any(|c| !c.is_ascii_digit()) { return None; }\n            let m_val = parse_uint(m)?;\n            let ss_val = parse_uint(ss)?;\n            if ss_val > 59 { return None; }\n            let hundredth = parse_uint(after)?;\n            if hundredth > 99 { return None; }\n            let total = m_val*6000 + ss_val*100 + hundredth;\n            Some(total)\n        } else {\n            // h:mm:ss\n            let parts: Vec<&str> = s.split(':').collect();\n            if parts.len() != 3 { return None; }\n            let h = parts[0];\n            let mm = parts[1];\n            let ss = parts[2];\n            if mm.chars().any(|c| !c.is_ascii_digit()) || ss.chars().any(|c| !c.is_ascii_digit()) { return None; }\n            if mm.len() != 2 || ss.len() != 2 { return None; }\n            let h_val = parse_uint(h)?;\n            let mm_val = parse_uint(mm)?;\n            let ss_val = parse_uint(ss)?;\n            if mm_val > 59 || ss_val > 59 { return None; }\n            let total = h_val*360000 + mm_val*6000 + ss_val*100;\n            Some(total)\n        }\n    }\n}\n```",
+ "reasoning_text": "Implement parsing per rules.",
+ "run_id": "47036852701",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "gnu_time_block",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 485838.179,
+  "predicted_n": 1378,
+  "predicted_per_second": 2.834277048449089,
+  "prompt_ms": 49127.614,
+  "prompt_n": 882,
+  "prompt_per_second": 17.953243159743113,
+  "wall_s": 535.212
+ },
+ "tokens": {
+  "generated": 1378,
+  "prompt": 994
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "0ec244ff24efe3dbe07b41308bc32743e79b23c9815dfd5eee92bfe5324f4037",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 362.112
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "b06cb987b5edde02374c56dfc32ebcf8b00f52a75ef67f2830c937d400384e47",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.splitn(3, '\\n');\n    let header = lines.next()?;\n    let rest = lines.next().unwrap_or(\"\");\n    // Parse header: level, optional code, message\n    let mut header = header;\n    let level = match &header[..] {\n        l if l.starts_with(\"error:\") => {\n            header = &header[6..];\n            (\"error\".to_string(), None)\n        }\n        l if l.starts_with(\"warning:\") => {\n            header = &header[8..];\n            (\"warning\".to_string(), None)\n        }\n        l if l.starts_with(\"note:\") => {\n            header = &header[5..];\n            (\"note\".to_string(), None)\n        }\n        l if l.starts_with(\"help:\") => {\n            header = &header[5..];\n            (\"help\".to_string(), None)\n        }\n        _ => return None,\n    };\n    let (level, code_opt) = level;\n    // For error level check optional code\n    let mut code_opt = code_opt;\n    if level == \"error\" {\n        if header.starts_with('[') {\n            if header.len() >= 7 && header.ends_with(']') && header[1..2] == \"E\" {\n                let code_part = &header[2..6];\n                if code_part.chars().all(|c| c.is_ascii_digit()) {\n                    if let Ok(num) = u16::from_str_radix(code_part, 10) {\n                        code_opt = Some(num);\n                        header = &header[7..];\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        }\n    } else if !header.is_empty() && header.starts_with('[') {\n        return None;\n    }\n    // now header should start with ':' and space\n    if !header.starts_with(\": \") {\n        return None;\n    }\n    let message = &header[2..];\n    if message.is_empty() ||\n       message.chars().next().unwrap().is_ascii_whitespace() ||\n       message.chars().last().unwrap().is_ascii_whitespace() {\n        return None;\n    }\n    // Parse second line location\n    let location = if rest.starts_with(\"  \") || rest.starts_with(\"\\t\") || rest.is_empty() {\n        None\n    } else {\n        let trimmed = rest.trim_start();\n        if !trimmed.starts_with(\"--> \") {\n            None\n        } else {\n            let place = &trimmed[4..];\n            // find last colon\n            let last_col = place.rfind(':')?;\n            let pre = &place[..last_col];\n            let after = &place[last_col + 1..];\n            let col_opt = if let Some(second_last) = pre.rfind(':') {\n                let between = &pre[second_last + 1..];\n                if between.chars().all(|c| c.is_ascii_digit())\n                    && !between.chars().next().unwrap().eq(&'0') && between != \"0\" {\n                    let path = &pre[..second_last];\n                    let col_str = after;\n                    let line_str = between;\n                    let line = u32::from_str_radix(line_str, 10).ok()?;\n                    let col = u32::from_str_radix(col_str, 10).ok()?;\n                    if line < 1 { return None; }\n                    Some((path.to_string(), line, Some(col)))\n                } else {\n                    let path = pre;\n                    let line_str = after;\n                    let line = u32::from_str_radix(line_str, 10).ok()?;\n                    if line < 1 { return None; }\n                    Some((path.to_string(), line, None))\n                }\n            } else {\n                // only one colon\n                let path = pre;\n                let line_str = after;\n                let line = u32::from_str_radix(line_str, 10).ok()?;\n                if line < 1 { return None; }\n                Some((path.to_string(), line, None))\n            }?;\n            // validate path\n            if path.is_empty() || path.contains(' ') || path.contains('\\t') {\n                return None;\n            }\n            Some((path, line, col_opt))\n        }\n    };\n    Some((level, code_opt, message.to_string(), location))\n}\n```\n",
+ "reasoning_text": "Implement parsing per spec. Use splitn. Provide helper parse_place.",
+ "run_id": "47036852701",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "rustc_diag_header",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 935,
+  "predicted_ms": 361067.148,
+  "predicted_n": 994,
+  "predicted_per_second": 2.7501809718783945,
+  "prompt_ms": 798.844,
+  "prompt_n": 5,
+  "prompt_per_second": 6.259044319041013,
+  "wall_s": 362.112
+ },
+ "tokens": {
+  "generated": 994,
+  "prompt": 940
+ },
+ "wrapped_completion": null
+}

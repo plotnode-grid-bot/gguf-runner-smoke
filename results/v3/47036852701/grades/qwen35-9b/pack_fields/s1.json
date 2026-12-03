@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e0842da0306bd1857cae79e5f471e5761093b180587cdb1dc9a1dd448f69c410",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:16:23\n   |\n16 |         total_bits += w;\n   |                       ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:16:20\n   |\n16 |         total_bits += w;\n   |                    ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    let mut total_bits: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        if total_bits > 64 - w {\n            return None;\n        }\n        total_bits += w;\n    }\n    let mut result: u64 = 0;\n    let mut current_bit = 0;\n    for (i, &w) in widths.iter().enumerate() {\n        let v = values[i];\n        if w == 64 {\n            if v > 0 {\n                return None;\n            }\n            return Some(v);\n        }\n        let limit = 1u64.wrapping_shl(w);\n        if v >= limit {\n            return None;\n        }\n        let shifted = v << current_bit;\n        result |= shifted;\n        current_bit += w;\n    }\n    Some(result)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    let mut total_bits: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        if total_bits > (64 - w).into() {\n            return None;\n        }\n        total_bits += w;\n    }\n    let mut result: u64 = 0;\n    let mut current_bit = 0;\n    for (i, &w) in widths.iter().enumerate() {\n        let v = values[i];\n        if w == 64 {\n            if v > 0 {\n                return None;\n            }\n            return Some(v);\n        }\n        let limit = 1u64.wrapping_shl(w);\n        if v >= limit {\n            return None;\n        }\n        let shifted = v << current_bit;\n        result |= shifted;\n        current_bit += w;\n    }\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 886,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 319
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 357
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:16:23\n   |\n16 |         total_bits += w;\n   |                       ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:16:20\n   |\n16 |         total_bits += w;\n   |                    ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:13:25\n   |\n13 |         if total_bits > 64 - w {\n   |            ----------   ^^^^^^ expected `u64`, found `u32`\n   |            |\n   |            expected because this is `u64`\n   |\nhelp: you can convert a `u32` to a `u64`\n   |\n13 |         if total_bits > (64 - w).into() {\n   |                         +      ++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:16:23\n   |\n16 |         total_bits += w;\n   |                       ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:16:20\n   |\n16 |         total_bits += w;\n   |                    ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 305
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "fce0f31b0bce6ad986632a587cbd8da62044ca4cc41ef063468366dea4719449",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 985
+ }
+}

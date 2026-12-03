@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0a07d38a0d4622d6b5c9c7cda3112d246fdf99a1fec9f7ea5a5c8d8153ba7b80",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "parse_query"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:48:33\n   |\n45 |                       match u8::from_str_radix(&next1.to_string(), 16)\n   |  ___________________________-\n46 | |                         .and_then(|b1| Ok(u8::from_str_radix(&next2.to_string(), 16).ok()))\n   | |___________________________________________________________________________________________- this expression has type `Result<Option<u8>, ParseIntError>`\n47 |                       {\n48 |                           Ok(Some((x, y))) => {\n   |                                   ^^^^^^ expected `u8`, found `(_, _)`\n   |\n   = note: expected type `u8`\n             found tuple `(_, _)`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:50:36\n   |\n50 | ...                   if let Ok(byte) = std::char::from_u32(byte_val as u32) {\n   |                              ^^^^^^^^   ------------------------------------ this expression has type `Option<char>`\n   |                              |\n   |                              expected `Option<char>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<char>`\n              found enum `Result<_, _>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let segments: Vec<&str> = s.split('&').collect();\n    let mut result = Vec::new();\n\n    for segment in segments {\n        if segment.is_empty() {\n            return None;\n        }\n\n        let parts: Vec<&str> = segment.splitn(2, '=').collect();\n        let raw_key = parts[0];\n        let raw_value = if parts.len() > 1 { parts[1] } else { \"\" };\n\n        if raw_key.is_empty() {\n            return None;\n        }\n\n        let key_decoded = match decode_string(raw_key) {\n            Ok(k) => k,\n            Err(_) => return None,\n        };\n        let value_decoded = match decode_string(raw_value) {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n\n        result.push((key_decoded, value_decoded));\n    }\n\n    Some(result)\n}\n\nfn decode_string(s: &str) -> Result<String, ()> {\n    let mut decoded_chars = Vec::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c == '%' {\n            if let Some(&next1) = chars.peek() {\n                if let Some(&next2) = chars.nth(1) {\n                    match u8::from_str_radix(&next1.to_string(), 16)\n                        .and_then(|b1| u8::from_str_radix(&next2.to_string(), 16).ok())\n                    {\n                        Some((x, y)) => {\n                            let byte_val = ((x as u32) << 8) | (y as u32);\n                            if let Ok(byte) = std::char::from_u32(byte_val as u32) {\n                                decoded_chars.push(byte);\n                            } else {\n                                return Err(());\n                            }\n                        }\n                        None => return Err(()),\n                    }\n                } else {\n                    return Err(());\n                }\n            } else {\n                return Err(());\n            }\n        } else if c == '+' {\n            decoded_chars.push(b' '.to_string());\n        } else {\n            decoded_chars.push(c.to_string());\n        }\n    }\n\n    match String::from_utf8(decoded_chars) {\n        Ok(s) => Ok(s),\n        Err(_) => Err(()),\n    }\n}\n",
+  "fixed": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let segments: Vec<&str> = s.split('&').collect();\n    let mut result = Vec::new();\n\n    for segment in segments {\n        if segment.is_empty() {\n            return None;\n        }\n\n        let parts: Vec<&str> = segment.splitn(2, '=').collect();\n        let raw_key = parts[0];\n        let raw_value = if parts.len() > 1 { parts[1] } else { \"\" };\n\n        if raw_key.is_empty() {\n            return None;\n        }\n\n        let key_decoded = match decode_string(raw_key) {\n            Ok(k) => k,\n            Err(_) => return None,\n        };\n        let value_decoded = match decode_string(raw_value) {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n\n        result.push((key_decoded, value_decoded));\n    }\n\n    Some(result)\n}\n\nfn decode_string(s: &str) -> Result<String, ()> {\n    let mut decoded_chars = Vec::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c == '%' {\n            if let Some(&next1) = chars.peek() {\n                if let Some(next2) = chars.nth(1) {\n                    match u8::from_str_radix(&next1.to_string(), 16)\n                        .and_then(|b1| Ok(u8::from_str_radix(&next2.to_string(), 16).ok()))\n                    {\n                        Ok(Some((x, y))) => {\n                            let byte_val = ((x as u32) << 8) | (y as u32);\n                            if let Ok(byte) = std::char::from_u32(byte_val as u32) {\n                                decoded_chars.push(byte);\n                            } else {\n                                return Err(());\n                            }\n                        }\n                        Ok(None) => return Err(()),\n                    }\n                } else {\n                    return Err(());\n                }\n            } else {\n                return Err(());\n            }\n        } else if c == '+' {\n            decoded_chars.push(b' '.to_string());\n        } else {\n            decoded_chars.push(c.to_string());\n        }\n    }\n\n    match String::from_utf8(decoded_chars) {\n        Ok(s) => Ok(s),\n        Err(_) => Err(()),\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2239,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 361
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 357
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:48:33\n   |\n45 |                       match u8::from_str_radix(&next1.to_string(), 16)\n   |  ___________________________-\n46 | |                         .and_then(|b1| Ok(u8::from_str_radix(&next2.to_string(), 16).ok()))\n   | |___________________________________________________________________________________________- this expression has type `Result<Option<u8>, ParseIntError>`\n47 |                       {\n48 |                           Ok(Some((x, y))) => {\n   |                                   ^^^^^^ expected `u8`, found `(_, _)`\n   |\n   = note: expected type `u8`\n             found tuple `(_, _)`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:50:36\n   |\n50 | ...                   if let Ok(byte) = std::char::from_u32(byte_val as u32) {\n   |                              ^^^^^^^^   ------------------------------------ this expression has type `Option<char>`\n   |                              |\n   |                              expected `Option<char>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<char>`\n              found enum `Result<_, _>`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:44:29\n   |\n44 |                 if let Some(&next2) = chars.nth(1) {\n   |                             ^^^^^^    ------------ this expression has type `Option<char>`\n   |                             |\n   |                             expected `char`, found `&_`\n   |\n   = note:   expected type `char`\n           found reference `&_`\nhelp: consider removing `&` from the pattern\n   |\n44 -                 if let Some(&next2) = chars.nth(1) {\n44 +                 if let Some(next2) = chars.nth(1) {\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:40\n   |\n46 |                         .and_then(|b1| u8::from_str_radix(&next2.to_string(), 16).ok())\n   |                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Result<_, ParseIntError>`, found `Option<u8>`\n   |\n   = note: expected enum `Result<_, ParseIntError>`\n              found enum `Option<u8>`\nhelp: try wrapping the expression in `Ok`\n   |\n46 |                         .and_then(|b1| Ok(u8::from_str_radix(&next2.to_string(), 16).ok()))\n   |                                        +++                                               +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:48:25\n   |\n45 |                       match u8::from_str_radix(&next1.to_string(), 16)\n   |  ___________________________-\n46 | |                         .and_then(|b1| u8::from_str_radix(&next2.to_string(), 16).ok())\n   | |_______________________________________________________________________________________- this expression has type `Result<_, ParseIntError>`\n47 |                       {\n48 |                           Some((x, y)) => {\n   |                           ^^^^^^^^^^^^ expected `Result<_, ParseIntError>`, found `Option<_>`\n   |\n   = note: expected enum `Result<_, ParseIntError>`\n              found enum `Option<_>`\nhelp: try wrapping the pattern in `Ok`\n   |\n48 |                         Ok(Some((x, y))) => {\n   |                         +++            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:56:25\n   |\n45 |                       match u8::from_str_radix(&next1.to_string(), 16)\n   |  ___________________________-\n46 | |                         .and_then(|b1| u8::from_str_radix(&next2.to_string(), 16).ok())\n   | |_______________________________________________________________________________________- this expression has type `Result<_, ParseIntError>`\n...\n56 |                           None => return Err(()),\n   |                           ^^^^ expected `Result<_, ParseIntError>`, found `Option<_>`\n   |\n   = note: expected enum `Result<_, ParseIntError>`\n              found enum `Option<_>`\nhelp: try wrapping the pattern in `Ok`\n   |\n56 |                         Ok(None) => return Err(()),\n   |                         +++    +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:50:36\n   |\n50 | ...                   if let Ok(byte) = std::char::from_u32(byte_val as u32) {\n   |                              ^^^^^^^^   ------------------------------------ this expression has type `Option<char>`\n   |                              |\n   |                              expected `Option<char>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<char>`\n              found enum `Result<_, _>`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b4008e22a95cf299052f71a4962364d105c8a8709361a4e6a24d5af86e43afa",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1038
+ }
+}

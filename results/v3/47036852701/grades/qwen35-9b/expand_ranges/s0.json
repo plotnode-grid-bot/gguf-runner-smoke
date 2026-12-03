@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "799b925300e3d048468bc72d5003b1eb01d3572567caa757231884696515296e",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "expand_ranges"
+ },
+ "cases": 2000,
+ "detail": "E0384",
+ "diagnostics": "error[E0384]: cannot assign twice to immutable variable `low`\n  --> src/lib.rs:35:13\n   |\n28 |         let (low, high) = match (parse_u32(low_str), parse_u32(high_str)) {\n   |              --- first assignment to `low`\n...\n35 |             low = high;\n   |             ^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n28 |         let (mut low, high) = match (parse_u32(low_str), parse_u32(high_str)) {\n   |              +++\nhelp: to modify the original value, take a borrow instead\n   |\n28 |         let (ref mut low, high) = match (parse_u32(low_str), parse_u32(high_str)) {\n   |              +++++++\n\nerror[E0384]: cannot assign twice to immutable variable `high`\n  --> src/lib.rs:36:13\n   |\n28 |         let (low, high) = match (parse_u32(low_str), parse_u32(high_str)) {\n   |                   ---- first assignment to `high`\n...\n36 |             high = tmp;\n   |             ^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n28 |         let (low, mut high) = match (parse_u32(low_str), parse_u32(high_str)) {\n   |                   +++\nhelp: to modify the original value, take a borrow instead\n   |\n28 |         let (low, ref mut high) = match (parse_u32(low_str), parse_u32(high_str)) {\n   |                   +++++++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn expand_ranges(s: &str, max_len: usize) -> Option<Vec<u32>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut numbers: Vec<u32> = Vec::with_capacity(max_len);\n    let mut seen: Vec<u32> = Vec::with_capacity(max_len);\n\n    let items: Vec<&str> = s.split(',').collect();\n\n    for item in items {\n        let trimmed = item.trim();\n        if trimmed.is_empty() {\n            return None;\n        }\n\n        let parts: Vec<&str> = trimmed.split('-').collect();\n        if parts.len() != 2 && parts.len() != 1 {\n            return None;\n        }\n\n        let (low_str, high_str) = if parts.len() == 2 {\n            (parts[0], parts[1])\n        } else {\n            (parts[0], parts[0])\n        };\n\n        let (low, high) = match (parse_u32(low_str), parse_u32(high_str)) {\n            (Some(l), Some(h)) => (l, h),\n            _ => return None,\n        };\n\n        if low > high {\n            let tmp = low;\n            low = high;\n            high = tmp;\n        }\n\n        let count = (high - low) as usize + 1;\n        if count > max_len {\n            return None;\n        }\n\n        for n in low..=high {\n            if !seen.contains(&n) {\n                if numbers.len() + 1 > max_len {\n                    return None;\n                }\n                numbers.push(n);\n                seen.push(n);\n            }\n        }\n    }\n\n    Some(numbers)\n}\n\nfn parse_u32(s: &str) -> Option<u32> {\n    if s.is_empty() {\n        return None;\n    }\n    let mut chars = s.chars().peekable();\n    while let Some(&c) = chars.peek() {\n        if !c.is_ascii_digit() {\n            return None;\n        }\n        chars.next();\n    }\n    s.parse::<u32>().ok()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1684,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0384"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 197
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "e0c1d02c8fee0309a7ce52fcf267315a0ca4b46d39008705f0d583096909bf73",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 448
+ }
+}

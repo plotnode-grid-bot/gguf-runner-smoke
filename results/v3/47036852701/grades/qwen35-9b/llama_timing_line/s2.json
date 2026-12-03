@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e74c7f89c331c47e8fa6700fbef7854b544de8f0b4f2bc9bd517481615e4d70b",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n   --> src/lib.rs:109:40\n    |\n 82 | fn parse_decimal(s: &str) -> Option<u64> {\n    | ---------------------------------------- this function returns an `Option`\n...\n109 |     let int_val: u64 = int_part.parse()?;\n    |                                        ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n   --> src/lib.rs:110:42\n    |\n 82 | fn parse_decimal(s: &str) -> Option<u64> {\n    | ---------------------------------------- this function returns an `Option`\n...\n110 |     let frac_val: u64 = frac_part.parse()?;\n    |                                          ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let idx = line.rfind('|').map(|i| i + 1).unwrap_or(0);\n    let timing = &line[idx..];\n\n    if timing.is_empty() {\n        return None;\n    }\n\n    let parts: Vec<&str> = timing.split_whitespace().collect();\n    if parts.is_empty() {\n        return None;\n    }\n\n    let label = parts[0];\n    if label != \"prompt eval time\" && label != \"eval time\" && label != \"total time\" {\n        return None;\n    }\n\n    let eq_idx = parts[1].find('=').map(|i| i + 1).unwrap_or(0);\n    let after_eq = &parts[1][eq_idx..];\n\n    let mut iter = after_eq.split_whitespace();\n    let ms_str = iter.next()?;\n    let slash = iter.next()?;\n    if slash != \"/\" {\n        return None;\n    }\n    let token_count_str = iter.next()?;\n    let tokens_str = iter.next()?;\n    if tokens_str != \"tokens\" {\n        return None;\n    }\n\n    let ms = parse_decimal(ms_str)?;\n    let tokens = parse_whole(token_count_str)?;\n\n    if label == \"total time\" {\n        // Check there are no more tokens\n        for s in iter {\n            if !s.is_empty() {\n                return None;\n            }\n        }\n        return Some((\"total\".to_string(), ms, tokens, None));\n    }\n\n    let ms_per_token = iter.next()?;\n    let ms_per_token_str = ms_per_token.strip_prefix('(')?;\n    let ms_per_token_suffix = ms_per_token_str.strip_suffix(\"ms per token,\")?;\n    let ms_per_token_val = parse_decimal(ms_per_token_suffix)?;\n\n    let tokens_per_second = iter.next()?;\n    let tokens_per_second_str = tokens_per_second.strip_prefix('(')?;\n    let tokens_per_second_suffix = tokens_per_second_str.strip_suffix(\"tokens per second)\")?;\n    let tokens_per_second_val = parse_decimal(tokens_per_second_suffix)?;\n\n    // Check no trailing garbage\n    for s in iter {\n        if !s.is_empty() {\n            return None;\n        }\n    }\n\n    Some((label.to_string(), ms, tokens, Some(tokens_per_second_val)))\n}\n\nfn parse_whole(s: &str) -> Option<u64> {\n    if s.is_empty() || s.starts_with('0') && s.len() > 1 {\n        return None;\n    }\n    let chars: Vec<char> = s.chars().collect();\n    let mut num: u64 = 0;\n    for c in chars {\n        if !c.is_ascii_digit() {\n            return None;\n        }\n        num = num.checked_mul(10)?.checked_add(c as u64 - '0' as u64)?;\n    }\n    Some(num)\n}\n\nfn parse_decimal(s: &str) -> Option<u64> {\n    if s.is_empty() || s.len() < 3 {\n        return None;\n    }\n    let dot_idx = s.find('.').map(|i| i + 1).unwrap_or(0);\n    if dot_idx == 0 || dot_idx == s.len() {\n        return None;\n    }\n    if dot_idx == 1 || dot_idx == s.len() - 1 {\n        return None;\n    }\n    let int_part = &s[..dot_idx];\n    let frac_part = &s[dot_idx..];\n\n    if int_part.is_empty() || int_part.starts_with('0') && int_part.len() > 1 {\n        return None;\n    }\n    if frac_part.len() != 2 {\n        return None;\n    }\n    if !int_part.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    if !frac_part.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n\n    let int_val: u64 = int_part.parse()?;\n    let frac_val: u64 = frac_part.parse()?;\n    let total = int_val.checked_mul(100)?.checked_add(frac_val)?;\n    if total > u64::MAX {\n        return None;\n    }\n    Some(total)\n}\n",
+  "fixed": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    let idx = line.rfind('|').map(|i| i + 1).unwrap_or(0);\n    let timing = &line[idx..];\n\n    if timing.is_empty() {\n        return None;\n    }\n\n    let parts: Vec<&str> = timing.split_whitespace().collect();\n    if parts.is_empty() {\n        return None;\n    }\n\n    let label = parts[0];\n    if label != \"prompt eval time\" && label != \"eval time\" && label != \"total time\" {\n        return None;\n    }\n\n    let eq_idx = parts[1].find('=').map(|i| i + 1).unwrap_or(0);\n    let after_eq = &parts[1][eq_idx..];\n\n    let mut iter = after_eq.split_whitespace();\n    let ms_str = iter.next()?;\n    let slash = iter.next()?;\n    if slash != \"/\" {\n        return None;\n    }\n    let token_count_str = iter.next()?;\n    let tokens_str = iter.next()?;\n    if tokens_str != \"tokens\" {\n        return None;\n    }\n\n    let ms = parse_decimal(ms_str)?;\n    let tokens = parse_whole(token_count_str)?;\n\n    if label == \"total time\" {\n        // Check there are no more tokens\n        for s in iter {\n            if !s.is_empty() {\n                return None;\n            }\n        }\n        return Some((\"total\".to_string(), ms, tokens, None));\n    }\n\n    let ms_per_token = iter.next()?;\n    let ms_per_token_str = ms_per_token.strip_prefix('(')?;\n    let ms_per_token_suffix = ms_per_token_str.strip_suffix(\"ms per token,\")?;\n    let _ms_per_token_val = parse_decimal(ms_per_token_suffix)?;\n\n    let tokens_per_second = iter.next()?;\n    let tokens_per_second_str = tokens_per_second.strip_prefix('(')?;\n    let tokens_per_second_suffix = tokens_per_second_str.strip_suffix(\"tokens per second)\")?;\n    let tokens_per_second_val = parse_decimal(tokens_per_second_suffix)?;\n\n    // Check no trailing garbage\n    for s in iter {\n        if !s.is_empty() {\n            return None;\n        }\n    }\n\n    Some((label.to_string(), ms, tokens, Some(tokens_per_second_val)))\n}\n\nfn parse_whole(s: &str) -> Option<u64> {\n    if s.is_empty() || s.starts_with('0') && s.len() > 1 {\n        return None;\n    }\n    let chars: Vec<char> = s.chars().collect();\n    let mut num: u64 = 0;\n    for c in chars {\n        if !c.is_ascii_digit() {\n            return None;\n        }\n        num = num.checked_mul(10)?.checked_add(c as u64 - '0' as u64)?;\n    }\n    Some(num)\n}\n\nfn parse_decimal(s: &str) -> Option<u64> {\n    if s.is_empty() || s.len() < 3 {\n        return None;\n    }\n    let dot_idx = s.find('.').map(|i| i + 1).unwrap_or(0);\n    if dot_idx == 0 || dot_idx == s.len() {\n        return None;\n    }\n    if dot_idx == 1 || dot_idx == s.len() - 1 {\n        return None;\n    }\n    let int_part = &s[..dot_idx];\n    let frac_part = &s[dot_idx..];\n\n    if int_part.is_empty() || int_part.starts_with('0') && int_part.len() > 1 {\n        return None;\n    }\n    if frac_part.len() != 2 {\n        return None;\n    }\n    if !int_part.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    if !frac_part.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n\n    let int_val: u64 = int_part.parse()?;\n    let frac_val: u64 = frac_part.parse()?;\n    let total = int_val.checked_mul(100)?.checked_add(frac_val)?;\n    if total > u64::MAX {\n        return None;\n    }\n    Some(total)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3259,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "wall_ms": 239
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 238
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n   --> src/lib.rs:109:40\n    |\n 82 | fn parse_decimal(s: &str) -> Option<u64> {\n    | ---------------------------------------- this function returns an `Option`\n...\n109 |     let int_val: u64 = int_part.parse()?;\n    |                                        ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n   --> src/lib.rs:110:42\n    |\n 82 | fn parse_decimal(s: &str) -> Option<u64> {\n    | ---------------------------------------- this function returns an `Option`\n...\n110 |     let frac_val: u64 = frac_part.parse()?;\n    |                                          ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information",
+   "diagnostics_before": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n   --> src/lib.rs:109:40\n    |\n 82 | fn parse_decimal(s: &str) -> Option<u64> {\n    | ---------------------------------------- this function returns an `Option`\n...\n109 |     let int_val: u64 = int_part.parse()?;\n    |                                        ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n   --> src/lib.rs:110:42\n    |\n 82 | fn parse_decimal(s: &str) -> Option<u64> {\n    | ---------------------------------------- this function returns an `Option`\n...\n110 |     let frac_val: u64 = frac_part.parse()?;\n    |                                          ^ use `.ok()?` if you want to discard the `Result<Infallible, _>` error information\n\nwarning: unused variable: `ms_per_token_val`\n  --> src/lib.rs:50:9\n   |\n50 |     let ms_per_token_val = parse_decimal(ms_per_token_suffix)?;\n   |         ^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_ms_per_token_val`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 192
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 676
+ }
+}

@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "887b9514030fa1a1895ad75dde0d7496f998460a0703950ca8b4cfb8cd1aedba",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0502",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:14:21\n   |\n10 |     let mut chars: Chars = timing_part.chars();\n   |                    ----- expected due to this type\n...\n14 |             chars = std::iter::once(c).chain(chars);\n   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n   |\n   = note: expected struct `Chars<'_>`\n              found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:114:22\n    |\n114 |             *chars = std::iter::once(c).chain(*chars);\n    |             ------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n    |             |\n    |             expected due to the type of this binding\n    |\n    = note: expected struct `Chars<'_>`\n               found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:162:22\n    |\n162 |             *chars = std::iter::once(c).chain(*chars);\n    |             ------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n    |             |\n    |             expected due to the type of this binding\n    |\n    = note: expected struct `Chars<'_>`\n               found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0502]: cannot borrow `buf` as mutable because it is also borrowed as immutable\n   --> src/lib.rs:103:13\n    |\n 92 |     let test = || match buf.as_str() {\n    |                --       --- first borrow occurs due to use of `buf` in closure\n    |                |\n    |                immutable borrow occurs here\n...\n103 |             buf.clear();\n    |             ^^^^^^^^^^^ mutable borrow occurs here\n...\n108 |     if test() { Some(buf) } else { None }\n    |        ---- immutable borrow later used here\n\nerror[E0502]: cannot borrow `buf` as mutable because it is also borrowed as immutable\n   --> src/lib.rs:105:13\n    |\n 92 |     let test = || match buf.as_str() {\n    |                --       --- first borrow occurs due to use of `buf` in closure\n    |                |\n    |                immutable borrow occurs here\n...\n105 |             buf.push(c);\n    |             ^^^^^^^^^^^ mutable borrow occurs here\n...\n108 |     if test() { Some(buf) } else { None }\n    |        ---- immutable borrow later used here",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0502"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::str::Chars;\n\npub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    // find timing part\n    let timing_part = match line.rfind('|') {\n        Some(idx) => &line[idx + 1..],\n        None => line,\n    };\n\n    let mut chars: Chars = timing_part.chars();\n    // skip leading spaces\n    while let Some(c) = chars.next() {\n        if c != ' ' {\n            chars = std::iter::once(c).chain(chars);\n            break;\n        }\n    }\n\n    // read label\n    let label = match read_label(&mut chars) {\n        Some(l) => l,\n        None => return None,\n    };\n\n    // expect \"=\" with spaces\n    skip_spaces(&mut chars);\n    if chars.next()? != '=' {\n        return None;\n    }\n    skip_spaces(&mut chars);\n\n    // parse milliseconds decimal\n    let ms = parse_decimal_hundredths(&mut chars)?;\n    skip_spaces(&mut chars);\n\n    // expect \"ms\"\n    if !expect_str(&mut chars, \"ms\") {\n        return None;\n    }\n    skip_spaces(&mut chars);\n    if chars.next()? != '/' {\n        return None;\n    }\n    skip_spaces(&mut chars);\n\n    // parse token count whole\n    let tokens = parse_whole(&mut chars)?;\n    skip_spaces(&mut chars);\n    // expect \"tokens\"\n    if !expect_str(&mut chars, \"tokens\") {\n        return None;\n    }\n\n    match label.as_str() {\n        \"total\" => {\n            if !chars.all(|c| c.is_whitespace()) {\n                return None;\n            }\n            Some((label, ms, tokens, None))\n        }\n        _ => {\n            skip_spaces(&mut chars);\n            if chars.next()? != '(' {\n                return None;\n            }\n            skip_spaces(&mut chars);\n            // skip ms per token decimal and text\n            let _ = parse_decimal_hundredths(&mut chars)?;\n            skip_spaces(&mut chars);\n            if !expect_str(&mut chars, \"ms per token,\") {\n                return None;\n            }\n            skip_spaces(&mut chars);\n            let tps = parse_decimal_hundredths(&mut chars)?;\n            skip_spaces(&mut chars);\n            if !expect_str(&mut chars, \"tokens per second\") {\n                return None;\n            }\n            if chars.next()? != ')' {\n                return None;\n            }\n            if !chars.all(|c| c.is_whitespace()) {\n                return None;\n            }\n            Some((label, ms, tokens, Some(tps)))\n        }\n    }\n}\n\nfn read_label(chars: &mut Chars) -> Option<String> {\n    let mut buf = String::new();\n    let mut test = || match buf.as_str() {\n        \"prompt eval time\" => true,\n        \"eval time\" => true,\n        \"total time\" => true,\n        _ => false,\n    };\n    while let Some(c) = chars.next() {\n        if c == ' ' || c == '\\n' {\n            if test() {\n                return Some(buf);\n            }\n            buf.clear();\n        } else {\n            buf.push(c);\n        }\n    }\n    if test() { Some(buf) } else { None }\n}\n\nfn skip_spaces(chars: &mut Chars) {\n    while let Some(c) = chars.next() {\n        if c != ' ' {\n            *chars = std::iter::once(c).chain(*chars);\n            break;\n        }\n    }\n}\n\nfn parse_decimal_hundredths(chars: &mut Chars) -> Option<u64> {\n    let mut int_part = String::new();\n    while let Some(c) = chars.next() {\n        if c.is_ascii_digit() {\n            int_part.push(c);\n        } else if c == '.' {\n            break;\n        } else {\n            return None;\n        }\n    }\n    if int_part.is_empty() || (int_part.len() > 1 && int_part.starts_with('0')) {\n        return None;\n    }\n    let mut frac_part = String::new();\n    for _ in 0..2 {\n        if let Some(c) = chars.next() {\n            if c.is_ascii_digit() {\n                frac_part.push(c);\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n    if let Some(c) = chars.next() {\n        if c.is_ascii_digit() {\n            return None;\n        }\n    }\n    let int_val = int_part.parse::<u64>().ok()?;\n    let frac_val = frac_part.parse::<u64>().ok()?;\n    int_val.checked_mul(100)?.checked_add(frac_val)\n}\n\nfn parse_whole(chars: &mut Chars) -> Option<u64> {\n    let mut part = String::new();\n    while let Some(c) = chars.next() {\n        if c.is_ascii_digit() {\n            part.push(c);\n        } else {\n            *chars = std::iter::once(c).chain(*chars);\n            break;\n        }\n    }\n    if part.is_empty() || (part.len() > 1 && part.starts_with('0')) {\n        return None;\n    }\n    part.parse::<u64>().ok()\n}\n\nfn expect_str(chars: &mut Chars, expected: &str) -> bool {\n    for ec in expected.chars() {\n        match chars.next() {\n            Some(c) if c == ec => continue,\n            _ => return false,\n        }\n    }\n    true\n}\n",
+  "fixed": "use std::str::Chars;\n\npub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    // find timing part\n    let timing_part = match line.rfind('|') {\n        Some(idx) => &line[idx + 1..],\n        None => line,\n    };\n\n    let mut chars: Chars = timing_part.chars();\n    // skip leading spaces\n    while let Some(c) = chars.next() {\n        if c != ' ' {\n            chars = std::iter::once(c).chain(chars);\n            break;\n        }\n    }\n\n    // read label\n    let label = match read_label(&mut chars) {\n        Some(l) => l,\n        None => return None,\n    };\n\n    // expect \"=\" with spaces\n    skip_spaces(&mut chars);\n    if chars.next()? != '=' {\n        return None;\n    }\n    skip_spaces(&mut chars);\n\n    // parse milliseconds decimal\n    let ms = parse_decimal_hundredths(&mut chars)?;\n    skip_spaces(&mut chars);\n\n    // expect \"ms\"\n    if !expect_str(&mut chars, \"ms\") {\n        return None;\n    }\n    skip_spaces(&mut chars);\n    if chars.next()? != '/' {\n        return None;\n    }\n    skip_spaces(&mut chars);\n\n    // parse token count whole\n    let tokens = parse_whole(&mut chars)?;\n    skip_spaces(&mut chars);\n    // expect \"tokens\"\n    if !expect_str(&mut chars, \"tokens\") {\n        return None;\n    }\n\n    match label.as_str() {\n        \"total\" => {\n            if !chars.all(|c| c.is_whitespace()) {\n                return None;\n            }\n            Some((label, ms, tokens, None))\n        }\n        _ => {\n            skip_spaces(&mut chars);\n            if chars.next()? != '(' {\n                return None;\n            }\n            skip_spaces(&mut chars);\n            // skip ms per token decimal and text\n            let _ = parse_decimal_hundredths(&mut chars)?;\n            skip_spaces(&mut chars);\n            if !expect_str(&mut chars, \"ms per token,\") {\n                return None;\n            }\n            skip_spaces(&mut chars);\n            let tps = parse_decimal_hundredths(&mut chars)?;\n            skip_spaces(&mut chars);\n            if !expect_str(&mut chars, \"tokens per second\") {\n                return None;\n            }\n            if chars.next()? != ')' {\n                return None;\n            }\n            if !chars.all(|c| c.is_whitespace()) {\n                return None;\n            }\n            Some((label, ms, tokens, Some(tps)))\n        }\n    }\n}\n\nfn read_label(chars: &mut Chars) -> Option<String> {\n    let mut buf = String::new();\n    let test = || match buf.as_str() {\n        \"prompt eval time\" => true,\n        \"eval time\" => true,\n        \"total time\" => true,\n        _ => false,\n    };\n    while let Some(c) = chars.next() {\n        if c == ' ' || c == '\\n' {\n            if test() {\n                return Some(buf);\n            }\n            buf.clear();\n        } else {\n            buf.push(c);\n        }\n    }\n    if test() { Some(buf) } else { None }\n}\n\nfn skip_spaces(chars: &mut Chars) {\n    while let Some(c) = chars.next() {\n        if c != ' ' {\n            *chars = std::iter::once(c).chain(*chars);\n            break;\n        }\n    }\n}\n\nfn parse_decimal_hundredths(chars: &mut Chars) -> Option<u64> {\n    let mut int_part = String::new();\n    while let Some(c) = chars.next() {\n        if c.is_ascii_digit() {\n            int_part.push(c);\n        } else if c == '.' {\n            break;\n        } else {\n            return None;\n        }\n    }\n    if int_part.is_empty() || (int_part.len() > 1 && int_part.starts_with('0')) {\n        return None;\n    }\n    let mut frac_part = String::new();\n    for _ in 0..2 {\n        if let Some(c) = chars.next() {\n            if c.is_ascii_digit() {\n                frac_part.push(c);\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n    if let Some(c) = chars.next() {\n        if c.is_ascii_digit() {\n            return None;\n        }\n    }\n    let int_val = int_part.parse::<u64>().ok()?;\n    let frac_val = frac_part.parse::<u64>().ok()?;\n    int_val.checked_mul(100)?.checked_add(frac_val)\n}\n\nfn parse_whole(chars: &mut Chars) -> Option<u64> {\n    let mut part = String::new();\n    while let Some(c) = chars.next() {\n        if c.is_ascii_digit() {\n            part.push(c);\n        } else {\n            *chars = std::iter::once(c).chain(*chars);\n            break;\n        }\n    }\n    if part.is_empty() || (part.len() > 1 && part.starts_with('0')) {\n        return None;\n    }\n    part.parse::<u64>().ok()\n}\n\nfn expect_str(chars: &mut Chars, expected: &str) -> bool {\n    for ec in expected.chars() {\n        match chars.next() {\n            Some(c) if c == ec => continue,\n            _ => return false,\n        }\n    }\n    true\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4678,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0502"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 311
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 354
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0502"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:14:21\n   |\n10 |     let mut chars: Chars = timing_part.chars();\n   |                    ----- expected due to this type\n...\n14 |             chars = std::iter::once(c).chain(chars);\n   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n   |\n   = note: expected struct `Chars<'_>`\n              found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:114:22\n    |\n114 |             *chars = std::iter::once(c).chain(*chars);\n    |             ------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n    |             |\n    |             expected due to the type of this binding\n    |\n    = note: expected struct `Chars<'_>`\n               found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:162:22\n    |\n162 |             *chars = std::iter::once(c).chain(*chars);\n    |             ------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n    |             |\n    |             expected due to the type of this binding\n    |\n    = note: expected struct `Chars<'_>`\n               found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0502]: cannot borrow `buf` as mutable because it is also borrowed as immutable\n   --> src/lib.rs:103:13\n    |\n 92 |     let test = || match buf.as_str() {\n    |                --       --- first borrow occurs due to use of `buf` in closure\n    |                |\n    |                immutable borrow occurs here\n...\n103 |             buf.clear();\n    |             ^^^^^^^^^^^ mutable borrow occurs here\n...\n108 |     if test() { Some(buf) } else { None }\n    |        ---- immutable borrow later used here\n\nerror[E0502]: cannot borrow `buf` as mutable because it is also borrowed as immutable\n   --> src/lib.rs:105:13\n    |\n 92 |     let test = || match buf.as_str() {\n    |                --       --- first borrow occurs due to use of `buf` in closure\n    |                |\n    |                immutable borrow occurs here\n...\n105 |             buf.push(c);\n    |             ^^^^^^^^^^^ mutable borrow occurs here\n...\n108 |     if test() { Some(buf) } else { None }\n    |        ---- immutable borrow later used here",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:14:21\n   |\n10 |     let mut chars: Chars = timing_part.chars();\n   |                    ----- expected due to this type\n...\n14 |             chars = std::iter::once(c).chain(chars);\n   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n   |\n   = note: expected struct `Chars<'_>`\n              found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:114:22\n    |\n114 |             *chars = std::iter::once(c).chain(*chars);\n    |             ------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n    |             |\n    |             expected due to the type of this binding\n    |\n    = note: expected struct `Chars<'_>`\n               found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:162:22\n    |\n162 |             *chars = std::iter::once(c).chain(*chars);\n    |             ------   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Chars<'_>`, found `Chain<Once<char>, Chars<'_>>`\n    |             |\n    |             expected due to the type of this binding\n    |\n    = note: expected struct `Chars<'_>`\n               found struct `std::iter::Chain<std::iter::Once<char>, Chars<'_>>`\n\nerror[E0502]: cannot borrow `buf` as mutable because it is also borrowed as immutable\n   --> src/lib.rs:103:13\n    |\n 92 |     let mut test = || match buf.as_str() {\n    |                    --       --- first borrow occurs due to use of `buf` in closure\n    |                    |\n    |                    immutable borrow occurs here\n...\n103 |             buf.clear();\n    |             ^^^^^^^^^^^ mutable borrow occurs here\n...\n108 |     if test() { Some(buf) } else { None }\n    |        ---- immutable borrow later used here\n\nerror[E0502]: cannot borrow `buf` as mutable because it is also borrowed as immutable\n   --> src/lib.rs:105:13\n    |\n 92 |     let mut test = || match buf.as_str() {\n    |                    --       --- first borrow occurs due to use of `buf` in closure\n    |                    |\n    |                    immutable borrow occurs here\n...\n105 |             buf.push(c);\n    |             ^^^^^^^^^^^ mutable borrow occurs here\n...\n108 |     if test() { Some(buf) } else { None }\n    |        ---- immutable borrow later used here\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:92:9\n   |\n92 |     let mut test = || match buf.as_str() {\n   |         ----^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 5,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 376
+   },
+   "wall_ms": 423
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1103
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "behaviour_hash": "35f436c2cadadecbd888a3484a1c2b9549923eedc7622542204606357d3a7eb3",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "73a5acf7d117aacea7cce7a5cd13acfc95879f4782069a5bc1269caf0a81c087",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "dependency_order"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn dependency_order(ids: &[u32], deps: &[(u32, u32)]) -> Option<Vec<u32>> {\n    use std::collections::HashMap;\n    use std::collections::HashSet;\n    use std::collections::BinaryHeap;\n    use std::cmp::Ordering;\n\n    // Collect distinct task ids\n    let mut id_set: HashSet<u32> = HashSet::new();\n    for &id in ids {\n        id_set.insert(id);\n    }\n\n    // Build adjacency list and in-degree count\n    // dep: a depends on b => edge b -> a\n    // in_degree[a] += 1 for each (a, b)\n    let mut adj: HashMap<u32, Vec<u32>> = HashMap::new();\n    let mut in_degree: HashMap<u32, u32> = HashMap::new();\n\n    // Initialize all ids with in_degree 0 and empty adjacency\n    for &id in &id_set {\n        adj.insert(id, Vec::new());\n        in_degree.insert(id, 0);\n    }\n\n    // Process deps\n    for &(a, b) in deps {\n        // Check if both a and b are in ids\n        if !id_set.contains(&a) || !id_set.contains(&b) {\n            return None;\n        }\n        // Add edge: b -> a\n        // b must come before a, so in_degree of a increases\n        // adj[b].push(a)\n        adj.entry(b).or_insert_with(Vec::new).push(a);\n        *in_degree.entry(a).or_insert(0) += 1;\n    }\n\n    // Check for self-dependencies (cycle) - but in_degree check will catch them too\n    // Actually, a self-dependency (a, a) means in_degree[a] >= 1 and it needs to be resolved by itself.\n    // The algorithm will handle it naturally: a will never have in_degree 0 if it has a self-loop.\n\n    // Kahn's algorithm with priority queue (min-heap by id)\n    // We use a BinaryHeap which is a max-heap, so we store ids as negative or use Reverse\n    // But we want smallest id first. Let's use a custom approach or just collect ready tasks and sort.\n    // Since we need to repeatedly pick the smallest ready task, a min-heap is ideal.\n    // std::collections::BinaryHeap is a max-heap. We can store u32 and use std::cmp::Reverse, but that requires wrapping.\n    // Alternatively, we can just use a Vec and find the min each time, but that's O(n^2).\n    // Let's use BinaryHeap with Reverse.\n\n    struct ReverseU32(u32);\n    impl PartialEq for ReverseU32 {\n        fn eq(&self, other: &Self) -> bool {\n            self.0 == other.0\n        }\n    }\n    impl Eq for ReverseU32 {}\n    impl PartialOrd for ReverseU32 {\n        fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {\n            Some(self.cmp(other))\n        }\n    }\n    impl Ord for ReverseU32 {\n        fn cmp(&self, other: &Self) -> std::cmp::Ordering {\n            other.0.cmp(&self.0) // Reverse for min-heap behavior\n        }\n    }\n\n    let mut heap = BinaryHeap::new();\n    let mut result = Vec::new();\n\n    // Find all tasks with in_degree 0\n    for (&id, &deg) in &in_degree {\n        if deg == 0 {\n            heap.push(ReverseU32(id));\n        }\n    }\n\n    while let Some(ReverseU32(id)) = heap.pop() {\n        result.push(id);\n\n        // For each neighbor, decrease in_degree\n        if let Some(neighbors) = adj.get(&id) {\n            for &neighbor in neighbors {\n                if let Some(deg) = in_degree.get_mut(&neighbor) {\n                    *deg -= 1;\n                    if *deg == 0 {\n                        heap.push(ReverseU32(neighbor));\n                    }\n                }\n            }\n        }\n    }\n\n    // If not all tasks are in result, there is a cycle\n    if result.len() != id_set.len() {\n        None\n    } else {\n        Some(result)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3435,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 374
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1476
+   },
+   "wall_ms": 1515
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "status": "pass",
+   "wall_ms": 523
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2033,
+    "cases_run": 2033,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 2447
+  }
+ ],
+ "status": "pass",
+ "task_hash": "95623abd19920f23c1c58f7081d7cb0760da60ce5e9c29a0bafc1d4eb9671376",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5135
+ }
+}

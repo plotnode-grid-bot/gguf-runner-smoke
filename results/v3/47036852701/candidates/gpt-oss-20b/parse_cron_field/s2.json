@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "50fb367c41c0c9c2caa8c9a69550c2ffe31bb82f73846694fc9240053e2ba050",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 332.389
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "45c4e1263b42afeed61706fc023b6b198e2fe9b2af048fb6dd0a94c6ee9db8fa",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\nuse std::collections::BTreeSet;\n\npub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n    let mut result = BTreeSet::new();\n\n    for item in field.split(',') {\n        if item.is_empty() {\n            return None;\n        }\n        if item.contains(' ') {\n            return None;\n        }\n        let (base, step_str) = match item.find('/') {\n            Some(idx) => {\n                if idx != 0 && idx + 1 < item.len() {\n                    (&item[..idx], Some(&item[idx + 1..]))\n                } else {\n                    return None;\n                }\n            }\n            None => (item, None),\n        };\n\n        let (lo, hi) = if base == \"*\" {\n            (min, max)\n        } else if let Some(idx) = base.find('-') {\n            if idx != 0 && idx + 1 < base.len() {\n                let (n_part, m_part) = (&base[..idx], &base[idx + 1..]);\n                let n: u32 = n_part.parse().ok()?;\n                let m: u32 = m_part.parse().ok()?;\n                if n < min || n > max || m < min || m > max {\n                    return None;\n                }\n                if n > m {\n                    return None;\n                }\n                (n, m)\n            } else {\n                return None\n            }\n        } else {\n            let n: u32 = base.parse().ok()?;\n            if n < min || n > max {\n                return None;\n            }\n            (n, n)\n        };\n\n        let step: u32 = if let Some(s) = step_str {\n            let val: u32 = s.parse().ok()?;\n            if val == 0 {\n                return None;\n            }\n            val\n        } else {\n            1\n        };\n\n        let start = lo;\n        let end = hi;\n        if step == 1 {\n            // simple range\n            let mut cur = start;\n            loop {\n                result.insert(cur);\n                if cur == end {\n                    break;\n                }\n                cur = cur.saturating_add(1);\n                if cur > end {\n                    break;\n                }\n            }\n        } else {\n            let mut cur = start;\n            loop {\n                result.insert(cur);\n                let next = cur.checked_add(step)?;\n                if next > end {\n                    break;\n                }\n                cur = next;\n            }\n        }\n    }\n\n    Some(result.into_iter().collect())\n}\n```",
+ "reasoning_text": "Implement parser with manual split. Ensure no spaces. Use iter over field.chars(). Need to split by commas, validate none empty. For each item parse base then optional /step.\n\nParse number via str::parse::<u32>() and check <=max & >=min. For range parse N-M. Check dash once. For star: '*'.\n\nAfter base, optional slash: step parse; ensure >=1. Only one slash. trailing slash invalid.\n\nThen compute values: start, end. For star start=min end=max. For range N-M start=N end=M.\n\nIf step present: generate values starting at start, step, while <=end. Carefully check overflow: use checked_add. Use u64 intermediate maybe.\n\nIf no step: single values: start to end inclusive by 1 (if range), just start for single. For star: add all [min,max] maybe large but max-min <=1000 okay. collect into Vec<u32>.\n\nUnion: we can use BTreeSet <u32> or Vec with dedup later. Use BTreeSet.\n\nAt end, return sorted Vec from set.\n\nEdge cases: step must parse positive u32, not zero. Need to check there is a slash only if step string not empty.\n\nAlso no extra chars. After processing item, ensure consumed entire item string.\n\nImplement helper function to parse number from &str, returning Option<(u32, &str)>? simpler: use parse.\n\nCheck that step not zero: parsed_step >=1.\n\nReturn None if any invalid.",
+ "run_id": "47036852701",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "parse_cron_field",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 298358.944,
+  "predicted_n": 875,
+  "predicted_per_second": 2.9293574654829184,
+  "prompt_ms": 33761.922,
+  "prompt_n": 617,
+  "prompt_per_second": 18.275025930099595,
+  "wall_s": 332.389
+ },
+ "tokens": {
+  "generated": 875,
+  "prompt": 729
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "65fc78a43184e8c3d3808bd84095a6033898983338de08c983160d4fea8fe237",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `char_indices` found for enum `Option<T>` in the current scope\n  --> src/lib.rs:15:47\n   |\n15 |         while let Some(&digit) = chars.peek().char_indices().next().map(|(_, ch)| ch) {\n   |                                               ^^^^^^^^^^^^ method not found in `Option<&char>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut total: u128 = 0;\n    let mut prev_unit: Option<char> = None;\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if !c.is_ascii_digit() {\n            if c.is_whitespace() {\n                return None;\n            }\n            return None;\n        }\n\n        let mut num_str = String::new();\n        while let Some(&digit) = chars.peek().char_indices().next().map(|(_, ch)| ch) {\n            if digit.is_ascii_digit() {\n                num_str.push(digit);\n                chars.next();\n            } else {\n                break;\n            }\n        }\n\n        if num_str.is_empty() {\n            return None;\n        }\n\n        if num_str.starts_with('0') && num_str.len() > 1 {\n            return None;\n        }\n\n        let mut num: u128 = 0;\n        for ch in num_str.chars() {\n            num = num * 10 + (ch as u128) - ('0' as u128);\n        }\n\n        let unit = match chars.next() {\n            Some('h') => {\n                if prev_unit != None {\n                    return None;\n                }\n                if prev_unit != Some('h') {\n                    return None;\n                }\n                prev_unit = Some('h');\n                'h'\n            }\n            Some('m') => {\n                if prev_unit != None {\n                    return None;\n                }\n                if prev_unit != Some('h') && prev_unit != Some('m') {\n                    return None;\n                }\n                prev_unit = Some('m');\n                'm'\n            }\n            Some('s') => {\n                if prev_unit != None {\n                    return None;\n                }\n                if prev_unit != Some('h') && prev_unit != Some('m') && prev_unit != Some('s') {\n                    return None;\n                }\n                prev_unit = Some('s');\n                's'\n            }\n            _ => return None,\n        };\n\n        let secs = match unit {\n            'h' => num * 3600,\n            'm' => num * 60,\n            's' => num,\n            _ => unreachable!(),\n        };\n\n        total += secs;\n        if total > u64::MAX as u128 {\n            return None;\n        }\n    }\n\n    if prev_unit.is_none() {\n        return None;\n    }\n\n    Some(total as u64)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2316,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 303
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 252
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9d5c7af939f9a808f2d2b6180ef683bcdbfb0d899103951e7a68b9e1fd2fde4a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 561
+ }
+}

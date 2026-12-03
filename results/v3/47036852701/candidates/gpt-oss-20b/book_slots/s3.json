@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "2e51e516d80c0e7564f2f51c8c7db0dc802c0ecd08beb564bf2ea26603a57dd7",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 385.409
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "a0cc6fcca40d3182f14996d8114366033b5b321451e9c819bb30936515c67e1f",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    fn is_valid_interval((s, e): (u32, u32)) -> bool {\n        s < e\n    }\n    fn overlaps(a: (u32, u32), b: (u32, u32)) -> bool {\n        a.0 < b.1 && b.0 < a.1\n    }\n    // Merge valid booked intervals into a non-overlapping sorted list\n    let mut merged: Vec<(u32, u32)> = Vec::new();\n    for &interval in booked {\n        if !is_valid_interval(interval) {\n            continue;\n        }\n        if merged.is_empty() {\n            merged.push(interval);\n            continue;\n        }\n        let mut last = *merged.last().unwrap();\n        if interval.0 < last.1 {\n            last.1 = last.1.max(interval.1);\n            *merged.last_mut().unwrap() = last;\n        } else {\n            merged.push(interval);\n        }\n    }\n    // Process requests\n    let mut accepted_indices: Vec<usize> = Vec::new();\n    for (idx, &req) in requests.iter().enumerate() {\n        if !is_valid_interval(req) {\n            continue;\n        }\n        // Check overlap with existing merged intervals\n        let mut conflict = false;\n        for &exist in &merged {\n            if overlaps(req, exist) {\n                conflict = true;\n                break;\n            }\n            if exist.0 > req.1 {\n                break;\n            }\n        }\n        if conflict {\n            continue;\n        }\n        // Accepted, add to merged\n        if merged.is_empty() {\n            merged.push(req);\n        } else {\n            // Find position to insert while merging\n            let mut i = 0;\n            while i < merged.len() && merged[i].0 < req.0 {\n                i += 1;\n            }\n            // Insert and merge\n            merged.insert(i, req);\n            // Merge left\n            if i > 0 && merged[i - 1].0 < merged[i].1 {\n                merged[i - 1].1 = merged[i - 1].1.max(merged[i].1);\n                merged.remove(i);\n                i -= 1;\n            }\n            // Merge right\n            if i + 1 < merged.len() && merged[i].0 < merged[i + 1].1 {\n                merged[i].1 = merged[i].1.max(merged[i + 1].1);\n                merged.remove(i + 1);\n            }\n        }\n        accepted_indices.push(idx);\n    }\n    accepted_indices\n}\n```",
+ "reasoning_text": "Implement parse, sort intervals from booked that are valid, merge to check overlaps. For each request, check validity, then binary search in merged intervals for overlap. Also check with accepted intervals. Use Vec<(u32,u32)> merged. build by iterating booked, skip invalid. If start<end. Push after merging overlapping/adjacent? Actually we need detect overlaps: intervals may overlap. We need a set of occupied points. We can collect all valid booked intervals, sort by start, then merge overlapping/contiguous? For checking future requests we only need to know if any interval in booked overlaps. So we can merge to get union intervals. Use merging if next.start <= current.end (since end not covered). Because if next.start==current.end, they touch not overlap. Thus merge when next.start < current.end. Then for request, check overlap with merged: if req.start < cur.end && req.end > cur.start. For accepted requests, we can also maintain same structure by inserting accepted intervals into merged list after each accepted. But since accepted are processed sequentially, can add them to a Vec and merge as we go. Use binary search to find position to insert and check overlap. Since number small, simpler: maintain Vec of accepted intervals sorted and non-overlap. For each accepted, push and maintain sorted/merged by same rule.\n\nImplement helper function to check overlap between two intervals: a.start < b.end && b.start < a.end. Use u64 to avoid overflow.\n\nProceed.",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "book_slots",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 363680.881,
+  "predicted_n": 880,
+  "predicted_per_second": 2.416954109831251,
+  "prompt_ms": 21483.789,
+  "prompt_n": 397,
+  "prompt_per_second": 18.479049482379484,
+  "wall_s": 385.409
+ },
+ "tokens": {
+  "generated": 880,
+  "prompt": 509
+ },
+ "wrapped_completion": null
+}

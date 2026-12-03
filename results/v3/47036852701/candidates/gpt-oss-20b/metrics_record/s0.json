@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 408.075
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "9721c373ca6481dd4621328a56253185689f8fdb9a21383853d1527bf3ce7971",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\nuse std::collections::HashSet;\n\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    fn is_whole(v: &str) -> bool {\n        if v.is_empty() { return false; }\n        if v.len() > 1 && v.starts_with('0') { return false; }\n        v.chars().all(|c| c.is_ascii_digit())\n    }\n    fn is_decimal(v: &str) -> bool {\n        let mut seen_dot = false;\n        if v.is_empty() { return false; }\n        for (i, c) in v.chars().enumerate() {\n            if c == '.' {\n                if seen_dot { return false; }\n                seen_dot = true;\n                if i == 0 || i == v.len() - 1 { return false; }\n                continue;\n            }\n            if !c.is_ascii_digit() { return false; }\n        }\n        true\n    }\n    fn is_id_task(v: &str) -> bool {\n        if !v.starts_with('\"') || !v.ends_with('\"') { return false; }\n        let inner = &v[1..v.len()-1];\n        if inner.is_empty() { return false; }\n        if !inner.chars().next().unwrap().is_ascii_lowercase() && !inner.chars().next().unwrap().is_ascii_digit() {\n            return false;\n        }\n        inner.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_' || c == '.')\n    }\n    fn is_bool(v: &str) -> bool { v == \"true\" || v == \"false\" }\n    fn is_bool_or_null(v: &str) -> bool { is_bool(v) || v == \"null\" }\n    fn is_error(v: &str) -> bool {\n        v == \"null\" || v == \"\\\"compile\\\"\" || v == \"\\\"no-code\\\"\"\n    }\n    fn is_attempt(v: &str) -> bool { v.starts_with(\"attempt0_\") }\n\n    let required = [\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\",\n        \"tests_run\",\n    ];\n    let mut seen = HashSet::new();\n    let mut values = std::collections::HashMap::new();\n\n    for (k, v) in fields {\n        if !required.contains(&k.as_str()) && !k.starts_with(\"attempt0_\") && k != \"repaired\" {\n            return Err(format!(\"unknown:{}\", k));\n        }\n        if !seen.insert(k) {\n            return Err(format!(\"duplicate:{}\", k));\n        }\n        let ok = match k.as_str() {\n            \"elapsed_sec\" => is_decimal(v),\n            \"error\" => is_error(v),\n            \"eval_tokens\" => v == \"null\" || is_whole(v),\n            \"gen_tps\" => v == \"null\" || is_decimal(v),\n            \"id\" => is_id_task(v),\n            \"passed\" => is_bool(v),\n            \"prompt_tokens\" => v == \"null\" || is_whole(v),\n            \"prompt_tps\" => v == \"null\" || is_decimal(v),\n            \"rss_kib\" => is_whole(v),\n            \"task\" => is_id_task(v),\n            \"tests_passed\" => is_whole(v),\n            \"tests_run\" => is_whole(v),\n            \"repaired\" => is_bool_or_null(v),\n            _ if k.starts_with(\"attempt0_\") => true,\n            _ => false,\n        };\n        if !ok {\n            return Err(format!(\"value:{}\", k));\n        }\n        values.insert(k, v);\n    }\n\n    for k in required.iter() {\n        if !values.contains_key(*k) {\n            return Err(format!(\"missing:{}\", k));\n        }\n    }\n\n    let tests_run: u64 = values[\"tests_run\"].parse().unwrap();\n    let tests_passed: u64 = values[\"tests_passed\"].parse().unwrap();\n    if tests_passed > tests_run {\n        return Err(\"rule:tests\".to_string());\n    }\n    if values[\"error\"] != \"null\" && tests_run != 0 {\n        return Err(\"rule:error_tests\".to_string());\n    }\n    let passed = values[\"passed\"] == \"true\";\n    let error_null = values[\"error\"] == \"null\";\n    let eval_tokens_null = values[\"eval_tokens\"] == \"null\";\n    let prompt_tokens_null = values[\"prompt_tokens\"] == \"null\";\n    if passed {\n        if !error_null || tests_run == 0 || tests_passed != tests_run {\n            return Err(\"rule:passed\".to_string());\n        }\n    } else {\n        if error_null && tests_run > 0 && tests_passed == tests_run {\n            return Err(\"rule:passed\".to_string());\n        }\n    }\n    if eval_tokens_null != prompt_tokens_null {\n        return Err(\"rule:tokens\".to_string());\n    }\n\n    Ok(())\n}\n```",
+ "reasoning_text": "Implement parsing with regex or manual. Use simple checks.",
+ "run_id": "47036852701",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "metrics_record",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 359863.89,
+  "predicted_n": 1106,
+  "predicted_per_second": 3.070605389165331,
+  "prompt_ms": 47952.525,
+  "prompt_n": 861,
+  "prompt_per_second": 17.955258873229305,
+  "wall_s": 408.075
+ },
+ "tokens": {
+  "generated": 1106,
+  "prompt": 973
+ },
+ "wrapped_completion": null
+}

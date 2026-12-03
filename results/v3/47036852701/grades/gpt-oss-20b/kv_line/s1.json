@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b1c2aa371cc5d5def8869de0fe92b17f2f4f36bf804b1f85abdb868881c9c5c7",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:57:22\n   |\n57 |     out.sort_by_key(|(_,i,_)| *i);\n   |                      ^^^^^^^\n   |                      |\n   |                      expected a tuple with 2 elements, found one with 3 elements\n   |                      expected due to this\n   |\n   = note: expected tuple `(String, String)`\n              found tuple `(_, _, _)`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    use std::collections::HashMap;\n    let mut map: HashMap<String, (usize, String)> = HashMap::new();\n    let mut idx: usize = 0;\n    for line in text.split('\\n') {\n        let mut line = line.trim_start_matches(|c| c== ' ' || c=='\\t');\n        if line.is_empty() || line.starts_with('#') { continue; }\n        let eq = line.find('=')?;\n        let mut key = line[..eq].trim_end_matches(|c| c==' ' || c=='\\t').to_string();\n        if key.is_empty() { return None; }\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c=='_' || c=='-' || c=='.') { return None; }\n        let valstr = &line[eq+1..].trim_start_matches(|c| c==' ' || c=='\\t');\n        if valstr.starts_with('\"') {\n            let mut v = String::new();\n            let mut iter = valstr[1..].char_indices();\n            let mut escaped = false;\n            loop {\n                let (i, ch) = iter.next()?;\n                if escaped {\n                    if ch!='\"' && ch!='\\\\' { return None; }\n                    v.push(ch);\n                    escaped = false;\n                } else if ch=='\\\\' {\n                    escaped = true;\n                } else if ch=='\"' {\n                    // closing\n                    let rest = &valstr[i+2..];\n                    if rest.chars().all(|c| c==' ' || c=='\\t') { break; }\n                    let mut rest_trim = rest.trim_start_matches(|c| c==' ' || c=='\\t');\n                    if rest_trim.starts_with('#') { break; }\n                    return None;\n                } else {\n                    v.push(ch);\n                }\n            }\n            if escaped { return None; }\n            // value determined\n            map.insert(key, (idx, v));\n        } else {\n            let mut v = String::new();\n            for ch in valstr.chars() {\n                if ch=='#' { break; }\n                if ch=='\"' { return None; }\n                v.push(ch);\n            }\n            v = v.trim_end_matches(|c| c==' ' || c=='\\t').to_string();\n            map.insert(key, (idx, v));\n        }\n        idx += 1;\n    }\n    let mut out: Vec<(String,String)> = Vec::new();\n    let mut seen: HashMap<String, usize> = HashMap::new();\n    for (k,(i,v)) in map {\n        seen.insert(k.clone(), i);\n        out.push((k,v));\n    }\n    out.sort_by_key(|(_,i,_)| *i);\n    Some(out)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2363,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 323
+   },
+   "wall_ms": 382
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 306
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 697
+ }
+}

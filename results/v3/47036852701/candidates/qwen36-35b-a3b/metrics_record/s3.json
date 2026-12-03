@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 354.834
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "d6495f7c2dc6aca0244da9e510aaa0796a7f27d0193946dcc8031d3452334206",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let known_keys = [\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\", \"repaired\"\n    ];\n    let required_keys = [\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\"\n    ];\n\n    let mut seen = std::collections::HashSet::new();\n    let mut present: std::collections::HashSet<&str> = std::collections::HashSet::new();\n\n    for (key, value) in fields {\n        // Check if key is known\n        let is_known = known_keys.contains(&key.as_str()) || key.starts_with(\"attempt0_\");\n        if !is_known {\n            return Err(format!(\"unknown:{}\", key));\n        }\n\n        // Check if key is duplicate\n        if !seen.insert(key.as_str()) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n\n        present.insert(key.as_str());\n\n        // Check value form\n        match key.as_str() {\n            \"id\" | \"task\" => {\n                if !is_valid_quoted_string(value) {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            \"passed\" => {\n                if *value != \"true\" && *value != \"false\" {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            \"repaired\" => {\n                if *value != \"true\" && *value != \"false\" && *value != \"null\" {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            \"error\" => {\n                if *value != \"null\" && *value != \"\\\"compile\\\"\" && *value != \"\\\"no-code\\\"\" {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            \"elapsed_sec\" => {\n                if !is_decimal(value) {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            \"gen_tps\" | \"prompt_tps\" => {\n                if !is_decimal_or_null(value) {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => {\n                if !is_whole_number(value) {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            \"eval_tokens\" | \"prompt_tokens\" => {\n                if !is_whole_number_or_null(value) {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            _ if key.starts_with(\"attempt0_\") => {\n                // Any value is fine\n            }\n            _ => {\n                // Should have been caught by known_keys check\n                return Err(format!(\"value:{}\", key));\n            }\n        }\n    }\n\n    // Step 2: Check required keys\n    for &key in &required_keys {\n        if !present.contains(key) {\n            return Err(format!(\"missing:{}\", key));\n        }\n    }\n\n    // Step 3: Cross-field rules\n    // 1. tests_passed <= tests_run\n    if let (Some(tp), Some(tr)) = (get_whole_number(&present, \"tests_passed\"), get_whole_number(&present, \"tests_run\")) {\n        if tp > tr {\n            return Err(\"rule:tests\".to_string());\n        }\n    }\n\n    // 2. If error is not null, tests_run must be 0\n    if let Some(err) = get_str(&present, \"error\") {\n        if err != \"null\" {\n            if let Some(tr) = get_whole_number(&present, \"tests_run\") {\n                if tr != 0 {\n                    return Err(\"rule:error_tests\".to_string());\n                }\n            }\n        }\n    }\n\n    // 3. passed logic\n    let error_is_null = get_str(&present, \"error\") == Some(\"null\");\n    let tests_run_gt_0 = get_whole_number(&present, \"tests_run\").map_or(false, |v| v > 0);\n    let tests_passed_eq_tests_run = get_whole_number(&present, \"tests_passed\").zip(get_whole_number(&present, \"tests_run\"))\n",
+ "run_id": "47036852701",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "metrics_record",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 946,
+  "predicted_ms": 354053.369,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.889394903625391,
+  "prompt_ms": 528.73,
+  "prompt_n": 4,
+  "prompt_per_second": 7.565297978174115,
+  "wall_s": 354.834
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 950
+ },
+ "wrapped_completion": null
+}

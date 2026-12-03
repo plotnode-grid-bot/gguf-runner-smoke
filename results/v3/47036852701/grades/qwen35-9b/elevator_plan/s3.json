@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "1542a22014670ae624d8758c892a55cfdb6c6692ec18e2d115c90b76d30436b3",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "efb9b4b4b00816375719b97e154912f35575367526d84759a3df258b04f797eb",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "elevator_plan"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn elevator_plan(floors: u32, start: u32, up: bool, requests: &[u32]) -> Option<Vec<u32>> {\n    if start >= floors {\n        return None;\n    }\n\n    let mut valid_requests: Vec<u32> = Vec::new();\n    for &req in requests {\n        if req < floors {\n            valid_requests.push(req);\n        }\n    }\n\n    if valid_requests.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut visited = vec![false; floors as usize];\n    let mut plan: Vec<u32> = Vec::new();\n\n    // Mark start as visited first if it is requested\n    if visited[start as usize] {\n        plan.push(start);\n        visited[start as usize] = true;\n    }\n\n    let mut current = start;\n    let mut direction: i32 = if up { 1 } else { -1 };\n    let mut last_visited_in_direction: u32 = current;\n\n    // Helper to add a floor if not visited and in current direction\n    let mut process_direction = |floor: u32| -> bool {\n        if floor < current {\n            return false;\n        }\n        if !visited[floor as usize] {\n            plan.push(floor);\n            visited[floor as usize] = true;\n            last_visited_in_direction = floor;\n            true\n        } else {\n            false\n        }\n    };\n\n    // Helper to check if there are any unvisited floors in the current direction\n    let mut has_remaining_in_direction = |dir: i32| -> bool {\n        if dir == 1 {\n            // Check for any unvisited floor > last_visited_in_direction\n            for i in (last_visited_in_direction + 1)..floors {\n                if !visited[i as usize] {\n                    return true;\n                }\n            }\n            false\n        } else {\n            // Check for any unvisited floor < last_visited_in_direction\n            for i in (0..last_visited_in_direction).rev() {\n                if !visited[i as usize] {\n                    return true;\n                }\n            }\n            false\n        }\n    };\n\n    // Process in current direction\n    loop {\n        if up {\n            // Going up: process floors from current upwards\n            let mut found = false;\n            for i in (current + 1)..floors {\n                if !visited[i as usize] {\n                    // Check if this floor is in the requests\n                    if valid_requests.contains(&i) {\n                        plan.push(i);\n                        visited[i as usize] = true;\n                        last_visited_in_direction = i;\n                        found = true;\n                        current = i;\n                        break;\n                    }\n                }\n            }\n            if !found {\n                // No more floors ahead in current direction, turn around\n                direction = -1;\n                current = last_visited_in_direction;\n                // Now process down\n                for i in (0..current).rev() {\n                    if !visited[i as usize] && valid_requests.contains(&i) {\n                        plan.push(i);\n                        visited[i as usize] = true;\n                    }\n                }\n                break;\n            }\n            current += 1;\n        } else {\n            // Going down: process floors from current downwards\n            let mut found = false;\n            for i in (0..current).rev() {\n                if !visited[i as usize] {\n                    if valid_requests.contains(&i) {\n                        plan.push(i);\n                        visited[i as usize] = true;\n                        last_visited_in_direction = i;\n                        found = true;\n                        current = i;\n                        break;\n                    }\n                }\n            }\n            if !found {\n                // No more floors ahead in current direction, turn around\n                direction = 1;\n                current = last_visited_in_direction;\n                // Now process up\n                for i in (current + 1)..floors {\n                    if !visited[i as usize] && valid_requests.contains(&i) {\n                        plan.push(i);\n                        visited[i as usize] = true;\n                    }\n                }\n                break;\n            }\n            current -= 1;\n        }\n    }\n\n    Some(plan)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4242,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 259
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1023
+   },
+   "wall_ms": 1061
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([7, 9, 5, 2])",
+     "index": 0,
+     "input": "elevator_plan(10, 5, true, [7, 2, 5, 9, 2, 12])",
+     "want": "Some([5, 7, 9, 2])"
+    },
+    {
+     "got": "Some([2, 5, 7, 9])",
+     "index": 1,
+     "input": "elevator_plan(10, 5, false, [7, 2, 5, 9, 2, 12])",
+     "want": "Some([5, 2, 7, 9])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 394
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 8
+    },
+    {
+     "index": 18
+    },
+    {
+     "index": 17
+    },
+    {
+     "index": 12
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2033,
+    "cases_run": 29,
+    "mismatches": 20,
+    "missing": 2004,
+    "panics": 3,
+    "timed_out": true
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2170
+   },
+   "status": "wrong_answer",
+   "wall_ms": 4594
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "05f45a44f58c61f91bea9e696e7416486dac7d887f73184e2ad07b129d2f1035",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6515
+ }
+}

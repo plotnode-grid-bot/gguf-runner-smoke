@@ -1,0 +1,210 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "1875b60bb8cfc200a5eeca6d9b729d3b4656e32f7f0091b656262788f59e9c88",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b53f3f98e935d791b6fc52bf253866850a5e0efffb2748258cc68b46a6d82a14",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "rotate_outer_ring"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 2 panics",
+ "diagnostics": "error[E0384]: cannot assign twice to immutable variable `src_idx`\n  --> src/lib.rs:58:13\n   |\n56 |         let src_idx = (i - shift) % ring_len;\n   |             ------- first assignment to `src_idx`\n57 |         if src_idx < 0 {\n58 |             src_idx += ring_len;\n   |             ^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n56 |         let mut src_idx = (i - shift) % ring_len;\n   |             +++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:16:9\n   |\n16 |     let mut r = 0;\n   |         ----^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:17:9\n   |\n17 |     let mut c = 0;\n   |         ----^\n   |         |\n   |         help: remove this `mut`\n\nwarning: unused variable: `total_cells`\n  --> src/lib.rs:18:9\n   |\n18 |     let total_cells = len;\n   |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_total_cells`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {\n    let len = rows.checked_mul(cols)?;\n    if grid.len() != len {\n        return None;\n    }\n    if rows == 0 || cols == 0 {\n        return Some(Vec::new());\n    }\n    if rows == 1 && cols == 1 {\n        return Some(grid.to_vec());\n    }\n\n    let mut result = vec![0u8; len];\n    let mut ring = Vec::with_capacity(len);\n\n    let mut r = 0;\n    let mut c = 0;\n    let total_cells = len;\n\n    // Collect ring cells in clockwise order\n    if rows == 1 {\n        // Single row: just traverse left to right\n        for c in 0..cols {\n            ring.push(grid[r * cols + c]);\n        }\n    } else if cols == 1 {\n        // Single column: just traverse top to bottom\n        for r in 0..rows {\n            ring.push(grid[r * cols + c]);\n        }\n    } else {\n        // General case: top row, right column, bottom row, left column\n        // Top row: (0, 0) to (0, cols-1)\n        for c in 0..cols {\n            ring.push(grid[r * cols + c]);\n        }\n        // Right column: (1, cols-1) to (rows-1, cols-1)\n        for r in 1..rows {\n            ring.push(grid[r * cols + cols - 1]);\n        }\n        // Bottom row: (rows-1, cols-1) to (rows-1, 0), but we already took the corner at cols-1\n        for c in (0..cols - 1).rev() {\n            ring.push(grid[(rows - 1) * cols + c]);\n        }\n        // Left column: (rows-1, 0) to (1, 0), but we already took the corner at rows-1\n        for r in (1..rows - 1).rev() {\n            ring.push(grid[r * cols + 0]);\n        }\n    }\n\n    let ring_len = ring.len();\n    let shift = k % ring_len;\n\n    // Place rotated values back\n    for i in 0..ring_len {\n        let src_idx = (i - shift) % ring_len;\n        if src_idx < 0 {\n            src_idx += ring_len;\n        }\n        result[ring[i] as usize] = ring[src_idx];\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {\n    let len = rows.checked_mul(cols)?;\n    if grid.len() != len {\n        return None;\n    }\n    if rows == 0 || cols == 0 {\n        return Some(Vec::new());\n    }\n    if rows == 1 && cols == 1 {\n        return Some(grid.to_vec());\n    }\n\n    let mut result = vec![0u8; len];\n    let mut ring = Vec::with_capacity(len);\n\n    let r = 0;\n    let c = 0;\n    let _total_cells = len;\n\n    // Collect ring cells in clockwise order\n    if rows == 1 {\n        // Single row: just traverse left to right\n        for c in 0..cols {\n            ring.push(grid[r * cols + c]);\n        }\n    } else if cols == 1 {\n        // Single column: just traverse top to bottom\n        for r in 0..rows {\n            ring.push(grid[r * cols + c]);\n        }\n    } else {\n        // General case: top row, right column, bottom row, left column\n        // Top row: (0, 0) to (0, cols-1)\n        for c in 0..cols {\n            ring.push(grid[r * cols + c]);\n        }\n        // Right column: (1, cols-1) to (rows-1, cols-1)\n        for r in 1..rows {\n            ring.push(grid[r * cols + cols - 1]);\n        }\n        // Bottom row: (rows-1, cols-1) to (rows-1, 0), but we already took the corner at cols-1\n        for c in (0..cols - 1).rev() {\n            ring.push(grid[(rows - 1) * cols + c]);\n        }\n        // Left column: (rows-1, 0) to (1, 0), but we already took the corner at rows-1\n        for r in (1..rows - 1).rev() {\n            ring.push(grid[r * cols + 0]);\n        }\n    }\n\n    let ring_len = ring.len();\n    let shift = k % ring_len;\n\n    // Place rotated values back\n    for i in 0..ring_len {\n        let mut src_idx = (i - shift) % ring_len;\n        if src_idx < 0 {\n            src_idx += ring_len;\n        }\n        result[ring[i] as usize] = ring[src_idx];\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1885,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0384"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 297
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 243
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: comparison is useless due to type limits\n  --> src/lib.rs:57:12\n   |\n57 |         if src_idx < 0 {\n   |            ^^^^^^^^^^^\n   |\n   = note: `#[warn(unused_comparisons)]` on by default",
+   "diagnostics_before": "error[E0384]: cannot assign twice to immutable variable `src_idx`\n  --> src/lib.rs:58:13\n   |\n56 |         let src_idx = (i - shift) % ring_len;\n   |             ------- first assignment to `src_idx`\n57 |         if src_idx < 0 {\n58 |             src_idx += ring_len;\n   |             ^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n56 |         let mut src_idx = (i - shift) % ring_len;\n   |             +++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:16:9\n   |\n16 |     let mut r = 0;\n   |         ----^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:17:9\n   |\n17 |     let mut c = 0;\n   |         ----^\n   |         |\n   |         help: remove this `mut`\n\nwarning: unused variable: `total_cells`\n  --> src/lib.rs:18:9\n   |\n18 |     let total_cells = len;\n   |         ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_total_cells`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "wall_ms": 186
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 764
+   },
+   "wall_ms": 789
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 1,
+     "input": "rotate_outer_ring([1, 2, 3, 4], 1, 4, 1)",
+     "want": "Some([4, 1, 2, 3])"
+    },
+    {
+     "got": "PANIC",
+     "index": 0,
+     "input": "rotate_outer_ring([1, 2, 3, 4, 5, 6, 7, 8, 9], 3, 3, 1)",
+     "want": "Some([4, 1, 2, 7, 5, 3, 8, 9, 6])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 2,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "status": "wrong_answer",
+   "wall_ms": 280
+  },
+  {
+   "failures": [
+    {
+     "index": 8
+    },
+    {
+     "index": 9
+    },
+    {
+     "index": 528
+    },
+    {
+     "index": 612
+    },
+    {
+     "index": 1256
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2047,
+    "cases_run": 2047,
+    "mismatches": 1361,
+    "missing": 0,
+    "panics": 1361,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2557
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4a947c9908a0bd33fd7301acfa1b1fd0b706c6118e42bb56fc25e8c6df137239",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 4534
+ }
+}

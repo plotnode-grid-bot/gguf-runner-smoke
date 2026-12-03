@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "7321ffdc9c430039b621359d3d6a527403839d6de6f55c61eb6c51ac695de7eb",
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f66e0527a9dc2cfa94b71dd02e9b0e8b63e793e10cf5b3c86b34325f1aa05f6a",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "interp_table"
+ },
+ "cases": 2000,
+ "detail": "hidden: 74 mismatches, 74 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn interp_table(points: &[(i64, i64)], x: i64) -> Option<i64> {\n    if points.is_empty() {\n        return None;\n    }\n\n    for i in 1..points.len() {\n        if points[i].0 <= points[i - 1].0 {\n            return None;\n        }\n    }\n\n    if x <= points[0].0 {\n        return Some(points[0].1);\n    }\n    if x >= points[points.len() - 1].0 {\n        return Some(points[points.len() - 1].1);\n    }\n\n    for i in 0..points.len() - 1 {\n        let (x0, y0) = points[i];\n        let (x1, y1) = points[i + 1];\n\n        if x >= x0 && x < x1 {\n            let dx = (x1 - x0) as i128;\n            let dy = (y1 - y0) as i128;\n            let diff_x = (x - x0) as i128;\n\n            let numerator = dy * diff_x;\n            \n            let mut result = (y0 as i128) + (numerator / dx);\n            let remainder = numerator % dx;\n\n            // Rounding logic: \n            // We want to round to nearest. If remainder is exactly half, round up.\n            // The division `numerator / dx` in Rust truncates towards zero.\n            // We need to check if the fractional part is >= 0.5 or <= -0.5.\n            // However, the rule is: \"When it is exactly halfway between two whole numbers, round up\".\n            // This means if the fractional part is 0.5, we go to +1. If -0.5, we go to 0.\n            \n            // Let's use a more robust approach for rounding:\n            // target = y0 + (dy * diff_x) / dx\n            // To round x/y to nearest with half-up: floor(x/y + 0.5)\n            // But we are dealing with integers.\n            // Let's use: result = floor((y0 * dx + dy * diff_x + (dx / 2 if dx > 0 else -dx / 2)) / dx)\n            // Wait, the rule is \"round up (toward plus infinity)\".\n            // For a value V, we want floor(V + 0.5).\n            // V = y0 + (dy * diff_x / dx)\n            // V + 0.5 = y0 + (dy * diff_x / dx) + 1/2 = y0 + (2 * dy * diff_x + dx) / (2 * dx)\n            \n            // Let's use i128 to avoid overflow.\n            // We want to find the integer k such that k <= V < k + 1.\n            // If V - k >= 0.5, result is k + 1.\n            // V = y0 + (dy * diff_x) / dx\n            // Let N = dy * diff_x, D = dx.\n            // V = y0 + N/D.\n            // We want to compute floor(y0 + N/D + 0.5)\n            // Since D is always positive (x1 > x0):\n            // floor(y0 + (2N + D) / (2D))\n            \n            let val_num = 2 * numerator + dx;\n            let val_den = 2 * dx;\n            \n            // floor division for i128:\n            let floor_div = |n: i128, d: i128| -> i128 {\n                let res = n / d;\n                if (n < 0) != (d < 0) && n % d != 0 {\n                    res - 1\n                } else {\n                    res\n                }\n            };\n\n            let final_y = (y0 as i128) + floor_div(val_num, val_den);\n            return Some(final_y as i64);\n        }\n    }\n\n    None\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2889,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 302
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1020
+   },
+   "wall_ms": 1047
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 693
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "pass",
+   "wall_ms": 280
+  },
+  {
+   "failures": [
+    {
+     "index": 1583
+    },
+    {
+     "index": 1660
+    },
+    {
+     "index": 829
+    },
+    {
+     "index": 562
+    },
+    {
+     "index": 70
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2085,
+    "cases_run": 2085,
+    "mismatches": 74,
+    "missing": 0,
+    "panics": 74,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2527
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "69d8c3052bcde1314147c3f3383fc35d884452544be3e5eb717f0cf600be9576",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5066
+ }
+}

@@ -1,0 +1,142 @@
+{
+ "behaviour_hash": "79386656842c9c9578a8d8f615cb3e5e7c8cce8aa23af0895e65fcfbdd015960",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8b3d444b3dc514c9ca7c5fe09e66ee9e2f57e9d9b40f0f82cc602207824c0241",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "find_balanced"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn find_balanced(text: &str) -> Option<(usize, usize)> {\n    let mut chars = text.char_indices().peekable();\n    let mut bracket_stack: Vec<char> = Vec::new();\n    let mut group_start: Option<usize> = None;\n    let mut in_string = false;\n    let mut string_start_offset: Option<usize> = None;\n\n    let mut current_offset = 0;\n\n    while let Some((index, char)) = chars.next() {\n        let char_len = char.len_utf8();\n        let next_offset = index + char_len;\n\n        if in_string {\n            if char == '\\\\' {\n                // Consume escaped character\n                chars.next();\n                current_offset += char_len;\n                continue;\n            } else if char == '\"' {\n                in_string = false;\n                string_start_offset = None;\n            }\n        } else {\n            if char == '\"' {\n                in_string = true;\n                string_start_offset = Some(index);\n            } else {\n                match char {\n                    '(' | '[' | '{' => {\n                        if group_start.is_none() {\n                            group_start = Some(index);\n                            bracket_stack.push(char);\n                        } else {\n                            bracket_stack.push(char);\n                        }\n                    }\n                    ')' | ']' | '}' => {\n                        if group_start.is_none() {\n                            // Closing bracket outside any group\n                            return None;\n                        }\n\n                        if bracket_stack.is_empty() {\n                            // Should not happen if logic is sound, but treat as error/failure if stack is empty but group started\n                            // According to rules, if stack is empty and we encounter a closing bracket, the group is complete.\n                            // But we only enter this block if group_start is Some.\n                            // If stack is empty, it means the opening bracket was matched by the previous closing bracket,\n                            // but we are processing the *next* character. This scenario implies an imbalance from before.\n                            // For robustness, if the stack is empty here, it's a mismatch/error.\n                            return None;\n                        }\n\n                        let expected_open = match char {\n                            ')' => '(',\n                            ']' => '[',\n                            '}' => '{',\n                            _ => unreachable!(),\n                        };\n\n                        if let Some(&open) = bracket_stack.last() {\n                            if open == expected_open {\n                                bracket_stack.pop();\n                                if bracket_stack.is_empty() && group_start.is_some() {\n                                    // Group complete!\n                                    return Some((group_start.unwrap(), next_offset));\n                                }\n                            } else {\n                                // Mismatch\n                                return None;\n                            }\n                        } else {\n                            // Closing bracket without matching opening bracket on stack\n                            return None;\n                        }\n                    }\n                    _ => {}\n                }\n            }\n        }\n\n        // Update offsets for the next character iteration\n        current_offset = next_offset;\n        if group_start.is_some() || in_string {\n            // If we are inside a group or string, we need to track the offset correctly\n            // The index/char_len from the loop handles this, but we need to ensure the loop structure supports it.\n            // Since we are using char_indices(), the offsets are managed by the iterator position.\n        }\n    }\n\n    if group_start.is_some() && !bracket_stack.is_empty() {\n        // Text ended while a group is still open\n        None\n    } else if in_string {\n        // Text ended while in a string\n        None\n    } else {\n        // No brackets outside strings, or no balancing occurred that completed a group\n        None\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4267,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 243
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1122
+   },
+   "wall_ms": 1199
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "status": "pass",
+   "wall_ms": 600
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2074,
+    "cases_run": 2074,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "pass",
+   "wall_ms": 2585
+  }
+ ],
+ "status": "pass",
+ "task_hash": "1547e9fb4f1cee4784b22b73647d9778aeeb3a76f336d533a4f906ff1f043a38",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4926
+ }
+}

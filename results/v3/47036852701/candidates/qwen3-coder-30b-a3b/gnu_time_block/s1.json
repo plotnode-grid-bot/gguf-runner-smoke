@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 385.685
+ },
+ "gguf_sha256": "d6b85d2b6633c55be3751848acc74fab40d28d93b27dabacd96ceabe10962057",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen3-coder-30b-a3b",
+ "prompt_sha256": "45617daa57495248ee3f4691fbb43eebee455dbeb63595f418606b9deb99c2d3",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let lines: Vec<&str> = text.lines().collect();\n    if lines.is_empty() {\n        return None;\n    }\n    \n    let mut signal: Option<u32> = None;\n    let mut exit_status: Option<u32> = None;\n    let mut max_rss: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    \n    let mut i = 0;\n    if lines[0].starts_with(\"Command terminated by signal \") {\n        let rest = &lines[0][28..];\n        if let Ok(n) = rest.parse::<u32>() {\n            if n >= 1 && n <= 64 {\n                signal = Some(n);\n                i = 1;\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    } else if lines[0].starts_with(\"Command exited with non-zero status \") {\n        let rest = &lines[0][36..];\n        if let Ok(n) = rest.parse::<u32>() {\n            if n >= 1 && n <= 255 {\n                exit_status = Some(n);\n                i = 1;\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    } else if !lines[0].is_empty() {\n        return None;\n    } else {\n        i = 1;\n    }\n    \n    for j in i..lines.len() {\n        let line = lines[j];\n        if line.is_empty() {\n            continue;\n        }\n        if line.starts_with('\\t') {\n            if line.starts_with(\"\\tMaximum resident set size (kbytes): \") {\n                let value = &line[35..];\n                if let Ok(n) = value.parse::<u64>() {\n                    max_rss = Some(n);\n                } else {\n                    return None;\n                }\n            } else if line.starts_with(\"\\tElapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                let value = &line[50..];\n                let mut parts = value.split(':');\n                if let Some(part1) = parts.next() {\n                    if let Some(part2) = parts.next() {\n                        if let Some(part3) = parts.next() {\n                            // h:mm:ss format\n                            if let (Ok(hours), Ok(minutes), Ok(seconds)) = \n                                (part1.parse::<u64>(), part2.parse::<u64>(), part3.parse::<u64>()) {\n                                if hours == 0 {\n                                    return None;\n                                }\n                                let result = hours * 360000 + minutes * 6000 + seconds * 100;\n                                elapsed = Some(result);\n                            } else {\n                                return None;\n                            }\n                        } else {\n                            // m:ss.cc format\n                            let mut subparts = part2.split('.');\n                            if let (Some(sec_part), Some(hund_part)) = (subparts.next(), subparts.next()) {\n                                if let (Ok(seconds), Ok(hundredths)) = \n                                    (sec_part.parse::<u64>(), hund_part.parse::<u64>()) {\n                                    if seconds > 59 {\n                                        return None;\n                                    }\n                                    if hundredths > 99 {\n                                        return None;\n                                    }\n                                    let result = seconds * 100 + hundredths;\n                                    elapsed = Some(result);\n                                } else {\n                                    return None;\n                                }\n                            } else {\n                                return None;\n                            }\n                        }\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            } else if line.starts_with(\"\\tExit status: \") {\n                let value = &line[13..];\n                if let Ok(n) = value.parse::<u32>() {\n                    if n <= 255 {\n                        exit_status = Some(n);\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            }\n        } else {\n            return None;\n        }\n    }\n    \n    if max_rss.is_none() || elapsed.is_none() || exit_status.is_none() {\n        return None;\n    }\n    \n    let exit = exit_status.unwrap();\n    if signal.is_none() && exit != 0 {\n        return None;\n    }\n    \n    if let Some(s) = signal {\n        if exit_status.is_some() && exit_status.unwrap() != 0 {\n            return None;\n        }\n        return Some((max_rss.unwrap(), elapsed.unwrap(), 0, Some(s)));\n    } else {\n        if exit_status.is_some() && exit_status.unwrap() != 0 {\n            return None;\n        }\n        return Some((max_r",
+ "run_id": "47036852701",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 984,
+  "predicted_ms": 385274.425,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.6552502154795246,
+  "prompt_ms": 256.965,
+  "prompt_n": 1,
+  "prompt_per_second": 3.8915805654466564,
+  "wall_s": 385.685
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 985
+ },
+ "wrapped_completion": null
+}

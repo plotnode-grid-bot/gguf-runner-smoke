@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "07dc5ea8ce073ad0316c7fb9550d24f23c54903ba6dfa2844d8214b21b2d00d0",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4f1aae2aa13980e712a6f2343622e50bb25e122bd95649a4d6755568dc30d7b6",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 1 panics",
+ "diagnostics": "error[E0382]: borrow of moved value: `k`\n  --> src/lib.rs:84:59\n   |\n84 |     Some(keys_order.into_iter().map(|k| (k, result.remove(&k).unwrap())).collect())\n   |                                      -   -                ^^ value borrowed here after move\n   |                                      |   |\n   |                                      |   value moved here\n   |                                      move occurs because `k` has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n84 |     Some(keys_order.into_iter().map(|k| (k.clone(), result.remove(&k).unwrap())).collect())\n   |                                           ++++++++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut keys_order: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = line.find('=')?;\n        let key_part = &line[..eq_pos];\n        let value_part = &line[eq_pos + 1..];\n\n        let key = key_part.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value = if value_part.starts_with('\"') {\n            let mut chars = value_part[1..].chars().peekable();\n            let mut val_str = String::new();\n            let mut i = 0;\n            loop {\n                match chars.next() {\n                    Some('\"') => {\n                        if i == 0 {\n                            return None;\n                        }\n                        break;\n                    }\n                    Some('\\\\') => {\n                        if chars.peek() == Some(&'\"') || chars.peek() == Some(&'\\\\') {\n                            val_str.push(chars.next().unwrap());\n                        } else {\n                            return None;\n                        }\n                    }\n                    Some(_) => {\n                        val_str.push(chars.next().unwrap());\n                    }\n                    None => return None,\n                }\n                i += 1;\n            }\n\n            let mut rest: String = chars.collect();\n            rest = rest.trim_end().trim_start_matches('#').trim_end().to_string();\n            if !rest.is_empty() {\n                return None;\n            }\n            val_str\n        } else {\n            let mut val_str = String::new();\n            let mut chars = value_part.chars().peekable();\n            while let Some(c) = chars.next() {\n                if c == '#' {\n                    break;\n                }\n                if c == '\"' {\n                    return None;\n                }\n                val_str.push(c);\n            }\n            val_str.trim_end().to_string()\n        };\n\n        let key_ref = key.to_string();\n        match result.entry(key_ref.clone()) {\n            std::collections::hash_map::Entry::Occupied(_) => {\n                result.insert(key_ref, value);\n            }\n            std::collections::hash_map::Entry::Vacant(entry) => {\n                entry.insert(value);\n                keys_order.push(key_ref);\n            }\n        }\n    }\n\n    Some(keys_order.into_iter().map(|k| (k, result.remove(&k).unwrap())).collect())\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut keys_order: Vec<String> = Vec::new();\n\n    for line in text.split('\\n') {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = line.find('=')?;\n        let key_part = &line[..eq_pos];\n        let value_part = &line[eq_pos + 1..];\n\n        let key = key_part.trim_end();\n        if key.is_empty() {\n            return None;\n        }\n\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value = if value_part.starts_with('\"') {\n            let mut chars = value_part[1..].chars().peekable();\n            let mut val_str = String::new();\n            let mut i = 0;\n            loop {\n                match chars.next() {\n                    Some('\"') => {\n                        if i == 0 {\n                            return None;\n                        }\n                        break;\n                    }\n                    Some('\\\\') => {\n                        if chars.peek() == Some(&'\"') || chars.peek() == Some(&'\\\\') {\n                            val_str.push(chars.next().unwrap());\n                        } else {\n                            return None;\n                        }\n                    }\n                    Some(_) => {\n                        val_str.push(chars.next().unwrap());\n                    }\n                    None => return None,\n                }\n                i += 1;\n            }\n\n            let mut rest: String = chars.collect();\n            rest = rest.trim_end().trim_start_matches('#').trim_end().to_string();\n            if !rest.is_empty() {\n                return None;\n            }\n            val_str\n        } else {\n            let mut val_str = String::new();\n            let mut chars = value_part.chars().peekable();\n            while let Some(c) = chars.next() {\n                if c == '#' {\n                    break;\n                }\n                if c == '\"' {\n                    return None;\n                }\n                val_str.push(c);\n            }\n            val_str.trim_end().to_string()\n        };\n\n        let key_ref = key.to_string();\n        match result.entry(key_ref.clone()) {\n            std::collections::hash_map::Entry::Occupied(_) => {\n                result.insert(key_ref, value);\n            }\n            std::collections::hash_map::Entry::Vacant(entry) => {\n                entry.insert(value);\n                keys_order.push(key_ref);\n            }\n        }\n    }\n\n    Some(keys_order.into_iter().map(|k| (k.clone(), result.remove(&k).unwrap())).collect())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2822,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 263
+   },
+   "wall_ms": 293
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 306
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `k`\n  --> src/lib.rs:84:59\n   |\n84 |     Some(keys_order.into_iter().map(|k| (k, result.remove(&k).unwrap())).collect())\n   |                                      -   -                ^^ value borrowed here after move\n   |                                      |   |\n   |                                      |   value moved here\n   |                                      move occurs because `k` has type `String`, which does not implement the `Copy` trait\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n84 |     Some(keys_order.into_iter().map(|k| (k.clone(), result.remove(&k).unwrap())).collect())\n   |                                           ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 317
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1318
+   },
+   "wall_ms": 1354
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 0,
+     "input": "kv_line(\"a = 1\\nb=\\\"x # y\\\" # note\\n\\n# skip\\na=2\")",
+     "want": "Some([(\"a\", \"2\"), (\"b\", \"x # y\")])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "wrong_answer",
+   "wall_ms": 399
+  },
+  {
+   "failures": [
+    {
+     "index": 7
+    },
+    {
+     "index": 19
+    },
+    {
+     "index": 12
+    },
+    {
+     "index": 13
+    },
+    {
+     "index": 44
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 858,
+    "missing": 0,
+    "panics": 62,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2555
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 5511
+ }
+}

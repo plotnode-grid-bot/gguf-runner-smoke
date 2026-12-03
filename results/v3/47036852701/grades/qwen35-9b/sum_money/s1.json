@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "99ae63debc79f0add4cc1b132a9c3fa2ba2f1388f7c26e85e1209c941d251a95",
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "da9902ee483ef568a6e4563fcd44158fe1f4c8dfaf7c3e3b9a4d7602631d5330",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total: i64 = 0;\n    for s in items {\n        match parse_cents(s) {\n            Some(cents) => {\n                if total.checked_add(cents).is_none() {\n                    return None;\n                }\n                total += cents;\n            }\n            None => return None,\n        }\n    }\n    Some(format_money(total))\n}\n\nfn parse_cents(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n    let bytes = s.as_bytes();\n    let mut i = 0;\n\n    // Optional minus\n    if bytes[i] == b'-' {\n        i += 1;\n        if i >= bytes.len() {\n            return None;\n        }\n    }\n\n    // Whole part: one or more digits, no leading zero unless the whole part is just \"0\"\n    if bytes[i] == b'0' {\n        if i + 1 < bytes.len() && bytes[i + 1] < b'0' || bytes[i + 1] > b'9' {\n            return None;\n        }\n        i += 1;\n        if i >= bytes.len() {\n            return None;\n        }\n    } else {\n        if bytes[i] < b'0' || bytes[i] > b'9' {\n            return None;\n        }\n        // Check for leading zero\n        if bytes[i] == b'0' {\n            return None;\n        }\n        while i < bytes.len() && bytes[i] >= b'0' && bytes[i] <= b'9' {\n            i += 1;\n        }\n    }\n\n    // Dot\n    if i >= bytes.len() || bytes[i] != b'.' {\n        return None;\n    }\n    i += 1;\n\n    // Exactly two cent digits\n    if i + 2 > bytes.len() {\n        return None;\n    }\n    if bytes[i] < b'0' || bytes[i] > b'9' {\n        return None;\n    }\n    i += 1;\n    if bytes[i] < b'0' || bytes[i] > b'9' {\n        return None;\n    }\n    i += 1;\n\n    // Ensure no trailing characters\n    if i != bytes.len() {\n        return None;\n    }\n\n    // Parse whole part\n    let whole_str = &s[..i - 2];\n    let whole: i64 = match whole_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    // Parse cent part\n    let cent_str = &s[i - 2..];\n    let cents: i64 = match cent_str.parse() {\n        Ok(v) => v,\n        Err(_) => return None,\n    };\n\n    let total_cents = whole * 100 + cents;\n\n    // Check range\n    let min_cents = -9223372036854775808;\n    let max_cents = 9223372036854775807;\n    if total_cents < min_cents || total_cents > max_cents {\n        return None;\n    }\n\n    Some(total_cents)\n}\n\nfn format_money(total_cents: i64) -> String {\n    let sign = if total_cents < 0 { \"-\" } else { \"\" };\n    let abs_cents = if total_cents == 0 { 0 } else { total_cents.abs() };\n    let whole = abs_cents / 100;\n    let cents = (abs_cents % 100) as u32;\n    format!(\"{}{}.{:02}\", sign, whole, cents)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2609,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 241
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 715
+   },
+   "wall_ms": 745
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "sum_money(&[\"1.00\", \"-1.25\"])",
+     "want": "Some(\"-0.25\")"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "sum_money(&[\"12.34\", \"-0.50\"])",
+     "want": "Some(\"11.84\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 279
+  },
+  {
+   "failures": [
+    {
+     "index": 108
+    },
+    {
+     "index": 1227
+    },
+    {
+     "index": 618
+    },
+    {
+     "index": 1072
+    },
+    {
+     "index": 1976
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 1221,
+    "missing": 0,
+    "panics": 8,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2522
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4017
+ }
+}

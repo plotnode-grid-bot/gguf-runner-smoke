@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7296052d29b513b00b678c28bd63df79a9a5ae6b3b2654a1d9d389b490298c5d",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "parse_query"
+ },
+ "cases": 2000,
+ "detail": "E0502",
+ "diagnostics": "error[E0502]: cannot borrow `chars` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:45:64\n   |\n44 |                 match chars.peek() {\n   |                       ----- mutable borrow occurs here\n45 |                     Some(&next) if next.is_ascii_hexdigit() && chars.clone().nth(1).map_or(false, |c| c.is_ascii_hexdigit()) => {\n   |                           ---- mutable borrow later used here  ^^^^^ immutable borrow occurs here",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0502"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let segments: Vec<&str> = s.split('&').collect();\n    let mut pairs: Vec<(String, String)> = Vec::new();\n\n    for segment in segments {\n        if segment.is_empty() {\n            return None;\n        }\n\n        let mut parts = segment.splitn(2, '=');\n        let raw_key_opt = parts.next();\n        let raw_value_opt = parts.next();\n\n        let raw_key = raw_key_opt.unwrap_or(\"\");\n        let raw_value = raw_value_opt.unwrap_or(\"\");\n\n        if raw_key.is_empty() {\n            return None;\n        }\n\n        let decoded_key = decode_string(raw_key)?;\n        let decoded_value = decode_string(raw_value)?;\n\n        pairs.push((decoded_key, decoded_value));\n    }\n\n    Some(pairs)\n}\n\nfn decode_string(s: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        match c {\n            '+' => {\n                result.push(' ');\n            }\n            '%' => {\n                match chars.peek() {\n                    Some(&next) if next.is_ascii_hexdigit() && chars.clone().nth(1).map_or(false, |c| c.is_ascii_hexdigit()) => {\n                        if let Some(&h1) = chars.peek() {\n                            if let Some(&h2) = chars.clone().nth(1) {\n                                let hex_str: String = format!(\"{}{}\", h1, h2);\n                                match u8::from_str_radix(&hex_str, 16) {\n                                    Ok(byte) => {\n                                        match std::str::from_utf8(&[byte]) {\n                                            Ok(utf8_str) => {\n                                                result.push_str(utf8_str);\n                                            }\n                                            Err(_) => return None,\n                                        }\n                                    }\n                                    Err(_) => return None,\n                                }\n                                chars.next(); // Consume second hex digit\n                            } else {\n                                return None; // % followed by only one char\n                            }\n                        } else {\n                            return None; // % at the end\n                        }\n                    }\n                    _ => return None, // '%' not followed by two hex digits\n                }\n            }\n            _ => {\n                result.push(c);\n            }\n        }\n    }\n\n    if result.is_empty() && !s.is_empty() {\n        // This case should be covered by the loop logic, but as a safety check\n        // for malformed inputs that might pass the initial checks but result in\n        // empty decoding if they only contained invalid sequences.\n    }\n\n    // Final check for UTF-8 validity of the fully decoded string\n    if std::str::from_utf8(result.as_bytes()).is_err() {\n        None\n    } else {\n        Some(result)\n    }\n}\n",
+  "fixed": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let segments: Vec<&str> = s.split('&').collect();\n    let mut pairs: Vec<(String, String)> = Vec::new();\n\n    for segment in segments {\n        if segment.is_empty() {\n            return None;\n        }\n\n        let mut parts = segment.splitn(2, '=');\n        let raw_key_opt = parts.next();\n        let raw_value_opt = parts.next();\n\n        let raw_key = raw_key_opt.unwrap_or(\"\");\n        let raw_value = raw_value_opt.unwrap_or(\"\");\n\n        if raw_key.is_empty() {\n            return None;\n        }\n\n        let decoded_key = decode_string(raw_key)?;\n        let decoded_value = decode_string(raw_value)?;\n\n        pairs.push((decoded_key, decoded_value));\n    }\n\n    Some(pairs)\n}\n\nfn decode_string(s: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        match c {\n            '+' => {\n                result.push(' ');\n            }\n            '%' => {\n                match chars.peek() {\n                    Some(&next) if next.is_ascii_hexdigit() && chars.clone().nth(1).map_or(false, |c| c.is_ascii_hexdigit()) => {\n                        if let Some(&h1) = chars.peek() {\n                            if let Some(h2) = chars.clone().nth(1) {\n                                let hex_str: String = format!(\"{}{}\", h1, h2);\n                                match u8::from_str_radix(&hex_str, 16) {\n                                    Ok(byte) => {\n                                        match std::str::from_utf8(&[byte]) {\n                                            Ok(utf8_str) => {\n                                                result.push_str(utf8_str);\n                                            }\n                                            Err(_) => return None,\n                                        }\n                                    }\n                                    Err(_) => return None,\n                                }\n                                chars.next(); // Consume second hex digit\n                            } else {\n                                return None; // % followed by only one char\n                            }\n                        } else {\n                            return None; // % at the end\n                        }\n                    }\n                    _ => return None, // '%' not followed by two hex digits\n                }\n            }\n            _ => {\n                result.push(c);\n            }\n        }\n    }\n\n    if result.is_empty() && !s.is_empty() {\n        // This case should be covered by the loop logic, but as a safety check\n        // for malformed inputs that might pass the initial checks but result in\n        // empty decoding if they only contained invalid sequences.\n    }\n\n    // Final check for UTF-8 validity of the fully decoded string\n    if std::str::from_utf8(result.as_bytes()).is_err() {\n        None\n    } else {\n        Some(result)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3090,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 307
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 309
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0502"
+   ],
+   "diagnostics_after": "error[E0502]: cannot borrow `chars` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:45:64\n   |\n44 |                 match chars.peek() {\n   |                       ----- mutable borrow occurs here\n45 |                     Some(&next) if next.is_ascii_hexdigit() && chars.clone().nth(1).map_or(false, |c| c.is_ascii_hexdigit()) => {\n   |                           ---- mutable borrow later used here  ^^^^^ immutable borrow occurs here",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:47:41\n   |\n47 | ...                   if let Some(&h2) = chars.clone().nth(1) {\n   |                                   ^^^    -------------------- this expression has type `Option<char>`\n   |                                   |\n   |                                   expected `char`, found `&_`\n   |\n   = note:   expected type `char`\n           found reference `&_`\nhelp: consider removing `&` from the pattern\n   |\n47 -                             if let Some(&h2) = chars.clone().nth(1) {\n47 +                             if let Some(h2) = chars.clone().nth(1) {\n   |",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 250
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b4008e22a95cf299052f71a4962364d105c8a8709361a4e6a24d5af86e43afa",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 875
+ }
+}

@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "ddb8da5737794c82caff4dfced8b648de78e4208e223f1df80be72e65e8edcd0",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cce20a547d93b2661b3a9a00435a9df5453312d9e2d2f51fc5733860442d76f0",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0164]: expected tuple struct or tuple variant, found struct variant `Chunk::Number`\n  --> src/lib.rs:78:14\n   |\n78 |             (Chunk::Number(_), Chunk::Number(_)) => {\n   |              ^^^^^^^^^^^^^^^^ not a tuple struct or tuple variant\n   |\nhelp: the struct variant's fields are being ignored\n   |\n78 -             (Chunk::Number(_), Chunk::Number(_)) => {\n78 +             (Chunk::Number { val_start: _, val_len: _, orig_len: _ }, Chunk::Number(_)) => {\n   |\n\nerror[E0164]: expected tuple struct or tuple variant, found struct variant `Chunk::Number`\n  --> src/lib.rs:78:32\n   |\n78 |             (Chunk::Number(_), Chunk::Number(_)) => {\n   |                                ^^^^^^^^^^^^^^^^ not a tuple struct or tuple variant\n   |\nhelp: the struct variant's fields are being ignored\n   |\n78 -             (Chunk::Number(_), Chunk::Number(_)) => {\n78 +             (Chunk::Number(_), Chunk::Number { val_start: _, val_len: _, orig_len: _ }) => {\n   |\n\nerror[E0164]: expected tuple struct or tuple variant, found struct variant `Chunk::Number`\n  --> src/lib.rs:81:14\n   |\n81 |             (Chunk::Number(_), Chunk::Char(_)) => Ordering::Less,\n   |              ^^^^^^^^^^^^^^^^ not a tuple struct or tuple variant\n   |\nhelp: the struct variant's fields are being ignored\n   |\n81 -             (Chunk::Number(_), Chunk::Char(_)) => Ordering::Less,\n81 +             (Chunk::Number { val_start: _, val_len: _, orig_len: _ }, Chunk::Char(_)) => Ordering::Less,\n   |\n\nerror[E0164]: expected tuple struct or tuple variant, found struct variant `Chunk::Number`\n  --> src/lib.rs:82:30\n   |\n82 |             (Chunk::Char(_), Chunk::Number(_)) => Ordering::Greater,\n   |                              ^^^^^^^^^^^^^^^^ not a tuple struct or tuple variant\n   |\nhelp: the struct variant's fields are being ignored\n   |\n82 -             (Chunk::Char(_), Chunk::Number(_)) => Ordering::Greater,\n82 +             (Chunk::Char(_), Chunk::Number { val_start: _, val_len: _, orig_len: _ }) => Ordering::Greater,\n   |\n\nwarning: unused variable: `val_start`\n  --> src/lib.rs:33:29\n   |\n33 |             Chunk::Number { val_start, val_len, .. } => *val_len,\n   |                             ^^^^^^^^^ help: try ignoring the field: `val_start: _`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `val_start`\n  --> src/lib.rs:37:29\n   |\n37 |             Chunk::Number { val_start, val_len, .. } => *val_len,\n   |                             ^^^^^^^^^ help: try ignoring the field: `val_start: _`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0164"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::cmp::Ordering;\n\npub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_chunks(s: &str) -> Option<Vec<Chunk>> {\n        const PRINTABLE_START: u8 = b' ';\n        const PRINTABLE_END: u8 = b'~';\n        let mut chunks = Vec::new();\n        let bytes = s.as_bytes();\n        let mut i = 0;\n        while i < bytes.len() {\n            let b = bytes[i];\n            if b < PRINTABLE_START || b > PRINTABLE_END { return None; }\n            if b.is_ascii_digit() {\n                let start = i;\n                let mut j = i;\n                while j < bytes.len() && bytes[j].is_ascii_digit() { j += 1; }\n                let mut strip = start;\n                while strip < j && bytes[strip] == b'0' { strip += 1; }\n                let orig_len = j - start;\n                let val_len = j - strip;\n                chunks.push(Chunk::Number { val_start: strip, val_len, orig_len });\n                i = j;\n            } else {\n                chunks.push(Chunk::Char(b));\n                i += 1;\n            }\n        }\n        Some(chunks)\n    }\n\n    fn compare_numbers(a: &Chunk, b: &Chunk, bytesa: &[u8], bytesb: &[u8]) -> Ordering {\n        let a_val_len = match a {\n            Chunk::Number { val_start, val_len, .. } => *val_len,\n            _ => unreachable!(),\n        };\n        let b_val_len = match b {\n            Chunk::Number { val_start, val_len, .. } => *val_len,\n            _ => unreachable!(),\n        };\n        if a_val_len != b_val_len {\n            return a_val_len.cmp(&b_val_len);\n        }\n        let a_start = match a {\n            Chunk::Number { val_start, .. } => *val_start,\n            _ => unreachable!(),\n        };\n        let b_start = match b {\n            Chunk::Number { val_start, .. } => *val_start,\n            _ => unreachable!(),\n        };\n        let a_slice = &bytesa[a_start..a_start + a_val_len];\n        let b_slice = &bytesb[b_start..b_start + b_val_len];\n        let cmp = a_slice.cmp(b_slice);\n        if cmp != Ordering::Equal { return cmp; }\n        let a_orig = match a {\n            Chunk::Number { orig_len, .. } => *orig_len,\n            _ => unreachable!(),\n        };\n        let b_orig = match b {\n            Chunk::Number { orig_len, .. } => *orig_len,\n            _ => unreachable!(),\n        };\n        a_orig.cmp(&b_orig)\n    }\n\n    let ac = parse_chunks(a)?;\n    let bc = parse_chunks(b)?;\n    let bytes_a = a.as_bytes();\n    let bytes_b = b.as_bytes();\n    let mut i = 0;\n    loop {\n        if i >= ac.len() || i >= bc.len() {\n            break;\n        }\n        let na = &ac[i];\n        let nb = &bc[i];\n        let ord = match (na, nb) {\n            (Chunk::Number(_), Chunk::Number(_)) => {\n                compare_numbers(na, nb, bytes_a, bytes_b)\n            }\n            (Chunk::Number(_), Chunk::Char(_)) => Ordering::Less,\n            (Chunk::Char(_), Chunk::Number(_)) => Ordering::Greater,\n            (Chunk::Char(a_c), Chunk::Char(b_c)) => a_c.cmp(b_c),\n        };\n        if ord != Ordering::Equal {\n            return Some(ord);\n        }\n        i += 1;\n    }\n    if ac.len() == bc.len() {\n        Some(Ordering::Equal)\n    } else {\n        Some(ac.len().cmp(&bc.len()).reverse())\n    }\n}\n\n#[derive(Clone, Copy)]\nenum Chunk {\n    Number { val_start: usize, val_len: usize, orig_len: usize },\n    Char(u8),\n}\n",
+  "fixed": "use std::cmp::Ordering;\n\npub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_chunks(s: &str) -> Option<Vec<Chunk>> {\n        const PRINTABLE_START: u8 = b' ';\n        const PRINTABLE_END: u8 = b'~';\n        let mut chunks = Vec::new();\n        let bytes = s.as_bytes();\n        let mut i = 0;\n        while i < bytes.len() {\n            let b = bytes[i];\n            if b < PRINTABLE_START || b > PRINTABLE_END { return None; }\n            if b.is_ascii_digit() {\n                let start = i;\n                let mut j = i;\n                while j < bytes.len() && bytes[j].is_ascii_digit() { j += 1; }\n                let mut strip = start;\n                while strip < j && bytes[strip] == b'0' { strip += 1; }\n                let orig_len = j - start;\n                let val_len = j - strip;\n                chunks.push(Chunk::Number { val_start: strip, val_len, orig_len });\n                i = j;\n            } else {\n                chunks.push(Chunk::Char(b));\n                i += 1;\n            }\n        }\n        Some(chunks)\n    }\n\n    fn compare_numbers(a: &Chunk, b: &Chunk, bytesa: &[u8], bytesb: &[u8]) -> Ordering {\n        let a_val_len = match a {\n            Chunk::Number { val_start: _, val_len, .. } => *val_len,\n            _ => unreachable!(),\n        };\n        let b_val_len = match b {\n            Chunk::Number { val_start: _, val_len, .. } => *val_len,\n            _ => unreachable!(),\n        };\n        if a_val_len != b_val_len {\n            return a_val_len.cmp(&b_val_len);\n        }\n        let a_start = match a {\n            Chunk::Number { val_start, .. } => *val_start,\n            _ => unreachable!(),\n        };\n        let b_start = match b {\n            Chunk::Number { val_start, .. } => *val_start,\n            _ => unreachable!(),\n        };\n        let a_slice = &bytesa[a_start..a_start + a_val_len];\n        let b_slice = &bytesb[b_start..b_start + b_val_len];\n        let cmp = a_slice.cmp(b_slice);\n        if cmp != Ordering::Equal { return cmp; }\n        let a_orig = match a {\n            Chunk::Number { orig_len, .. } => *orig_len,\n            _ => unreachable!(),\n        };\n        let b_orig = match b {\n            Chunk::Number { orig_len, .. } => *orig_len,\n            _ => unreachable!(),\n        };\n        a_orig.cmp(&b_orig)\n    }\n\n    let ac = parse_chunks(a)?;\n    let bc = parse_chunks(b)?;\n    let bytes_a = a.as_bytes();\n    let bytes_b = b.as_bytes();\n    let mut i = 0;\n    loop {\n        if i >= ac.len() || i >= bc.len() {\n            break;\n        }\n        let na = &ac[i];\n        let nb = &bc[i];\n        let ord = match (na, nb) {\n            (Chunk::Number { val_start: _, val_len: _, orig_len: _ }, Chunk::Number { val_start: _, val_len: _, orig_len: _ }) => {\n                compare_numbers(na, nb, bytes_a, bytes_b)\n            }\n            (Chunk::Number { val_start: _, val_len: _, orig_len: _ }, Chunk::Char(_)) => Ordering::Less,\n            (Chunk::Char(_), Chunk::Number { val_start: _, val_len: _, orig_len: _ }) => Ordering::Greater,\n            (Chunk::Char(a_c), Chunk::Char(b_c)) => a_c.cmp(b_c),\n        };\n        if ord != Ordering::Equal {\n            return Some(ord);\n        }\n        i += 1;\n    }\n    if ac.len() == bc.len() {\n        Some(Ordering::Equal)\n    } else {\n        Some(ac.len().cmp(&bc.len()).reverse())\n    }\n}\n\n#[derive(Clone, Copy)]\nenum Chunk {\n    Number { val_start: usize, val_len: usize, orig_len: usize },\n    Char(u8),\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3330,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0164"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 327
+   },
+   "wall_ms": 366
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 353
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0164]: expected tuple struct or tuple variant, found struct variant `Chunk::Number`\n  --> src/lib.rs:78:14\n   |\n78 |             (Chunk::Number(_), Chunk::Number(_)) => {\n   |              ^^^^^^^^^^^^^^^^ not a tuple struct or tuple variant\n   |\nhelp: the struct variant's fields are being ignored\n   |\n78 -             (Chunk::Number(_), Chunk::Number(_)) => {\n78 +             (Chunk::Number { val_start: _, val_len: _, orig_len: _ }, Chunk::Number(_)) => {\n   |\n\nerror[E0164]: expected tuple struct or tuple variant, found struct variant `Chunk::Number`\n  --> src/lib.rs:78:32\n   |\n78 |             (Chunk::Number(_), Chunk::Number(_)) => {\n   |                                ^^^^^^^^^^^^^^^^ not a tuple struct or tuple variant\n   |\nhelp: the struct variant's fields are being ignored\n   |\n78 -             (Chunk::Number(_), Chunk::Number(_)) => {\n78 +             (Chunk::Number(_), Chunk::Number { val_start: _, val_len: _, orig_len: _ }) => {\n   |\n\nerror[E0164]: expected tuple struct or tuple variant, found struct variant `Chunk::Number`\n  --> src/lib.rs:81:14\n   |\n81 |             (Chunk::Number(_), Chunk::Char(_)) => Ordering::Less,\n   |              ^^^^^^^^^^^^^^^^ not a tuple struct or tuple variant\n   |\nhelp: the struct variant's fields are being ignored\n   |\n81 -             (Chunk::Number(_), Chunk::Char(_)) => Ordering::Less,\n81 +             (Chunk::Number { val_start: _, val_len: _, orig_len: _ }, Chunk::Char(_)) => Ordering::Less,\n   |\n\nerror[E0164]: expected tuple struct or tuple variant, found struct variant `Chunk::Number`\n  --> src/lib.rs:82:30\n   |\n82 |             (Chunk::Char(_), Chunk::Number(_)) => Ordering::Greater,\n   |                              ^^^^^^^^^^^^^^^^ not a tuple struct or tuple variant\n   |\nhelp: the struct variant's fields are being ignored\n   |\n82 -             (Chunk::Char(_), Chunk::Number(_)) => Ordering::Greater,\n82 +             (Chunk::Char(_), Chunk::Number { val_start: _, val_len: _, orig_len: _ }) => Ordering::Greater,\n   |\n\nwarning: unused variable: `val_start`\n  --> src/lib.rs:33:29\n   |\n33 |             Chunk::Number { val_start, val_len, .. } => *val_len,\n   |                             ^^^^^^^^^ help: try ignoring the field: `val_start: _`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `val_start`\n  --> src/lib.rs:37:29\n   |\n37 |             Chunk::Number { val_start, val_len, .. } => *val_len,\n   |                             ^^^^^^^^^ help: try ignoring the field: `val_start: _`",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 261
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 966
+   },
+   "wall_ms": 994
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 791
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(Greater)",
+     "index": 2,
+     "input": "compare_natural(\"a01b\", \"a1c\")",
+     "want": "Some(Less)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 332
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 2
+    },
+    {
+     "index": 3
+    },
+    {
+     "index": 83
+    },
+    {
+     "index": 89
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2077,
+    "cases_run": 2077,
+    "mismatches": 349,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2585
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5877
+ }
+}

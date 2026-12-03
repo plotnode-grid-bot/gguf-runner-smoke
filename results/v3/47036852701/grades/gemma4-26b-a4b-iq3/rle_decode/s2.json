@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "87746b74d948342913e28623647d30a5f499ddf997714d17a0810aca560ee18d",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:31:40\n   |\n31 |             if current_len.checked_add(count).map_or(false, |l| l <= max_chars) {\n   |                            ----------- ^^^^^ expected `i32`, found `usize`\n   |                            |\n   |                            arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:591:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `usize` to an `i32` and panic if the converted value doesn't fit\n   |\n31 |             if current_len.checked_add(count.try_into().unwrap()).map_or(false, |l| l <= max_chars) {\n   |                                             ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:31:70\n   |\n31 |             if current_len.checked_add(count).map_or(false, |l| l <= max_chars) {\n   |                                                                 -    ^^^^^^^^^ expected `i32`, found `usize`\n   |                                                                 |\n   |                                                                 expected because this is `i32`\n   |\nhelp: you can convert a `usize` to an `i32` and panic if the converted value doesn't fit\n   |\n31 |             if current_len.checked_add(count).map_or(false, |l| l <= max_chars.try_into().unwrap()) {\n   |                                                                               ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:35:32\n   |\n35 |                 current_len += count;\n   |                                ^^^^^ expected `i32`, found `usize`\n\nerror[E0277]: cannot add-assign `usize` to `i32`\n  --> src/lib.rs:35:29\n   |\n35 |                 current_len += count;\n   |                             ^^ no implementation for `i32 += usize`\n   |\n   = help: the trait `AddAssign<usize>` is not implemented for `i32`\nhelp: `i32` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&i32>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:34\n   |\n41 |             if current_len + 1 > max_chars {\n   |                ---------------   ^^^^^^^^^ expected `i32`, found `usize`\n   |                |\n   |                expected because this is `i32`\n   |\nhelp: you can convert a `usize` to an `i32` and panic if the converted value doesn't fit\n   |\n41 |             if current_len + 1 > max_chars.try_into().unwrap() {\n   |                                           ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:49:22\n   |\n49 |     if current_len > max_chars {\n   |        -----------   ^^^^^^^^^ expected `i32`, found `usize`\n   |        |\n   |        expected because this is `i32`\n   |\nhelp: you can convert a `usize` to an `i32` and panic if the converted value doesn't fit\n   |\n49 |     if current_len > max_chars.try_into().unwrap() {\n   |                               ++++++++++++++++++++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0689"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result = String::new();\n    let mut current_len = 0;\n    let mut chars = src.chars().peekable();\n\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            let mut count_str = String::new();\n            while let Some(&digit) = chars.peek() {\n                if digit.is_ascii_digit() {\n                    count_str.push(chars.next().unwrap());\n                } else {\n                    break;\n                }\n            }\n\n            if count_str.starts_with('0') {\n                return None;\n            }\n\n            let count = match count_str.parse::<usize>() {\n                Ok(n) => n,\n                Err(_) => return None,\n            };\n\n            let target_char = match chars.next() {\n                Some(next_c) => next_c,\n                None => return None,\n            };\n\n            if current_len.checked_add(count).map_or(false, |l| l <= max_chars) {\n                for _ in 0..count {\n                    result.push(target_char);\n                }\n                current_len += count;\n            } else {\n                return None;\n            }\n        } else {\n            let target_char = chars.next().unwrap();\n            if current_len + 1 > max_chars {\n                return None;\n            }\n            result.push(target_char);\n            current_len += 1;\n        }\n    }\n\n    if current_len > max_chars {\n        return None;\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result = String::new();\n    let mut current_len: i32 = 0;\n    let mut chars = src.chars().peekable();\n\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            let mut count_str = String::new();\n            while let Some(&digit) = chars.peek() {\n                if digit.is_ascii_digit() {\n                    count_str.push(chars.next().unwrap());\n                } else {\n                    break;\n                }\n            }\n\n            if count_str.starts_with('0') {\n                return None;\n            }\n\n            let count = match count_str.parse::<usize>() {\n                Ok(n) => n,\n                Err(_) => return None,\n            };\n\n            let target_char = match chars.next() {\n                Some(next_c) => next_c,\n                None => return None,\n            };\n\n            if current_len.checked_add(count).map_or(false, |l| l <= max_chars) {\n                for _ in 0..count {\n                    result.push(target_char);\n                }\n                current_len += count;\n            } else {\n                return None;\n            }\n        } else {\n            let target_char = chars.next().unwrap();\n            if current_len + 1 > max_chars {\n                return None;\n            }\n            result.push(target_char);\n            current_len += 1;\n        }\n    }\n\n    if current_len > max_chars {\n        return None;\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1517,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0689"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 309
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 353
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:31:40\n   |\n31 |             if current_len.checked_add(count).map_or(false, |l| l <= max_chars) {\n   |                            ----------- ^^^^^ expected `i32`, found `usize`\n   |                            |\n   |                            arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:591:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `usize` to an `i32` and panic if the converted value doesn't fit\n   |\n31 |             if current_len.checked_add(count.try_into().unwrap()).map_or(false, |l| l <= max_chars) {\n   |                                             ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:31:70\n   |\n31 |             if current_len.checked_add(count).map_or(false, |l| l <= max_chars) {\n   |                                                                 -    ^^^^^^^^^ expected `i32`, found `usize`\n   |                                                                 |\n   |                                                                 expected because this is `i32`\n   |\nhelp: you can convert a `usize` to an `i32` and panic if the converted value doesn't fit\n   |\n31 |             if current_len.checked_add(count).map_or(false, |l| l <= max_chars.try_into().unwrap()) {\n   |                                                                               ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:35:32\n   |\n35 |                 current_len += count;\n   |                                ^^^^^ expected `i32`, found `usize`\n\nerror[E0277]: cannot add-assign `usize` to `i32`\n  --> src/lib.rs:35:29\n   |\n35 |                 current_len += count;\n   |                             ^^ no implementation for `i32 += usize`\n   |\n   = help: the trait `AddAssign<usize>` is not implemented for `i32`\nhelp: `i32` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&i32>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:34\n   |\n41 |             if current_len + 1 > max_chars {\n   |                ---------------   ^^^^^^^^^ expected `i32`, found `usize`\n   |                |\n   |                expected because this is `i32`\n   |\nhelp: you can convert a `usize` to an `i32` and panic if the converted value doesn't fit\n   |\n41 |             if current_len + 1 > max_chars.try_into().unwrap() {\n   |                                           ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:49:22\n   |\n49 |     if current_len > max_chars {\n   |        -----------   ^^^^^^^^^ expected `i32`, found `usize`\n   |        |\n   |        expected because this is `i32`\n   |\nhelp: you can convert a `usize` to an `i32` and panic if the converted value doesn't fit\n   |\n49 |     if current_len > max_chars.try_into().unwrap() {\n   |                               ++++++++++++++++++++",
+   "diagnostics_before": "error[E0689]: can't call method `checked_add` on ambiguous numeric type `{integer}`\n  --> src/lib.rs:31:28\n   |\n31 |             if current_len.checked_add(count).map_or(false, |l| l <= max_chars) {\n   |                            ^^^^^^^^^^^\n   |\nhelp: you must specify a type for this binding, like `i32`\n   |\n 3 |     let mut current_len: i32 = 0;\n   |                        +++++",
+   "errors": 6,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 307
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1ec16d179f15e005536bf9d90c64974cd72726700c7f3a7198b87086b576d9c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 973
+ }
+}

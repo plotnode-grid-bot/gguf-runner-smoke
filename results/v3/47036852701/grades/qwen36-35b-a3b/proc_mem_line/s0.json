@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "72e8e0b39356e65e98355138f47acb83eec392c173cc93483031139ea9373740",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "226d737eee0473715a2632c14591616741a936ca8aebe9ff30c67031e6289ba9",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "hidden: 232 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    // Parse the line according to the specification\n    // Format: Name: <whitespace> Number [kB]\n    \n    // Find the colon\n    let colon_pos = line.find(':')?;\n    \n    // Extract the name part (everything before the colon)\n    let name_part = &line[..colon_pos];\n    \n    // Validate and parse the name\n    // Name: base (one or more ASCII letters, digits, underscores, first char must be ASCII letter)\n    // Optional suffix: (lowercase letters)\n    if name_part.is_empty() {\n        return None;\n    }\n    \n    let mut chars = name_part.chars().peekable();\n    \n    // First character must be an ASCII letter\n    let first = chars.next()?;\n    if !first.is_ascii_alphabetic() {\n        return None;\n    }\n    \n    // Collect the base\n    let mut base = String::new();\n    base.push(first);\n    \n    while let Some(c) = chars.peek() {\n        if c.is_ascii_alphanumeric() || *c == '_' {\n            base.push(chars.next()?);\n        } else {\n            break;\n        }\n    }\n    \n    // Check for optional suffix\n    let mut suffix = String::new();\n    if let Some(&')') = chars.peek() {\n        // We expect '(' next\n        if let Some('(') = chars.peek() {\n            // Consume '('\n            chars.next();\n            \n            // Collect lowercase letters\n            while let Some(&c) = chars.peek() {\n                if c.is_ascii_lowercase() {\n                    suffix.push(chars.next()?);\n                } else {\n                    break;\n                }\n            }\n            \n            // Must end with ')'\n            if let Some(')') = chars.peek() {\n                chars.next();\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n    \n    let name = base + &suffix;\n    \n    // After the colon, we expect one or more blank characters (space or tab)\n    let after_colon = &line[colon_pos + 1..];\n    \n    // Skip leading whitespace\n    let after_whitespace = after_colon.trim_start_matches(|c: char| c == ' ' || c == '\\t');\n    \n    // Check that we consumed only whitespace from the start\n    let whitespace_len = after_colon.len() - after_whitespace.len();\n    if whitespace_len == 0 {\n        return None;\n    }\n    \n    // Now parse the number\n    // Number: one or more ASCII digits, no sign, no leading zero (except 0 itself)\n    let number_str = after_whitespace;\n    \n    // Check if the number is followed by \" kB\" or end of string\n    let (num_str, has_kb) = if number_str.ends_with(\" kB\") {\n        // Check that \" kB\" is exactly one space followed by \"kB\"\n        let without_kb = &number_str[..number_str.len() - 3];\n        if without_kb.is_empty() {\n            return None;\n        }\n        (without_kb, true)\n    } else if number_str.is_empty() {\n        return None;\n    } else {\n        // Must be end of string\n        if !number_str.is_empty() {\n            // Check if there are any non-digit characters\n            if number_str.chars().any(|c| !c.is_ascii_digit()) {\n                return None;\n            }\n        }\n        (number_str, false)\n    };\n    \n    // Validate the number string\n    // Must be one or more digits\n    if num_str.is_empty() {\n        return None;\n    }\n    \n    // No leading zero unless it's just \"0\"\n    if num_str.len() > 1 && num_str.starts_with('0') {\n        return None;\n    }\n    \n    // Parse the number\n    let value: u64 = num_str.parse().ok()?;\n    \n    // If has_kb, multiply by 1024\n    let final_value = if has_kb {\n        value.checked_mul(1024)?\n    } else {\n        value\n    };\n    \n    Some((name, final_value, has_kb))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3675,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 917
+   },
+   "wall_ms": 950
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 538
+  },
+  {
+   "failures": [
+    {
+     "index": 80
+    },
+    {
+     "index": 53
+    },
+    {
+     "index": 995
+    },
+    {
+     "index": 68
+    },
+    {
+     "index": 463
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2083,
+    "cases_run": 2083,
+    "mismatches": 232,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 272
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2791
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4703
+ }
+}

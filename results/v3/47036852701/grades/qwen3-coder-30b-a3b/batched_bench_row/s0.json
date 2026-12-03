@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "f8f17e5daef73b88bbcc1dc094069a0c62ff5e425685efe23ac61531d5c52275",
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7d33faed1a293fa29b84cfb53533840fd23b61c9be9da1afbacbdca0d913be68",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    \n    let content = &line[1..line.len()-1];\n    let cells: Vec<&str> = content.split('|').collect();\n    \n    if cells.len() != 10 {\n        return None;\n    }\n    \n    let mut values = Vec::with_capacity(10);\n    \n    // Parse each cell\n    for (i, cell) in cells.iter().enumerate() {\n        let trimmed = cell.trim_start_matches(' ');\n        if trimmed.is_empty() || trimmed.contains(' ') {\n            return None;\n        }\n        \n        let value = match i {\n            0..=3 => {\n                // PP, TG, B, N_KV - integers\n                if trimmed.is_empty() || !trimmed.chars().all(|c| c.is_ascii_digit()) {\n                    return None;\n                }\n                trimmed.parse::<u64>().ok()?\n            }\n            4..=6 => {\n                // T_PP, T_TG, T - decimals with 3 digits after dot\n                parse_decimal(trimmed, 3)?\n            }\n            7..=9 => {\n                // S_PP, S_TG, S - decimals with 2 digits after dot\n                parse_decimal(trimmed, 2)?\n            }\n            _ => unreachable!(),\n        };\n        \n        values.push(value);\n    }\n    \n    // Validate B >= 1\n    if values[2] < 1 {\n        return None;\n    }\n    \n    // Validate N_KV = (PP + TG) * B\n    let pp = values[0];\n    let tg = values[1];\n    let b = values[2];\n    let n_kv = values[3];\n    \n    let pp_plus_tg = pp.checked_add(tg)?;\n    let expected_n_kv = pp_plus_tg.checked_mul(b)?;\n    \n    if n_kv != expected_n_kv {\n        return None;\n    }\n    \n    // Validate T is within 1 of T_PP + T_TG (all in thousandths)\n    let t_pp = values[4];\n    let t_tg = values[6];\n    let t = values[8];\n    \n    let t_pp_plus_tg = t_pp.checked_add(t_tg)?;\n    \n    let diff = if t >= t_pp_plus_tg {\n        t - t_pp_plus_tg\n    } else {\n        t_pp_plus_tg - t\n    };\n    \n    if diff > 1 {\n        return None;\n    }\n    \n    Some(values)\n}\n\nfn parse_decimal(s: &str, decimal_places: usize) -> Option<u64> {\n    let mut parts = s.split('.');\n    \n    let whole_part = parts.next()?;\n    let fractional_part = parts.next()?;\n    \n    if parts.next().is_some() {\n        return None;\n    }\n    \n    if fractional_part.len() != decimal_places {\n        return None;\n    }\n    \n    if whole_part.is_empty() || !whole_part.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    \n    if fractional_part.chars().any(|c| !c.is_ascii_digit()) {\n        return None;\n    }\n    \n    // Check for leading zeros (except for the special case of \"0\")\n    if whole_part.len() > 1 && whole_part.starts_with('0') {\n        return None;\n    }\n    \n    if fractional_part.chars().any(|c| !c.is_ascii_digit()) {\n        return None;\n    }\n    \n    let whole_num = if whole_part.is_empty() {\n        0\n    } else {\n        whole_part.parse::<u64>().ok()?\n    };\n    \n    let fractional_num = fractional_part.parse::<u64>().ok()?;\n    \n    let result = whole_num * 10_u64.pow(decimal_places as u32) + fractional_num;\n    \n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3120,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "wall_ms": 357
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1727
+   },
+   "wall_ms": 1763
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "batched_bench_row(\"|   256 |     64 |    2 |    640 |    5.120 |   100.00 |   20.481 |     6.25 |   25.600 |    25.00 |\")",
+     "want": "Some([256, 64, 2, 640, 5120, 10000, 20481, 625, 25600, 2500])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "wrong_answer",
+   "wall_ms": 396
+  },
+  {
+   "failures": [
+    {
+     "index": 25
+    },
+    {
+     "index": 34
+    },
+    {
+     "index": 1601
+    },
+    {
+     "index": 824
+    },
+    {
+     "index": 246
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2067,
+    "cases_run": 2067,
+    "mismatches": 1137,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2490
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5209
+ }
+}

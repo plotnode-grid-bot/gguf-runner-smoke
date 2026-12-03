@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "24ff774fae90be696313ab66b62467c71be3f13381ceb78fd21f111bd7388aa4",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "efc6f5f115a7cd5b8b4b1786f0113a1815e18e298abbf8e79ad31463cbc44507",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "add_fractions"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: arguments to this function are incorrect\n  --> src/lib.rs:10:17\n   |\n10 |     let lcm_d = mul_no_overflow(d1.abs() / gcd_d, d2.abs());\n   |                 ^^^^^^^^^^^^^^^ ----------------  -------- expected `i128`, found `i64`\n   |                                 |\n   |                                 expected `i128`, found `i64`\n   |\nnote: function defined here\n  --> src/lib.rs:38:4\n   |\n38 | fn mul_no_overflow(a: i128, b: i128) -> Option<i128> {\n   |    ^^^^^^^^^^^^^^^ -------  -------\nhelp: you can convert an `i64` to an `i128`\n   |\n10 |     let lcm_d = mul_no_overflow((d1.abs() / gcd_d).into(), d2.abs());\n   |                                 +                ++++++++\nhelp: you can convert an `i64` to an `i128`\n   |\n10 |     let lcm_d = mul_no_overflow(d1.abs() / gcd_d, d2.abs().into());\n   |                                                           +++++++\n\nerror[E0308]: arguments to this function are incorrect\n  --> src/lib.rs:21:18\n   |\n21 |     let gcd_nd = gcd(num.abs(), den.abs());\n   |                  ^^^ ---------  --------- expected `i64`, found `i128`\n   |                      |\n   |                      expected `i64`, found `i128`\n   |\nnote: function defined here\n  --> src/lib.rs:42:4\n   |\n42 | fn gcd(mut a: i64, mut b: i64) -> i64 {\n   |    ^^^ ----------  ----------\nhelp: you can convert an `i128` to an `i64` and panic if the converted value doesn't fit\n   |\n21 |     let gcd_nd = gcd(num.abs().try_into().unwrap(), den.abs());\n   |                               ++++++++++++++++++++\nhelp: you can convert an `i128` to an `i64` and panic if the converted value doesn't fit\n   |\n21 |     let gcd_nd = gcd(num.abs(), den.abs().try_into().unwrap());\n   |                                          ++++++++++++++++++++",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::i128;\n\npub fn add_fractions(a: (i64, i64), b: (i64, i64)) -> Option<(i64, i64)> {\n    let (n1, d1) = a;\n    let (n2, d2) = b;\n    if d1 == 0 || d2 == 0 {\n        return None;\n    }\n    let gcd_d = gcd(d1.abs(), d2.abs());\n    let lcm_d = mul_no_overflow(d1.abs() / gcd_d, d2.abs());\n    let lcm_d = match lcm_d { Some(x) => x, None => return None };\n    let term1 = mul_no_overflow(n1 as i128, lcm_d / d1.abs() as i128);\n    let term2 = mul_no_overflow(n2 as i128, lcm_d / d2.abs() as i128);\n    let sum = match (term1, term2) {\n        (Some(t1), Some(t2)) => t1 + t2,\n        _ => return None,\n    };\n    let sign = if (d1 < 0) ^ (d2 < 0) { -1 } else { 1 };\n    let num = sum * sign as i128;\n    let den = lcm_d as i128;\n    let gcd_nd = gcd(num.abs(), den.abs());\n    let num_reduced = num / gcd_nd as i128;\n    let den_reduced = den / gcd_nd as i128;\n    if num_reduced < i128::from(i64::MIN) || num_reduced > i128::from(i64::MAX) {\n        return None;\n    }\n    if den_reduced < i128::from(i64::MIN) || den_reduced > i128::from(i64::MAX) {\n        return None;\n    }\n    let den_final = if den_reduced < 0 { -den_reduced } else { den_reduced };\n    let num_final = if den_reduced < 0 { -num_reduced } else { num_reduced };\n    if num_final == 0 {\n        return Some((0, 1));\n    }\n    Some((num_final as i64, den_final as i64))\n}\n\nfn mul_no_overflow(a: i128, b: i128) -> Option<i128> {\n    a.checked_mul(b)\n}\n\nfn gcd(mut a: i64, mut b: i64) -> i64 {\n    while b != 0 {\n        let t = a % b;\n        a = b;\n        b = t;\n    }\n    a.abs()\n}\n",
+  "fixed": "use std::i128;\n\npub fn add_fractions(a: (i64, i64), b: (i64, i64)) -> Option<(i64, i64)> {\n    let (n1, d1) = a;\n    let (n2, d2) = b;\n    if d1 == 0 || d2 == 0 {\n        return None;\n    }\n    let gcd_d = gcd(d1.abs(), d2.abs());\n    let lcm_d = mul_no_overflow((d1.abs() / gcd_d).into(), d2.abs().into());\n    let lcm_d = match lcm_d { Some(x) => x, None => return None };\n    let term1 = mul_no_overflow(n1 as i128, lcm_d / d1.abs() as i128);\n    let term2 = mul_no_overflow(n2 as i128, lcm_d / d2.abs() as i128);\n    let sum = match (term1, term2) {\n        (Some(t1), Some(t2)) => t1 + t2,\n        _ => return None,\n    };\n    let sign = if (d1 < 0) ^ (d2 < 0) { -1 } else { 1 };\n    let num = sum * sign as i128;\n    let den = lcm_d as i128;\n    let gcd_nd = gcd(num.abs().try_into().unwrap(), den.abs().try_into().unwrap());\n    let num_reduced = num / gcd_nd as i128;\n    let den_reduced = den / gcd_nd as i128;\n    if num_reduced < i128::from(i64::MIN) || num_reduced > i128::from(i64::MAX) {\n        return None;\n    }\n    if den_reduced < i128::from(i64::MIN) || den_reduced > i128::from(i64::MAX) {\n        return None;\n    }\n    let den_final = if den_reduced < 0 { -den_reduced } else { den_reduced };\n    let num_final = if den_reduced < 0 { -num_reduced } else { num_reduced };\n    if num_final == 0 {\n        return Some((0, 1));\n    }\n    Some((num_final as i64, den_final as i64))\n}\n\nfn mul_no_overflow(a: i128, b: i128) -> Option<i128> {\n    a.checked_mul(b)\n}\n\nfn gcd(mut a: i64, mut b: i64) -> i64 {\n    while b != 0 {\n        let t = a % b;\n        a = b;\n        b = t;\n    }\n    a.abs()\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1558,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 375
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "wall_ms": 368
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: arguments to this function are incorrect\n  --> src/lib.rs:10:17\n   |\n10 |     let lcm_d = mul_no_overflow(d1.abs() / gcd_d, d2.abs());\n   |                 ^^^^^^^^^^^^^^^ ----------------  -------- expected `i128`, found `i64`\n   |                                 |\n   |                                 expected `i128`, found `i64`\n   |\nnote: function defined here\n  --> src/lib.rs:38:4\n   |\n38 | fn mul_no_overflow(a: i128, b: i128) -> Option<i128> {\n   |    ^^^^^^^^^^^^^^^ -------  -------\nhelp: you can convert an `i64` to an `i128`\n   |\n10 |     let lcm_d = mul_no_overflow((d1.abs() / gcd_d).into(), d2.abs());\n   |                                 +                ++++++++\nhelp: you can convert an `i64` to an `i128`\n   |\n10 |     let lcm_d = mul_no_overflow(d1.abs() / gcd_d, d2.abs().into());\n   |                                                           +++++++\n\nerror[E0308]: arguments to this function are incorrect\n  --> src/lib.rs:21:18\n   |\n21 |     let gcd_nd = gcd(num.abs(), den.abs());\n   |                  ^^^ ---------  --------- expected `i64`, found `i128`\n   |                      |\n   |                      expected `i64`, found `i128`\n   |\nnote: function defined here\n  --> src/lib.rs:42:4\n   |\n42 | fn gcd(mut a: i64, mut b: i64) -> i64 {\n   |    ^^^ ----------  ----------\nhelp: you can convert an `i128` to an `i64` and panic if the converted value doesn't fit\n   |\n21 |     let gcd_nd = gcd(num.abs().try_into().unwrap(), den.abs());\n   |                               ++++++++++++++++++++\nhelp: you can convert an `i128` to an `i64` and panic if the converted value doesn't fit\n   |\n21 |     let gcd_nd = gcd(num.abs(), den.abs().try_into().unwrap());\n   |                                          ++++++++++++++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 246
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 917
+   },
+   "wall_ms": 945
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some((-5, 6))",
+     "index": 1,
+     "input": "add_fractions((1, -2), (1, 3))",
+     "want": "Some((-1, 6))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 335
+  },
+  {
+   "failures": [
+    {
+     "index": 14
+    },
+    {
+     "index": 201
+    },
+    {
+     "index": 308
+    },
+    {
+     "index": 379
+    },
+    {
+     "index": 554
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2044,
+    "cases_run": 2044,
+    "mismatches": 1385,
+    "missing": 0,
+    "panics": 1067,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2544
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02b7f957df1d3a9bd7d832123b87cf405fa36ae4ed7d07351f9505d373316685",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4998
+ }
+}

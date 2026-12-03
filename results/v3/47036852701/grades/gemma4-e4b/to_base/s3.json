@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "3bbb3dbdaf39d5b3c193ae70bd7f0d823fc071e81a7a61febc768a22180e937e",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a5ee0dcba48fe83d4bf200d78746104fae20cf49994a9ed3324212aa657343ab",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "to_base"
+ },
+ "cases": 2000,
+ "detail": "hidden: 86 mismatches, 0 panics",
+ "diagnostics": "error[E0382]: borrow of moved value: `current_group`\n  --> src/lib.rs:63:9\n   |\n53 |     let mut current_group = Vec::new();\n   |         ----------------- move occurs because `current_group` has type `Vec<char>`, which does not implement the `Copy` trait\n54 |\n55 |     for i in (0..num_digits).rev() {\n   |     ------------------------------ inside of this loop\n...\n58 |             groups.push(current_group.into_iter().collect());\n   |                                       ----------- `current_group` moved due to this method call, in previous iteration of loop\n...\n63 |     if !current_group.is_empty() {\n   |         ^^^^^^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `current_group`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n58 |             groups.push(current_group.clone().into_iter().collect());\n   |                                      ++++++++\n\nwarning: value assigned to `result` is never read\n  --> src/lib.rs:46:22\n   |\n46 |     let mut result = String::new();\n   |                      ^^^^^^^^^^^^^ this value is reassigned later and never used\n...\n69 |     result = groups.iter().map(|s| s.as_str()).collect::<Vec<&str>>().join(\"_\").to_string();\n   |     ------ `result` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 || group < 1 || min_width > 100 {\n        return None;\n    }\n\n    let chars: Vec<char> = (0..base as usize).map(|i| {\n        if i < 10 {\n            (b'0' + i as u8) as char\n        } else {\n            (b'a' + (i - 10) as u8) as char\n        }\n    }).collect();\n\n    if value == 0 {\n        let mut result = String::new();\n        result.push(chars[0]);\n        let padded_len = min_width.saturating_sub(1);\n        for _ in 0..padded_len {\n            result.insert(0, chars[0]);\n        }\n        return Some(result);\n    }\n\n    let mut digits = Vec::new();\n    let mut temp_value = value;\n    while temp_value > 0 {\n        let remainder = (temp_value % base as u64) as usize;\n        digits.push(chars[remainder]);\n        temp_value /= base as u64;\n    }\n\n    digits.reverse();\n\n    let initial_len = digits.len();\n    let mut padded_digits = digits;\n\n    if initial_len < min_width {\n        let padding_needed = min_width - initial_len;\n        for _ in 0..padding_needed {\n            padded_digits.insert(0, chars[0]);\n        }\n    }\n\n    let final_digits: Vec<char> = padded_digits.clone();\n    let num_digits = final_digits.len();\n    let mut result = String::new();\n\n    if num_digits == 0 {\n        return Some(\"\".to_string()); // Should not happen if value > 0, but for completeness\n    }\n\n    let mut groups: Vec<String> = Vec::new();\n    let mut current_group = Vec::new();\n\n    for i in (0..num_digits).rev() {\n        current_group.insert(0, final_digits[i]);\n        if current_group.len() == group {\n            groups.push(current_group.into_iter().collect());\n            current_group.clear();\n        }\n    }\n\n    if !current_group.is_empty() {\n        groups.push(current_group.into_iter().collect());\n    }\n\n    groups.reverse();\n\n    result = groups.iter().map(|s| s.as_str()).collect::<Vec<&str>>().join(\"_\").to_string();\n\n    Some(result)\n}\n",
+  "fixed": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 || group < 1 || min_width > 100 {\n        return None;\n    }\n\n    let chars: Vec<char> = (0..base as usize).map(|i| {\n        if i < 10 {\n            (b'0' + i as u8) as char\n        } else {\n            (b'a' + (i - 10) as u8) as char\n        }\n    }).collect();\n\n    if value == 0 {\n        let mut result = String::new();\n        result.push(chars[0]);\n        let padded_len = min_width.saturating_sub(1);\n        for _ in 0..padded_len {\n            result.insert(0, chars[0]);\n        }\n        return Some(result);\n    }\n\n    let mut digits = Vec::new();\n    let mut temp_value = value;\n    while temp_value > 0 {\n        let remainder = (temp_value % base as u64) as usize;\n        digits.push(chars[remainder]);\n        temp_value /= base as u64;\n    }\n\n    digits.reverse();\n\n    let initial_len = digits.len();\n    let mut padded_digits = digits;\n\n    if initial_len < min_width {\n        let padding_needed = min_width - initial_len;\n        for _ in 0..padding_needed {\n            padded_digits.insert(0, chars[0]);\n        }\n    }\n\n    let final_digits: Vec<char> = padded_digits.clone();\n    let num_digits = final_digits.len();\n    let mut result = String::new();\n\n    if num_digits == 0 {\n        return Some(\"\".to_string()); // Should not happen if value > 0, but for completeness\n    }\n\n    let mut groups: Vec<String> = Vec::new();\n    let mut current_group = Vec::new();\n\n    for i in (0..num_digits).rev() {\n        current_group.insert(0, final_digits[i]);\n        if current_group.len() == group {\n            groups.push(current_group.clone().into_iter().collect());\n            current_group.clear();\n        }\n    }\n\n    if !current_group.is_empty() {\n        groups.push(current_group.into_iter().collect());\n    }\n\n    groups.reverse();\n\n    result = groups.iter().map(|s| s.as_str()).collect::<Vec<&str>>().join(\"_\").to_string();\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1992,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 298
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 434
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: value assigned to `result` is never read\n  --> src/lib.rs:46:22\n   |\n46 |     let mut result = String::new();\n   |                      ^^^^^^^^^^^^^ this value is reassigned later and never used\n...\n69 |     result = groups.iter().map(|s| s.as_str()).collect::<Vec<&str>>().join(\"_\").to_string();\n   |     ------ `result` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `current_group`\n  --> src/lib.rs:63:9\n   |\n53 |     let mut current_group = Vec::new();\n   |         ----------------- move occurs because `current_group` has type `Vec<char>`, which does not implement the `Copy` trait\n54 |\n55 |     for i in (0..num_digits).rev() {\n   |     ------------------------------ inside of this loop\n...\n58 |             groups.push(current_group.into_iter().collect());\n   |                                       ----------- `current_group` moved due to this method call, in previous iteration of loop\n...\n63 |     if !current_group.is_empty() {\n   |         ^^^^^^^^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `current_group`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n58 |             groups.push(current_group.clone().into_iter().collect());\n   |                                      ++++++++\n\nwarning: value assigned to `result` is never read\n  --> src/lib.rs:46:22\n   |\n46 |     let mut result = String::new();\n   |                      ^^^^^^^^^^^^^ this value is reassigned later and never used\n...\n69 |     result = groups.iter().map(|s| s.as_str()).collect::<Vec<&str>>().join(\"_\").to_string();\n   |     ------ `result` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 354
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1221
+   },
+   "wall_ms": 1248
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 114
+   },
+   "status": "pass",
+   "wall_ms": 284
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 4
+    },
+    {
+     "index": 120
+    },
+    {
+     "index": 155
+    },
+    {
+     "index": 364
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2064,
+    "cases_run": 2064,
+    "mismatches": 86,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2509
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "d2363dbd4d39ac822058c104bdadcd7eb775fc1e956799cff4b10bd91e4218e7",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5330
+ }
+}

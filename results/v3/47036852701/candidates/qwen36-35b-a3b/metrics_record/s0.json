@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 346.458
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "524f99148501a7b061046aa78feb4278d8d61f396af7c726b9602f10e02c35d6",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let required_keys = [\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\"\n    ];\n    let required_set: std::collections::HashSet<&str> = required_keys.iter().copied().collect();\n\n    let mut seen_keys: std::collections::HashSet<String> = std::collections::HashSet::new();\n    let mut collected: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n\n    for (key, value) in fields {\n        // Check 1: Key must be known\n        let is_known = required_set.contains(key.as_str()) || key == \"repaired\" || key.starts_with(\"attempt0_\");\n        if !is_known {\n            return Err(format!(\"unknown:{}\", key));\n        }\n\n        // Check 2: Key must not have appeared earlier\n        if seen_keys.contains(key) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n        seen_keys.insert(key.clone());\n\n        // Check 3: Value must have the right form\n        let valid = match key.as_str() {\n            \"id\" | \"task\" => {\n                if value.len() < 2 { return false; }\n                if !value.starts_with('\"') || !value.ends_with('\"') { return false; }\n                let inner = &value[1..value.len()-1];\n                if inner.is_empty() { return false; }\n                let first = inner.chars().next().unwrap();\n                if !first.is_ascii_lowercase() && !first.is_ascii_digit() { return false; }\n                inner.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_' || c == '.')\n            }\n            \"passed\" => value == \"true\" || value == \"false\",\n            \"repaired\" => value == \"true\" || value == \"false\" || value == \"null\",\n            \"error\" => value == \"null\" || value == \"\\\"compile\\\"\" || value == \"\\\"no-code\\\"\",\n            \"elapsed_sec\" => is_decimal(value),\n            \"gen_tps\" | \"prompt_tps\" => is_decimal(value) || value == \"null\",\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => is_whole_number(value),\n            \"eval_tokens\" | \"prompt_tokens\" => is_whole_number(value) || value == \"null\",\n            _ if key.starts_with(\"attempt0_\") => true,\n            _ => false,\n        };\n\n        if !valid {\n            return Err(format!(\"value:{}\", key));\n        }\n\n        collected.insert(key.clone(), value.clone());\n    }\n\n    // Step 2: Check all required keys are present\n    for &key in &required_keys {\n        if !collected.contains_key(key) {\n            return Err(format!(\"missing:{}\", key));\n        }\n    }\n\n    // Step 3: Rules across fields\n    // 1. tests_passed <= tests_run\n    let tests_run = parse_whole_number(&collected[\"tests_run\"]).unwrap();\n    let tests_passed = parse_whole_number(&collected[\"tests_passed\"]).unwrap();\n    if tests_passed > tests_run {\n        return Err(\"rule:tests\".to_string());\n    }\n\n    // 2. If error is not null, tests_run must be 0\n    let error_is_null = collected[\"error\"] == \"null\";\n    if !error_is_null && tests_run != 0 {\n        return Err(\"rule:error_tests\".to_string());\n    }\n\n    // 3. passed must be true exactly when error is null, tests_run > 0, tests_passed == tests_run\n    let passed_str = &collected[\"passed\"];\n    let expected_passed = error_is_null && tests_run > 0 && tests_passed == tests_run;\n    let actual_passed = passed_str == \"true\";\n    if actual_passed != expected_passed {\n        return Err(\"rule:passed\".to_string());\n    }\n\n    // 4. prompt_tokens and eval_tokens must be both null or both not null\n    let pt_null = collected[\"prompt_tokens\"] == \"null\";\n    let et_null = collected[\"eval_tokens\"] == \"null\";\n    if pt_null != et_null {\n        return Err(\"rule:tokens\".to_string());\n    }\n\n    Ok(())\n}\n\nfn is_whole_number(s: &str) ->",
+ "run_id": "47036852701",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "length",
+ "task": "metrics_record",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 38,
+  "predicted_ms": 302380.87,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.3831505280079393,
+  "prompt_ms": 43823.278,
+  "prompt_n": 912,
+  "prompt_per_second": 20.810857645108157,
+  "wall_s": 346.458
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 950
+ },
+ "wrapped_completion": null
+}

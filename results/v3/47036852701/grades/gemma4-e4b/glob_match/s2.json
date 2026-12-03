@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "506d603c25bbdb0c822dcd148274f5f4909726b195c17efa6f4cbcc56963302c",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:69:80\n   |\n69 |                 let escaped_char = chars_pattern_vec.get(i).copied().unwrap_or(0);\n   |                                                                      --------- ^ expected `char`, found `u8`\n   |                                                                      |\n   |                                                                      arguments to this method are incorrect\n   |\nhelp: the return type of this call is `u8` due to the type of the argument passed\n  --> src/lib.rs:69:36\n   |\n69 |                 let escaped_char = chars_pattern_vec.get(i).copied().unwrap_or(0);\n   |                                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^-^\n   |                                                                                |\n   |                                                                                this argument influences the return type of `unwrap_or`\nnote: method defined here\n  --> <toolchain>/library/core/src/option.rs:1035:17\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:70:24\n   |\n70 |                 if let Some(ec) = escaped_char {\n   |                        ^^^^^^^^   ------------ this expression has type `char`\n   |                        |\n   |                        expected `char`, found `Option<_>`\n   |\n   = note: expected type `char`\n              found enum `Option<_>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let mut chars_pattern = pattern.chars().peekable();\n    let mut chars_text = text.chars().peekable();\n\n    let mut escaped = false;\n    let mut i = 0;\n    while i < pattern.len() {\n        let c = pattern.chars().nth(i).unwrap();\n        if c == '\\\\' {\n            if i + 1 >= pattern.len() {\n                return None;\n            }\n            i += 2;\n            break; \n        }\n        i += 1;\n    }\n\n    let chars_pattern_vec: Vec<char> = pattern.chars().collect();\n    let chars_text_vec: Vec<char> = text.chars().collect();\n    let p_len = chars_pattern_vec.len();\n    let t_len = chars_text_vec.len();\n\n    let mut memo = vec![vec![None; t_len + 1]; p_len + 1];\n\n    // dp[j][i] is true if the first j characters of text match the first i characters of pattern\n    // We use None to represent not computed, Some(true) for match, Some(false) for no match.\n    // Since we are filling bottom up, we don't strictly need None states for computed values,\n    // but we'll use the boolean structure directly as the DP table state.\n    let mut dp: Vec<Vec<bool>> = vec![vec![false; t_len + 1]; p_len + 1];\n\n    // Base case: Empty text matches empty pattern\n    dp[0][0] = true;\n\n    // Handle patterns like a*, a*b*, etc. matching an empty string\n    for i in 1..=p_len {\n        let p_char = chars_pattern_vec[i - 1];\n        if p_char == '*' {\n            dp[i][0] = dp[i - 1][0];\n        } else if p_char == '\\\\' {\n            let escaped_char_index = if i + 1 <= p_len {\n                Some(i + 1)\n            } else {\n                None\n            };\n            if let Some(e_idx) = escaped_char_index {\n                let escaped_char = chars_pattern_vec[e_idx];\n                if escaped_char != '*' {\n                    dp[i][0] = false; // An escaped char cannot match empty text\n                }\n            }\n        } else {\n            dp[i][0] = false;\n        }\n    }\n\n    for j in 1..=t_len {\n        for i in 1..=p_len {\n            let p_char = chars_pattern_vec[i - 1];\n            let t_char = chars_text_vec[j - 1];\n\n            if p_char == '?' || p_char == t_char {\n                dp[i][j] = dp[i - 1][j - 1];\n            } else if p_char == '*' {\n                // '*' can match 0 characters (dp[i-1][j]) or 1 or more characters (dp[i][j-1])\n                dp[i][j] = dp[i - 1][j] || dp[i][j - 1];\n            } else if p_char == '\\\\' {\n                // Escaped character match\n                let escaped_char = chars_pattern_vec.get(i).copied().unwrap_or(0);\n                if let Some(ec) = escaped_char {\n                    if ec == t_char {\n                        dp[i][j] = dp[i - 1][j - 1];\n                    } else {\n                        dp[i][j] = false;\n                    }\n                } else {\n                    // This case should ideally not happen if the initial dangling backslash check is perfect,\n                    // but for safety in DP context, treat unclosed escape as failure.\n                    dp[i][j] = false;\n                }\n            } else {\n                // Mismatch\n                dp[i][j] = false;\n            }\n        }\n    }\n\n    Some(dp[p_len][t_len])\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3227,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 253
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "26dcfb2a0adaf002b3385442142c86d165218845dbcc53d007f288f834f5b11b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 500
+ }
+}

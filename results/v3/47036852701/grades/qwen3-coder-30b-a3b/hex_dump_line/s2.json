@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "574f97d73528aac65382e0b739662431de53c779ae3f0874ccfc5fd626956e25",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:16:13\n   |\n16 |     if line[4] != ':' {\n   |             ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    // Check if line is empty\n    if line.is_empty() {\n        return None;\n    }\n    \n    // Parse offset (first 4 hex digits)\n    if line.len() < 6 {\n        return None;\n    }\n    \n    let offset_str = &line[0..4];\n    let offset = u32::from_str_radix(offset_str, 16).ok()?;\n    \n    // Check that there's a colon after the offset\n    if line[4] != ':' {\n        return None;\n    }\n    \n    // Find the start of bytes (after the colon and space)\n    let bytes_start = 6;\n    if bytes_start >= line.len() {\n        return None;\n    }\n    \n    // Parse bytes\n    let mut bytes = Vec::new();\n    let bytes_str = &line[bytes_start..];\n    \n    // Split by space and process each byte\n    let parts: Vec<&str> = bytes_str.split(' ').collect();\n    \n    // Check if we have the right number of parts (each byte should be 2 hex chars)\n    let mut i = 0;\n    while i < parts.len() {\n        let part = parts[i];\n        if part.is_empty() {\n            return None;\n        }\n        if part.len() != 2 {\n            return None;\n        }\n        \n        // Try to parse this byte\n        let byte = u8::from_str_radix(part, 16).ok()?;\n        bytes.push(byte);\n        i += 1;\n    }\n    \n    // Validate number of bytes\n    if bytes.is_empty() || bytes.len() > 16 {\n        return None;\n    }\n    \n    // Check if offset plus number of bytes exceeds 65536\n    if offset + bytes.len() as u32 > 65536 {\n        return None;\n    }\n    \n    Some((offset, bytes))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1520,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 0
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 243
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "wall_ms": 250
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "2fd174318046c9af9a0009b38024fc73dfc11456c82d8194a15b33fa5b53e655",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 495
+ }
+}

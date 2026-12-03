@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "b189789fe29be4648ebff3d57907fce41d6f5600694accade866d2627f4695b0",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d381b9d6c263b39daf583ca769ce0526031c1c6b02c8190de02508ed8645de8c",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "hidden: 611 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let chars: Vec<char> = src.chars().collect();\n    let mut current_index = 0;\n    let mut decoded = String::new();\n\n    if src.is_empty() {\n        return Some(\"\".to_string());\n    }\n\n    while current_index < chars.len() {\n        let start_index = current_index;\n        let mut count_str = String::new();\n        let mut is_count = true;\n\n        while current_index < chars.len() && chars[current_index].is_ascii_digit() {\n            count_str.push(chars[current_index]);\n            current_index += 1;\n        }\n\n        let count: usize;\n        if count_str.is_empty() {\n            count = 1;\n        } else {\n            if count_str.starts_with('0') && count_str.len() > 1 {\n                return None;\n            }\n            // Handle potentially huge numbers without overflow checks against usize::MAX,\n            // but we only need to check against max_chars.\n            let mut calculated_count: usize = 0;\n            let mut overflow = false;\n            for digit in count_str.chars() {\n                let d = digit.to_digit(10).unwrap() as usize;\n                if let Some(new_val) = calculated_count.checked_mul(10) {\n                    if let Some(sum) = new_val.checked_add(d) {\n                        calculated_count = sum;\n                    } else {\n                        overflow = true;\n                        break;\n                    }\n                } else {\n                    overflow = true;\n                    break;\n                }\n            }\n            if overflow {\n                // If the count is too large to safely represent or calculate,\n                // and it's definitely > max_chars (since max_chars < 1000000),\n                // we can treat it as too large if it exceeds max_chars.\n                // Since we are comparing against a small max_chars, if we overflow usize, it's definitely too big.\n                return None;\n            }\n            count = calculated_count;\n        }\n\n        if current_index >= chars.len() {\n            return None; // Input ends with a count that has no character after it\n        }\n\n        let character = chars[current_index];\n        current_index += 1;\n\n        // Check if repetition exceeds remaining capacity\n        let remaining_capacity = max_chars.saturating_sub(decoded.len());\n        if count > remaining_capacity && remaining_capacity > 0 {\n             return None;\n        }\n        \n        // If count is 0 (which shouldn't happen based on RLE rules unless we misread something,\n        // but good to be defensive, though the logic above ensures count >= 1 if count_str was empty)\n        if count == 0 {\n            // This case implies an internal logic error if count_str was empty, but if count_str was \"0\", \n            // it would have returned None already if length > 1. If count_str is \"0\", it should fail the \n            // \"must not start with 0\" check if we interpret \"0\" as invalid, but the prompt says \"0 and 05 are not allowed\".\n            // Let's strictly adhere: \"A count must not start with 0\". If count_str is \"0\", it starts with 0.\n            if count_str == \"0\" {\n                 return None;\n            }\n        }\n\n\n        // Append the character 'count' times, ensuring we don't exceed max_chars\n        let chars_to_append = if count > remaining_capacity {\n            remaining_capacity\n        } else {\n            count\n        };\n        \n        for _ in 0..chars_to_append {\n            decoded.push(character);\n        }\n\n        if decoded.len() > max_chars {\n            // This should be caught by the check above, but as a final safety net.\n            return None;\n        }\n    }\n\n    Some(decoded)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3760,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 312
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1172
+   },
+   "wall_ms": 1211
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "pass",
+   "wall_ms": 475
+  },
+  {
+   "failures": [
+    {
+     "index": 2
+    },
+    {
+     "index": 37
+    },
+    {
+     "index": 196
+    },
+    {
+     "index": 362
+    },
+    {
+     "index": 402
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2033,
+    "cases_run": 2033,
+    "mismatches": 611,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2545
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "c1ec16d179f15e005536bf9d90c64974cd72726700c7f3a7198b87086b576d9c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4764
+ }
+}

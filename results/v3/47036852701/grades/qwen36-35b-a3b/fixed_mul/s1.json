@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "3e0852bf982d069312a909ecafdc4cc7c5ffc9cc1d4cffc8cc2b135edac44976",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b6a9ff38a2226d68f17ec8a6bbc461e41826f2a9a18be01e746d68b0568b9b3d",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "fixed_mul"
+ },
+ "cases": 2000,
+ "detail": "hidden: 47 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn fixed_mul(a: i64, b: i64, frac: u32) -> Option<i64> {\n    if frac > 31 {\n        return None;\n    }\n\n    // Compute the exact product as a 128-bit integer\n    let exact_product: i128 = (a as i128) * (b as i128);\n\n    // We need to divide by 2^frac and round to nearest, ties to even.\n    // The result should be round(exact_product / 2^frac)\n    // This is equivalent to rounding exact_product to the nearest multiple of 2^frac, then dividing.\n    \n    let shift = frac as u32;\n    let divisor = 1_i128 << shift;\n    \n    // For rounding to nearest with ties to even:\n    // We can compute: (exact_product + (divisor / 2)) / divisor for positive numbers\n    // But ties to even is trickier.\n    \n    // General approach:\n    // Let q = exact_product / divisor (truncating toward zero or floor?)\n    // Let r = exact_product % divisor\n    // We want to round to nearest. If r > divisor/2, round up (away from zero? or toward +inf?)\n    // Actually, ties to even means:\n    // If r == divisor/2, we round so that the result is even.\n    \n    // Let's use the standard trick:\n    // result = (exact_product + (divisor >> 1)) / divisor\n    // But this is rounding half up for positive numbers. For negative it's different.\n    \n    // Better approach: use the formula for round-half-to-even.\n    // We can compute the quotient and remainder.\n    \n    // In Rust, / for i128 truncates toward zero. % has the same sign as the dividend.\n    // Let's handle the rounding carefully.\n    \n    let abs_exact = exact_product.abs();\n    let half_divisor = divisor >> 1;\n    \n    // Check if there's a remainder that is exactly half\n    let remainder = exact_product.rem_euclid(divisor);\n    // rem_euclid always returns non-negative remainder\n    \n    // We need to determine if we round up or down.\n    // The \"exact\" value is exact_product / divisor.\n    // We want to round this to the nearest integer, with ties going to even.\n    \n    // Let's compute the candidate rounded values.\n    // floor(exact_product / divisor) and ceil(exact_product / divisor)\n    \n    // Using floor division:\n    // floor_q = exact_product / divisor (if exact_product >= 0, this is truncation; if < 0, it's ceil in truncation terms)\n    // Actually, let's use the fact that rem_euclid gives us the positive remainder.\n    \n    // exact_product = q * divisor + r, where 0 <= r < divisor\n    // q = exact_product / divisor (truncating toward zero) if we use div_euclid? No.\n    // Let's use div_euclid and rem_euclid.\n    \n    let q = exact_product.div_euclid(divisor);\n    let r = exact_product.rem_euclid(divisor);\n    \n    // Now, exact_product / divisor = q + r/divisor\n    // If r < half_divisor, round to q.\n    // If r > half_divisor, round to q + 1.\n    // If r == half_divisor, round to the even one between q and q+1.\n    //   - If q is even, round to q.\n    //   - If q is odd, round to q + 1.\n    \n    let result = if r < half_divisor {\n        q\n    } else if r > half_divisor {\n        q + 1\n    } else {\n        // r == half_divisor, tie\n        if q % 2 == 0 {\n            q\n        } else {\n            q + 1\n        }\n    };\n    \n    // Check if result fits in i64\n    if result < i64::MIN as i128 || result > i64::MAX as i128 {\n        None\n    } else {\n        Some(result as i64)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3285,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 371
+   },
+   "wall_ms": 423
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 971
+   },
+   "wall_ms": 1011
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 378
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 1960
+    },
+    {
+     "index": 2
+    },
+    {
+     "index": 178
+    },
+    {
+     "index": 201
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2101,
+    "cases_run": 2101,
+    "mismatches": 47,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 113
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2398
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02771b01cfcc8433345df68147b7f421153c3f6ac1b0b61e09cd3c8a6d1c40b7",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4457
+ }
+}

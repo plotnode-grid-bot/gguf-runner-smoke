@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "df23669a31a9bc2bf0aff7b2f2beb9e9a999921ed6ddfbe1a8000bc6492e0368",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "parse_cidr"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:69:34\n   |\n59 | fn validate_number(s: &str, range: std::ops::RangeInclusive<u32>) -> bool {\n   | ------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n69 |     let val: u32 = s.parse().ok()?;\n   |                                  ^ cannot use the `?` operator in a function that returns `bool`",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_cidr(s: &str) -> Option<(u32, u8)> {\n    let mut chars = s.chars().peekable();\n    if chars.next() != Some('/') {\n        return None;\n    }\n    let prefix_len_str: String = chars.collect();\n    if !validate_number(&prefix_len_str, 0..=32) {\n        return None;\n    }\n    let prefix_len: u8 = prefix_len_str.parse().ok()?;\n    let mut parts: Vec<String> = Vec::new();\n    let mut current = String::new();\n    for ch in chars {\n        if ch == '.' {\n            if current.is_empty() {\n                return None;\n            }\n            parts.push(current);\n            current.clear();\n        } else if ch.is_ascii_digit() {\n            current.push(ch);\n        } else {\n            return None;\n        }\n    }\n    if !current.is_empty() {\n        parts.push(current);\n    }\n    if parts.len() != 4 {\n        return None;\n    }\n    let mut addr: u32 = 0;\n    for (i, part) in parts.iter().enumerate() {\n        if !validate_number(part, 0..=255) {\n            return None;\n        }\n        let val: u32 = part.parse().ok()?;\n        if i == 0 {\n            addr = (val << 24) | (addr & 0x00_00_00_00);\n        } else if i == 1 {\n            addr = (val << 16) | (addr & 0x00_00_00_00);\n        } else if i == 2 {\n            addr = (val << 8) | (addr & 0x00_00_00_00);\n        } else {\n            addr = val | (addr & 0x00_00_00_00);\n        }\n    }\n    let host_bits_mask = if prefix_len == 0 {\n        0\n    } else {\n        !((1u32 << (32 - prefix_len)) - 1)\n    };\n    if addr & host_bits_mask != 0 {\n        return None;\n    }\n    Some((addr, prefix_len))\n}\n\nfn validate_number(s: &str, range: std::ops::RangeInclusive<u32>) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n    if s.len() > 3 {\n        return false;\n    }\n    if s.starts_with('0') && s.len() > 1 {\n        return false;\n    }\n    let val: u32 = s.parse().ok()?;\n    range.contains(&val)\n}\n",
+  "fixed": "pub fn parse_cidr(s: &str) -> Option<(u32, u8)> {\n    let mut chars = s.chars().peekable();\n    if chars.next() != Some('/') {\n        return None;\n    }\n    let prefix_len_str: String = chars.clone().collect();\n    if !validate_number(&prefix_len_str, 0..=32) {\n        return None;\n    }\n    let prefix_len: u8 = prefix_len_str.parse().ok()?;\n    let mut parts: Vec<String> = Vec::new();\n    let mut current = String::new();\n    for ch in chars {\n        if ch == '.' {\n            if current.is_empty() {\n                return None;\n            }\n            parts.push(current.clone());\n            current.clear();\n        } else if ch.is_ascii_digit() {\n            current.push(ch);\n        } else {\n            return None;\n        }\n    }\n    if !current.is_empty() {\n        parts.push(current);\n    }\n    if parts.len() != 4 {\n        return None;\n    }\n    let mut addr: u32 = 0;\n    for (i, part) in parts.iter().enumerate() {\n        if !validate_number(part, 0..=255) {\n            return None;\n        }\n        let val: u32 = part.parse().ok()?;\n        if i == 0 {\n            addr = (val << 24) | (addr & 0x00_00_00_00);\n        } else if i == 1 {\n            addr = (val << 16) | (addr & 0x00_00_00_00);\n        } else if i == 2 {\n            addr = (val << 8) | (addr & 0x00_00_00_00);\n        } else {\n            addr = val | (addr & 0x00_00_00_00);\n        }\n    }\n    let host_bits_mask = if prefix_len == 0 {\n        0\n    } else {\n        !((1u32 << (32 - prefix_len)) - 1)\n    };\n    if addr & host_bits_mask != 0 {\n        return None;\n    }\n    Some((addr, prefix_len))\n}\n\nfn validate_number(s: &str, range: std::ops::RangeInclusive<u32>) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n    if s.len() > 3 {\n        return false;\n    }\n    if s.starts_with('0') && s.len() > 1 {\n        return false;\n    }\n    let val: u32 = s.parse().ok()?;\n    range.contains(&val)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1897,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0382"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "wall_ms": 248
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 302
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:69:34\n   |\n59 | fn validate_number(s: &str, range: std::ops::RangeInclusive<u32>) -> bool {\n   | ------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n69 |     let val: u32 = s.parse().ok()?;\n   |                                  ^ cannot use the `?` operator in a function that returns `bool`",
+   "diagnostics_before": "error[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:69:34\n   |\n59 | fn validate_number(s: &str, range: std::ops::RangeInclusive<u32>) -> bool {\n   | ------------------------------------------------------------------------- this function should return `Result` or `Option` to accept `?`\n...\n69 |     let val: u32 = s.parse().ok()?;\n   |                                  ^ cannot use the `?` operator in a function that returns `bool`\n\nerror[E0382]: use of moved value: `chars`\n  --> src/lib.rs:13:15\n   |\n 2 |     let mut chars = s.chars().peekable();\n   |         --------- move occurs because `chars` has type `Peekable<Chars<'_>>`, which does not implement the `Copy` trait\n...\n 6 |     let prefix_len_str: String = chars.collect();\n   |                                        --------- `chars` moved due to this method call\n...\n13 |     for ch in chars {\n   |               ^^^^^ value used here after move\n   |\nnote: `collect` takes ownership of the receiver `self`, which moves `chars`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:44\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n 6 |     let prefix_len_str: String = chars.clone().collect();\n   |                                       ++++++++\n\nerror[E0382]: borrow of moved value: `current`\n  --> src/lib.rs:26:9\n   |\n12 |     let mut current = String::new();\n   |         ----------- move occurs because `current` has type `String`, which does not implement the `Copy` trait\n13 |     for ch in chars {\n   |     --------------- inside of this loop\n...\n18 |             parts.push(current);\n   |                        ------- value moved here, in previous iteration of loop\n...\n26 |     if !current.is_empty() {\n   |         ^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n18 |             parts.push(current.clone());\n   |                               ++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "4dafbb1fed2c9b2fd10d307ee2d20bee44eda79c81ed053559c0c6654026bf5b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 802
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "72e9bbad523aee62ec004527c4d827f75de96041ef9844aa2b748b156e77b6f7",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `iter` found for struct `std::str::Bytes<'a>` in the current scope\n  --> src/lib.rs:16:30\n   |\n16 |     for (i, &c) in s.bytes().iter().enumerate() {\n   |                              ^^^^\n   |\nhelp: there is a method `filter` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:952:4\n\nerror[E0599]: no method named `iter` found for struct `std::str::Bytes<'a>` in the current scope\n  --> src/lib.rs:47:25\n   |\n47 |     for &c in s.bytes().iter() {\n   |                         ^^^^\n   |\nhelp: there is a method `filter` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:952:4",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    // Check length is multiple of 8\n    if s.len() % 8 != 0 {\n        return None;\n    }\n\n    // Count padding and validate structure\n    let mut pad_count = 0;\n    let mut last_data_idx = None;\n    \n    // Find the last non-padding character\n    for (i, &c) in s.bytes().iter().enumerate() {\n        if c == b'=' {\n            pad_count += 1;\n        } else {\n            last_data_idx = Some(i);\n        }\n    }\n\n    // If there are padding characters, check that '=' only appears at the end\n    if pad_count > 0 {\n        // The '=' characters must be exactly the last pad_count characters\n        let total_len = s.len();\n        for i in (total_len - pad_count)..total_len {\n            if s.as_bytes()[i] != b'=' {\n                return None;\n            }\n        }\n        // Check that no '=' appears before the last data character\n        if let Some(last_data) = last_data_idx {\n            for i in 0..last_data {\n                if s.as_bytes()[i] == b'=' {\n                    return None;\n                }\n            }\n        }\n    }\n\n    // Validate case: no mix of upper and lower case letters\n    let mut has_upper = false;\n    let mut has_lower = false;\n    \n    for &c in s.bytes().iter() {\n        if c == b'=' {\n            continue;\n        }\n        if c >= b'A' && c <= b'Z' {\n            has_upper = true;\n        }\n        if c >= b'a' && c <= b'z' {\n            has_lower = true;\n        }\n    }\n    \n    if has_upper && has_lower {\n        return None;\n    }\n\n    // Map characters to values\n    let mut bits: u64 = 0;\n    let mut bit_count: u8 = 0;\n    let mut result = Vec::new();\n    \n    // Process each character (up to the last data character)\n    let num_data_chars = if let Some(last_data) = last_data_idx {\n        last_data + 1\n    } else {\n        0\n    };\n    \n    for i in 0..num_data_chars {\n        let c = s.as_bytes()[i];\n        let val = match c {\n            b'A'..=b'Z' => c as u8 - b'A',\n            b'a'..=b'z' => c as u8 - b'a',\n            b'2'..=b'7' => c as u8 - b'2' + 26,\n            _ => return None,\n        };\n        \n        // Append 5 bits\n        bits = (bits << 5) | (val as u64);\n        bit_count += 5;\n        \n        // If we have 8 bits, output a byte\n        if bit_count >= 8 {\n            bit_count -= 8;\n            let byte = (bits >> bit_count) as u8;\n            bits &= (1u64 << bit_count) - 1;\n            result.push(byte);\n        }\n    }\n    \n    // Check remaining bits are zero\n    if bit_count > 0 {\n        if bits != 0 {\n            return None;\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2694,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 296
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 248
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 550
+ }
+}

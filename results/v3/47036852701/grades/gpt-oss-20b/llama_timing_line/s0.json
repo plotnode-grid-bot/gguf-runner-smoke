@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "e61bf90bb42f87d92a11371e9ea106924052588edf3893b959a0fcc20198637c",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1c5e11c8f7afacf38ffe72153a0ac2ef57b69655b44fdd41e18a6665340b1a8d",
+  "run_id": "47036852701",
+  "sample_id": "s0",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    fn parse_decimal_hundredths(s: &str) -> Option<u64> {\n        let mut parts = s.split('.');\n        let int_part = parts.next()?;\n        let frac_part = parts.next()?;\n        if parts.next().is_some() { return None; }\n        if int_part.len() > 1 && int_part.starts_with('0') { return None; }\n        if int_part.is_empty() { return None; }\n        if frac_part.len() != 2 { return None; }\n        if !frac_part.chars().all(|c| c.is_ascii_digit()) { return None; }\n        let int_val: u64 = int_part.parse().ok()?;\n        let frac_val: u64 = frac_part.parse().ok()?;\n        let val = int_val.checked_mul(100)?.checked_add(frac_val)?;\n        Some(val)\n    }\n    fn parse_whole(s: &str) -> Option<u64> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u64>().ok()\n    }\n    let timing_part = match line.rfind('|') {\n        Some(idx) => &line[idx+1..],\n        None => line,\n    };\n    let mut chars = timing_part.chars().peekable();\n    // skip leading spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // read label\n    let mut label = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_alphabetic() || c == ' ' {\n            label.push(c);\n            chars.next();\n        } else { break; }\n    }\n    let label = label.trim();\n    let kind = match label {\n        \"prompt eval time\" => \"prompt\",\n        \"eval time\" => \"eval\",\n        \"total time\" => \"total\",\n        _ => return None,\n    };\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect '='\n    if chars.next()? != '=' { return None; }\n    // skip spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // parse milliseconds decimal\n    let mut ms_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() || c == '.' {\n            ms_str.push(c);\n            chars.next();\n        } else { break; }\n    }\n    let ms = parse_decimal_hundredths(&ms_str)?;\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect \"ms\"\n    if chars.next()? != 'm' || chars.next()? != 's' { return None; }\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect '/'\n    if chars.next()? != '/' { return None; }\n    // skip spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // parse token count whole\n    let mut token_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            token_str.push(c);\n            chars.next();\n        } else { break; }\n    }\n    let tokens = parse_whole(&token_str)?;\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect \"tokens\"\n    if chars.next()? != 't' || chars.next()? != 'o' || chars.next()? != 'k' || chars.next()? != 'e' || chars.next()? != 'n' || chars.next()? != 's' { return None; }\n    if kind == \"total\" {\n        // ensure no more chars\n        if chars.next().is_some() { return None; }\n        return Some((kind.to_string(), ms, tokens, None));\n    }\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect '('\n    if chars.next()? != '(' { return None; }\n    // skip spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // parse ms per token decimal (ignored)\n    let mut per_token_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() || c == '.' {\n            per_token_str.push(c);\n            chars.next();\n        } else { break; }\n    }\n    if parse_decimal_hundredths(&per_token_str).is_none() { return None; }\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect \"ms per token,\"\n    for &c in b\"ms per token,\" {\n        if chars.next()? != c as char { return None; }\n    }\n    // skip spaces\n    while let Some(&c) = chars.peek() {\n        if c == ' ' { chars.next(); } else { break; }\n    }\n    // parse tokens per second decimal\n    let mut tps_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() || c == '.' {\n            tps_str.push(c);\n            chars.next();\n        } else { break; }\n    }\n    let tps = parse_decimal_hundredths(&tps_str)?;\n    // expect space\n    if chars.next()? != ' ' { return None; }\n    // expect \"tokens per second\"\n    for &c in b\"tokens per second\" {\n        if chars.next()? != c as char { return None; }\n    }\n    // expect ')'\n    if chars.next()? != ')' { return None; }\n    // ensure no more chars\n    if chars.next().is_some() { return None; }\n    Some((kind.to_string(), ms, tokens, Some(tps)))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4865,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 240
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 916
+   },
+   "wall_ms": 963
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1176
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "llama_timing_line(\"total time = 9.00 ms / 3 tokens\")",
+     "want": "Some((\"total\", 900, 3, None))"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "llama_timing_line(\"x | prompt eval time =   1500.25 ms /    40 tokens (   37.51 ms per token,    26.66 tokens per second)\")",
+     "want": "Some((\"prompt\", 150025, 40, Some(2666)))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 223
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "status": "wrong_answer",
+   "wall_ms": 556
+  },
+  {
+   "failures": [
+    {
+     "index": 27
+    },
+    {
+     "index": 1511
+    },
+    {
+     "index": 548
+    },
+    {
+     "index": 1143
+    },
+    {
+     "index": 1154
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2050,
+    "cases_run": 2050,
+    "mismatches": 1020,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2852
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5976
+ }
+}

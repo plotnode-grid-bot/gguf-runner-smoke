@@ -1,0 +1,83 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e65d58d1a9aa47a9d1d0bef6cdcd16fea2dba9f7e9320b69337f1d3fa94c3580",
+  "run_id": "47036852701",
+  "sample_id": "s3",
+  "task": "parse_size"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: literal out of range for `i32`\n  --> src/lib.rs:64:18\n   |\n64 |         \"TB\" => (1_000_000_000_000, 1),\n   |                  ^^^^^^^^^^^^^^^^^\n   |\n   = note: the literal `1_000_000_000_000` does not fit into the type `i32` whose range is `-2147483648..=2147483647`\n   = help: consider using the type `i64` instead\n   = note: `#[deny(overflowing_literals)]` on by default\n\nerror: literal out of range for `i32`\n  --> src/lib.rs:68:19\n   |\n68 |         \"TiB\" => (1_099_511_627_776, 1),\n   |                   ^^^^^^^^^^^^^^^^^\n   |\n   = note: the literal `1_099_511_627_776` does not fit into the type `i32` whose range is `-2147483648..=2147483647`\n   = help: consider using the type `i64` instead",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn parse_size(s: &str) -> Option<u64> {\n    let mut chars = s.chars().peekable();\n    let mut num_str = String::new();\n\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_digit() {\n            num_str.push(c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if num_str.is_empty() {\n        return None;\n    }\n\n    if num_str.len() > 1 && num_str.starts_with('0') {\n        return None;\n    }\n\n    let num: u128 = match num_str.parse() {\n        Ok(n) => n,\n        Err(_) => return None,\n    };\n\n    if num == 0 {\n        return None;\n    }\n\n    if let Some(&c) = chars.peek() {\n        if c != ' ' {\n            return None;\n        }\n        chars.next();\n    }\n\n    let mut unit_str = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_alphabetic() {\n            unit_str.push(c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if unit_str.is_empty() {\n        if chars.next().is_some() {\n            return None;\n        }\n        return Some(num as u64);\n    }\n\n    if chars.next().is_some() {\n        return None;\n    }\n\n    let (multiplier, _) = match unit_str.as_str() {\n        \"B\" => (1, 1),\n        \"KB\" => (1_000, 1),\n        \"MB\" => (1_000_000, 1),\n        \"GB\" => (1_000_000_000, 1),\n        \"TB\" => (1_000_000_000_000, 1),\n        \"KiB\" => (1_024, 1),\n        \"MiB\" => (1_024_000, 1),\n        \"GiB\" => (1_073_741_824, 1),\n        \"TiB\" => (1_099_511_627_776, 1),\n        _ => return None,\n    };\n\n    let result = num * multiplier as u128;\n    if result > u64::MAX as u128 {\n        return None;\n    }\n\n    Some(result as u64)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1650,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 245
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "wall_ms": 188
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "abb50bdd96e6c2fa45304c872ea5bf85bfa2976395cef8678dbf479bf18ea2e5",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 437
+ }
+}

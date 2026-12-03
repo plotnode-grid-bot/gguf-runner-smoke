@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen3-coder-30b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7e819d02041747ec8bfa4d1c64d5b2f75bd74099edcb0df5d6205e5dcd78c8fc",
+  "run_id": "47036852701",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:11:50\n   |\n 1 | pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n   | ----------------------------------------------------------- this function returns an `Option`\n...\n11 |         let equals_pos = line.find('=').ok_or(())?;\n   |                                                  ^ use `.ok()?` if you want to discard the `Result<Infallible, ()>` error information",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    let mut key_positions = std::collections::HashMap::new();\n    \n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        \n        let equals_pos = line.find('=').ok_or(())?;\n        let key = line[..equals_pos].trim_end();\n        \n        if key.is_empty() {\n            return None;\n        }\n        \n        // Validate key characters\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        \n        let value_start = equals_pos + 1;\n        let mut value = &line[value_start..].trim_start();\n        \n        let final_value = if value.starts_with('\"') {\n            // Handle quoted value\n            let mut i = 1; // Skip the opening quote\n            let mut result_value = String::new();\n            \n            while i < value.len() {\n                match value.chars().nth(i) {\n                    Some('\"') => {\n                        // End of quoted value\n                        let rest = &value[i + 1..];\n                        // Check for trailing blanks and optional comment\n                        let trimmed_rest = rest.trim_start();\n                        if !trimmed_rest.is_empty() && !trimmed_rest.starts_with('#') {\n                            return None;\n                        }\n                        break;\n                    }\n                    Some('\\\\') => {\n                        if i + 1 < value.len() {\n                            let next_char = value.chars().nth(i + 1);\n                            match next_char {\n                                Some('\"') | Some('\\\\') => {\n                                    result_value.push(next_char.unwrap());\n                                    i += 2;\n                                    continue;\n                                }\n                                _ => return None, // Invalid escape sequence\n                            }\n                        } else {\n                            return None; // Backslash at end of line\n                        }\n                    }\n                    Some(c) => {\n                        result_value.push(c);\n                        i += 1;\n                    }\n                    None => return None, // Unexpected end of line\n                }\n            }\n            \n            result_value\n        } else {\n            // Handle plain value\n            let mut end_pos = value.len();\n            for (i, c) in value.chars().enumerate() {\n                if c == '#' {\n                    end_pos = i;\n                    break;\n                }\n            }\n            \n            // Check for invalid quotes in plain value\n            let plain_value = &value[..end_pos];\n            if plain_value.contains('\"') {\n                return None;\n            }\n            \n            plain_value.trim_end().to_string()\n        };\n        \n        let key = key.to_string();\n        let position = result.len();\n        if key_positions.insert(key.clone(), position).is_none() {\n            result.push((key, final_value));\n        } else {\n            // Key already exists, update its value\n            let existing_pos = key_positions[&key];\n            result[existing_pos] = (key, final_value);\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3498,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 303
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 309
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 621
+ }
+}

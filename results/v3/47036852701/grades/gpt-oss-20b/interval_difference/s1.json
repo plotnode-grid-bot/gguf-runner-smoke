@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ae71e2ffab57c5b0ffee0d9770dda2ce0783c0d87a3b1fd0d8c38b4e7b2a43b3",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find value `start` in this scope\n  --> src/lib.rs:49:24\n   |\n49 |                     if start > s {\n   |                        ^^^^^\n   |\nhelp: the binding `start` is available in a different scope in the same function\n  --> src/lib.rs:34:21\n   |\n34 |                 let start = prev_pos;\n   |                     ^^^^^\n\nerror[E0425]: cannot find value `end` in this scope\n  --> src/lib.rs:50:41\n   |\n50 |                         result.push((s, end));\n   |                                         ^^^\n   |\nhelp: the binding `end` is available in a different scope in the same function\n  --> src/lib.rs:35:21\n   |\n35 |                 let end = pos;\n   |                     ^^^",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "use std::collections::BTreeMap;\n\npub fn interval_difference(\n    keep: &[(i32, i32)],\n    remove: &[(i32, i32)],\n) -> Vec<(i32, i32)> {\n    let mut events: BTreeMap<i32, i64> = BTreeMap::new();\n\n    let mut add_event = |s: i32, e: i32, val: i64| {\n        if s < e {\n            *events.entry(s).or_insert(0) += val;\n            *events.entry(e).or_insert(0) -= val;\n        }\n    };\n\n    for &(s, e) in keep {\n        add_event(s, e, 1);\n    }\n    for &(s, e) in remove {\n        add_event(s, e, -1);\n    }\n\n    let mut result: Vec<(i32, i32)> = Vec::new();\n    let mut curr_keep: i64 = 0;\n    let mut curr_remove: i64 = 0;\n    let mut curr_start: Option<i32> = None;\n    let mut iter = events.iter();\n\n    let mut prev = None;\n\n    while let Some((&pos, &delta)) = iter.next() {\n        if let Some(prev_pos) = prev {\n            if curr_keep > 0 && curr_remove == 0 {\n                let start = prev_pos;\n                let end = pos;\n                if let Some(mut s) = curr_start {\n                    if s == start {\n                        // extend current range\n                        continue;\n                    } else {\n                        if end > s {\n                            result.push((s, end));\n                        }\n                    }\n                }\n                curr_start = Some(start);\n            } else {\n                if let Some(s) = curr_start {\n                    if start > s {\n                        result.push((s, end));\n                    }\n                }\n                curr_start = None;\n            }\n        }\n        curr_keep += delta;\n        curr_remove += delta;\n        prev = Some(pos);\n    }\n\n    // No further segment after last event, because all ranges end at events\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1762,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 246
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 303
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "d2f5c18bd7b6410ca029cda15df9938baf9381d7e4e2cc036371ee75c4fdfb13",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 554
+ }
+}

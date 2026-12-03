@@ -1,0 +1,181 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "680552a65dadea07dcd6adfcfc11ddeb6ba15a3a0044ec3da41ac2447b005e13",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1adab38be3176be36a4e58823c3c45a67e900554e906922cf7f78580244d4163",
+  "run_id": "47036852701",
+  "sample_id": "s1",
+  "task": "debounce_events"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:24:43\n   |\n24 |             let gap = time.saturating_sub(last_time);\n   |                            -------------- ^^^^^^^^^ expected `u32`, found `&u32`\n   |                            |\n   |                            arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/uint_macros.rs:2471:21\n  --> <toolchain>/library/core/src/num/mod.rs:1286:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1310:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: consider dereferencing the borrow\n   |\n24 |             let gap = time.saturating_sub(*last_time);\n   |                                           +",
+ "evaluator_hash": "f76494ac394ef81df9f00d9099eb6bfc0ded348265f51bb006e19697ad86af76",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 4764000334515816628,
+ "sources": {
+  "extracted": "pub fn debounce_events(events: &[(u32, u32)], window: u32) -> Vec<usize> {\n    let mut kept_indices = Vec::new();\n    let mut last_kept_time: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();\n\n    for (i, &(time, key)) in events.iter().enumerate() {\n        if key == 0 {\n            kept_indices.push(i);\n            continue;\n        }\n\n        let last_kept_time_for_key = last_kept_time.get(&key);\n\n        if last_kept_time_for_key.is_none() {\n            // First event for this key is always kept\n            kept_indices.push(i);\n            last_kept_time.insert(key, time);\n        } else {\n            let last_time = last_kept_time_for_key.unwrap();\n            \n            // Calculate gap: time - last_time\n            // Since times are non-decreasing, time >= last_time, so subtraction won't wrap around u32 to a small number unless time == last_time.\n            // If time > last_time, gap = time - last_time.\n            // If time == last_time, gap = 0.\n            let gap = time.saturating_sub(last_time);\n\n            let should_keep = if gap > window {\n                true\n            } else if gap == window {\n                false // A gap of exactly window drops the event\n            } else {\n                // gap < window. This includes the case gap = 0 (time == last_time)\n                false\n            };\n\n            if should_keep {\n                kept_indices.push(i);\n                last_kept_time.insert(key, time);\n            }\n        }\n    }\n\n    kept_indices\n}\n",
+  "fixed": "pub fn debounce_events(events: &[(u32, u32)], window: u32) -> Vec<usize> {\n    let mut kept_indices = Vec::new();\n    let mut last_kept_time: std::collections::HashMap<u32, u32> = std::collections::HashMap::new();\n\n    for (i, &(time, key)) in events.iter().enumerate() {\n        if key == 0 {\n            kept_indices.push(i);\n            continue;\n        }\n\n        let last_kept_time_for_key = last_kept_time.get(&key);\n\n        if last_kept_time_for_key.is_none() {\n            // First event for this key is always kept\n            kept_indices.push(i);\n            last_kept_time.insert(key, time);\n        } else {\n            let last_time = last_kept_time_for_key.unwrap();\n            \n            // Calculate gap: time - last_time\n            // Since times are non-decreasing, time >= last_time, so subtraction won't wrap around u32 to a small number unless time == last_time.\n            // If time > last_time, gap = time - last_time.\n            // If time == last_time, gap = 0.\n            let gap = time.saturating_sub(*last_time);\n\n            let should_keep = if gap > window {\n                true\n            } else if gap == window {\n                false // A gap of exactly window drops the event\n            } else {\n                // gap < window. This includes the case gap = 0 (time == last_time)\n                false\n            };\n\n            if should_keep {\n                kept_indices.push(i);\n                last_kept_time.insert(key, time);\n            }\n        }\n    }\n\n    kept_indices\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1534,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 242
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 303
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:24:43\n   |\n24 |             let gap = time.saturating_sub(last_time);\n   |                            -------------- ^^^^^^^^^ expected `u32`, found `&u32`\n   |                            |\n   |                            arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/uint_macros.rs:2471:21\n  --> <toolchain>/library/core/src/num/mod.rs:1286:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1310:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: consider dereferencing the borrow\n   |\n24 |             let gap = time.saturating_sub(*last_time);\n   |                                           +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 314
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1529
+   },
+   "wall_ms": 1588
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 397
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2029,
+    "cases_run": 2029,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "pass",
+   "wall_ms": 2445
+  }
+ ],
+ "status": "pass",
+ "task_hash": "2c214e47572fd71b30e3d9cd908be4da8000e93b0ff67679df9ed01df57c14df",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5559
+ }
+}
