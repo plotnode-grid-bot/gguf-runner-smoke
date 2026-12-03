@@ -20,6 +20,7 @@ Files:
 | `triage.py` | drops unfair survivors before generation, with a reason each (`data/triage.json`) |
 | `mutscan.py` | extracts the test from a reply and scans it |
 | `evaluate_mutant.py` | the trusted evaluator for this job (vendoring step, slots, sandboxes, grades) |
+| `prefilter.py` | trusted pre-filter before the plan: drops mutants whose reach cannot be proven and likely-equivalent mutants (`data/prefilter.json`) |
 | `plan_mutants.py`, `mutboard.py` | the workflow's plan, board and publish steps |
 | `prove_mutants.py` | runs examples and hostile tests through the real Docker path |
 | `tests/` | unit tests (run from the repo root: `python3 -m unittest discover`) |
@@ -306,9 +307,21 @@ A small model gets one surviving mutant and writes one `#[test]` function. A tru
 
 `data/triage.json` keeps 180 of the 211 survivors. It drops 3 const initialisers (no function around them), 27 that need I/O or are CLI code in `main.rs` (`classify.py`), 1 equivalent mutant (`data/equivalent.json`, the `luhn` `>=` case), and any diff that only changes comments or whitespace (none here). Every drop has a reason. The plan step picks from the kept list.
 
+### Before generation: pre-filter (`prefilter.py`, no model)
+
+A mutant no test can kill wastes model time and makes kill rates look worse. `prefilter.py` runs on a private copy of the target at the pinned commit (like `accept.py`, trusted code only, outside the sandboxes) and writes `data/prefilter.json`. For every kept mutant:
+
+1. **Reach.** `accept.py --preflight` (`reach_preflight`): `probe`, `const_fn_demoted_probe` or `unprovable`. Unprovable (a const fn that a const context needs) is dropped: every verdict on it would be `not_checkable`.
+2. **Equivalence, only where a generated harness can drive the function**: a free or associated fn without `self` and without type parameters, whose parameters are all integers, `bool`, `char`, `&str`, `String`, `&[u8]`, `Vec<u8>`, `[u8; N]`, `&[&str]` or `&[String]`. The harness is one `#[cfg(test)]` module with the same text in both builds. It calls the function on up to 20,000 inputs (every combination when the pools are small, else a fixed pseudo-random pick) and prints a hash of `{:?}` of each result (a panic counts as a result). Inputs: boundary values of each type; every literal of the function, its sibling signatures and the record's style examples, with neighbours, and sums and differences of two literals; seeded edits of the strings; strings shaped on those numbers (runs of that length, digit groups); for two string arguments, pairs where one is derived from the other. A mutant is **likely equivalent**, and dropped, only when all three hold: no input tells it apart from the real code; the same harness tells apart every other mutant of the same line that compiles (from `cargo mutants --list --diff`; at least one), so its inputs exercise that line; and the crate's whole suite passes on the mutant. When the harness finds no difference but misses another mutant of the line too, the result is `insensitive` and the mutant is kept. Functions the harness cannot drive keep the label `survived_the_suite` and are never called equivalent. A mutant with a hand-proven kill is never dropped.
+3. Nothing asks a model. The plan refuses to run when `data/prefilter.json` is for another commit or misses a kept mutant, never picks a dropped one, and refuses one named in `ids`. Its output carries the pre-filter's method and counts.
+
+Result on the 180 kept mutants at `26bd664`: 0 unprovable (no kept mutant is in a const fn), 3 likely equivalent, 177 kept. Of the 180, the harness found a difference for 68, no difference for 3, no difference but no evidence (`insensitive`) for 28, and could not drive 81 (methods with `self`, `&Git`, `&Manifest`, `&mut Flags`, generic parsers). The 3 dropped: `phone_hit` match guard `d[0] == 1` to `true` (an 11-digit match always starts with the 1 the regex allows), `diff_lines` `+` to `*`, `glob_match` `+` to `*`. None of the first run's 16 is dropped, so that pick is unchanged.
+
+Calibration. The known equivalent `luhn` `>` to `>=` comes out likely equivalent; the 10 hand-proven kills are never dropped, and the harness tells 7 of them apart; of the other 3, two are methods with `self` and one, the `parse_utc` arm deletion, finds no difference but is `insensitive`, so the same-line check kept it. An earlier version of the input pools flagged 16 of the first 84 mutants it checked, among them `vin_check_digit` arms, `parse_canaries` `<` to `<=`, `glob_match` `<` to `>` and a `civil_from_days` era boundary: all killable (the project's own tests at `68fa22f` kill the last two with the function text unchanged). That is why the input pools hold literal arithmetic, shaped strings and derived pairs, and why the same-line check exists. On the newer commit, the project's tests kill 155 of the 180 kept mutants; the 3 dropped here are exactly the 3 that still survive there. Treat "likely equivalent" as likely, not proven: it is a bounded search.
+
 ### Plan (`plan_mutants.py`)
 
-`count` picks mutants in a fixed way: function of 40 lines or fewer, prompt of 1,600 tokens or fewer, a binary operator, a whole-body replacement or a deleted match arm, not in `image.rs` or `main.rs`, at most one mutant per line. Then half privacy-gate, a quarter flynn, a quarter sshsig. Inside a crate, the mutants with a hand-proven kill come first, so a run of 16 always holds the 10 known killable ones. `ids` overrides the pick.
+`count` picks mutants in a fixed way, from the kept list minus the pre-filter's drops: function of 40 lines or fewer, prompt of 1,600 tokens or fewer, a binary operator, a whole-body replacement or a deleted match arm, not in `image.rs` or `main.rs`, at most one mutant per line. Then half privacy-gate, a quarter flynn, a quarter sshsig. Inside a crate, the mutants with a hand-proven kill come first, so a run of 16 always holds the 10 known killable ones. `ids` overrides the pick.
 
 ### Prompt (`prompts.py`, protocol `v3-kill-mutant-1`)
 

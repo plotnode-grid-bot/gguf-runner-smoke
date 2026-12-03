@@ -37,6 +37,20 @@ class Plan(unittest.TestCase):
             with self.assertRaises(ValueError, msg=args):
                 PM.check(*args)
 
+    def test_committed_prefilter_fits_the_data(self):
+        pf = json.loads((DATA / "prefilter.json").read_text())
+        tri = json.loads((DATA / "triage.json").read_text())
+        target = json.loads((DATA / "target.json").read_text())
+        self.assertEqual(PM.prefilter_problems(pf, tri["kept"], target), [])
+        self.assertEqual(pf["counts"]["kept"] + pf["counts"]["unprovable"] + pf["counts"]["likely_equivalent"],
+                         pf["counts"]["checked"])
+        plan = PM.check("qwen35-4b", "16", "", "1", "arm64", "")
+        self.assertFalse(set(plan["ids"]) & {d["id"] for d in pf["dropped"]})
+        self.assertEqual(plan["prefilter"]["counts"], pf["counts"])
+        for d in pf["dropped"]:
+            self.assertIn(d["reason"], ("unprovable", "likely_equivalent"))
+            self.assertTrue(d["detail"])
+
     def test_other_commit_is_flagged(self):
         plan = PM.check("qwen35-4b", "4", "", "1", "arm64", "a" * 40)
         self.assertFalse(plan["pinned"])
