@@ -91,7 +91,7 @@ class FakeSandbox:
         outcome = seq.pop(0) if seq else "pass"
         return {"fail": res(101), "pass": res(0), "timeout": res(137, timed_out=True), "crash": res(134)}[outcome]
 
-    def run_tree(self, mounts, argv, timeout_s, env=None, workdir="/tmp"):
+    def run_tree(self, mounts, argv, timeout_s, env=None, workdir="/tmp", scratch=()):
         self.calls.append(("suite", argv[0]))
         self.suite_argvs.append(list(argv))
         if self.fail_if and self.fail_if(argv):

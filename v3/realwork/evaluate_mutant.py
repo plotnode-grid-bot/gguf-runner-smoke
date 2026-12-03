@@ -88,6 +88,7 @@ import rustscan as rs  # noqa: E402
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
 INNER_TREE = "/work"
+SCRATCH_REL = "target/tmp"   # writable tmpfs inside the read-only tree for suite runs
 INNER_MTARGET = "/mtarget"
 INNER_VENDOR = "/vendor"
 SUITE_PATH = "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
@@ -517,6 +518,10 @@ class MutantEvaluator:
         excluded or when asked (the baseline).
         """
         exclude = set(exclude)
+        # cargo's CARGO_TARGET_TMPDIR for integration tests is <tree>/target/tmp.
+        # The tree is read-only, so give that one folder a small writable tmpfs.
+        (Path(slot.tree) / SCRATCH_REL).mkdir(parents=True, exist_ok=True)
+        scratch = (posixpath.normpath(f"{INNER_TREE}/{SCRATCH_REL}"),)
         if tests_file:
             _git(slot.tree, "add", "--intent-to-add", "--", tests_file)
         try:
@@ -526,7 +531,7 @@ class MutantEvaluator:
                     continue
                 res = self.sandbox.run_tree([(slot.tree, INNER_TREE)], [inner], self.suite_timeout,
                                             self._suite_env(pkg, crate_dir),
-                                            posixpath.normpath(f"{INNER_TREE}/{crate_dir}"))
+                                            posixpath.normpath(f"{INNER_TREE}/{crate_dir}"), scratch=scratch)
                 runs.append({"target": f"{kind}:{name}", "outcome": classify_run(res), "wall_ms": res.wall_ms,
                              "failed": failed_tests(res.stdout) if res.exit_code else []})
             for check in self.repo_checks:
@@ -537,7 +542,7 @@ class MutantEvaluator:
                     continue  # the package's own suite already ran it
                 res = self.sandbox.run_tree([(slot.tree, INNER_TREE)], [check["inner"], check["test"], "--exact"],
                                             self.suite_timeout, self._suite_env(check["package"], check["crate_dir"]),
-                                            posixpath.normpath(f"{INNER_TREE}/{check['crate_dir']}"))
+                                            posixpath.normpath(f"{INNER_TREE}/{check['crate_dir']}"), scratch=scratch)
                 runs.append({"target": f"check:{check['test']}", "outcome": classify_run(res),
                              "wall_ms": res.wall_ms, "failed": failed_tests(res.stdout) if res.exit_code else []})
         finally:

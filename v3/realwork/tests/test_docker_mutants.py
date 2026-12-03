@@ -86,13 +86,25 @@ class DockerMutants(unittest.TestCase):
         self.assertLess(g["timing"]["total_ms"], 60_000)
 
 
-# Scratch files under Cargo's target tmp dir: that is inside the read-only tree in the suite sandbox.
-NEEDS_WRITABLE_TREE = """use std::fs;
+# Scratch files under Cargo's target tmp dir: the suite sandbox gives that one folder a writable tmpfs.
+USES_TARGET_TMPDIR = """use std::fs;
 use std::path::Path;
 
 #[test]
 fn scratch_dir_under_the_target_dir() {
     let p = Path::new(env!("CARGO_TARGET_TMPDIR")).join("scratch");
+    fs::create_dir_all(&p).unwrap();
+    fs::write(p.join("f"), b"x").unwrap();
+}
+"""
+
+# Writes into the source tree itself, which stays read-only: fails at baseline, so it is excluded.
+NEEDS_WRITABLE_TREE = """use std::fs;
+use std::path::Path;
+
+#[test]
+fn writes_into_the_source_tree() {
+    let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("written-by-a-test");
     fs::create_dir_all(&p).unwrap();
 }
 
@@ -112,7 +124,8 @@ class DockerExcludedTarget(unittest.TestCase):
         cls.tmp = tempfile.TemporaryDirectory()
         cls.src = Path(cls.tmp.name) / "tiny"
         cls.records, _ = FX.make_target(cls.src)
-        (cls.src / "tests" / "scratch.rs").write_text(NEEDS_WRITABLE_TREE)
+        (cls.src / "tests" / "scratch.rs").write_text(USES_TARGET_TMPDIR)
+        (cls.src / "tests" / "tree_write.rs").write_text(NEEDS_WRITABLE_TREE)
         FX.git(cls.src, "add", "-A")
         FX.git(cls.src, "commit", "-q", "-m", "scratch test")
         commit = FX.git(cls.src, "rev-parse", "HEAD").strip()
@@ -130,15 +143,17 @@ class DockerExcludedTarget(unittest.TestCase):
     def test_excluded_and_graded(self):
         base = self.ev.baseline["tiny"]
         self.assertTrue(base["ok"], base)
-        self.assertEqual([e["target"] for e in base["excluded"]], ["test:scratch"])
-        self.assertEqual(base["excluded"][0]["failed"], ["scratch_dir_under_the_target_dir"])
+        self.assertEqual([e["target"] for e in base["excluded"]], ["test:tree_write"])
+        self.assertEqual(base["excluded"][0]["failed"], ["writes_into_the_source_tree"])
+        self.assertIn("test:scratch", base["kept"])          # the target tmp folder is writable
         for task in ("tiny-inline", "tiny-file"):
             grade, trace = self.ev.evaluate(FX.candidate(task, FX.KILL))
             validate_grade(grade)
             self.assertEqual(grade["status"], "accepted", (grade["detail"], trace.get("exception")))
-            self.assertEqual([e["target"] for e in grade["suite_excluded"]], ["test:scratch"])
+            self.assertEqual([e["target"] for e in grade["suite_excluded"]], ["test:tree_write"])
             suite = [s for s in grade["stages"] if s["name"] == "suite"][0]
-            self.assertNotIn("test:scratch", [r["target"] for r in suite["runs"]])
+            self.assertNotIn("test:tree_write", [r["target"] for r in suite["runs"]])
+            self.assertIn("test:scratch", [r["target"] for r in suite["runs"]])
         self.assertEqual(leftovers(), [])
 
 

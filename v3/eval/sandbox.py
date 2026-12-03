@@ -472,12 +472,19 @@ class DockerSandbox(Sandbox):
             *mounts, "-w", "/tmp", "--entrypoint", f"/sandbox/{name}", self.run_image] + list(args)
         return self._container(run_args, timeout_s)
 
-    def run_tree(self, mounts, argv, timeout_s, env=None, workdir="/tmp"):
+    def run_tree(self, mounts, argv, timeout_s, env=None, workdir="/tmp", scratch=()):
         """Run argv in the tree image with read-only bind mounts, no network.
 
         For a test suite that needs its source tree and tools (git) at run
         time. Every mount is read-only; /tmp is a small exec-allowed tmpfs
         (tests write throwaway repos there). User nobody, no capabilities.
+
+        scratch: inner paths that get their own small writable tmpfs over the
+        read-only tree, for tests that write under the build's own scratch
+        folder (cargo's CARGO_TARGET_TMPDIR, <tree>/target/tmp). Each is empty
+        at start, size-capped, gone when the container ends, and adds no
+        network, capability or host access. The mount point must already exist
+        in the tree.
         """
         if not self.tree_image:
             raise RuntimeError("run_tree needs tree_images")
@@ -485,6 +492,10 @@ class DockerSandbox(Sandbox):
             "--user", "65534:65534", "--tmpfs", "/tmp:rw,nosuid,nodev,size=256m,mode=1777", "-w", workdir]
         for host, inner in mounts:
             args += ["-v", f"{Path(host).resolve()}:{inner}:ro"]
+        for inner in scratch:
+            if not inner.startswith("/") or ".." in inner.split("/") or "," in inner or ":" in inner:
+                raise ValueError(f"bad scratch path {inner!r}")
+            args += ["--tmpfs", f"{inner}:rw,nosuid,nodev,size=256m,mode=1777"]
         for key, value in sorted((env or {}).items()):
             args += ["-e", f"{key}={value}"]
         return self._container(args + ["--entrypoint", argv[0], self.tree_image] + list(argv[1:]), timeout_s)
