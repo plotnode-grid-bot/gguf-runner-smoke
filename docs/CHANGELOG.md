@@ -12,6 +12,7 @@ Newest first. Dates are UTC days.
 
 ## 2026-12-03
 
+- The 13 tasks no model solved on the first suite-2 board were checked one by one (`docs/notes/unsolved-13.md`). No prose defect: a solution written from each prompt alone passed all 13 on the first run, and every failure breaks a stated rule. `gnu_time_block` and `metrics_record` are too big for the 1,024-token reply cap (20 of 24 replies cut off each); that needs a decision, not a prose fix. No task changed.
 - First board on suite version 2 (run 47036852701, 6 models, 83 tasks, 4 samples, generation split across runners): complete for every model. See FINDINGS section 11c.
 - First per-family sets from suite 2 (`results/v3/sets/sets-2026-12-03b.md`).
 - Mutant killers on target commit 68fa22f (run 47047548090): the evaluator graded every privacy-gate mutant "infra" because that package's CLI tests fail inside the run sandbox on the unmodified code. Fix in progress.
