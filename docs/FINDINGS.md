@@ -225,6 +225,12 @@ Seven generate jobs ended with "The runner has received a shutdown signal" and u
 
 **Memory fix confirmed on the large models.** The re-runs of Gemma 4 26B-A4B IQ3, Qwen3.6-35B-A3B, Qwen3-Coder-30B-A3B and Qwen3-Coder-REAP-25B-A3B (run 46986069041) all finished 168 of 168 with no swap used: server memory 11.4 to 13.0 GiB at the start and within 0.4 GiB of that at the end. All four had died before the fix. Gemma 4 12B is still generating.
 
+**Large-model board, complete** (run 46986069041, arm64, 42 tasks, 4 samples, memory fix in place). Solved at pass@4: Gemma 4 26B-A4B IQ3 33 of 42 (79%, 64 to 88), Qwen3.6-35B-A3B 26, Qwen3-Coder-30B-A3B 25, Qwen3-Coder-REAP-25B-A3B 23. With gpt-oss-20b's 30 from run 46957403166, the Gemma 26B IQ3 is the strongest model measured so far, though not separable from gpt-oss or Qwen3.6 on 42 tasks. Gemma 4 12B is incomplete: memory stayed flat (8.4 to 9.3 GiB, no swap) but it is a dense 12B and too slow for one arm64 job; 38 requests were cut by the job deadline (about 101 runner-seconds per attempt against 47 to 71 for the MoE models).
+
+**Granite 4.2 8B, re-run on the fixed code** (run 47006430693, x64): complete, 10 of 42 at pass@4.
+
+**Sets after the complete baseline** (version 3). All families: Gemma 4 E4B, gpt-oss-20b, Qwen3.6-35B-A3B, Gemma 4 26B-A4B IQ3. Selection tasks solved 97% (91 to 100), held-out test tasks 8 of 8. The builder stopped because no further configuration adds a solved task. Still one suite and one run per model, so treat it as low confidence. Per-family sets still lack data.
+
 **LFM2.5-24B-A2B** (run 46960001301, its thinking cannot be turned off; old code): 37 passes in 146 graded answers, 22 lost to generation errors near the end of a 4.8-hour job, 25 replies hit the token cap. Not ranked (incomplete). Adding it does not change the first set.
 
 **Evaluator fix.** A runner that stopped before its first case made the judge report one mismatch with zero cases run, which the output check refused as unusable, so the answer was graded "infra" instead of failed (Qwen3.5-4B, decode_varint s1). The check now allows the one extra mismatch the judge reports for the first missing case.
