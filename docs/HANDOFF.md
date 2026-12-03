@@ -258,6 +258,10 @@ existing clone.
 
 ## 10. Open items / next steps, in order
 
+**Runs are paused by the owner (2026-12-03).** After the run in flight finishes, no
+further runs start without an explicit go-ahead. The items below are the backlog,
+not a queue to kick off automatically.
+
 1. Finish the second run per model (stability); then the reply-length (n_predict 2048)
    experiment; then rebuild the sets. (phase 4)
 2. The 16-mutant rerun on current FlynnOS, confirming the baseline fix. (FlynnOS)
