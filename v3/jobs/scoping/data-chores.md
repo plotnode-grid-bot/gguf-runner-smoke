@@ -1,6 +1,6 @@
 # Data chores: what small models can do for recurring data work
 
-Status: scoping note, 2026-12-02. Six benchmark tasks built and admitted (`v3/tasks/`, family `data`). No language model was run for any of this.
+Status: scoping note, 2026-12-02. Six benchmark tasks built and admitted (`v3/tasks/`, family `text`, subfamilies `log-line`, `log-block`, `table-row`, `json-record`). No language model was run for any of this.
 
 ## The principle
 
@@ -76,7 +76,7 @@ Two small findings from the inventory: the fixture `lab/fixtures/time-v-killed.t
 
 ## 3. The six benchmark tasks
 
-All six are in the v3 task format, family `data`, standard library Rust, each derived from a real format above. Each `edge_cases()` holds real lines from this repo (all public already) next to hand-made killers, and each `random_case()` builds realistic lines with at most one planted defect, including the malformed ones a lenient parser accepts (tabs, trailing space, carriage return, leading zero, plus sign, wrong decimals, overflow, wrong case, extra or missing fields). All pass `python3 v3/taskkit/admit.py <id>`.
+All six are in the v3 task format, family `text` (the suite has three families; these are data chores inside `text`), standard library Rust, each derived from a real format above. Each `edge_cases()` holds real lines from this repo (all public already) next to hand-made killers, and each `random_case()` builds realistic lines with at most one planted defect, including the malformed ones a lenient parser accepts (tabs, trailing space, carriage return, leading zero, plus sign, wrong decimals, overflow, wrong case, extra or missing fields). All pass `python3 v3/taskkit/admit.py <id>`.
 
 | Task | Real format | Real samples in `edge_cases` | Wrong versions | Weakest wrong version, mismatch rate (seeds 1 to 5) |
 | --- | --- | --- | --- | --- |
