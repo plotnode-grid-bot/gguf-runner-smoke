@@ -46,7 +46,9 @@ def parse(stdout: str, task_id: str, mode: str, seed: int, min_cases: int):
         return None, "seed does not match"
     if r["cases_planned"] < max(1, min_cases) or r["cases_run"] > r["cases_planned"]:
         return None, "case counts out of range"
-    if r["mismatches"] > r["cases_run"] or r["panics"] > r["cases_run"]:
+    # The judge reports the first missing case (the runner stopped before it) as a
+    # mismatch with got MISSING, so mismatches may be one more than cases run.
+    if r["mismatches"] > r["cases_run"] + (1 if r["missing"] > 0 else 0) or r["panics"] > r["cases_run"]:
         return None, "counts exceed cases run"
     if r["cases_run"] + r["missing"] != r["cases_planned"]:
         return None, "run plus missing is not planned"

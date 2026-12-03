@@ -54,6 +54,7 @@ Status as of 2026-12-02. This is what landed on `main` on that day, from the com
 - Runner losses: four generate jobs ended with "The runner has received a shutdown signal" (three large models and one 6.7B). Cause not established. They are re-run once their runs finish.
 - Scoping study for a second public project merged under `v3/jobs/scoping/`.
 - Roadmap: order of work set by the owner. Our own tests, then the target project (including QUORRA), then other projects.
+- Memory fix confirmed on four large models (no swap, all finished). Evaluator: a runner that stops before its first case is a failed answer, not infra.
 - QUORRA: E6 adjudicated by people; two real gaps found by small models (D-105, D-106). `adjudicated.json` per corpus; the table reports confirmed gaps per model.
 - First full board, first sets and the QUORRA table published; see FINDINGS section 11b.
 - Runner deaths: cause found and fixed, see FINDINGS section 11a. Memory guard now sizes the KV cache from the model header.

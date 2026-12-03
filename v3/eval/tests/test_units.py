@@ -72,6 +72,17 @@ class CheckerOutput(unittest.TestCase):
             r, _ = self.parse(line(**over))
             self.assertFalse(checker_output.passed(r))
 
+    def test_runner_stopped_before_the_first_case_is_a_failed_candidate_not_infra(self):
+        # The judge reports the first missing case as a mismatch (got MISSING), so a
+        # runner that dies before case 0 gives mismatches 1 with cases_run 0.
+        r, why = self.parse(line(cases_run=0, missing=13, mismatches=1))
+        self.assertIsNone(why)
+        self.assertFalse(checker_output.passed(r))
+        r, _ = self.parse(line(cases_run=5, missing=8, mismatches=6))
+        self.assertIsNotNone(r)
+        for bad in (line(cases_run=0, missing=13, mismatches=2), line(cases_run=13, missing=0, mismatches=14)):
+            self.assertIsNone(self.parse(bad)[0])
+
     def test_hidden_failures_redacted(self):
         r = {"failures": [{"index": 3, "input": "(1,2)", "got": "1", "want": "2"}]}
         self.assertEqual(checker_output.clean_failures(r, False), [{"index": 3}])

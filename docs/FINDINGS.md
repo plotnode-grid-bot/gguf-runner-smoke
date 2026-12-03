@@ -223,6 +223,12 @@ Seven generate jobs ended with "The runner has received a shutdown signal" and u
 
 **Large-model board** (run 46957403166, arm64): gpt-oss-20b 30 of 42, Qwen3.5-9B 16 of 42, separable (p=0.0013). The five lost large models are being re-run on the fixed code (46986069041; Qwen3.6-35B-A3B has finished).
 
+**Memory fix confirmed on the large models.** The re-runs of Gemma 4 26B-A4B IQ3, Qwen3.6-35B-A3B, Qwen3-Coder-30B-A3B and Qwen3-Coder-REAP-25B-A3B (run 46986069041) all finished 168 of 168 with no swap used: server memory 11.4 to 13.0 GiB at the start and within 0.4 GiB of that at the end. All four had died before the fix. Gemma 4 12B is still generating.
+
+**LFM2.5-24B-A2B** (run 46960001301, its thinking cannot be turned off; old code): 37 passes in 146 graded answers, 22 lost to generation errors near the end of a 4.8-hour job, 25 replies hit the token cap. Not ranked (incomplete). Adding it does not change the first set.
+
+**Evaluator fix.** A runner that stopped before its first case made the judge report one mismatch with zero cases run, which the output check refused as unusable, so the answer was graded "infra" instead of failed (Qwen3.5-4B, decode_varint s1). The check now allows the one extra mismatch the judge reports for the first missing case.
+
 **First sets** (`results/v3/sets/sets-2026-12-03.md`, from 1,807 labelled attempts). For all task families together the set builder picks Gemma 4 E4B, then gpt-oss-20b, and stops: no other configuration's added gain has a bootstrap lower bound above zero. On the 34 selection tasks the pair solves 74% (59 to 88); on the 8 held-out test tasks 75% (38 to 100). Per-family sets: not enough data in any family (each has 1 to 4 tasks; the builder wants 10). Low confidence: one suite, one run per model, and 1,049 attempts dropped as missing or infra (lost and incomplete models).
 
 **First set-run** (46962061007, 8 hard tasks, three rounds): Qwen3.5-4B fresh solved 0, Qwen3.5-9B fresh solved 2, Qwen3.5-9B repair solved 0 of the 6 left. The round machinery works end to end. One run is not evidence about repair in general, but it matches the research note that repair pays mainly from larger models up.
