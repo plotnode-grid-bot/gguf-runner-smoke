@@ -23,11 +23,30 @@ sandbox.
 
 The system is the owner's. It began on `rafe-walker/gguf-runner-smoke` (public) and
 on 2026-12-03 moved to the owner's second account,
-`plotnode-grid-bot/gguf-runner-smoke` (public), which is dedicated to these runs
-and has the full 20 concurrent runners. **This copy is the one that runs**, at up
-to **20 concurrent jobs**; `v3-run.yml`'s generate matrix is capped at 20 to match.
-The first account keeps its history and any run still in flight there, but new runs
-start here. From here the methods go on to test all of the owner's repos.
+`plotnode-grid-bot/gguf-runner-smoke` (public), which is dedicated to these runs.
+**This copy is the one that runs.** The first account keeps its history and any run
+still in flight there, but new runs start here. From here the methods go on to test
+all of the owner's repos.
+
+**Concurrency is measured, not assumed, and it has never reached 20.** GitHub
+documents 20 concurrent standard-runner jobs for a Free account, personal or
+organisation alike, with arm64 drawing on the same pool. Measured peaks of
+`ubuntu-24.04-arm` generate jobs:
+
+| Account | Run | Jobs asked for | `max-parallel` | Peak concurrent |
+| --- | --- | --- | --- | --- |
+| rafe-walker | 47036852701 | 14 | 17 | **10** |
+| rafe-walker | 47154739110 | 12 | 10 | 10 (capped) |
+| rafe-walker | 47183100659 | 9 | 10 | 9 (all) |
+| plotnode-grid-bot | 47210061585 | 39 | 20 | **6** |
+
+So 20 was an assumption taken from the documentation and never observed on either
+account. `v3-run.yml`'s matrix cap is 20, which is a ceiling, not a promise. The
+leading explanation is arm64 runner capacity rather than the account's job limit,
+because every measurement above is an arm64 run; it is not settled. Two things
+would settle it: an x64 run measured against an empty queue, and a support ticket
+(GitHub Support can raise a concurrency limit on request). Until then, size work
+from the measured peak, not from the table in the docs.
 
 ## 2. Overall status: phase 4 of 6
 
@@ -279,8 +298,10 @@ Parked by the owner: D-085 (training a small attacker model on caught cheats).
 
 ## 11. Constraints that stay in force
 
-- At most 20 concurrent jobs on this account (the whole account limit; a push that
-  triggers `ci` or `v3-admit` queues behind a saturated round).
+- Concurrency is whatever the last measurement says, not what the plan documents:
+  6 arm64 jobs on this account so far, 10 on the first one. A saturated round makes
+  every other job on the account queue behind it, `ci` and `v3-admit` included
+  (measured: 18 minutes and counting during run 47210061585).
 - No model is ever a judge or a voter; nothing a model writes is trusted or run
   outside a sandbox; hidden test material is never shown to a model.
 - If a model is ever trained on this system's own accepted answers, the labels
