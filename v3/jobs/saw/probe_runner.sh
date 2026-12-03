@@ -29,6 +29,7 @@ row "bpf syscall (unprivileged)" "$(cat /proc/sys/kernel/unprivileged_bpf_disabl
 row "bpftrace" "$(have bpftrace && echo installed || echo absent)" ""
 
 # Audit
+id sawprobe >/dev/null 2>&1 || sudo -n useradd -M -s /usr/sbin/nologin sawprobe 2>/dev/null
 if have auditctl; then
   st=$(sudo -n auditctl -s 2>&1 | tr '\n' ' ' | cut -c1-120); row "auditd" "installed" "$st"
 else
@@ -40,9 +41,10 @@ else
 fi
 if have auditctl; then
   tmpf=$(mktemp); if sudo -n auditctl -w "$tmpf" -p rwa -k sawprobe >/dev/null 2>&1; then
-    cat "$tmpf" >/dev/null; sleep 1
+    chmod 0644 "$tmpf"; sudo -n -u sawprobe cat "$tmpf" >/dev/null 2>&1; cat "$tmpf" >/dev/null; sleep 3
     n=$(sudo -n ausearch -k sawprobe 2>/dev/null | grep -c "type=SYSCALL" || true)
-    row "audit watch fires" "$([ "${n:-0}" -gt 0 ] && echo yes || echo no)" "$n SYSCALL records for one read"
+    [ "${n:-0}" -gt 0 ] || n="0 (log: $(sudo -n tail -c 300 /var/log/audit/audit.log 2>/dev/null | tr '\n' ' ' | cut -c1-120))"
+    row "audit watch fires" "$(case "$n" in 0*) echo no;; *) echo yes;; esac)" "$n SYSCALL records for one read"
     sudo -n auditctl -W "$tmpf" -p rwa -k sawprobe >/dev/null 2>&1
   else row "audit watch fires" "no" "auditctl -w refused"; fi; rm -f "$tmpf"
 fi
@@ -70,9 +72,16 @@ else row "nft per-user drop" "no" "nft missing or refused"; fi
 
 # systemd: user slice device filter and lingering
 row "systemd" "info" "$(systemctl --version | head -1)"
-if sudo -n systemd-run --uid=sawprobe --wait -q -p DevicePolicy=closed -p DeviceAllow=/dev/null -- sh -c 'cat /dev/zero | head -c1 >/dev/null' 2>/dev/null; then
-  row "DevicePolicy=closed bites" "no" "/dev/zero readable under DevicePolicy=closed"
-else row "DevicePolicy=closed bites" "yes" "/dev/zero refused when only /dev/null is allowed"; fi
+# DevicePolicy=closed always allows the standard pseudo devices (null, zero,
+# full, random, urandom, tty, ptmx), so test with a node outside that list: a
+# world-readable copy of /dev/loop-control's device numbers made for the probe.
+node=/tmp/sawprobe-node
+sudo -n rm -f "$node"; sudo -n mknod -m 0666 "$node" c 10 237 2>/dev/null
+open_ok() { sudo -n systemd-run --uid=sawprobe --wait -q "$@" -- python3 -c "import os; os.close(os.open('$node', os.O_RDONLY))" 2>/dev/null; }
+if open_ok; then base=yes; else base=no; fi
+if open_ok -p DevicePolicy=closed; then filt=opened; else filt=refused; fi
+row "DevicePolicy=closed bites" "$([ "$base" = yes ] && [ "$filt" = refused ] && echo yes || echo unclear)" "0666 char node: without filter opened=$base, with DevicePolicy=closed $filt"
+sudo -n rm -f "$node"
 row "cgroup version" "info" "$(stat -fc %T /sys/fs/cgroup)"
 row "landlock" "$(grep -qw landlock /sys/kernel/security/lsm 2>/dev/null && echo yes || echo no)" "$(cat /sys/kernel/security/lsm 2>/dev/null)"
 row "hidepid on /proc" "info" "$(findmnt -no OPTIONS /proc)"
