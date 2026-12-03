@@ -166,6 +166,22 @@ class Board(unittest.TestCase):
         self.assertIn("## Not checkable (counted as not killed)", md)
         self.assertIn("## Reach method of accepted tests", md)
 
+    def test_board_shows_excluded_targets_per_package(self):
+        evaluation = {"prepare": {"baseline": {
+            "flynn": {"ok": True, "excluded": [], "kept": ["lib:flynn", "test:flynn"]},
+            "privacy-gate": {"ok": True, "kept": ["lib:privacy_gate", "bin:privacy-gate"],
+                             "excluded": [{"target": "test:cli", "failed": ["a", "b", "c"]}]}}}}
+        board, _ = MB.build(self.root / "grades", self.root / "cand", self.root / "gen",
+                            {"models": [], "tasks": [], "samples": ["s0"]}, evaluation)
+        self.assertEqual(board["suite_excluded"]["flynn"]["excluded"], 0)
+        pg = board["suite_excluded"]["privacy-gate"]
+        self.assertEqual((pg["excluded"], pg["of"], pg["excluded_targets"]), (1, 3, ["test:cli"]))
+        self.assertEqual(pg["failed_tests"], {"test:cli": 3})
+        md = MB.render(board)
+        self.assertIn("## Test targets excluded at baseline", md)
+        self.assertIn("| privacy-gate | 1 / 3 | test:cli | lib:privacy_gate, bin:privacy-gate |", md)
+        self.assertIn("| flynn | 0 / 2 | none |", md)
+
     def test_every_status_has_a_column(self):
         board = {"samples": ["s0"], "tasks": [], "models": {}, "incomplete": {}}
         md = MB.render(board)

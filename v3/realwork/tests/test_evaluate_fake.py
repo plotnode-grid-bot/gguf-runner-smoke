@@ -34,6 +34,8 @@ class FakeSandbox:
         self.nonce = ""
         self.sources = []
         self.mutant_builds = 0
+        self.fail_if = None  # callable(argv) -> bool: a suite run that always fails (baseline too)
+        self.suite_argvs = []
 
     def set(self, **kw):
         self.script = dict(kw)
@@ -91,6 +93,9 @@ class FakeSandbox:
 
     def run_tree(self, mounts, argv, timeout_s, env=None, workdir="/tmp"):
         self.calls.append(("suite", argv[0]))
+        self.suite_argvs.append(list(argv))
+        if self.fail_if and self.fail_if(argv):
+            return res(101, "test cli::needs_a_writable_tree ... FAILED\ntest cli::other ... FAILED\n")
         bad = self.script.get("suite_fail")
         if bad and bad in argv[0]:
             return res(101, "test tests::x ... FAILED\n")
@@ -210,6 +215,116 @@ class FakeFlow(unittest.TestCase):
         rec["mutant_diff"] = rec["mutant_diff"].replace("if a >= LIMIT", "if a >= OTHER")
         ev = EM.MutantEvaluator({"tiny-file": rec}, self.src, Path(self.tmp.name) / "w2", self.sb, None)
         self.assertIn("tiny-file", ev.check_records(["tiny-file"]))
+
+
+class FakeExcludedTargets(unittest.TestCase):
+    """A test target that fails on the unmodified code is excluded, recorded, and never judges a mutant."""
+
+    BROKEN = ("/basic-", "/mk_tiny-")
+
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.src = Path(cls.tmp.name) / "tiny"
+        cls.records, cls.commit = FX.make_target(cls.src)
+        cls.sb = FakeSandbox()
+        cls.sb.fail_if = lambda argv: any(b in argv[0] for b in cls.BROKEN) and "exact_check" not in argv
+        cls.check = {"package": "tiny", "target": "basic", "test": "scan_check", "crate_dir": "."}
+        cls.ev = EM.MutantEvaluator(cls.records, cls.src, Path(cls.tmp.name) / "work", cls.sb, None,
+                                    commit=cls.commit, reps=5, repo_checks=[dict(cls.check)])
+        # the check is a single test inside a broken target: run on its own it passes
+        cls.sb.fail_if = lambda argv: any(b in argv[0] for b in cls.BROKEN) and "scan_check" not in argv
+        cls.ev.prepare(sorted(cls.records))
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.tmp.cleanup()
+
+    def grade(self, task, src, **script):
+        self.sb.set(**script)
+        self.sb.suite_argvs.clear()
+        self.sb.calls.clear()
+        grade, trace = self.ev.evaluate(FX.candidate(task, src))
+        self.assertNotEqual(grade["status"], "infra", (grade["detail"], trace.get("exception")))
+        validate_grade(grade)
+        return grade
+
+    def test_baseline_records_what_was_excluded(self):
+        base = self.ev.baseline["tiny"]
+        self.assertTrue(base["ok"])
+        self.assertEqual([e["target"] for e in base["excluded"]], ["test:basic", "test:mk_tiny"])
+        self.assertEqual(base["kept"], ["lib:tiny"])
+        self.assertEqual(self.ev.prep["suite_excluded"], {"tiny": ["test:basic", "test:mk_tiny"]})
+        self.assertIn("reason", base["excluded"][0])
+        self.assertEqual(base["excluded"][0]["failed"], ["cli::needs_a_writable_tree", "cli::other"])
+        self.assertTrue(any(r["target"] == "check:scan_check" and r["outcome"] == "pass" for r in base["runs"]))
+
+    def test_grade_lists_excluded_and_never_runs_them(self):
+        g = self.grade("tiny-inline", FX.KILL)
+        self.assertEqual(g["status"], "accepted", g["detail"])
+        self.assertEqual([e["target"] for e in g["suite_excluded"]], ["test:basic", "test:mk_tiny"])
+        suite = [s for s in g["stages"] if s["name"] == "suite"][0]
+        self.assertEqual(suite["excluded"], ["test:basic", "test:mk_tiny"])
+        self.assertEqual([r["target"] for r in suite["runs"]], ["lib:tiny", "check:scan_check"])
+        ran = [a[0].rsplit("/", 1)[-1] for a in self.sb.suite_argvs]
+        self.assertFalse(any(n.startswith(("basic-", "mk_tiny-")) and len(a) == 1
+                             for n, a in zip(ran, self.sb.suite_argvs)), "excluded binary was run")
+        self.assertIn(["/work/target/debug/deps/basic-0123", "scan_check", "--exact"], self.sb.suite_argvs)
+
+    def test_excluded_target_is_never_a_regression_but_a_kept_one_still_is(self):
+        g = self.grade("tiny-inline", FX.KILL, suite_fail="/mk_tiny-")  # would fail if it ran
+        self.assertEqual(g["status"], "accepted")
+        g = self.grade("tiny-inline", FX.KILL, suite_fail="/tiny-")
+        self.assertEqual(g["status"], "suite_regression")
+        self.assertEqual([e["target"] for e in g["suite_excluded"]], ["test:basic", "test:mk_tiny"])
+
+    def test_repo_check_still_runs_when_its_own_target_is_excluded(self):
+        g = self.grade("tiny-inline", FX.KILL, suite_fail="/basic-")  # the check runs in that binary
+        self.assertEqual(g["status"], "suite_regression")
+        self.assertIn("check:scan_check", g["detail"])
+
+    def test_not_checkable_when_no_remaining_target_covers_the_file(self):
+        rec = json.loads(json.dumps(self.records["tiny-inline"]))
+        rec["id"] = "tiny-nofile"
+        rec["file"] = "src/untested.rs"
+        (self.src / "src" / "untested.rs").write_text("pub fn f() -> u32 { 1 }\n")
+        self.ev.records["tiny-nofile"] = rec
+        try:
+            g = self.grade("tiny-nofile", FX.KILL)
+        finally:
+            del self.ev.records["tiny-nofile"]
+        self.assertEqual(g["status"], "not_checkable")
+        self.assertIn("src/untested.rs", g["detail"])
+        self.assertIn("test:basic", g["detail"])
+        self.assertEqual([e["target"] for e in g["suite_excluded"]], ["test:basic", "test:mk_tiny"])
+        self.assertEqual(self.sb.calls, [], "nothing was built or run")
+
+    def test_target_covers(self):
+        covers = EM.target_covers
+        self.assertTrue(covers("lib", "crates/a/src/rules.rs", "#[cfg(test)] mod t { #[test] fn x() {} }"))
+        self.assertFalse(covers("lib", "crates/a/src/scan.rs", "pub fn f() {}"))
+        self.assertFalse(covers("bin", "crates/a/src/rules.rs", "#[test] fn x() {}"))
+        self.assertTrue(covers("bin", "crates/a/src/main.rs", "#[test] fn x() {}"))
+        self.assertTrue(covers("test", "crates/a/src/scan.rs", "pub fn f() {}"))
+
+    def test_baseline_infra_cases(self):
+        def baseline_with(fail_if, checks=()):
+            sb = FakeSandbox()
+            sb.fail_if = fail_if
+            ev = EM.MutantEvaluator(self.records, self.src, Path(self.tmp.name) / "w9", sb, None,
+                                    commit=self.commit, repo_checks=[dict(c) for c in checks])
+            ev.prepare(sorted(self.records))
+            return ev
+        ev = baseline_with(lambda argv: True)  # nothing passes
+        self.assertFalse(ev.baseline["tiny"]["ok"])
+        g, _ = ev.evaluate(FX.candidate("tiny-inline", FX.KILL))
+        self.assertEqual(g["status"], "infra")
+        self.assertIn("no test target", g["detail"])
+        ev = baseline_with(lambda argv: "scan_check" in argv, [self.check])  # a repo check is never excluded
+        self.assertFalse(ev.baseline["tiny"]["ok"])
+        g, _ = ev.evaluate(FX.candidate("tiny-inline", FX.KILL))
+        self.assertEqual(g["status"], "infra")
+        self.assertIn("check:scan_check", g["detail"])
 
 
 COMPILE_ERR = json.dumps({"reason": "compiler-message", "message": {

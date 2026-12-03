@@ -41,6 +41,17 @@ Pipeline for one candidate (stage names in the grade):
   suite      every test binary of the crate (from build_original, so the new
              test is in it) plus the repo checks of target.json, in the suite
              sandbox: the tree read-only, git available, no network
+
+Baseline and excluded targets: before any candidate, prepare() runs every test
+target of each package, and the repo checks, once on the unmodified tree. A
+test target that fails there (for example one whose tests write scratch files
+under the read-only tree) cannot tell anything about a mutant, so it is
+excluded from every later suite run of that package: never run, never a
+regression, never a kill. Each grade lists them in `suite_excluded`, and the
+evaluation record lists them under prepare.suite_excluded. A package stays
+usable while a passing target covers the mutated file (target_covers). If none
+does, the grade is not_checkable. A repo check that fails at baseline is not
+excluded: the package is then an infra problem, as before.
 Statuses are in v3/schema/mutant_grade.py.
 """
 import argparse
@@ -301,6 +312,24 @@ def failed_tests(stdout):
     return sorted(set(names))[:20]
 
 
+def target_covers(kind, rel_file, text):
+    """Does a test target of this kind exercise the file? Source text only, no run.
+
+    lib or bin target: the inline tests of the file (a #[test] in it) run in the
+    target that compiles it: the lib target for a library file, the bin target
+    for src/main.rs and src/bin/*. An integration test target (kind "test")
+    drives the package's public API or binary, so it counts for every file of
+    the package. Conservative: a file without inline tests is covered only by
+    integration targets.
+    """
+    if kind == "test":
+        return True
+    if "#[test]" not in text:
+        return False
+    is_bin = rel_file.endswith("/main.rs") or "/src/bin/" in rel_file or rel_file == "src/main.rs"
+    return (kind == "bin") == is_bin
+
+
 # ---------------------------------------------------------------- evaluator
 
 class MutantEvaluator:
@@ -393,6 +422,7 @@ class MutantEvaluator:
             subprocess.run(["chmod", "-R", "a+rX", str(self.vendor)], check=True)
         open_tree(first.root)
         warm = {}
+        built = {}
         for pkg in pkgs:
             started = time.monotonic()
             res = self._cargo_build(first, pkg)
@@ -400,10 +430,11 @@ class MutantEvaluator:
             if res.exit_code != 0 or res.timed_out:
                 raise InfraError(f"warm build of {pkg} failed (exit {res.exit_code}): {res.stderr.strip()[-600:]}")
             crate_dir = next(self.records[t]["crate_dir"] for t in ids if self.records[t]["package"] == pkg)
-            arts = test_artifacts(res.stdout, crate_dir)
-            self.baseline[pkg] = self._suite(first, pkg, crate_dir, arts, tests_file=None)
+            built[pkg] = (crate_dir, test_artifacts(res.stdout, crate_dir))
         for check in self.repo_checks:
             self._ensure_check_binary(first, check)
+        for pkg, (crate_dir, arts) in built.items():
+            self.baseline[pkg] = self._baseline(first, pkg, crate_dir, arts)
         # the mutant target dir starts as a copy of the warm one
         shutil.rmtree(first.mtarget)
         subprocess.run(["cp", "-a", str(first.tree / "target"), str(first.mtarget)], check=True)
@@ -417,6 +448,7 @@ class MutantEvaluator:
             self.slots.append(slot)
         self.free = list(self.slots)
         self.prep.update(warm_build=warm, baseline=self.baseline, stale=self.stale, slots=len(self.slots),
+                         suite_excluded={p: [e["target"] for e in b["excluded"]] for p, b in self.baseline.items()},
                          prepare_s=round(time.monotonic() - t0, 1))
         return self.prep
 
@@ -436,20 +468,72 @@ class MutantEvaluator:
                 "GIT_CONFIG_VALUE_0": "*", "CARGO_MANIFEST_DIR": posixpath.normpath(f"{INNER_TREE}/{crate_dir}"),
                 "CARGO_PKG_NAME": pkg, "RUST_BACKTRACE": "0"}
 
-    def _suite(self, slot, pkg, crate_dir, arts, tests_file):
-        """Run every test binary of the package, then the repo checks of other packages."""
+    def _baseline(self, slot, pkg, crate_dir, arts):
+        """Every target and every repo check once on the unmodified tree. Failing targets are excluded.
+
+        ok is False only when a repo check fails or no target passes: then no
+        candidate for this package can be judged against its suite.
+        """
+        suite = self._suite(slot, pkg, crate_dir, arts, tests_file=None, with_own_checks=True)
+        excluded, check_failed = [], []
+        for run in suite["runs"]:
+            if run["outcome"] == "pass":
+                continue
+            if run["target"].startswith("check:"):
+                check_failed.append(run["target"])
+            else:
+                excluded.append({"target": run["target"], "outcome": run["outcome"], "failed": run["failed"][:20],
+                                 "reason": "fails on the unmodified code, so it cannot tell anything about a mutant"})
+        kept = [r["target"] for r in suite["runs"] if r["outcome"] == "pass" and not r["target"].startswith("check:")]
+        return {"ok": not check_failed and bool(kept), "runs": suite["runs"], "excluded": excluded,
+                "kept": kept, "failed_checks": check_failed}
+
+    def excluded_for(self, pkg):
+        base = self.baseline.get(pkg) or {}
+        return list(base.get("excluded") or [])
+
+    def coverage_problem(self, rec):
+        """None, or why no passing baseline target exercises the mutated file (only when targets were excluded)."""
+        base = self.baseline.get(rec["package"]) or {}
+        if not base.get("excluded"):
+            return None
+        try:
+            text = (self.src / rec["file"]).read_text(encoding="utf-8")
+        except OSError as exc:
+            raise InfraError(f"cannot read {rec['file']}: {exc}")
+        for target in base.get("kept") or []:
+            kind = target.split(":", 1)[0]
+            if target_covers(kind, rec["file"], text):
+                return None
+        gone = ", ".join(e["target"] for e in base["excluded"])
+        return (f"no test target that passes on the unmodified code exercises {rec['file']} "
+                f"(excluded at baseline: {gone}; kept: {', '.join(base.get('kept') or []) or 'none'})")
+
+    def _suite(self, slot, pkg, crate_dir, arts, tests_file, exclude=(), with_own_checks=False):
+        """Run the package's test binaries (minus excluded targets), then the repo checks.
+
+        A check that lives in one of the package's own targets is not run again
+        while that target runs; it is run on its own when the target is
+        excluded or when asked (the baseline).
+        """
+        exclude = set(exclude)
         if tests_file:
             _git(slot.tree, "add", "--intent-to-add", "--", tests_file)
         try:
             runs = []
             for kind, name, inner in arts:
+                if f"{kind}:{name}" in exclude:
+                    continue
                 res = self.sandbox.run_tree([(slot.tree, INNER_TREE)], [inner], self.suite_timeout,
                                             self._suite_env(pkg, crate_dir),
                                             posixpath.normpath(f"{INNER_TREE}/{crate_dir}"))
                 runs.append({"target": f"{kind}:{name}", "outcome": classify_run(res), "wall_ms": res.wall_ms,
                              "failed": failed_tests(res.stdout) if res.exit_code else []})
             for check in self.repo_checks:
-                if "inner" not in check or check["package"] == pkg:
+                if "inner" not in check:
+                    continue
+                own_ran = check["package"] == pkg and f"test:{check['target']}" not in exclude
+                if own_ran and not with_own_checks:
                     continue  # the package's own suite already ran it
                 res = self.sandbox.run_tree([(slot.tree, INNER_TREE)], [check["inner"], check["test"], "--exact"],
                                             self.suite_timeout, self._suite_env(check["package"], check["crate_dir"]),
@@ -460,7 +544,7 @@ class MutantEvaluator:
             if tests_file:
                 _git(slot.tree, "rm", "--cached", "-q", "--force", "--", tests_file, check=False)
         ok = all(r["outcome"] == "pass" for r in runs) and bool(runs)
-        return {"ok": ok, "runs": runs}
+        return {"ok": ok, "runs": runs, "excluded": sorted(exclude)}
 
     # ------------------------------------------------------------ one candidate
 
@@ -478,8 +562,8 @@ class MutantEvaluator:
             "evaluator_hash": self.ev_hash,
             "status": "infra", "detail": None, "stages": [],
             "sources": {"extracted": None}, "test_name": None,
-            "rustc_codes": [], "diagnostics": None, "suite_failed": [], "probe": None, "reach": None,
-            "timing": {},
+            "rustc_codes": [], "diagnostics": None, "suite_failed": [], "suite_excluded": [], "probe": None,
+            "reach": None, "timing": {},
         }
 
     @staticmethod
@@ -520,12 +604,18 @@ class MutantEvaluator:
             self._stage(grade, "validate", False, started, error=str(exc))
             return self._end(grade, "infra", f"invalid candidate record: {exc}")
         rec = self.records.get(cand["task"])
+        if rec is not None:
+            grade["suite_excluded"] = self.excluded_for(rec["package"])
         problem = ("unknown task" if rec is None else
                    "generation failed (stop_reason error)" if cand["stop_reason"] == "error" else
                    self.stale.get(cand["task"]) or self.baseline_problem(rec))
-        self._stage(grade, "validate", problem is None, started, **({"error": problem} if problem else {}))
+        uncovered = None if problem or rec is None else self.coverage_problem(rec)
+        issue = problem or uncovered
+        self._stage(grade, "validate", issue is None, started, **({"error": issue} if issue else {}))
         if problem:
             return self._end(grade, "infra", problem)
+        if uncovered:
+            return self._end(grade, "not_checkable", uncovered)
 
         started = time.monotonic()
         ext = MS.extract_test(cand["raw_completion"], cand["stop_reason"])
@@ -560,7 +650,10 @@ class MutantEvaluator:
         if base is None:
             return "package was not prepared"
         if not base["ok"]:
-            return "the existing suite of this package fails without any new test (baseline)"
+            if base.get("failed_checks"):
+                return ("a repository check fails without any new test (baseline): "
+                        + ", ".join(base["failed_checks"]))
+            return "no test target of this package passes without any new test (baseline)"
         return None
 
     def _take_slot(self):
@@ -743,9 +836,10 @@ class MutantEvaluator:
 
             # suite, with the new test in it, on the original code
             started = time.monotonic()
-            suite = self._suite(slot, rec["package"], rec["crate_dir"], arts, tests_rel)
+            suite = self._suite(slot, rec["package"], rec["crate_dir"], arts, tests_rel,
+                                exclude=[e["target"] for e in self.excluded_for(rec["package"])])
             grade["suite_failed"] = sorted({n for run in suite["runs"] for n in run["failed"]})[:20]
-            self._stage(grade, "suite", suite["ok"], started, runs=suite["runs"])
+            self._stage(grade, "suite", suite["ok"], started, runs=suite["runs"], excluded=suite["excluded"])
             if not suite["ok"]:
                 bad = [r for r in suite["runs"] if r["outcome"] != "pass"]
                 detail = "; ".join(f"{r['target']} {r['outcome']}" for r in bad)
