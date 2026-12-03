@@ -38,7 +38,11 @@ def read_json(path, limit=MAX_JSON_BYTES):
 
 
 def load_catalog(path=CATALOG):
-    """{"suite_hash", "tasks": {id: {"family", "version", "task_hash", "eval_task_hash"}}}.
+    """{"suite_hash", "tasks": {id: {"family", "subfamily", "version", "task_hash", "eval_task_hash"}}}.
+
+    family is the coarse grouping sets are built by today (suite 2 has three);
+    subfamily is the finer one the catalog also carries (31 in suite 2), kept so
+    a row can record both and a per-subfamily set needs no catalog archaeology.
 
     task_hash is the catalog's (v3/taskkit/build_catalog.py). eval_task_hash
     is the evaluator's hash of the same folder (v3/eval/hashing.py), which is
@@ -51,7 +55,8 @@ def load_catalog(path=CATALOG):
     for row in data.get("tasks") or []:
         if isinstance(row, dict) and is_id(row.get("id")):
             tdir = path.parent / row["id"]
-            tasks[row["id"]] = {"family": row.get("family"), "version": row.get("version"),
+            tasks[row["id"]] = {"family": row.get("family"), "subfamily": row.get("subfamily"),
+                                "version": row.get("version"),
                                 "task_hash": row.get("task_hash"),
                                 "eval_task_hash": eval_task_hash(tdir) if (tdir / "task.json").is_file() else None}
     return {"suite_hash": data.get("suite_hash"), "tasks": tasks}

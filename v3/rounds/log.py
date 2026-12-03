@@ -8,7 +8,14 @@ Every attempt is graded by a deterministic filter, so every attempt is an
 exact label. The publish job of v3-set-run.yml writes the rows of a run to
 results/v3/log/attempts-<run_id>.jsonl. `backfill` turns a published
 v3-run.yml folder into rows (picked_by "benchmark", pick probability 1,
-round 1). Rows never hold source code, prompts or hidden test data. They do hold how an
+round 1). task_subfamily is recorded beside task_family because the two carry different
+grain: suite 2 has 3 families and 31 subfamilies. Set building groups by the
+family in the catalog at build time, not by the label in the row (usable_rows
+overwrites it), so these two are the historical record of what a task was
+called when the attempt was made. Keeping the finer one is what makes a
+per-subfamily set possible later without re-reading every catalog version.
+
+Rows never hold source code, prompts or hidden test data. They do hold how an
 attempt failed (rustc codes, the first differing case number, how many cases
 failed), which is a label, not test material: see fail_shape.
 
@@ -35,7 +42,7 @@ FIELDS = ("schema", "attempt_id", "timestamp", "run_id", "round", "task_id", "ta
           "temperature", "reasoning", "sample_index", "picked_by", "pick_probability", "status", "accepted",
           "reject_stage", "tokens_in", "tokens_out", "gen_seconds", "runner_seconds_share", "eval_seconds",
           "runner_arch", "cpu", "llama_build", "evaluator_hash", "suite_hash", "behaviour_hash",
-          "rustc_codes", "first_fail_index", "fail_cases")
+          "rustc_codes", "first_fail_index", "fail_cases", "task_subfamily")
 ARCH = {"aarch64": "arm64", "arm64": "arm64", "x86_64": "x64", "amd64": "x64", "x64": "x64"}
 
 
@@ -142,7 +149,8 @@ def make_row(*, run_id, round_no, task, sid, grade, cand, cand_extra, cfg_id, ki
         "attempt_id": f"{run_id}:r{round_no}:{cfg_id}:{task}:{sid}",
         "timestamp": facts.get("started_at") or time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "run_id": str(run_id), "round": round_no, "task_id": task, "task_type": TASK_TYPE,
-        "task_family": cat.get("family"), "task_hash": g.get("task_hash") or cat.get("eval_task_hash"),
+        "task_family": cat.get("family"), "task_subfamily": cat.get("subfamily"),
+        "task_hash": g.get("task_hash") or cat.get("eval_task_hash"),
         "config_id": cfg_id, "kind": kind, "samples_k": samples_k, "model": model,
         "model_sha256": (cand or {}).get("gguf_sha256") or facts.get("model_sha256") or registry_sha,
         "protocol": protocol, "sampler": facts.get("sampler"), "temperature": _num((cand or {}).get("temperature")),
