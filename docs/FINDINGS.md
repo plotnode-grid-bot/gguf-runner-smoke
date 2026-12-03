@@ -249,6 +249,21 @@ Seven generate jobs ended with "The runner has received a shutdown signal" and u
 - Gemma 4 26B-A4B (both quants), Qwen3.5-4B and Granite 4.2 8B found both real gaps in every sample. Of those, Gemma 4 26B-A4B (Q3_K_M) also has recall 4 of 5, noise 1.0 per requirement, full stability, and only one new id not yet adjudicated (5.12). Qwen3-Coder-30B, earlier the lowest-noise candidate, found neither gap.
 - This meets the target project's adoption bar on corpus E6 for Gemma 4 26B-A4B. One corpus only; E7 follows when its stage-2 requirements exist.
 
+## 11d. Suite 2, the other four models, and a quant surprise (2026-12-03)
+
+Four more models on the 83-task suite (run 47154739110, arm64, 4 samples, generation split across runners; all complete):
+
+| model | pass@4 | pass@1 |
+| --- | --- | --- |
+| Gemma 4 26B-A4B (Q3_K_M) | 56 of 83 (67%, 57 to 77) | 49 |
+| Qwen3-Coder-REAP-25B-A3B | 32 (39%) | 25 |
+| Gemma 4 E2B | 20 (24%) | 12 |
+| Qwen3-8B | 17 (20%) | 16 |
+
+**Quant surprise.** The higher-quality Gemma 4 26B (Q3_K_M) solved 56; the smaller IQ3 quant of the same model solved 63 on run 47036852701. The better quant scored lower. On 83 tasks the intervals overlap (57 to 77 against 66 to 84), so this may be sampling noise, but it is the first sign that a smaller quant is not strictly worse here. The second run of the top four (in progress) includes the IQ3 again and will show whether 63 holds.
+
+**Sets with all ten suite-2 models** (`results/v3/sets/sets-2026-12-03c.md`): all families now pick gpt-oss-20b + Gemma 4 26B-A4B (the full-quality one), selection 81% (70 to 90), held-out 10 of 16. Per family: text, state and numeric each pick a two-model set. Still one run per model; the second run (in progress) is the stability check.
+
 ## 11c. Suite version 2: first board, first per-family sets, mutant run on the current target (2026-12-03)
 
 **Board on 83 tasks** (run 47036852701, arm64, 4 samples, generation split across 14 jobs; every model complete). Solved at pass@4:

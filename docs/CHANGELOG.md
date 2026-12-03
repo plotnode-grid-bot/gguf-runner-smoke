@@ -12,6 +12,8 @@ Newest first. Dates are UTC days.
 
 ## 2026-12-03
 
+- Suite 2 board for the other four models (run 47154739110); sets rebuilt with all ten; a quant surprise noted (IQ3 Gemma 26B outscored Q3_K_M, intervals overlap). See FINDINGS 11d.
+
 - New, in progress: `v3/jobs/saw/` and `saw-boundary.yml`, a confinement test for the S.A.W. agent login on a throwaway stand-in brain. Deterministic oracle and Layer A checks; models may propose attack scripts (Layer B) whose scripts never leave the runner in the clear; real findings encrypted to the owner. Runner body waits on sawbones-labs' definitions file and `--kit-only`; the workflow refuses until a pinned commit has both.
 
 - New: `saw-probe.yml` and `v3/jobs/saw/probe_runner.sh`, one hand-started job that records what a hosted runner offers for watching a test user (audit, fanotify, KVM, BTF, per-user network drop, the systemd device filter). Input to the S.A.W. agent-boundary tests.
