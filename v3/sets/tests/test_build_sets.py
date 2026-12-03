@@ -129,15 +129,23 @@ class Selection(unittest.TestCase):
         self.assertEqual(s["configs"], ["qwen35-4b-fresh", "qwen35-9b-repair"])
 
     def test_small_families_say_not_enough_data(self):
+        # The real families are all large now, so build a catalog with two
+        # families too small to choose from (fewer than MIN_TASKS selection
+        # tasks each) next to one that is big enough.
+        small_a, small_b = SEL[:3], SEL[3:7]
+        family = {t: "tiny-a" if t in small_a else "tiny-b" if t in small_b else "big" for t in TASKS}
+        catalog = dict(CATALOG, tasks={t: dict(v, family=family[t]) for t, v in CATALOG["tasks"].items()})
         rows, _, _ = scenario()
-        doc = B.build(rows, library=LIB, catalog=CATALOG, b=100)
-        fams = [k for k in doc["sets"] if k != "_all"]
-        self.assertTrue(fams)
-        self.assertTrue(all(not doc["sets"][f]["enough_data"] for f in fams))
+        doc = B.build(rows, library=LIB, catalog=catalog, b=100)
+        fams = sorted(k for k in doc["sets"] if k != "_all")
+        self.assertEqual(fams, ["big", "tiny-a", "tiny-b"])
+        self.assertFalse(doc["sets"]["tiny-a"]["enough_data"])
+        self.assertFalse(doc["sets"]["tiny-b"]["enough_data"])
+        self.assertTrue(doc["sets"]["big"]["enough_data"])
         md = B.render_md(doc)
         self.assertIn("Not enough data", md)
         self.assertIn("Leave one family out", md)
-        self.assertEqual(set(doc["leave_one_family_out"]), {CATALOG["tasks"][t]["family"] for t in SEL})
+        self.assertEqual(set(doc["leave_one_family_out"]), {family[t] for t in SEL})
 
     def test_no_rows(self):
         doc = B.build([], library=LIB, catalog=CATALOG, b=10)

@@ -112,7 +112,7 @@ class RoundsAndOutcomes(unittest.TestCase):
         self.assertTrue(r2["accepted"])
         self.assertIsNone(r2["reject_stage"])
         self.assertEqual(r2["behaviour_hash"], h("b"))
-        self.assertEqual((r2["task_type"], r2["task_family"]), ("write-function", "fixed-point"))
+        self.assertEqual((r2["task_type"], r2["task_family"]), ("write-function", "numeric"))
         self.assertEqual((r2["config_id"], r2["model"], r2["kind"], r2["samples_k"]),
                          ("qwen35-9b-fresh", "qwen35-9b", "fresh", 4))
         self.assertEqual((r2["runner_arch"], r2["tokens_in"], r2["tokens_out"]), ("arm64", 300, 100))
