@@ -21,6 +21,14 @@ Per model:
     fails on the real code).
 A model is incomplete when a grade is missing, a grade is infra, or a
 generation request failed. Incomplete models are listed, not ranked.
+
+Reach: every accepted test carries how the evaluator proved it went through
+the mutated function ("probe", or "const_fn_demoted_probe" for a mutant in a
+const fn), counted per model. A not_checkable grade (a const fn mutant whose
+probe build cannot compile) is never a kill: it counts as a sample that did
+not kill, in the denominator like any other, and the board names the mutants
+it happened on. The plan's pre-filter drops such mutants before a run, so it
+should only appear when the test itself uses the fn in a const context.
 """
 import argparse
 import json
@@ -92,7 +100,7 @@ def build(grades_dir, cand_dir, gen_dir, expected, evaluation, run_id=None, sha=
     models, tasks, samples = expected["models"], expected["tasks"], expected["samples"]
     k_max = len(samples)
     board = {"schema": "v3-mutant-board-1", "run_id": run_id, "sha": sha, "models": {}, "incomplete": {},
-             "tasks": tasks, "samples": samples,
+             "tasks": tasks, "samples": samples, "not_checkable": {},
              "target_commit": evaluation.get("target_commit"), "evaluator_hash": evaluation.get("evaluator_hash"),
              "evaluate_s": evaluation.get("evaluate_s"), "candidate_ms": evaluation.get("candidate_ms")}
     accepted_files = []
@@ -112,6 +120,7 @@ def build(grades_dir, cand_dir, gen_dir, expected, evaluation, run_id=None, sha=
         per_task = {}
         gen_tokens = 0
         accepted_tests = 0
+        reach = Counter()
         for task in tasks:
             row = []
             for sid in samples:
@@ -141,7 +150,10 @@ def build(grades_dir, cand_dir, gen_dir, expected, evaluation, run_id=None, sha=
                     classes[cls] += 1
                 ok = st == "accepted"
                 row.append(ok)
+                if st == "not_checkable":
+                    board["not_checkable"].setdefault(task, []).append(f"{model}/{sid}")
                 if ok:
+                    reach[g.get("reach")] += 1
                     accepted_tests += 1
                     accepted_files.append(((model, task, sid), g["sources"]["extracted"]))
             per_task[task] = row
@@ -157,6 +169,7 @@ def build(grades_dir, cand_dir, gen_dir, expected, evaluation, run_id=None, sha=
             "configuration": gen.get("configuration"), "arch": gen.get("arch"), "wall_s": wall,
             "statuses": dict(sorted(status.items())), "error_classes": {c: classes.get(c, 0) for c in CLASS_ORDER},
             "pass_at": pass_at, "accepted_tests": accepted_tests, "graded": sum(status.values()),
+            "accepted_by_reach": dict(sorted(reach.items())),
             "generated_tokens": gen_tokens,
             "tokens_per_accepted_test": round(gen_tokens / accepted_tests) if accepted_tests else None,
             "killed_per_gen_hour": round(killed_k / hours, 2) if hours else None,
@@ -219,6 +232,19 @@ def render(board):
             row = board["models"][m]["per_task"].get(t, [])
             cells.append(f"{sum(1 for x in row if x)}/{len(row)}")
         out.append(f"| {t} | " + " | ".join(cells) + " |")
+    if board.get("not_checkable"):
+        out.append("\n## Not checkable (counted as not killed)\n")
+        out.append("Reach cannot be proven: the mutant is in a const fn and the probe build does not compile. "
+                   "Not a verdict on the test.\n")
+        for t, who in sorted(board["not_checkable"].items()):
+            out.append(f"- {t}: {len(who)} samples ({', '.join(who[:6])})")
+    reach_rows = [(m, info.get("accepted_by_reach") or {}) for m, info in board["models"].items()]
+    if any(r.get("const_fn_demoted_probe") for _, r in reach_rows):
+        out.append("\n## Reach method of accepted tests\n")
+        out.append("| Model | probe | const_fn_demoted_probe |")
+        out.append("| --- | --- | --- |")
+        for m, r in reach_rows:
+            out.append(f"| {m} | {r.get('probe', 0)} | {r.get('const_fn_demoted_probe', 0)} |")
     if board["incomplete"]:
         out.append("\n## Incomplete models\n")
         for m, probs in board["incomplete"].items():

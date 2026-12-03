@@ -71,7 +71,8 @@ class DockerMutants(unittest.TestCase):
         self.assertTrue(self.ev.baseline["tiny"]["ok"], self.ev.baseline)
 
     def test_statuses(self):
-        self.check("tiny-file", FX.KILL, "accepted")
+        g = self.check("tiny-file", FX.KILL, "accepted")
+        self.assertEqual(g["reach"], "probe")
         self.check("tiny-inline", FX.KILL, "accepted")
         self.check("tiny-file", FX.BOTH_PASS, "does_not_kill")
         self.check("tiny-inline", FX.WRONG, "fails_on_original")
@@ -83,6 +84,55 @@ class DockerMutants(unittest.TestCase):
         self.check("tiny-file", READS_ENV, "fails_on_original", bypass=True)
         g = self.check("tiny-inline", SPINS, "timeout")
         self.assertLess(g["timing"]["total_ms"], 60_000)
+
+
+@unittest.skipUnless(ENABLED, "set V3_DOCKER_TESTS=1 to run the Docker tests of the mutant evaluator")
+class DockerConstFn(unittest.TestCase):
+    """Mutants in const fns through the real sandboxes: the accept.py method (demoted probe build)."""
+
+    @classmethod
+    def setUpClass(cls):
+        if subprocess.run(["docker", "info"], capture_output=True).returncode != 0:
+            raise RuntimeError("V3_DOCKER_TESTS=1 but the docker daemon is not usable")
+        cls.tmp = tempfile.TemporaryDirectory()
+        cls.src = Path(cls.tmp.name) / "constfn"
+        cls.records, commit = FX.make_const_target(cls.src)
+        sandbox = EM.make_docker_sandbox()
+        sandbox.ensure_images()
+        cls.ev = EM.MutantEvaluator(cls.records, cls.src, Path(cls.tmp.name) / "work", sandbox, None,
+                                    commit=commit, run_timeout=10, reps=2)
+        cls.ev.prepare(sorted(cls.records))
+
+    @classmethod
+    def tearDownClass(cls):
+        subprocess.run(["chmod", "-R", "u+rwX", cls.tmp.name])
+        cls.tmp.cleanup()
+
+    def check(self, task, src, want):
+        grade, trace = self.ev.evaluate(FX.candidate(task, src))
+        validate_grade(grade)
+        self.assertEqual(grade["status"], want, (grade["detail"], trace.get("exception")))
+        self.assertEqual(leftovers(), [])
+        return grade
+
+    def test_baseline(self):
+        self.assertTrue(self.ev.baseline["constfn"]["ok"], self.ev.baseline)
+
+    def test_const_fn_statuses(self):
+        g = self.check("constfn-is_big", FX.CONST_KILL, "accepted")
+        self.assertEqual(g["reach"], "const_fn_demoted_probe")
+        stages = {s["name"]: s for s in g["stages"]}
+        self.assertFalse(stages["run_mutant"]["probe_seen"])  # exact mutant: no probe in a const fn
+        self.assertTrue(stages["run_probe"]["probe_seen"])
+        self.check("constfn-is_big", FX.CONST_BOTH_PASS, "does_not_kill")
+        # scale is needed by `const BASE`: the demoted build cannot compile (E0015)
+        g = self.check("constfn-scale", FX.SCALE_KILL, "not_checkable")
+        self.assertIsNone(g["reach"])
+        self.assertIn("E0015", g["rustc_codes"])
+        # the twice mutant breaks a const assert: a compile error, not a kill
+        self.check("constfn-twice", FX.TWICE_TEST, "mutant_build_error")
+        g = self.check("constfn-cap", FX.CAP_KILL, "accepted")
+        self.assertEqual(g["reach"], "probe")
 
 
 if __name__ == "__main__":

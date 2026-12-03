@@ -322,7 +322,7 @@ Preparation, in this order:
 2. **Slots.** A slot is a private copy of the target tree, with `.git` (the privacy-gate self-scan calls `git ls-files`). The evaluator checks the commit, builds every needed crate once (`cargo test --no-run`, offline, vendored sources mounted read-only), and copies the warm target dir to a second one for mutant builds. More slots are copies of the first.
 3. **Stale check and baseline.** Every task record must still match the tree (function text found, mutant diff applies by content). Each crate's existing suite must be green on the untouched tree. A stale record or a red baseline makes that task's grades `infra`.
 
-Known gap: `evaluate_mutant.py` still skips the probe for a `const fn` (grade `probe: "skipped (const fn)"`) and accepts on pass-on-original plus fail-on-mutant alone. Its const test (`\bconst\s+fn\b`) also misses `const unsafe fn`. It does not yet use the `accept.py` method above.
+Reach uses the same method as `accept.py` (check g above), with the same values in the grade's `reach` field. For an ordinary fn the probe goes into the exact mutant build (`reach: "probe"`). For a mutant in a `const fn` (any form, found by `rustscan.const_fn_span`, so `const unsafe fn` too) the exact mutant is built and run with no probe and the test must fail; then a second build of the same mutant with that fn's `const` blanked carries the probe, and the test must fail there too and print the nonce (`reach: "const_fn_demoted_probe"`, stages `build_probe` and `run_probe`). If that build does not compile, the grade is `not_checkable`: never accepted, and not a verdict on the test. Both builds run in the build sandbox and both runs in the run sandbox, exactly like the ordinary mutant build and run. Grades before schema `v3-mutant-grade-2` accepted a const fn mutant on fail-on-mutant alone and missed `const unsafe fn`.
 
 Then, for each candidate:
 
@@ -334,12 +334,13 @@ Then, for each candidate:
 | list | the test binary must list the new test exactly once | run sandbox |
 | run_original | the new test alone, 5 times, each in a fresh container | run sandbox: only the binary, read-only root, no network, no env, limits |
 | build_mutant | mutant diff applied, plus a probe at the mutated function's entry that prints a random nonce on the same line (line numbers do not move); built into the second target dir | build sandbox |
-| run_mutant | the new test alone must fail (libtest exit 101) and the nonce must appear | run sandbox |
+| run_mutant | the new test alone must fail (libtest exit 101) and the nonce must appear (`reach: "probe"`) | run sandbox |
+| build_probe, run_probe | const fn mutants only: build_mutant and run_mutant use the exact mutant with no probe (the test must fail); then the same mutant with that fn's `const` blanked plus the probe; the test must fail and the nonce must appear (`reach: "const_fn_demoted_probe"`); if it does not compile, `not_checkable` | build sandbox, then run sandbox |
 | suite | every test binary of the crate (with the new test in it), plus the repository checks in `target.json` (the privacy self-scan, for every candidate) | suite sandbox: tree read-only, git, no network, user nobody |
 
-All verdicts come from exit codes, the evaluator's own `--list` check and the nonce. Text a test prints is never read as a result. Every file the evaluator changed is restored after each candidate.
+All verdicts come from exit codes, the evaluator's own `--list` check and the nonce (in the exact mutant build, or for a const fn in the demoted probe build). Text a test prints is never read as a result. Every file the evaluator changed is restored after each candidate.
 
-Statuses (`v3/schema/mutant_grade.py`): `accepted`, `fails_on_original` (usually a wrong assertion), `flaky`, `does_not_kill` (passes on the mutant, or fails there only by timeout, crash, or without entering the mutated function), `mutant_build_error`, `suite_regression`, `compile_error`, `banned_construct`, `extraction_failed`, `truncated`, `timeout`, `infra`.
+Statuses (`v3/schema/mutant_grade.py`): `accepted`, `fails_on_original` (usually a wrong assertion), `flaky`, `does_not_kill` (passes on the mutant, or fails there only by timeout, crash, or without entering the mutated function), `not_checkable` (const fn mutant whose probe build cannot compile; counted on the board as not killed, and named there), `mutant_build_error`, `suite_regression`, `compile_error`, `banned_construct`, `extraction_failed`, `truncated`, `timeout`, `infra`.
 
 The privacy self-scan is a real project rule, so a test that trips it (for example an email address written as a literal) is `suite_regression`, and the detail names the self-scan. It is reported apart from other failures on the board.
 
@@ -354,7 +355,7 @@ gh workflow run v3-mutants.yml --ref <branch> -f models=qwen35-9b,gpt-oss-20b,qw
   -f count=16 -f samples=4 -f runner=arm64 -f publish=false
 ```
 
-The board (`mutboard.py`) shows per model: killed mutants at pass@1 and pass@k with Wilson intervals, killed mutants and accepted tests per generation hour, generated tokens per accepted test, every status, and error classes from rustc error codes (unknown symbol, wrong import, private item, type error, borrow error, other) plus wrong assertion.
+The board (`mutboard.py`) shows per model: killed mutants at pass@1 and pass@k with Wilson intervals, killed mutants and accepted tests per generation hour, generated tokens per accepted test, every status, the reach method of accepted tests, and error classes from rustc error codes (unknown symbol, wrong import, private item, type error, borrow error, other) plus wrong assertion. A `not_checkable` sample counts as not killed (it stays in the denominator) and the board lists the mutants it happened on.
 
 ### Local proof (`prove_mutants.py`, Docker, 2 vCPU sandbox)
 
