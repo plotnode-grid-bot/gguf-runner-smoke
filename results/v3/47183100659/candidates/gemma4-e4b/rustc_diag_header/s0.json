@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "0ec244ff24efe3dbe07b41308bc32743e79b23c9815dfd5eee92bfe5324f4037",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 311.651
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "f80cd02696661e039c91d1966bcd35beff27dc6708e8426d49f3e3773440f361",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)>\nwhere\n    u16: std::fmt::Debug,\n    u32: std::fmt::Debug,\n{\n    let mut lines = text.lines();\n    let header_line = lines.next()?;\n    let location_line = lines.next();\n\n    let (level, code, message) = parse_header(header_line)?;\n\n    let location = if let Some(loc_line) = location_line {\n        parse_location(loc_line)\n    } else {\n        None\n    };\n\n    Some((level, code, message, location))\n}\n\nfn parse_header(header_line: &str) -> Option<(String, Option<u16>, String)> {\n    let mut level_end = 0;\n    let mut code = None;\n    let mut message_start = 0;\n\n    let mut level_str = String::new();\n    let mut i = 0;\n    while i < header_line.len() {\n        let c = header_line.chars().nth(i)?;\n        if c.is_alphabetic() && c.is_ascii_lowercase() {\n            level_str.push(c);\n            i += 1;\n        } else {\n            break;\n        }\n    }\n\n    let level = level_str;\n    let level_len = level.len();\n\n    if ![\"error\", \"warning\", \"note\", \"help\"].contains(&level.as_str()) {\n        return None;\n    }\n\n    let mut current_pos = level_len;\n    let mut code_found = false;\n\n    if level == \"error\" {\n        if header_line[current_pos..].starts_with('[') {\n            let end_bracket = header_line[current_pos..].find(']').map(|idx| current_pos + idx + 1);\n            if let Some(end) = end_bracket {\n                let code_str = &header_line[current_pos + 1..end - 1];\n                if code_str.len() == 4 && code_str.chars().all(|c| c.is_ascii_digit()) {\n                    let code_val = code_str.parse::<u16>().ok()?;\n                    code = Some(code_val);\n                    current_pos = end;\n                    code_found = true;\n                }\n            }\n        }\n    }\n\n    if !code_found && level == \"error\" {\n        // If level is error but no valid code found, it's invalid according to the rules\n        // \"Only when the level is error, an optional code: [E followed by exactly four ASCII digits and ].\"\n        // The example \"error[E12]: bad\" returns None, implying the code must be present if the format is attempted,\n        // or perhaps the rule implies that if it starts with error, it must match the full pattern or fail.\n        // Given the example, we assume if it starts with \"error\" and doesn't match the full pattern, it fails.\n        // However, the prompt says \"optional code\". Let's re-read: \"Only when the level is error, an optional code: [E followed by exactly four ASCII digits and ].\"\n        // This suggests if it's error, it *can* have a code, but if it has other bracket text, it fails.\n        // The example \"error[E12]: bad\" suggests that if the code format is wrong, it fails.\n        // Let's stick to the strict interpretation: if it's error, and it has brackets, they must match [E####].\n        // If it has no brackets, code is None.\n        if header_line[current_pos..].starts_with('[') {\n            return None; // Invalid bracket format for error\n        }\n    }\n\n    // Check for the colon and space separator\n    let colon_space_pos = header_line[current_pos..].find(\": \")\n        .map(|idx| current_pos + idx);\n\n    let colon_space_pos = match colon_space_pos {\n        Some(pos) => pos,\n        None => return None,\n    };\n\n    message_start = colon_space_pos + 2;\n    let message = &header_line[message_start..];\n\n    // Message validation",
+ "run_id": "47183100659",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "length",
+ "task": "rustc_diag_header",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 29,
+  "predicted_ms": 277098.388,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.691829488376526,
+  "prompt_ms": 34248.759,
+  "prompt_n": 915,
+  "prompt_per_second": 26.716296494129907,
+  "wall_s": 311.651
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 944
+ },
+ "wrapped_completion": null
+}

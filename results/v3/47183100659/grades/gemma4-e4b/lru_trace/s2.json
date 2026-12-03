@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9d920b26897d55972e46cdbebd4a2e6d4dfe5f4f9fda3d5ccb82c7ae022534dc",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0502, E0658",
+ "diagnostics": "error[E0658]: use of unstable library feature `linked_list_remove`\n  --> src/lib.rs:26:23\n   |\n26 |                 cache.remove(i);\n   |                       ^^^^^^\n   |\n   = note: see issue #69210 <https://github.com/rust-lang/rust/issues/69210> for more information\n\nerror[E0502]: cannot borrow `cache` as mutable because it is also borrowed as immutable\n  --> src/lib.rs:34:21\n   |\n33 |                 if let Some(lru_key) = cache.back() {\n   |                                        ----- immutable borrow occurs here\n34 |                     cache.pop_back();\n   |                     ^^^^^^^^^^^^^^^^ mutable borrow occurs here\n35 |                     present.remove(lru_key);\n   |                                    ------- immutable borrow later used here",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0502",
+  "E0658"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: std::collections::LinkedList<u16> = std::collections::LinkedList::new();\n    let mut present: std::collections::HashSet<u16> = std::collections::HashSet::new();\n    let mut evictions: u32 = 0;\n\n    for &key in accesses {\n        if present.contains(&key) {\n            // Hit: move to front (MRU)\n            let mut current_key = None;\n            let mut index_to_remove = None;\n            for i in 0..cache.len() {\n                if let Some(&item) = cache.iter().nth(i) {\n                    if item == key {\n                        current_key = Some(item);\n                        index_to_remove = Some(i);\n                        break;\n                    }\n                }\n            }\n\n            if let (Some(k), Some(i)) = (current_key, index_to_remove) {\n                cache.remove(i);\n                cache.push_front(k);\n            }\n        } else {\n            // Miss\n            if cache.len() == capacity {\n                // Eviction needed\n                if let Some(lru_key) = cache.back() {\n                    cache.pop_back();\n                    present.remove(lru_key);\n                    evictions += 1;\n                }\n            }\n\n            // Add new key (MRU)\n            cache.push_front(key);\n            present.insert(key);\n        }\n    }\n\n    let mut result_keys = Vec::new();\n    for key in cache.iter() {\n        result_keys.push(*key);\n    }\n\n    (result_keys, evictions)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1588,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0502",
+    "E0658"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 513
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 514
+   },
+   "wall_ms": 588
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a4c374abddf9d7d5553132408fa7d5df1dfe3548d7cb751e96e03f39102ec65b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1113
+ }
+}

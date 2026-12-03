@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "334987ecfa83c9e060288bfaba4c89789c12a083532271e7332413aae195913c",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 269.929
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "a6d540d7e0b4633f04439489a8401f3b5a3f8f3b8f360a3520f4512b1f06c840",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    fn parse_group<I>(iter: &mut std::iter::Enumerate<I>) -> Option<(usize, char)>\n    where I: Iterator<Item = (usize, char)>,\n    {\n        // read digits if any\n        let mut count: usize = 0;\n        let mut has_digits = false;\n        // peek next char\n        let mut next = iter.next();\n        while let Some((idx, ch)) = next {\n            if ch.is_ascii_digit() {\n                has_digits = true;\n                // leading zero check\n                if count == 0 && ch == '0' {\n                    return None;\n                }\n                // count = count * 10 + digit\n                let digit = ch as u8 - b'0';\n                // check overflow/limit\n                count = match count.checked_mul(10) {\n                    Some(n) => n,\n                    None => return None,\n                };\n                count = match count.checked_add(digit as usize) {\n                    Some(n) => n,\n                    None => return None,\n                };\n                if count > max_chars {\n                    return None;\n                }\n                // consume next digit\n                next = iter.next();\n                continue;\n            } else {\n                break;\n            }\n        }\n        let ch = match next {\n            Some((_, ch)) => ch,\n            None => return None, // digit group without character\n        };\n        let count_val = if has_digits { count } else { 1 };\n        Some((count_val, ch))\n    }\n\n    let mut iter = src.chars().enumerate().peekable();\n    let mut result = String::with_capacity(max_chars);\n    while let Some(((idx, ch), _)) = iter.peek() {\n        // attempt to parse group\n        // We need a separate iterator that can peek the next char after digits,\n        // so use own loop with clone of iterator's state\n        let start_iter = iter.clone();\n        let mut group_iter = start_iter;\n        let group_opt = parse_group(&mut group_iter);\n        if group_opt.is_none() {\n            // invalid\n            return None;\n        }\n        let ((count_val, repeat_char)) = group_opt.unwrap();\n        // consume consumed elements from original iter\n        // we need to advance iter to the position after used characters\n        // compute how many chars were consumed: count digits + 1 char\n        let mut consumed = 0usize;\n        // count how many digits\n        while let Some(&(i, c)) = iter.peek() {\n            if c.is_ascii_digit() {\n                consumed += 1;\n                if consumed > 1 && iter.peek().unwrap().0 != idx + consumed - 1 {\n                    // sanity check\n                }\n                iter.next();\n            } else {\n                break;\n            }\n        }\n        // consume the char\n        if let Some(&(_, c)) = iter.peek() {\n            iter.next();\n        }\n        // append\n        result.extend(std::iter::repeat(repeat_char).take(count_val));\n        if result.len() > max_chars {\n            return None;\n        }\n    }\n    Some(result)\n}\n```",
+ "reasoning_text": "Implement parser iterating over chars. Use while loop. Build result in String with capacity min. Keep count :: usize but detect overflow or >max_chars using checked_mul while reading digits comparing to max_chars. For each digit, convert to u32. maintain count_val <= max_chars. For count_value > max_chars stop and return None. Use similar for conversion. Implementation.",
+ "run_id": "47183100659",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "rle_decode",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 250641.286,
+  "predicted_n": 752,
+  "predicted_per_second": 2.996314023061628,
+  "prompt_ms": 19079.535,
+  "prompt_n": 359,
+  "prompt_per_second": 18.815972192194412,
+  "wall_s": 269.929
+ },
+ "tokens": {
+  "generated": 752,
+  "prompt": 471
+ },
+ "wrapped_completion": null
+}

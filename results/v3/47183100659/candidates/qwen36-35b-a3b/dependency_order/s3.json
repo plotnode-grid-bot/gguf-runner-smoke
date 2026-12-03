@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "674069861042c82804749228813804ce276e5baef133ea67fe92497d90be6ad2",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 373.471
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "55695bc2023a9cf7968a7a778790fc455f451b60df5ceaad91cdc8e01841f279",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn dependency_order(ids: &[u32], deps: &[(u32, u32)]) -> Option<Vec<u32>> {\n    use std::collections::HashMap;\n    use std::collections::HashSet;\n    use std::collections::BinaryHeap;\n    use std::cmp::Ordering;\n\n    // Collect distinct task ids\n    let mut id_set: HashSet<u32> = HashSet::new();\n    for &id in ids {\n        id_set.insert(id);\n    }\n\n    // Validate that all ids in deps are in the id_set\n    for &(a, b) in deps {\n        if !id_set.contains(&a) || !id_set.contains(&b) {\n            return None;\n        }\n    }\n\n    // Build adjacency list and in-degree count\n    // deps: (a, b) means a depends on b, so b -> a (edge from b to a)\n    // in-degree of a increases by 1 for each (a, b)\n    let mut adj: HashMap<u32, Vec<u32>> = HashMap::new();\n    let mut in_degree: HashMap<u32, usize> = HashMap::new();\n\n    // Initialize for all ids\n    for &id in &id_set {\n        adj.insert(id, Vec::new());\n        in_degree.insert(id, 0);\n    }\n\n    // Track edges to avoid duplicates? Actually, the problem says \"the same pair may appear more than once, and that changes nothing\"\n    // So we need to deduplicate edges.\n    let mut edge_set: HashSet<(u32, u32)> = HashSet::new();\n    for &(a, b) in deps {\n        if edge_set.insert((a, b)) {\n            // Add edge b -> a\n            adj.get_mut(&a).unwrap().push(b); // Wait, adj should map from b to list of a's? No.\n            // Let's rethink: adj[b] should contain a (tasks that depend on b)\n            // But HashMap key is the source. So adj[b] = vec of targets (a)\n            // Actually, let's use adj[b] -> vec of a\n        }\n    }\n\n    // Let's restart the graph building with correct direction\n    adj.clear();\n    in_degree.clear();\n    edge_set.clear();\n\n    for &id in &id_set {\n        adj.insert(id, Vec::new());\n        in_degree.insert(id, 0);\n    }\n\n    for &(a, b) in deps {\n        // a depends on b => b must come before a => edge from b to a\n        if !edge_set.insert((b, a)) {\n            continue;\n        }\n        adj.get_mut(&b).unwrap().push(a);\n        *in_degree.get_mut(&a).unwrap() += 1;\n    }\n\n    // Find all tasks with in-degree 0\n    // Use a BinaryHeap for min-heap (smallest id first)\n    let mut ready: BinaryHeap<u32> = BinaryHeap::new();\n    for &id in &id_set {\n        if in_degree[&id] == 0 {\n            ready.push(id);\n        }\n    }\n\n    let mut result: Vec<u32> = Vec::new();\n    let mut placed: HashSet<u32> = HashSet::new();\n\n    while !ready.is_empty() {\n        // Get the smallest id\n        let min_id = ready.pop().unwrap();\n        placed.insert(min_id);\n        result.push(min_id);\n\n        // For each task that depends on min_id, decrease in-degree\n        if let Some(neighbors) = adj.get(&min_id) {\n            for &next in neighbors {\n                let count = in_degree.get_mut(&next).unwrap();\n                *count -= 1;\n                if *count == 0 {\n                    ready.push(next);\n                }\n            }\n        }\n    }\n\n    // Check if all tasks are placed\n    if placed.len() != id_set.len() {\n        return None; // Cycle detected\n    }\n\n    Some(result)\n}\n```",
+ "run_id": "47183100659",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "dependency_order",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 42,
+  "predicted_ms": 349593.632,
+  "predicted_n": 912,
+  "predicted_per_second": 2.6058827066964425,
+  "prompt_ms": 23568.512,
+  "prompt_n": 513,
+  "prompt_per_second": 21.76632958415024,
+  "wall_s": 373.471
+ },
+ "tokens": {
+  "generated": 912,
+  "prompt": 555
+ },
+ "wrapped_completion": null
+}

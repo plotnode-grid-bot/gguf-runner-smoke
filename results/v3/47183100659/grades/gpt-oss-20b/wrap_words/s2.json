@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3e5a6df4cde05a0367cd235330b2b555024dfebdc8662e68a849b5e74053488b",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "wrap_words"
+ },
+ "cases": 2000,
+ "detail": "E0499",
+ "diagnostics": "error[E0499]: cannot borrow `lines` as mutable more than once at a time\n  --> src/lib.rs:39:60\n   |\n39 |                 let last = lines.last_mut().unwrap_or_else(|| {\n   |                            -----            -------------- ^^ second mutable borrow occurs here\n   |                            |                |\n   |                            |                first borrow later used by call\n   |                            first mutable borrow occurs here\n40 |                     lines.push(String::new());\n   |                     ----- second borrow occurs due to use of `lines` in closure",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0499"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n    let mut lines = Vec::new();\n    for paragraph in text.split('\\n') {\n        let mut words = Vec::new();\n        let mut current = String::new();\n        for ch in paragraph.chars() {\n            if ch == ' ' {\n                if !current.is_empty() {\n                    words.push(current.clone());\n                    current.clear();\n                }\n            } else {\n                current.push(ch);\n            }\n        }\n        if !current.is_empty() {\n            words.push(current);\n        }\n        if words.is_empty() {\n            lines.push(String::new());\n            continue;\n        }\n        for word in words {\n            let wlen = word.chars().count();\n            if wlen > width {\n                return None;\n            }\n            if lines.last().map_or(true, |l| {\n                let llen = l.chars().count();\n                if llen == 0 {\n                    wlen <= width\n                } else {\n                    wlen + 1 + llen <= width\n                }\n            }) {\n                let last = lines.last_mut().unwrap_or_else(|| {\n                    lines.push(String::new());\n                    lines.last_mut().unwrap()\n                });\n                if !last.is_empty() {\n                    last.push(' ');\n                }\n                last.push_str(&word);\n            } else {\n                lines.push(word);\n            }\n        }\n    }\n    Some(lines)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1550,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0499"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 426
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 532
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "10e280aca348e934c63d1d749fc2f7d896ccb1c0fd53049d0dd71bd86a7d2ca5",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 967
+ }
+}

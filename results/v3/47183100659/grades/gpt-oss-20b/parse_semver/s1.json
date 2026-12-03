@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9eefcb36019221ae7833494a589c3e85c9fa57fda859d5076bc98d8854dc41c7",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "parse_semver"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be used in a closure that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:14:53\n   |\n14 |             .fold(0u64, |acc, b| acc.checked_mul(10)?.checked_add((b - b'0') as u64)?);\n   |                         --------                    ^ cannot use the `?` operator in a closure that returns `u64`\n   |                         |\n   |                         this function should return `Result` or `Option` to accept `?`\n\nerror[E0277]: the `?` operator can only be used in a closure that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:14:85\n   |\n14 |             .fold(0u64, |acc, b| acc.checked_mul(10)?.checked_add((b - b'0') as u64)?);\n   |                         --------                                                    ^ cannot use the `?` operator in a closure that returns `u64`\n   |                         |\n   |                         this function should return `Result` or `Option` to accept `?`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_semver(\n    s: &str,\n) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    // helper to parse a non\u2011zero\u2011prefixed number within u64 range\n    fn parse_num(part: &str) -> Option<(u64, bool)> {\n        if part.is_empty() {\n            return None;\n        }\n        if part.len() > 1 && part.starts_with('0') {\n            return None;\n        }\n        let val = part\n            .bytes()\n            .fold(0u64, |acc, b| acc.checked_mul(10)?.checked_add((b - b'0') as u64)?);\n        Some((val, val > u64::MAX))\n    }\n\n    // split off build metadata\n    let (core_extra, build) = s.split_once('+')?;\n    if build != \"\" {\n        return None;\n    }\n    // split pre\u2011release\n    let (core, pre_opt) = core_extra.split_once('-').unwrap_or((core_extra, \"\"));\n    // split core into parts\n    let mut parts = core.split('.');\n    let major = parts.next()?;\n    let minor = parts.next()?;\n    let patch = parts.next()?;\n    if parts.next().is_some() {\n        return None;\n    }\n    let (maj_val, _) = parse_num(major)?;\n    let (min_val, _) = parse_num(minor)?;\n    let (pat_val, _) = parse_num(patch)?;\n    // parse pre\u2011release identifiers\n    let mut vec = Vec::new();\n    if pre_opt.is_empty() {\n        vec.push((2u8, 0u64, String::new()));\n    } else {\n        for id in pre_opt.split('.') {\n            if id.is_empty() {\n                return None;\n            }\n            if id.bytes().all(|b| b.is_ascii_digit()) {\n                let (v, _) = parse_num(id)?;\n                vec.push((0u8, v, String::new()));\n            } else {\n                // alphanumeric, keep as string\n                if id.bytes().any(|b| !b.is_ascii_alphanumeric() && b != b'-') {\n                    return None;\n                }\n                vec.push((1u8, 0u64, id.to_string()));\n            }\n        }\n    }\n    Some((maj_val, min_val, pat_val, vec))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1868,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 473
+   },
+   "wall_ms": 541
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 662
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "1e5fdf0f330d228fb00f3223f6a003932f1961f415fba3f343fb58206eae56a0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1216
+ }
+}

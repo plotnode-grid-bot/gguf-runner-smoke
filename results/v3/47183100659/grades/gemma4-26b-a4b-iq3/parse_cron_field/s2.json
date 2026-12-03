@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "15b5c9a3dd9b7499b585c50c009d8a10cb4f53edd089b5577176702a5d3a31a4",
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f42d9176c883d54bd51538a1d4608f1c8f1a36954da4dcea4cfb399275a1d650",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "hidden: 37 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n\n    let mut result_set: Vec<u32> = Vec::new();\n\n    for part in field.split(',') {\n        if part.is_empty() {\n            return None;\n        }\n\n        let (base_str, step) = if let Some(slash_pos) = part.find('/') {\n            let (b, s) = part.split_at(slash_pos);\n            let s_str = &s[1..];\n            if s_str.is_empty() {\n                return None;\n            }\n            let s_val = s_str.parse::<u32>().ok()?;\n            if s_val == 0 {\n                return None;\n            }\n            (b, Some(s_val))\n        } else {\n            (part, None)\n        };\n\n        if base_str.is_empty() || base_str.contains('/') || base_str.contains('-') && base_str.matches('-').count() > 1 {\n            return None;\n        }\n\n        let (mut lo, mut hi) = if base_str == \"*\" {\n            (min, max)\n        } else if let Some(dash_pos) = base_str.find('-') {\n            let (n_str, m_str) = base_str.split_at(dash_pos);\n            let n_str = n_str;\n            let m_str = &m_str[1..];\n            if n_str.is_empty() || m_str.is_empty() || n_str.contains('-') || m_str.contains('-') || n_str.contains('*') || m_str.contains('*') {\n                return None;\n            }\n            let n = n_str.parse::<u32>().ok()?;\n            let m = m_str.parse::<u32>().ok()?;\n            if n < min || n > max || m < min || m > max || n > m {\n                return None;\n            }\n            (n, m)\n        } else {\n            let n = base_str.parse::<u32>().ok()?;\n            if n < min || n > max {\n                return None;\n            }\n            (n, n)\n        };\n\n        if let Some(s) = step {\n            if base_str == \"*\" {\n                lo = min;\n                hi = max;\n            } else if base_str.contains('-') {\n                // lo and hi are already N and M\n            } else {\n                // single number N with step: lo is N, hi is max\n                // hi = max is handled by the fact that lo is set to N \n                // and we need to determine the limit.\n                // If it's \"N/S\", lo is N, hi is max.\n                hi = max;\n            }\n            \n            let mut current = lo;\n            loop {\n                result_set.push(current);\n                if let Some(next) = current.checked_add(s) {\n                    if next > hi {\n                        break;\n                    }\n                    current = next;\n                } else {\n                    break;\n                }\n            }\n        } else {\n            // No step logic\n            if base_str == \"*\" {\n                for v in min..=max {\n                    result_set.push(v);\n                }\n            } else if base_str.contains('-') {\n                for v in lo..=hi {\n                    result_set.push(v);\n                }\n            } else {\n                result_set.push(lo);\n            }\n        }\n    }\n\n    if result_set.is_empty() {\n        return None;\n    }\n\n    result_set.sort_unstable();\n    result_set.dedup();\n    Some(result_set)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3174,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 11
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 547
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2876
+   },
+   "wall_ms": 2945
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1795
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "status": "pass",
+   "wall_ms": 734
+  },
+  {
+   "failures": [
+    {
+     "index": 29
+    },
+    {
+     "index": 1959
+    },
+    {
+     "index": 964
+    },
+    {
+     "index": 18
+    },
+    {
+     "index": 297
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2082,
+    "cases_run": 2082,
+    "mismatches": 37,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2915
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 9402
+ }
+}

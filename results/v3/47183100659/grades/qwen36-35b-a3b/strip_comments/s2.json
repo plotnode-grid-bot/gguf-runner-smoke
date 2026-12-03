@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b2b23f4f36bb3b55df358f66fa101464a8aa9b39433fba5c7a9c3f4c6280ad88",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "strip_comments"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `char` cannot be dereferenced\n  --> src/lib.rs:31:33\n   |\n31 |                     result.push(*next_c);\n   |                                 ^^^^^^^ can't be dereferenced",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn strip_comments(src: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut chars = src.chars().peekable();\n    let mut in_string = false;\n    let mut in_block_comment = false;\n    \n    while let Some(&c) = chars.peek() {\n        if in_block_comment {\n            // Check for end of block comment\n            if c == '*' {\n                if let Some(&next) = chars.nth(1) {\n                    if next == '/' {\n                        // End of block comment\n                        chars.next(); // consume '*'\n                        chars.next(); // consume '/'\n                        in_block_comment = false;\n                        result.push(' '); // replace with one space\n                        continue;\n                    }\n                }\n            }\n            // Inside block comment, skip everything\n            chars.next();\n        } else if in_string {\n            // Inside a string literal\n            if c == '\\\\' {\n                // Escape sequence: copy backslash and next char\n                result.push(c);\n                chars.next(); // consume backslash\n                if let Some(&next_c) = chars.peek() {\n                    result.push(*next_c);\n                    chars.next(); // consume escaped char\n                }\n                // If there's no next char, it's an unclosed string at EOF\n                if chars.peek().is_none() {\n                    return None;\n                }\n            } else if c == '\"' {\n                // End of string literal\n                result.push(c);\n                chars.next();\n                in_string = false;\n            } else {\n                // Regular character inside string\n                result.push(c);\n                chars.next();\n            }\n        } else {\n            // Outside string and outside block comment\n            if c == '\"' {\n                // Start of string literal\n                result.push(c);\n                chars.next();\n                in_string = true;\n            } else if let Some(&next) = chars.nth(1) {\n                if next == '/' {\n                    // Potential line comment or block comment\n                    chars.next(); // consume '/'\n                    chars.next(); // consume '/' or '*'\n                    \n                    if next == '/' {\n                        // Line comment\n                        // Skip until newline or EOF\n                        while let Some(&ch) = chars.peek() {\n                            if ch == '\\n' {\n                                break;\n                            }\n                            chars.next();\n                        }\n                        // If we hit EOF, we need to check if we consumed everything\n                        if chars.peek().is_none() {\n                            // Check if we are at the end of the text\n                            // The newline was not consumed, so we are good\n                            // But if there was no newline, we just ended\n                            // We need to make sure we didn't leave an unclosed string\n                            // But we are not in a string, so it's fine\n                        }\n                    } else {\n                        // Block comment\n                        in_block_comment = true;\n                    }\n                } else {\n                    // Not a comment start\n                    result.push(c);\n                    chars.next();\n                }\n            } else {\n                // Last character, not part of a comment start\n                result.push(c);\n                chars.next();\n            }\n        }\n    }\n    \n    if in_string {\n        return None;\n    }\n    if in_block_comment {\n        return None;\n    }\n    \n    Some(result)\n}\n",
+  "fixed": "pub fn strip_comments(src: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut chars = src.chars().peekable();\n    let mut in_string = false;\n    let mut in_block_comment = false;\n    \n    while let Some(&c) = chars.peek() {\n        if in_block_comment {\n            // Check for end of block comment\n            if c == '*' {\n                if let Some(next) = chars.nth(1) {\n                    if next == '/' {\n                        // End of block comment\n                        chars.next(); // consume '*'\n                        chars.next(); // consume '/'\n                        in_block_comment = false;\n                        result.push(' '); // replace with one space\n                        continue;\n                    }\n                }\n            }\n            // Inside block comment, skip everything\n            chars.next();\n        } else if in_string {\n            // Inside a string literal\n            if c == '\\\\' {\n                // Escape sequence: copy backslash and next char\n                result.push(c);\n                chars.next(); // consume backslash\n                if let Some(&next_c) = chars.peek() {\n                    result.push(*next_c);\n                    chars.next(); // consume escaped char\n                }\n                // If there's no next char, it's an unclosed string at EOF\n                if chars.peek().is_none() {\n                    return None;\n                }\n            } else if c == '\"' {\n                // End of string literal\n                result.push(c);\n                chars.next();\n                in_string = false;\n            } else {\n                // Regular character inside string\n                result.push(c);\n                chars.next();\n            }\n        } else {\n            // Outside string and outside block comment\n            if c == '\"' {\n                // Start of string literal\n                result.push(c);\n                chars.next();\n                in_string = true;\n            } else if let Some(next) = chars.nth(1) {\n                if next == '/' {\n                    // Potential line comment or block comment\n                    chars.next(); // consume '/'\n                    chars.next(); // consume '/' or '*'\n                    \n                    if next == '/' {\n                        // Line comment\n                        // Skip until newline or EOF\n                        while let Some(&ch) = chars.peek() {\n                            if ch == '\\n' {\n                                break;\n                            }\n                            chars.next();\n                        }\n                        // If we hit EOF, we need to check if we consumed everything\n                        if chars.peek().is_none() {\n                            // Check if we are at the end of the text\n                            // The newline was not consumed, so we are good\n                            // But if there was no newline, we just ended\n                            // We need to make sure we didn't leave an unclosed string\n                            // But we are not in a string, so it's fine\n                        }\n                    } else {\n                        // Block comment\n                        in_block_comment = true;\n                    }\n                } else {\n                    // Not a comment start\n                    result.push(c);\n                    chars.next();\n                }\n            } else {\n                // Last character, not part of a comment start\n                result.push(c);\n                chars.next();\n            }\n        }\n    }\n    \n    if in_string {\n        return None;\n    }\n    if in_block_comment {\n        return None;\n    }\n    \n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3812,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0614"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 515
+   },
+   "wall_ms": 585
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 579
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "diagnostics_after": "error[E0614]: type `char` cannot be dereferenced\n  --> src/lib.rs:31:33\n   |\n31 |                     result.push(*next_c);\n   |                                 ^^^^^^^ can't be dereferenced",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:11:29\n   |\n11 |                 if let Some(&next) = chars.nth(1) {\n   |                             ^^^^^    ------------ this expression has type `Option<char>`\n   |                             |\n   |                             expected `char`, found `&_`\n   |\n   = note:   expected type `char`\n           found reference `&_`\nhelp: consider removing `&` from the pattern\n   |\n11 -                 if let Some(&next) = chars.nth(1) {\n11 +                 if let Some(next) = chars.nth(1) {\n   |\n\nerror[E0614]: type `char` cannot be dereferenced\n  --> src/lib.rs:31:33\n   |\n31 |                     result.push(*next_c);\n   |                                 ^^^^^^^ can't be dereferenced\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:32\n   |\n55 |             } else if let Some(&next) = chars.nth(1) {\n   |                                ^^^^^    ------------ this expression has type `Option<char>`\n   |                                |\n   |                                expected `char`, found `&_`\n   |\n   = note:   expected type `char`\n           found reference `&_`\nhelp: consider removing `&` from the pattern\n   |\n55 -             } else if let Some(&next) = chars.nth(1) {\n55 +             } else if let Some(next) = chars.nth(1) {\n   |",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 536
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "e16918af62e6829d42d2ceecb53e8feb3265ea06bd4e1f74393fb4dbe5430651",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1709
+ }
+}

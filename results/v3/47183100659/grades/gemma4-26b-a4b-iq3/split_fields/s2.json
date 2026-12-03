@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9082b7cca2beb9857f22227b64a45276c64883e22e4e83845125420bdc636526",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find type `T` in this scope\n --> src/lib.rs:2:25\n  |\n2 |     let mut fields: Vec<T> = Vec::new();\n  |                         ^ not found in this scope\n  |\nhelp: you might be missing a type parameter\n  |\n1 | pub fn split_fields<T>(line: &str) -> Option<Vec<String>> {\n  |                    +++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut chars = line.chars().peekable();\n    let mut current_field = String::new();\n    let mut in_quotes = false;\n\n    while chars.peek().is_some() || (fields.is_empty() && line.is_empty()) || (line.ends_with(',') && fields.len() == 0) {\n        if !in_quotes {\n            if let Some(&'\"') = chars.peek() {\n                // Check if it's a quoted field (must be start of field)\n                // Actually, based on rules, a quoted field starts if '\"' is the first char of a field.\n                // We need to know if we are at the start of a new field.\n                // Since we process char by char, we check if current_field is empty.\n                // But wait, a plain field can be empty.\n                // A field is quoted IF the very first character of the field is a quote.\n                \n                // We need a way to distinguish between \"start of field\" and \"inside plain field\".\n                // Let's refine the loop.\n            }\n        }\n        break;\n    }\n\n    // Re-implementing with a more robust state machine\n    let mut result = Vec::new();\n    let mut idx = 0;\n    let bytes = line.as_bytes();\n    let len = bytes.len();\n    \n    // Special case: empty line is one empty field\n    if len == 0 {\n        return Some(vec![\"\".to_string()]);\n    }\n\n    while idx < len {\n        // Start of a new field\n        if bytes[idx] == b'\"' {\n            // Quoted field\n            let mut field_val = String::new();\n            idx += 1; // skip opening quote\n            let mut closed = false;\n            while idx < len {\n                if bytes[idx] == b'\"' {\n                    if idx + 1 < len && bytes[idx + 1] == b'\"' {\n                        field_val.push('\"');\n                        idx += 2;\n                    } else {\n                        closed = true;\n                        idx += 1;\n                        break;\n                    }\n                } else {\n                    field_val.push(line[idx..].chars().next().unwrap());\n                    idx += line[idx..].chars().next().unwrap().len_utf8();\n                }\n            }\n            if !closed { return None; }\n            if idx < len && bytes[idx] != b',' { return None; }\n            result.push(field_val);\n            if idx < len && bytes[idx] == b',' {\n                idx += 1;\n                if idx == len { result.push(\"\".to_string()); }\n            }\n        } else {\n            // Plain field\n            let mut field_val = String::new();\n            let mut found_quote = false;\n            while idx < len && bytes[idx] != b',' {\n                if bytes[idx] == b'\"' {\n                    found_quote = true;\n                    break;\n                }\n                let c = line[idx..].chars().next().unwrap();\n                field_val.push(c);\n                idx += c.len_utf8();\n            }\n            if found_quote { return None; }\n            result.push(field_val);\n            if idx < len && bytes[idx] == b',' {\n                idx += 1;\n                if idx == len { result.push(\"\".to_string()); }\n            }\n        }\n    }\n    \n    // If the loop finished and the last character was a comma, \n    // the logic above already pushed an empty string.\n    // But if the line was \"a,b,\", the loop ends after the comma.\n    // If the line was \"a,b\", the loop ends after 'b'.\n    \n    // The logic above handles trailing commas.\n    // One edge case: line \"a\" -> result [\"a\"]. idx becomes len.\n    // line \"a,\" -> result [\"a\", \"\"]. idx becomes len.\n    // line \"\" -> handled at start.\n    \n    Some(result)\n}\n",
+  "fixed": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields: Vec<T> = Vec::new();\n    let mut chars = line.chars().peekable();\n    let mut current_field = String::new();\n    let mut in_quotes = false;\n\n    while chars.peek().is_some() || (fields.is_empty() && line.is_empty()) || (line.ends_with(',') && fields.len() == 0) {\n        if !in_quotes {\n            if let Some(&'\"') = chars.peek() {\n                // Check if it's a quoted field (must be start of field)\n                // Actually, based on rules, a quoted field starts if '\"' is the first char of a field.\n                // We need to know if we are at the start of a new field.\n                // Since we process char by char, we check if current_field is empty.\n                // But wait, a plain field can be empty.\n                // A field is quoted IF the very first character of the field is a quote.\n                \n                // We need a way to distinguish between \"start of field\" and \"inside plain field\".\n                // Let's refine the loop.\n            }\n        }\n        break;\n    }\n\n    // Re-implementing with a more robust state machine\n    let mut result = Vec::new();\n    let mut idx = 0;\n    let bytes = line.as_bytes();\n    let len = bytes.len();\n    \n    // Special case: empty line is one empty field\n    if len == 0 {\n        return Some(vec![\"\".to_string()]);\n    }\n\n    while idx < len {\n        // Start of a new field\n        if bytes[idx] == b'\"' {\n            // Quoted field\n            let mut field_val = String::new();\n            idx += 1; // skip opening quote\n            let mut closed = false;\n            while idx < len {\n                if bytes[idx] == b'\"' {\n                    if idx + 1 < len && bytes[idx + 1] == b'\"' {\n                        field_val.push('\"');\n                        idx += 2;\n                    } else {\n                        closed = true;\n                        idx += 1;\n                        break;\n                    }\n                } else {\n                    field_val.push(line[idx..].chars().next().unwrap());\n                    idx += line[idx..].chars().next().unwrap().len_utf8();\n                }\n            }\n            if !closed { return None; }\n            if idx < len && bytes[idx] != b',' { return None; }\n            result.push(field_val);\n            if idx < len && bytes[idx] == b',' {\n                idx += 1;\n                if idx == len { result.push(\"\".to_string()); }\n            }\n        } else {\n            // Plain field\n            let mut field_val = String::new();\n            let mut found_quote = false;\n            while idx < len && bytes[idx] != b',' {\n                if bytes[idx] == b'\"' {\n                    found_quote = true;\n                    break;\n                }\n                let c = line[idx..].chars().next().unwrap();\n                field_val.push(c);\n                idx += c.len_utf8();\n            }\n            if found_quote { return None; }\n            result.push(field_val);\n            if idx < len && bytes[idx] == b',' {\n                idx += 1;\n                if idx == len { result.push(\"\".to_string()); }\n            }\n        }\n    }\n    \n    // If the loop finished and the last character was a comma, \n    // the logic above already pushed an empty string.\n    // But if the line was \"a,b,\", the loop ends after the comma.\n    // If the line was \"a,b\", the loop ends after 'b'.\n    \n    // The logic above handles trailing commas.\n    // One edge case: line \"a\" -> result [\"a\"]. idx becomes len.\n    // line \"a,\" -> result [\"a\", \"\"]. idx becomes len.\n    // line \"\" -> handled at start.\n    \n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3676,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 415
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 481
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `T` in this scope\n --> src/lib.rs:2:25\n  |\n2 |     let mut fields: Vec<T> = Vec::new();\n  |                         ^ not found in this scope\n  |\nhelp: you might be missing a type parameter\n  |\n1 | pub fn split_fields<T>(line: &str) -> Option<Vec<String>> {\n  |                    +++",
+   "diagnostics_before": "error[E0282]: type annotations needed for `Vec<_>`\n --> src/lib.rs:2:9\n  |\n2 |     let mut fields = Vec::new();\n  |         ^^^^^^^^^^   ---------- type must be known at this point\n  |\nhelp: consider giving `fields` an explicit type, where the type for type parameter `T` is specified\n  |\n2 |     let mut fields: Vec<T> = Vec::new();\n  |                   ++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 532
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "e9715309752191c0e49af9ec1c64a25c1ee0f0807a82de74bd8eef69ef7262cf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1443
+ }
+}

@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "925a60efff9bf7438c34278445645dd908a9dbaf2e678116efa3678e95153e0b",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: can't compare `&str` with `{integer}`\n  --> src/lib.rs:71:21\n   |\n71 |             if line == 0 { return None; }\n   |                     ^^ no implementation for `&str == {integer}`\n   |\n   = help: the trait `PartialEq<{integer}>` is not implemented for `&str`\n   = help: the following other types implement trait `PartialEq<Rhs>`:\n             `&str` implements `PartialEq<ByteStr>`\n             `&str` implements `PartialEq<ByteString>`\n             `&str` implements `PartialEq<Cow<'_, str>>`\n             `&str` implements `PartialEq<OsString>`\n             `&str` implements `PartialEq<String>`\n             `str` implements `PartialEq<ByteStr>`\n             `str` implements `PartialEq<ByteString>`\n             `str` implements `PartialEq<Cow<'_, str>>`\n           and 6 others\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:37\n   |\n72 |             location = Some((path.to_string(), line, col_opt));\n   |             -------- here the type of `location` is inferred to be `Option<(String, &str, Option<u32>)>`\n...\n75 |     Some((level, code_opt, message, location))\n   |                                     ^^^^^^^^ expected `Option<(String, u32, Option<u32>)>`, found `Option<(String, &str, Option<u32>)>`\n   |\n   = note: expected enum `Option<(String, u32, Option<_>)>`\n              found enum `Option<(String, &str, Option<_>)>`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    fn parse_number(s: &str) -> Option<u32> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.as_bytes()[0] == b'0' { return None; }\n        let n: u32 = s.parse().ok()?;\n        Some(n)\n    }\n    let mut lines = text.lines();\n    let header = lines.next()?;\n    let level = header.split(|c: char| c == '[' || c == ':')\n        .next()\n        .map(str::trim_start)\n        .filter(|s| matches!(s, \"error\"|\"warning\"|\"note\"|\"help\"))\n        .map(String::from)?;\n    let after_level = header[level.len()..].trim_start();\n    let (code_opt, rest) = if level == \"error\" {\n        if let Some(rest) = after_level.strip_prefix(\"[E\") {\n            if let Some(rest) = rest.strip_suffix(\"]\") {\n                let code_str = &rest[0..4];\n                if code_str.chars().all(|c| c.is_ascii_digit()) {\n                    let code_val: u16 = code_str[1..].parse().ok()?;\n                    (Some(code_val), rest[4..].trim_start())\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    } else {\n        (None, after_level)\n    };\n    let rest = rest.strip_prefix(':')?;\n    if !rest.trim_start().starts_with(' ') { return None; }\n    let mut after_colon = rest.trim_start();\n    if after_colon.is_empty() { return None; }\n    if after_colon.starts_with(' ') || after_colon.starts_with('\\t') || after_colon.starts_with('\\r') { return None; }\n    let message = after_colon.to_string();\n    let mut location = None;\n    if let Some(line) = lines.next() {\n        let trimmed = line.trim_start();\n        if trimmed.starts_with(\"-->\") {\n            let after_arrow = &trimmed[3..];\n            if !after_arrow.starts_with(' ') { return None; }\n            let place = after_arrow[1..].trim_end();\n            if place.is_empty() { return None; }\n            let last_col = place.rfind(':')?;\n            let before_last = &place[..last_col];\n            let after_last = &place[last_col+1..];\n            let (path, line_str, col_opt) =\n                if let Some(prev_col) = before_last.rfind(':') {\n                    let between = &before_last[prev_col+1..];\n                    if between.chars().all(|c| c.is_ascii_digit()) && !between.is_empty() {\n                        let col_str = &before_last[prev_col+1..];\n                        let path = &before_last[..prev_col];\n                        let line = parse_number(between)?;\n                        let col = parse_number(col_str)?;\n                        (path, line, Some(col))\n                    } else {\n                        return None;\n                    }\n                } else {\n                    let path = before_last;\n                    let line = parse_number(after_last)?;\n                    (path, line, None)\n                };\n            if path.is_empty() { return None; }\n            if path.contains(' ') || path.contains('\\t') { return None; }\n            if line == 0 { return None; }\n            location = Some((path.to_string(), line, col_opt));\n        }\n    }\n    Some((level, code_opt, message, location))\n}\n",
+  "fixed": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    fn parse_number(s: &str) -> Option<u32> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.as_bytes()[0] == b'0' { return None; }\n        let n: u32 = s.parse().ok()?;\n        Some(n)\n    }\n    let mut lines = text.lines();\n    let header = lines.next()?;\n    let level = header.split(|c: char| c == '[' || c == ':')\n        .next()\n        .map(str::trim_start)\n        .filter(|s| matches!(*s, \"error\"|\"warning\"|\"note\"|\"help\"))\n        .map(String::from)?;\n    let after_level = header[level.len()..].trim_start();\n    let (code_opt, rest) = if level == \"error\" {\n        if let Some(rest) = after_level.strip_prefix(\"[E\") {\n            if let Some(rest) = rest.strip_suffix(\"]\") {\n                let code_str = &rest[0..4];\n                if code_str.chars().all(|c| c.is_ascii_digit()) {\n                    let code_val: u16 = code_str[1..].parse().ok()?;\n                    (Some(code_val), rest[4..].trim_start())\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    } else {\n        (None, after_level)\n    };\n    let rest = rest.strip_prefix(':')?;\n    if !rest.trim_start().starts_with(' ') { return None; }\n    let mut after_colon = rest.trim_start();\n    if after_colon.is_empty() { return None; }\n    if after_colon.starts_with(' ') || after_colon.starts_with('\\t') || after_colon.starts_with('\\r') { return None; }\n    let message = after_colon.to_string();\n    let mut location = None;\n    if let Some(line) = lines.next() {\n        let trimmed = line.trim_start();\n        if trimmed.starts_with(\"-->\") {\n            let after_arrow = &trimmed[3..];\n            if !after_arrow.starts_with(' ') { return None; }\n            let place = after_arrow[1..].trim_end();\n            if place.is_empty() { return None; }\n            let last_col = place.rfind(':')?;\n            let before_last = &place[..last_col];\n            let after_last = &place[last_col+1..];\n            let (path, line_str, col_opt) =\n                if let Some(prev_col) = before_last.rfind(':') {\n                    let between = &before_last[prev_col+1..];\n                    if between.chars().all(|c| c.is_ascii_digit()) && !between.is_empty() {\n                        let col_str = &before_last[prev_col+1..];\n                        let path = &before_last[..prev_col];\n                        let line = parse_number(between)?;\n                        let col = parse_number(col_str)?;\n                        (path, line, Some(col))\n                    } else {\n                        return None;\n                    }\n                } else {\n                    let path = before_last;\n                    let line = parse_number(after_last)?;\n                    (path, line, None)\n                };\n            if path.is_empty() { return None; }\n            if path.contains(' ') || path.contains('\\t') { return None; }\n            if line == 0 { return None; }\n            location = Some((path.to_string(), line, col_opt));\n        }\n    }\n    Some((level, code_opt, message, location))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3283,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 6,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 525
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 673
+   },
+   "wall_ms": 718
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0277]: can't compare `&str` with `{integer}`\n  --> src/lib.rs:71:21\n   |\n71 |             if line == 0 { return None; }\n   |                     ^^ no implementation for `&str == {integer}`\n   |\n   = help: the trait `PartialEq<{integer}>` is not implemented for `&str`\n   = help: the following other types implement trait `PartialEq<Rhs>`:\n             `&str` implements `PartialEq<ByteStr>`\n             `&str` implements `PartialEq<ByteString>`\n             `&str` implements `PartialEq<Cow<'_, str>>`\n             `&str` implements `PartialEq<OsString>`\n             `&str` implements `PartialEq<String>`\n             `str` implements `PartialEq<ByteStr>`\n             `str` implements `PartialEq<ByteString>`\n             `str` implements `PartialEq<Cow<'_, str>>`\n           and 6 others\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:37\n   |\n72 |             location = Some((path.to_string(), line, col_opt));\n   |             -------- here the type of `location` is inferred to be `Option<(String, &str, Option<u32>)>`\n...\n75 |     Some((level, code_opt, message, location))\n   |                                     ^^^^^^^^ expected `Option<(String, u32, Option<u32>)>`, found `Option<(String, &str, Option<u32>)>`\n   |\n   = note: expected enum `Option<(String, u32, Option<_>)>`\n              found enum `Option<(String, &str, Option<_>)>`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:13:33\n   |\n13 |         .filter(|s| matches!(s, \"error\"|\"warning\"|\"note\"|\"help\"))\n   |                              -  ^^^^^^^ expected `&&str`, found `&str`\n   |                              |\n   |                              this expression has type `&&str`\n   |\n   = note: expected reference `&&_`\n              found reference `&'static _`\nhelp: consider dereferencing to access the inner value using the `Deref` trait\n   |\n13 |         .filter(|s| matches!(*s, \"error\"|\"warning\"|\"note\"|\"help\"))\n   |                              +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:13:41\n   |\n13 |         .filter(|s| matches!(s, \"error\"|\"warning\"|\"note\"|\"help\"))\n   |                              -          ^^^^^^^^^ expected `&&str`, found `&str`\n   |                              |\n   |                              this expression has type `&&str`\n   |\n   = note: expected reference `&&_`\n              found reference `&'static _`\nhelp: consider dereferencing to access the inner value using the `Deref` trait\n   |\n13 |         .filter(|s| matches!(*s, \"error\"|\"warning\"|\"note\"|\"help\"))\n   |                              +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:13:51\n   |\n13 |         .filter(|s| matches!(s, \"error\"|\"warning\"|\"note\"|\"help\"))\n   |                              -                    ^^^^^^ expected `&&str`, found `&str`\n   |                              |\n   |                              this expression has type `&&str`\n   |\n   = note: expected reference `&&_`\n              found reference `&'static _`\nhelp: consider dereferencing to access the inner value using the `Deref` trait\n   |\n13 |         .filter(|s| matches!(*s, \"error\"|\"warning\"|\"note\"|\"help\"))\n   |                              +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:13:58\n   |\n13 |         .filter(|s| matches!(s, \"error\"|\"warning\"|\"note\"|\"help\"))\n   |                              -                           ^^^^^^ expected `&&str`, found `&str`\n   |                              |\n   |                              this expression has type `&&str`\n   |\n   = note: expected reference `&&_`\n              found reference `&'static _`\nhelp: consider dereferencing to access the inner value using the `Deref` trait\n   |\n13 |         .filter(|s| matches!(*s, \"error\"|\"warning\"|\"note\"|\"help\"))\n   |                              +\n\nerror[E0277]: can't compare `&str` with `{integer}`\n  --> src/lib.rs:71:21\n   |\n71 |             if line == 0 { return None; }\n   |                     ^^ no implementation for `&str == {integer}`\n   |\n   = help: the trait `PartialEq<{integer}>` is not implemented for `&str`\n   = help: the following other types implement trait `PartialEq<Rhs>`:\n             `&str` implements `PartialEq<ByteStr>`\n             `&str` implements `PartialEq<ByteString>`\n             `&str` implements `PartialEq<Cow<'_, str>>`\n             `&str` implements `PartialEq<OsString>`\n             `&str` implements `PartialEq<String>`\n             `str` implements `PartialEq<ByteStr>`\n             `str` implements `PartialEq<ByteString>`\n             `str` implements `PartialEq<Cow<'_, str>>`\n           and 6 others\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:37\n   |\n72 |             location = Some((path.to_string(), line, col_opt));\n   |             -------- here the type of `location` is inferred to be `Option<(String, &str, Option<u32>)>`\n...\n75 |     Some((level, code_opt, message, location))\n   |                                     ^^^^^^^^ expected `Option<(String, u32, Option<u32>)>`, found `Option<(String, &str, Option<u32>)>`\n   |\n   = note: expected enum `Option<(String, u32, Option<_>)>`\n              found enum `Option<(String, &str, Option<_>)>`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 515
+   },
+   "wall_ms": 575
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1835
+ }
+}

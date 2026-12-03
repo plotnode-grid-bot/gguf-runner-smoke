@@ -1,0 +1,193 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "ba3fdd695d070f8d9fbe3eba21f262df66cfed3f8f320cfc857d56b771db17e0",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b24e6bfb188644b86c4c7eb7b1e36a495940fa2157d36513331dde0d480d4434",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "join_path"
+ },
+ "cases": 2000,
+ "detail": "hidden: 590 mismatches, 0 panics",
+ "diagnostics": "error: lifetime may not live long enough\n --> src/lib.rs:4:9\n  |\n3 |     fn add(stack: &mut Vec<&str>, name: &str) {\n  |                            -            - let's call the lifetime of this reference `'1`\n  |                            |\n  |                            let's call the lifetime of this reference `'2`\n4 |         stack.push(name);\n  |         ^^^^^^^^^^^^^^^^ argument requires that `'1` must outlive `'2`\n  |\n  = note: requirement occurs because of a mutable reference to `Vec<&str>`\n  = note: mutable references are invariant over their type parameter\n  = help: see <https://doc.rust-lang.org/nomicon/subtyping.html> for more information about variance\nhelp: consider introducing a named lifetime parameter\n  |\n3 |     fn add<'a>(stack: &mut Vec<&'a str>, name: &'a str) {\n  |           ++++                  ++              ++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn join_path(base: &str, rel: &str) -> Option<String> {\n    // helper to add name to stack\n    fn add(stack: &mut Vec<&str>, name: &str) {\n        stack.push(name);\n    }\n\n    let mut stack: Vec<&str> = Vec::new();\n\n    // process rel segments\n    let mut start = 0usize;\n    let bytes = rel.as_bytes();\n    let len = bytes.len();\n    while start <= len {\n        let mut end = start;\n        while end < len && bytes[end] != b'/' {\n            end += 1;\n        }\n        let seg = &rel[start..end];\n        if seg.is_empty() {\n            // empty segment\n            if start == 0 || start == len {\n                // leading or middle empty -> invalid\n                return None;\n            }\n            // trailing single slash allowed\n            if len > 0 && bytes[len - 1] == b'/' && end == len {\n                // trailing slash after some content, fine\n                break;\n            }\n            return None;\n        } else if seg == \".\" {\n            // nothing\n        } else if seg == \"..\" {\n            if stack.pop().is_none() {\n                return None;\n            }\n        } else {\n            add(&mut stack, seg);\n        }\n        if end == len {\n            break;\n        }\n        start = end + 1;\n    }\n\n    // construct result\n    if stack.is_empty() {\n        return Some(base.to_string());\n    }\n    let mut res = String::with_capacity(base.len() + 1 + stack.iter().map(|s| s.len()).sum::<usize>() + stack.len() - 1);\n    res.push_str(base);\n    for name in stack {\n        res.push('/');\n        res.push_str(name);\n    }\n    Some(res)\n}\n",
+  "fixed": "pub fn join_path(base: &str, rel: &str) -> Option<String> {\n    // helper to add name to stack\n    fn add<'a>(stack: &mut Vec<&'a str>, name: &'a str) {\n        stack.push(name);\n    }\n\n    let mut stack: Vec<&str> = Vec::new();\n\n    // process rel segments\n    let mut start = 0usize;\n    let bytes = rel.as_bytes();\n    let len = bytes.len();\n    while start <= len {\n        let mut end = start;\n        while end < len && bytes[end] != b'/' {\n            end += 1;\n        }\n        let seg = &rel[start..end];\n        if seg.is_empty() {\n            // empty segment\n            if start == 0 || start == len {\n                // leading or middle empty -> invalid\n                return None;\n            }\n            // trailing single slash allowed\n            if len > 0 && bytes[len - 1] == b'/' && end == len {\n                // trailing slash after some content, fine\n                break;\n            }\n            return None;\n        } else if seg == \".\" {\n            // nothing\n        } else if seg == \"..\" {\n            if stack.pop().is_none() {\n                return None;\n            }\n        } else {\n            add(&mut stack, seg);\n        }\n        if end == len {\n            break;\n        }\n        start = end + 1;\n    }\n\n    // construct result\n    if stack.is_empty() {\n        return Some(base.to_string());\n    }\n    let mut res = String::with_capacity(base.len() + 1 + stack.iter().map(|s| s.len()).sum::<usize>() + stack.len() - 1);\n    res.push_str(base);\n    for name in stack {\n        res.push('/');\n        res.push_str(name);\n    }\n    Some(res)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1586,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 516
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 556
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error: lifetime may not live long enough\n --> src/lib.rs:4:9\n  |\n3 |     fn add(stack: &mut Vec<&str>, name: &str) {\n  |                            -            - let's call the lifetime of this reference `'1`\n  |                            |\n  |                            let's call the lifetime of this reference `'2`\n4 |         stack.push(name);\n  |         ^^^^^^^^^^^^^^^^ argument requires that `'1` must outlive `'2`\n  |\n  = note: requirement occurs because of a mutable reference to `Vec<&str>`\n  = note: mutable references are invariant over their type parameter\n  = help: see <https://doc.rust-lang.org/nomicon/subtyping.html> for more information about variance\nhelp: consider introducing a named lifetime parameter\n  |\n3 |     fn add<'a>(stack: &mut Vec<&'a str>, name: &'a str) {\n  |           ++++                  ++              ++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 524
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1468
+   },
+   "wall_ms": 1509
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 518
+   },
+   "status": "pass",
+   "wall_ms": 1126
+  },
+  {
+   "failures": [
+    {
+     "index": 0
+    },
+    {
+     "index": 187
+    },
+    {
+     "index": 206
+    },
+    {
+     "index": 214
+    },
+    {
+     "index": 224
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2064,
+    "cases_run": 2064,
+    "mismatches": 590,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3205
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "8a870fe69763260e47dc190b3d5e6787bc478d786fc9eae1e8d45793cb38a7e4",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7891
+ }
+}

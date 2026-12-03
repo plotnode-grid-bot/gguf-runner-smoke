@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "7a82c778cb3cbd124ca0d672d34dd3ac1fcac9e0c4ab2645eff1cdf04c707d1d",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 249.218
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "48a807cd0f0ad739d948698470335b1f1c3644adaa25f677dcd89a59ca52a482",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut result = Vec::new();\n    let mut segments = s.split('&');\n\n    for segment in segments {\n        // Check for empty key\n        // A segment is split at its FIRST '=' into key and value.\n        // If there is no '=', the key is the whole segment and value is \"\".\n        // If there is '=', key is before first '=', value is after.\n        // If key is empty (raw text), return None.\n\n        let (key_raw, value_raw) = match segment.find('=') {\n            Some(pos) => (&segment[..pos], &segment[pos + 1..]),\n            None => (segment, \"\"),\n        };\n\n        if key_raw.is_empty() {\n            return None;\n        }\n\n        let key_decoded = decode(key_raw)?;\n        let value_decoded = decode(value_raw)?;\n\n        result.push((key_decoded, value_decoded));\n    }\n\n    Some(result)\n}\n\nfn decode(input: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut chars = input.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c == '%' {\n            // Expect two hex digits\n            let hex1 = chars.next()?;\n            let hex2 = chars.next()?;\n            \n            let byte = u8::from_str_radix(&format!(\"{}{}\", hex1, hex2), 16).ok()?;\n            result.push(byte as char);\n        } else if c == '+' {\n            result.push(' ');\n        } else {\n            result.push(c);\n        }\n    }\n\n    // Check if the result is valid UTF-8\n    // Since we are building a String from chars, it should be valid UTF-8\n    // However, the problem states \"After decoding, the bytes of a key or a value must form valid UTF-8\"\n    // Our approach of pushing chars into a String ensures UTF-8 validity.\n    // But wait, the input is a &str, which is valid UTF-8.\n    // When we decode %, we are converting hex to a byte.\n    // If that byte is part of a multi-byte UTF-8 sequence, we need to handle it correctly.\n    // Actually, pushing a u8 as a char is not correct for multi-byte sequences.\n    // We should decode the raw bytes and then check if they form valid UTF-8.\n\n    // Let's redo the decoding to work with bytes.\n    drop(result);\n    \n    let bytes = input.as_bytes();\n    let mut output_bytes = Vec::new();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        match bytes[i] {\n            b'%' => {\n                if i + 2 >= bytes.len() {\n                    return None;\n                }\n                let hex1 = bytes[i + 1];\n                let hex2 = bytes[i + 2];\n                let byte = u8::from_str_radix(\n                    &String::from_utf8_lossy(&[hex1, hex2]),\n                    16\n                ).ok()?;\n                output_bytes.push(byte);\n                i += 3;\n            }\n            b'+' => {\n                output_bytes.push(b' ');\n                i += 1;\n            }\n            b => {\n                output_bytes.push(b);\n                i += 1;\n            }\n        }\n    }\n\n    // Check if the bytes form valid UTF-8\n    String::from_utf8(output_bytes).ok()\n}\n```",
+ "run_id": "47183100659",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "parse_query",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 56,
+  "predicted_ms": 225392.812,
+  "predicted_n": 827,
+  "predicted_per_second": 3.664713140896436,
+  "prompt_ms": 23502.603,
+  "prompt_n": 507,
+  "prompt_per_second": 21.572078633162462,
+  "wall_s": 249.218
+ },
+ "tokens": {
+  "generated": 827,
+  "prompt": 563
+ },
+ "wrapped_completion": null
+}

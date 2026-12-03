@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "d2b4bb22ee6efac3181e20a94fa43a2bd1727846b3121430048878107a09aecf",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 299.15
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "9b75f560c0083fcb1fc4b704988486731c969dadf777f81be18ca59c449dc9b0",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let len = bytes.len();\n\n    while i < len {\n        let current_char = bytes[i] as char;\n\n        if current_char.is_ascii_whitespace() {\n            if current_char == ' ' {\n                i += 1;\n                continue;\n            } else {\n                return Err(i);\n            }\n        }\n\n        // ASCII digit\n        if current_char.is_ascii_digit() {\n            let start_offset = i;\n            let mut j = i;\n            while j < len && bytes[j].is_ascii_digit() {\n                j += 1;\n            }\n            let digits_str = std::str::from_utf8(&bytes[i..j]).unwrap();\n            let num_str = digits_str.to_string();\n            let num_len = num_str.len();\n\n            if num_len > 1 && num_str.starts_with('0') && num_str != \"0\" {\n                return Err(start_offset);\n            }\n\n            let num_val: u32 = match num_str.parse::<u32>() {\n                Ok(v) => v,\n                Err(_) => {\n                    // Should not happen for valid ASCII digits within u32 range unless string is massive, \n                    // but we rely on overflow check later.\n                    return Err(start_offset);\n                }\n            };\n\n            if num_val > 65535 {\n                return Err(start_offset);\n            }\n\n            if j < len {\n                let next_char = bytes[j] as char;\n                if next_char.is_ascii_alphabetic() || next_char == '_' {\n                    return Err(start_offset);\n                }\n            }\n\n            tokens.push(format!(\"num:{}\", num_str));\n            i = j;\n            continue;\n        }\n\n        // ASCII letter or underscore\n        if current_char.is_ascii_alphabetic() || current_char == '_' {\n            let start_offset = i;\n            let mut j = i;\n            while j < len {\n                let next_char = bytes[j] as char;\n                if next_char.is_ascii_alphanumeric() || next_char == '_' {\n                    j += 1;\n                } else {\n                    break;\n                }\n            }\n            let word = std::str::from_utf8(&bytes[i..j]).unwrap().to_string();\n\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            i = j;\n            continue;\n        }\n\n        // Operators\n        let two_char_ops = vec![\"==\", \"!=\", \"<=\", \">=\", \"->\"];\n        let mut found_op = false;\n        for op in two_char_ops {\n            if i + 1 < len {\n                let potential_op = std::str::from_utf8(&bytes[i..i+2]).unwrap().to_string();\n                if potential_op == op {\n                    tokens.push(format!(\"op:{}\", op));\n                    i += 2;\n                    found_op = true;\n                    break;\n                }\n            }\n        }\n        if found_op {\n            continue;\n        }\n\n        // Single character operators\n        let single_char_ops = ['+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ',', '!', '.'].chars().collect::<Vec<char>>();\n        let single_char_op = current_char;\n\n        if single_char_ops.contains(&current_char) {\n            // Check if it was part of a two-char sequence that failed (e.g., if we only found '<' but not '<=')\n            // If it is one of the single chars, treat it as op:\n            tokens.push(format!(\"op:{}\", current_char));\n            i += 1;\n            continue;\n        }\n        \n        // Specific error conditions for operators:\n        // If it is '!' but not followed by '=', it's an error",
+ "run_id": "47183100659",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "tokenize",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 54,
+  "predicted_ms": 278999.644,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.6666713452867348,
+  "prompt_ms": 19845.358,
+  "prompt_n": 571,
+  "prompt_per_second": 28.772471627873884,
+  "wall_s": 299.15
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 625
+ },
+ "wrapped_completion": null
+}

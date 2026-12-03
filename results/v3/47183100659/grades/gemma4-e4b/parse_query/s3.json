@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "87caff42a19e202231c53da1f24be411dd45c2880cad55d4818bfbc54d7d484f",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "parse_query"
+ },
+ "cases": 2000,
+ "detail": "E0499",
+ "diagnostics": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:41:45\n   |\n41 |                 match chars.peek().and_then(|&_next| {\n   |                       -----        -------- ^^^^^^^^ second mutable borrow occurs here\n   |                       |            |\n   |                       |            first borrow later used by call\n   |                       first mutable borrow occurs here\n42 |                     if let Some(next_char) = chars.next() {\n   |                                              ----- second borrow occurs due to use of `chars` in closure",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0499"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let segments: Vec<&str> = s.split('&').collect();\n    let mut result = Vec::new();\n\n    for segment in segments {\n        if segment.is_empty() {\n            return None;\n        }\n\n        let parts: Vec<&str> = segment.splitn(2, '=').collect();\n        let raw_key = parts[0];\n        let raw_value = if parts.len() == 2 { parts[1] } else { \"\" };\n\n        if raw_key.is_empty() {\n            return None;\n        }\n\n        let key = decode_string(raw_key)?;\n        let value = decode_string(raw_value)?;\n\n        result.push((key, value));\n    }\n\n    Some(result)\n}\n\nfn decode_string(s: &str) -> Option<String> {\n    let mut decoded_bytes = Vec::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        match c {\n            '+' => {\n                decoded_bytes.push(b' ');\n            }\n            '%' => {\n                match chars.peek().and_then(|&next| {\n                    if let Some(next_char) = chars.next() {\n                        if let Some(third_char) = chars.next() {\n                            let hex_str = format!(\"{}{}\", next_char, third_char);\n                            if let Ok(byte) = u8::from_str_radix(&hex_str, 16) {\n                                return Some(byte);\n                            }\n                        }\n                        None\n                    } else {\n                        None\n                    }\n                }) {\n                    Some(byte) => {\n                        decoded_bytes.push(byte);\n                    }\n                    None => {\n                        return None; // Error: % not followed by two hex digits\n                    }\n                }\n            }\n            _ => {\n                // Special handling for '+' coming from %2B, which should not be decoded here.\n                // We only decode raw '+' to ' '.\n                // If it's any other character, copy it as is.\n                decoded_bytes.push(c as u8);\n            }\n        }\n    }\n\n    match String::from_utf8(decoded_bytes) {\n        Ok(s) => Some(s),\n        Err(_) => None,\n    }\n}\n",
+  "fixed": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let segments: Vec<&str> = s.split('&').collect();\n    let mut result = Vec::new();\n\n    for segment in segments {\n        if segment.is_empty() {\n            return None;\n        }\n\n        let parts: Vec<&str> = segment.splitn(2, '=').collect();\n        let raw_key = parts[0];\n        let raw_value = if parts.len() == 2 { parts[1] } else { \"\" };\n\n        if raw_key.is_empty() {\n            return None;\n        }\n\n        let key = decode_string(raw_key)?;\n        let value = decode_string(raw_value)?;\n\n        result.push((key, value));\n    }\n\n    Some(result)\n}\n\nfn decode_string(s: &str) -> Option<String> {\n    let mut decoded_bytes = Vec::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        match c {\n            '+' => {\n                decoded_bytes.push(b' ');\n            }\n            '%' => {\n                match chars.peek().and_then(|&_next| {\n                    if let Some(next_char) = chars.next() {\n                        if let Some(third_char) = chars.next() {\n                            let hex_str = format!(\"{}{}\", next_char, third_char);\n                            if let Ok(byte) = u8::from_str_radix(&hex_str, 16) {\n                                return Some(byte);\n                            }\n                        }\n                        None\n                    } else {\n                        None\n                    }\n                }) {\n                    Some(byte) => {\n                        decoded_bytes.push(byte);\n                    }\n                    None => {\n                        return None; // Error: % not followed by two hex digits\n                    }\n                }\n            }\n            _ => {\n                // Special handling for '+' coming from %2B, which should not be decoded here.\n                // We only decode raw '+' to ' '.\n                // If it's any other character, copy it as is.\n                decoded_bytes.push(c as u8);\n            }\n        }\n    }\n\n    match String::from_utf8(decoded_bytes) {\n        Ok(s) => Some(s),\n        Err(_) => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2241,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0499"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 621
+   },
+   "wall_ms": 723
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 571
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0499"
+   ],
+   "diagnostics_after": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:41:45\n   |\n41 |                 match chars.peek().and_then(|&_next| {\n   |                       -----        -------- ^^^^^^^^ second mutable borrow occurs here\n   |                       |            |\n   |                       |            first borrow later used by call\n   |                       first mutable borrow occurs here\n42 |                     if let Some(next_char) = chars.next() {\n   |                                              ----- second borrow occurs due to use of `chars` in closure",
+   "diagnostics_before": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:41:45\n   |\n41 |                 match chars.peek().and_then(|&next| {\n   |                       -----        -------- ^^^^^^^ second mutable borrow occurs here\n   |                       |            |\n   |                       |            first borrow later used by call\n   |                       first mutable borrow occurs here\n42 |                     if let Some(next_char) = chars.next() {\n   |                                              ----- second borrow occurs due to use of `chars` in closure\n\nwarning: unused variable: `next`\n  --> src/lib.rs:41:47\n   |\n41 |                 match chars.peek().and_then(|&next| {\n   |                                               ^^^^ help: if this is intentional, prefix it with an underscore: `_next`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 539
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b4008e22a95cf299052f71a4962364d105c8a8709361a4e6a24d5af86e43afa",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1844
+ }
+}

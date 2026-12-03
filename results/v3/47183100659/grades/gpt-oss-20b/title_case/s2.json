@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "7cd9e6f7e9e41834703f2bb3d72d56f72ce2972c0ff9a88f43df7eaed88a6247",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c35778ef233b031d40ee3c690c2c49d7de8d6a2d8b7d9ab8c33bc991a0c1d423",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "title_case"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn title_case(s: &str) -> String {\n    fn capitalize_sub(sub: &str) -> String {\n        let mut chars: Vec<char> = sub.chars().collect();\n        if let Some(first) = chars.get_mut(0) {\n            if first.is_ascii_alphabetic() {\n                *first = first.to_ascii_uppercase();\n            }\n        }\n        for c in chars.iter_mut().skip(1) {\n            *c = c.to_ascii_lowercase();\n        }\n        chars.iter().collect()\n    }\n    fn is_inner_capital(word: &str) -> bool {\n        word.chars().skip(1).any(|c| c.is_ascii_uppercase())\n    }\n    fn is_small(word: &str) -> bool {\n        matches!(\n            word.to_ascii_lowercase().as_str(),\n            \"a\" | \"an\" | \"and\" | \"as\" | \"at\" | \"but\" | \"by\" | \"for\" | \"in\" | \"of\" | \"on\" | \"or\" | \"the\" | \"to\"\n        )\n    }\n    let mut i = 0;\n    let bytes = s.as_bytes();\n    let len = s.len();\n    let mut out = String::with_capacity(len);\n    let mut first_word = true;\n    while i < len {\n        if bytes[i] == b' ' {\n            let start = i;\n            while i < len && bytes[i] == b' ' { i += 1; }\n            out.push_str(&s[start..i]);\n        } else {\n            let start = i;\n            while i < len && bytes[i] != b' ' { i += 1; }\n            let word = &s[start..i];\n            let processed = if is_inner_capital(word) {\n                word.to_string()\n            } else if word.contains('-') {\n                let parts: Vec<String> = word\n                    .split('-')\n                    .map(|p| capitalize_sub(p))\n                    .collect();\n                parts.join(\"-\")\n            } else if is_small(word) && !first_word {\n                // last word check later\n                // will be set after loop\n                word.to_ascii_lowercase().to_string()\n            } else {\n                capitalize_sub(word)\n            };\n            out.push_str(&processed);\n            first_word = false;\n        }\n    }\n    // Need to re-handle small words for last word\n    // Actually easier to process words first, then adjust last if small\n    // Simplify: redo: collect words and spaces first.\n    let mut result = String::with_capacity(len);\n    let mut parts: Vec<(String, bool)> = Vec::new(); // (text, is_word)\n    let mut idx = 0;\n    while idx < len {\n        if bytes[idx] == b' ' {\n            let start = idx;\n            while idx < len && bytes[idx] == b' ' { idx += 1; }\n            parts.push((s[start..idx].to_string(), false));\n        } else {\n            let start = idx;\n            while idx < len && bytes[idx] != b' ' { idx += 1; }\n            parts.push((s[start..idx].to_string(), true));\n        }\n    }\n    let last_is_word = parts.last().map(|(_, w)| *w).unwrap_or(false);\n    for (txt, is_word) in parts {\n        if !is_word {\n            result.push_str(&txt);\n        } else {\n            let processed = if is_inner_capital(&txt) {\n                txt\n            } else if txt.contains('-') {\n                let segs: Vec<String> = txt.split('-').map(|p| capitalize_sub(p)).collect();\n                segs.join(\"-\")\n            } else if is_small(&txt) && !last_is_word {\n                txt.to_ascii_lowercase().to_string()\n            } else {\n                capitalize_sub(&txt)\n            };\n            result.push_str(&processed);\n        }\n    }\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3309,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 11
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 620
+   },
+   "wall_ms": 676
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1876
+   },
+   "wall_ms": 1943
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "\"War And Peace\"",
+     "index": 1,
+     "input": "title_case(\"war and peace\")",
+     "want": "\"War and Peace\""
+    },
+    {
+     "got": "\"The Lord OF The Rings\"",
+     "index": 0,
+     "input": "title_case(\"the lord OF the rings\")",
+     "want": "\"The Lord OF the Rings\""
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 422
+   },
+   "status": "wrong_answer",
+   "wall_ms": 843
+  },
+  {
+   "failures": [
+    {
+     "index": 102
+    },
+    {
+     "index": 558
+    },
+    {
+     "index": 1131
+    },
+    {
+     "index": 1135
+    },
+    {
+     "index": 1755
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2059,
+    "cases_run": 2059,
+    "mismatches": 791,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3052
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "30747e7cc304de1b0625567d1a67cfd8984bfaa4239dbdac9430dd64c10c6170",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7074
+ }
+}

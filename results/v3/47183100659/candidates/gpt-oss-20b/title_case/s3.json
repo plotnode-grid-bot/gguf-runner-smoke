@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "8666efabbf86657931ccbbf1a209c08a5b04b0b9f9402d11cd83f379c6ccfdfe",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 492.641
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "5e2be062896da8af46f4913817d36b075c54212f555fbbf1a6bc0fbcf2f51dd4",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn title_case(s: &str) -> String {\n    fn inner_capital(word: &str) -> bool {\n        let mut chars = word.chars();\n        if chars.next().is_none() { return false }\n        for c in chars {\n            if c.is_ascii_uppercase() { return true }\n        }\n        false\n    }\n    fn capitalize_piece(piece: &str) -> String {\n        let mut c = piece.chars();\n        match c.next() {\n            None => String::new(),\n            Some(f) if f.is_ascii_alphabetic() => {\n                let mut res = f.to_ascii_uppercase().to_string();\n                for ch in c { res.push(ch.to_ascii_lowercase()); }\n                res\n            }\n            Some(f) => {\n                let mut res = f.to_string();\n                for ch in c { res.push(ch.to_ascii_lowercase()); }\n                res\n            }\n        }\n    }\n    fn process_part(piece: &str) -> String {\n        let mut chars = piece.chars();\n        match chars.next() {\n            None => String::new(),\n            Some(f) if f.is_ascii_alphabetic() => {\n                let mut res = f.to_ascii_uppercase().to_string();\n                for ch in chars { res.push(ch.to_ascii_lowercase()); }\n                res\n            }\n            Some(f) => {\n                let mut res = f.to_string();\n                for ch in chars { res.push(ch.to_ascii_lowercase()); }\n                res\n            }\n        }\n    }\n    let small_words = [\n        \"a\",\"an\",\"and\",\"as\",\"at\",\"but\",\"by\",\"for\",\"in\",\"of\",\"on\",\n        \"or\",\"the\",\"to\",\n    ];\n    let mut result = String::with_capacity(s.len());\n    let mut chars = s.chars().peekable();\n    let mut word_index = 0usize;\n    let mut total_words = 0usize;\n    let mut words = Vec::<String>::new();\n    while let Some(c) = chars.next() {\n        if c.is_ascii_whitespace() {\n            result.push(c);\n        } else {\n            // start of word\n            let mut buf = String::new();\n            buf.push(c);\n            while let Some(&next) = chars.peek() {\n                if next.is_ascii_whitespace() { break }\n                buf.push(chars.next().unwrap());\n            }\n            words.push(buf);\n            word_index += 1;\n            total_words = word_index;\n        }\n    }\n    // process words\n    let mut processed = Vec::<String>::new();\n    for (i, word) in words.iter().enumerate() {\n        let is_first = i == 0;\n        let is_last = i + 1 == total_words;\n        if inner_capital(word) {\n            processed.push(word.clone());\n            continue;\n        }\n        if word.contains('-') {\n            let parts: Vec<String> = word.split('-')\n                .map(|p| process_part(p)).collect();\n            processed.push(parts.join(\"-\"));\n            continue;\n        }\n        let lower = word.to_ascii_lowercase();\n        if !is_first && !is_last && small_words.contains(&lower.as_str()) {\n            processed.push(lower);\n            continue;\n        }\n        processed.push(capitalize_piece(word));\n    }\n    // rebuild result preserving spaces\n    let mut result2 = String::with_capacity(s.len());\n    let mut chars2 = s.chars().peekable();\n    let mut idx = 0;\n    for _word in words {\n        // consume spaces\n        while let Some(&c) = chars2.peek() {\n            if c.is_ascii_whitespace() {\n                result2.push(chars2.next().unwrap());\n            } else { break }\n        }\n        // consume word\n        if let Some(_) = chars2.peek() {\n            let mut tmp = String::new();\n            while let Some(ch) = chars2.next() {\n                if ch.is_ascii_whitespace() { break }\n                tmp.push(ch);\n            }\n            result2.push_str(&processed[idx]);\n            idx += 1;\n        }\n    }\n    // any remaining spaces at end\n    while let Some(c) = chars2.next() {\n        result2.push(c);\n    }\n    result2\n}\n```",
+ "reasoning_text": "Implement split on spaces preserving runs. regex not allowed. We'll iterate chars. keep building result string. Keep track if inside word. For each word produce processed string via helper. Need detect if word has uppercase beyond first: check any char after first is is_ascii_uppercase. If true, return original word. Else hyphen rule: split by '-' preserving empty. map capitalize each part. Join with '-'. If not hyphen. Then check small words list. Need lowercased word; if in list and not first/last, return lowercased original. Else capitalize.\n\nNeed identify first/last word: we can parse all words then process with index. I'll split into words while preserving spaces: iterate over chars building tokens: either space or non-space. Collect Vec<(bool is_space, String)>? easier: split by regex? We'll manual: iterate chars, when non-space, collect until space.\n\nImplement two passes: first collect words vec. Then process each with index. Then rebuild string preserving original spaces: create Vec<String> parts: for each original segment either spaces or processed word. We can iterate over chars again but we have words list with positions.\n\nSimpler: iterate through input, building result String, maintaining state: if char is space: push as is, set in_word=false. else if !in_word: start of word; collect word until next space; store start index. We can process word separately then append to result. We'll use loop with chars and indices using bytes slice.\n\nLet's write helper to process word with given is_first is_last. Process as described.\n\nImplementation details: function capitalize(s: &str). Return String.\n\nCheck for inner capitals: iterate bytes starting at index 1. If any is_ascii_uppercase return true.\n\nHyphen rule: if s.contains('-'): split by '-' preserving empty parts: parts.iter().map(process_part).join('-'). Use s.split('-').collect? split will not include trailing empty? but empty parts? For leading or multiple hyphen, split keeps empty? Rust split will drop empty leading? actually split preserves: \"a--b\".split('-') => [\"a\",\"\",\"b\"]. ok.\n\nSmall words list.\n\nOk code.",
+ "run_id": "47183100659",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "title_case",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 470187.404,
+  "predicted_n": 1338,
+  "predicted_per_second": 2.843547038108235,
+  "prompt_ms": 22201.889,
+  "prompt_n": 412,
+  "prompt_per_second": 18.556979543497402,
+  "wall_s": 492.641
+ },
+ "tokens": {
+  "generated": 1338,
+  "prompt": 524
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "03e906bf09b8c6de7efbe696bc086ee5073c82690b2128930207ff04b3b986f5",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "044ce9bb6305591d36a6418cc14fe6ace9a8b00a6c5d29f4c73c51a4e6d87dce",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 1 panics",
+ "diagnostics": "error[E0596]: cannot borrow `parts_with_tag` as mutable, as it is not declared as mutable\n --> src/lib.rs:3:13\n  |\n3 |         let parts_with_tag = s.splitn(2, '-');\n  |             ^^^^^^^^^^^^^^ not mutable\n4 |         let mut tag = None;\n5 |         let mut numeric_str = parts_with_tag.next()?;\n  |                               -------------- cannot borrow as mutable\n6 |\n7 |         if parts_with_tag.next().is_some() {\n  |            -------------- cannot borrow as mutable\n8 |             let tag_str = parts_with_tag.next().unwrap();\n  |                           -------------- cannot borrow as mutable\n  |\nhelp: consider changing this to be mutable\n  |\n3 |         let mut parts_with_tag = s.splitn(2, '-');\n  |             +++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:5:13\n  |\n5 |         let mut numeric_str = parts_with_tag.next()?;\n  |             ----^^^^^^^^^^^\n  |             |\n  |             help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:50:16\n   |\n50 |         (Some((mut nums_a, tag_a)), Some((mut nums_b, tag_b))) => {\n   |                ----^^^^^^\n   |                |\n   |                help: remove this `mut`\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:50:43\n   |\n50 |         (Some((mut nums_a, tag_a)), Some((mut nums_b, tag_b))) => {\n   |                                           ----^^^^^^\n   |                                           |\n   |                                           help: remove this `mut`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let parse_version = |s: &str| -> Option<(Vec<u16>, Option<String>)> {\n        let parts_with_tag = s.splitn(2, '-');\n        let mut tag = None;\n        let mut numeric_str = parts_with_tag.next()?;\n\n        if parts_with_tag.next().is_some() {\n            let tag_str = parts_with_tag.next().unwrap();\n            if tag_str.chars().all(|c| c.is_ascii_lowercase()) && !tag_str.is_empty() {\n                tag = Some(tag_str.to_string());\n            } else {\n                return None;\n            }\n        }\n\n        let mut numeric_parts = Vec::new();\n        let parts: Vec<&str> = numeric_str.split('.').collect();\n\n        if parts.is_empty() {\n            return None;\n        }\n\n        for part in parts {\n            if part.is_empty() {\n                return None;\n            }\n            if part.chars().any(|c| !c.is_ascii_digit()) {\n                return None;\n            }\n            if part.len() > 1 && part.starts_with('0') {\n                return None;\n            }\n            match part.parse::<u16>() {\n                Ok(n) if n <= 65535 => numeric_parts.push(n),\n                _ => return None,\n            }\n        }\n\n        if numeric_parts.len() < 1 || numeric_parts.len() > 4 {\n            return None;\n        }\n\n        Some((numeric_parts, tag))\n    };\n\n    let parsed_a = parse_version(a);\n    let parsed_b = parse_version(b);\n\n    match (parsed_a, parsed_b) {\n        (Some((mut nums_a, tag_a)), Some((mut nums_b, tag_b))) => {\n            let max_len = std::cmp::max(nums_a.len(), nums_b.len());\n\n            for i in 0..max_len {\n                let val_a = nums_a.get(i).cloned().unwrap_or(0);\n                let val_b = nums_b.get(i).cloned().unwrap_or(0);\n\n                match val_a.cmp(&val_b) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => continue,\n                }\n            }\n\n            // Numeric parts are equal, compare tags\n            match (tag_a.as_ref(), tag_b.as_ref()) {\n                (Some(ta), Some(tb)) => {\n                    // Both have tags, compare as strings\n                    match ta.cmp(tb) {\n                        std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                        std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                        std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n                    }\n                }\n                (Some(_), None) => Some(std::cmp::Ordering::Greater), // A has tag, B doesn't -> A is newer\n                (None, Some(_)) => Some(std::cmp::Ordering::Less), // B has tag, A doesn't -> A is older\n                (None, None) => Some(std::cmp::Ordering::Equal), // Both no tag\n            }\n        }\n        _ => None,\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let parse_version = |s: &str| -> Option<(Vec<u16>, Option<String>)> {\n        let mut parts_with_tag = s.splitn(2, '-');\n        let mut tag = None;\n        let numeric_str = parts_with_tag.next()?;\n\n        if parts_with_tag.next().is_some() {\n            let tag_str = parts_with_tag.next().unwrap();\n            if tag_str.chars().all(|c| c.is_ascii_lowercase()) && !tag_str.is_empty() {\n                tag = Some(tag_str.to_string());\n            } else {\n                return None;\n            }\n        }\n\n        let mut numeric_parts = Vec::new();\n        let parts: Vec<&str> = numeric_str.split('.').collect();\n\n        if parts.is_empty() {\n            return None;\n        }\n\n        for part in parts {\n            if part.is_empty() {\n                return None;\n            }\n            if part.chars().any(|c| !c.is_ascii_digit()) {\n                return None;\n            }\n            if part.len() > 1 && part.starts_with('0') {\n                return None;\n            }\n            match part.parse::<u16>() {\n                Ok(n) if n <= 65535 => numeric_parts.push(n),\n                _ => return None,\n            }\n        }\n\n        if numeric_parts.len() < 1 || numeric_parts.len() > 4 {\n            return None;\n        }\n\n        Some((numeric_parts, tag))\n    };\n\n    let parsed_a = parse_version(a);\n    let parsed_b = parse_version(b);\n\n    match (parsed_a, parsed_b) {\n        (Some((nums_a, tag_a)), Some((nums_b, tag_b))) => {\n            let max_len = std::cmp::max(nums_a.len(), nums_b.len());\n\n            for i in 0..max_len {\n                let val_a = nums_a.get(i).cloned().unwrap_or(0);\n                let val_b = nums_b.get(i).cloned().unwrap_or(0);\n\n                match val_a.cmp(&val_b) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => continue,\n                }\n            }\n\n            // Numeric parts are equal, compare tags\n            match (tag_a.as_ref(), tag_b.as_ref()) {\n                (Some(ta), Some(tb)) => {\n                    // Both have tags, compare as strings\n                    match ta.cmp(tb) {\n                        std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                        std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                        std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n                    }\n                }\n                (Some(_), None) => Some(std::cmp::Ordering::Greater), // A has tag, B doesn't -> A is newer\n                (None, Some(_)) => Some(std::cmp::Ordering::Less), // B has tag, A doesn't -> A is older\n                (None, None) => Some(std::cmp::Ordering::Equal), // Both no tag\n            }\n        }\n        _ => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2993,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0596"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 526
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 636
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 4
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: comparison is useless due to type limits\n  --> src/lib.rs:34:26\n   |\n34 |                 Ok(n) if n <= 65535 => numeric_parts.push(n),\n   |                          ^^^^^^^^^^\n   |\n   = note: `#[warn(unused_comparisons)]` on by default",
+   "diagnostics_before": "error[E0596]: cannot borrow `parts_with_tag` as mutable, as it is not declared as mutable\n --> src/lib.rs:3:13\n  |\n3 |         let parts_with_tag = s.splitn(2, '-');\n  |             ^^^^^^^^^^^^^^ not mutable\n4 |         let mut tag = None;\n5 |         let mut numeric_str = parts_with_tag.next()?;\n  |                               -------------- cannot borrow as mutable\n6 |\n7 |         if parts_with_tag.next().is_some() {\n  |            -------------- cannot borrow as mutable\n8 |             let tag_str = parts_with_tag.next().unwrap();\n  |                           -------------- cannot borrow as mutable\n  |\nhelp: consider changing this to be mutable\n  |\n3 |         let mut parts_with_tag = s.splitn(2, '-');\n  |             +++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:5:13\n  |\n5 |         let mut numeric_str = parts_with_tag.next()?;\n  |             ----^^^^^^^^^^^\n  |             |\n  |             help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:50:16\n   |\n50 |         (Some((mut nums_a, tag_a)), Some((mut nums_b, tag_b))) => {\n   |                ----^^^^^^\n   |                |\n   |                help: remove this `mut`\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:50:43\n   |\n50 |         (Some((mut nums_a, tag_a)), Some((mut nums_b, tag_b))) => {\n   |                                           ----^^^^^^\n   |                                           |\n   |                                           help: remove this `mut`",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 565
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1771
+   },
+   "wall_ms": 1848
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 1,
+     "input": "compare_versions(\"2.0-rc\", \"2\")",
+     "want": "Some(Less)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 680
+  },
+  {
+   "failures": [
+    {
+     "index": 17
+    },
+    {
+     "index": 24
+    },
+    {
+     "index": 144
+    },
+    {
+     "index": 1064
+    },
+    {
+     "index": 1176
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 1142,
+    "missing": 0,
+    "panics": 1142,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3198
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7942
+ }
+}

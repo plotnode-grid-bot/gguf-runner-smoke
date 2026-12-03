@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4176082808fc4a310f60cbade721480d3bdfc3d3a76b3ee358034e106518bbf9",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:12:36\n   |\n12 |         let num_str = parse_number(&mut chars)?;\n   |                       ------------ ^^^^^^^^^^ expected `&mut Chars<'_>`, found `&mut Peekable<Chars<'_>>`\n   |                       |\n   |                       arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Chars<'_>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:62:4\n   |\n62 | fn parse_number(chars: &mut std::str::Chars) -> Option<String> {\n   |    ^^^^^^^^^^^^ ---------------------------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:66:13\n   |\n65 |         match chars.peekable() {\n   |               ---------------- this expression has type `Peekable<&mut Chars<'_>>`\n66 |             Some(&c) if c.is_ascii_digit() => {\n   |             ^^^^^^^^ expected `Peekable<&mut Chars<'_>>`, found `Option<_>`\n   |\n   = note: expected struct `Peekable<&mut Chars<'_>>`\n                found enum `Option<_>`\nhelp: you might have meant to use field `peeked` whose type is `Option<Option<<&mut Chars<'_> as Iterator>::Item>>`\n   |\n65 |         match chars.peekable().peeked {\n   |                               +++++++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut total: u64 = 0;\n    let mut last_unit: Option<char> = None;\n\n    loop {\n        // Parse number\n        let num_str = parse_number(&mut chars)?;\n        let num: u64 = num_str.parse().ok()?;\n\n        // Parse unit\n        let unit = chars.next()?;\n        let unit_seconds = match unit {\n            'h' => 3600u64,\n            'm' => 60u64,\n            's' => 1u64,\n            _ => return None,\n        };\n\n        // Check order\n        match (last_unit, unit) {\n            (None, _) => {\n                last_unit = Some(unit);\n            }\n            (Some(prev), curr) => {\n                // h -> m -> s\n                let prev_val = match prev {\n                    'h' => 3,\n                    'm' => 2,\n                    's' => 1,\n                    _ => 0,\n                };\n                let curr_val = match curr {\n                    'h' => 3,\n                    'm' => 2,\n                    's' => 1,\n                    _ => 0,\n                };\n                if curr_val < prev_val {\n                    return None;\n                }\n                if curr_val == prev_val {\n                    // Duplicate unit\n                    return None;\n                }\n                last_unit = Some(unit);\n            }\n        }\n\n        // Check for overflow in multiplication\n        let product = num.checked_mul(unit_seconds)?;\n\n        // Check for overflow in addition\n        total = total.checked_add(product)?;\n    }\n}\n\nfn parse_number(chars: &mut std::str::Chars) -> Option<String> {\n    let mut digits = String::new();\n    loop {\n        match chars.peek() {\n            Some(&c) if c.is_ascii_digit() => {\n                digits.push(chars.next().unwrap());\n            }\n            _ => break,\n        }\n    }\n    if digits.is_empty() {\n        return None;\n    }\n    // Check for leading zero\n    if digits.len() > 1 && digits.starts_with('0') {\n        return None;\n    }\n    Some(digits)\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut total: u64 = 0;\n    let mut last_unit: Option<char> = None;\n\n    loop {\n        // Parse number\n        let num_str = parse_number(&mut chars)?;\n        let num: u64 = num_str.parse().ok()?;\n\n        // Parse unit\n        let unit = chars.next()?;\n        let unit_seconds = match unit {\n            'h' => 3600u64,\n            'm' => 60u64,\n            's' => 1u64,\n            _ => return None,\n        };\n\n        // Check order\n        match (last_unit, unit) {\n            (None, _) => {\n                last_unit = Some(unit);\n            }\n            (Some(prev), curr) => {\n                // h -> m -> s\n                let prev_val = match prev {\n                    'h' => 3,\n                    'm' => 2,\n                    's' => 1,\n                    _ => 0,\n                };\n                let curr_val = match curr {\n                    'h' => 3,\n                    'm' => 2,\n                    's' => 1,\n                    _ => 0,\n                };\n                if curr_val < prev_val {\n                    return None;\n                }\n                if curr_val == prev_val {\n                    // Duplicate unit\n                    return None;\n                }\n                last_unit = Some(unit);\n            }\n        }\n\n        // Check for overflow in multiplication\n        let product = num.checked_mul(unit_seconds)?;\n\n        // Check for overflow in addition\n        total = total.checked_add(product)?;\n    }\n}\n\nfn parse_number(chars: &mut std::str::Chars) -> Option<String> {\n    let mut digits = String::new();\n    loop {\n        match chars.peekable() {\n            Some(&c) if c.is_ascii_digit() => {\n                digits.push(chars.next().unwrap());\n            }\n            _ => break,\n        }\n    }\n    if digits.is_empty() {\n        return None;\n    }\n    // Check for leading zero\n    if digits.len() > 1 && digits.starts_with('0') {\n        return None;\n    }\n    Some(digits)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2093,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 570
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 616
+   },
+   "wall_ms": 672
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:12:36\n   |\n12 |         let num_str = parse_number(&mut chars)?;\n   |                       ------------ ^^^^^^^^^^ expected `&mut Chars<'_>`, found `&mut Peekable<Chars<'_>>`\n   |                       |\n   |                       arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Chars<'_>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:62:4\n   |\n62 | fn parse_number(chars: &mut std::str::Chars) -> Option<String> {\n   |    ^^^^^^^^^^^^ ---------------------------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:66:13\n   |\n65 |         match chars.peekable() {\n   |               ---------------- this expression has type `Peekable<&mut Chars<'_>>`\n66 |             Some(&c) if c.is_ascii_digit() => {\n   |             ^^^^^^^^ expected `Peekable<&mut Chars<'_>>`, found `Option<_>`\n   |\n   = note: expected struct `Peekable<&mut Chars<'_>>`\n                found enum `Option<_>`\nhelp: you might have meant to use field `peeked` whose type is `Option<Option<<&mut Chars<'_> as Iterator>::Item>>`\n   |\n65 |         match chars.peekable().peeked {\n   |                               +++++++",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:12:36\n   |\n12 |         let num_str = parse_number(&mut chars)?;\n   |                       ------------ ^^^^^^^^^^ expected `&mut Chars<'_>`, found `&mut Peekable<Chars<'_>>`\n   |                       |\n   |                       arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Chars<'_>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:62:4\n   |\n62 | fn parse_number(chars: &mut std::str::Chars) -> Option<String> {\n   |    ^^^^^^^^^^^^ ---------------------------\n\nerror[E0599]: no method named `peek` found for mutable reference `&mut Chars<'_>` in the current scope\n  --> src/lib.rs:65:21\n   |\n65 |         match chars.peek() {\n   |                     ^^^^\n   |\nhelp: there is a method `peekable` with a similar name\n   |\n65 |         match chars.peekable() {\n   |                         ++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 520
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9d5c7af939f9a808f2d2b6180ef683bcdbfb0d899103951e7a68b9e1fd2fde4a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1773
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "0ec244ff24efe3dbe07b41308bc32743e79b23c9815dfd5eee92bfe5324f4037",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 333.622
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "4ae31e7a0736f5200ce794cf80f084d12e8e4aa101b8db1621518532d375a9ea",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.lines();\n    let header = lines.next()?;\n    let second_line = lines.next();\n    // Ignore any further lines\n\n    // Parse level\n    let level = if header.starts_with(\"error\") {\n        \"error\"\n    } else if header.starts_with(\"warning\") {\n        \"warning\"\n    } else if header.starts_with(\"note\") {\n        \"note\"\n    } else if header.starts_with(\"help\") {\n        \"help\"\n    } else {\n        return None;\n    };\n\n    // Parse code if level is error\n    let mut code: Option<u16> = None;\n    let mut msg_start = 0;\n\n    if level == \"error\" {\n        // Check for optional code [Edddd]\n        if header.len() > 6 && header[5..11] == \"[E\" {\n            // Actually let's be more precise\n            // Check for [E followed by 4 digits and ]\n            if header.len() >= 11 && header[..5] == \"error\" {\n                let rest = &header[5..];\n                if rest.starts_with(\"[E\") && rest.len() == 6 + 1 { // 6 chars for [Edddd] + ]? No.\n                    // [E0308] is 7 chars: [ E 0 3 0 8 ]\n                    if rest.len() == 7 && rest.ends_with(']') {\n                        let digits = &rest[2..6];\n                        if digits.chars().all(|c| c.is_ascii_digit()) {\n                            let num: u16 = digits.parse().ok()?;\n                            code = Some(num);\n                            msg_start = 7; // length of \"[E0308]\"\n                        } else {\n                            return None;\n                        }\n                    } else {\n                        return None;\n                    }\n                } else {\n                    // No code, but it's an error.\n                    // Check if there is bracket text that shouldn't be there.\n                    // The spec says: \"Only when the level is error, an optional code... Any other bracket text... makes the result None.\"\n                    // So if it starts with \"[\" it's invalid unless it's the specific code format.\n                    if rest.starts_with('[') {\n                        return None;\n                    }\n                    // Otherwise no code, msg starts after \"error\"\n                    msg_start = 5;\n                }\n            } else {\n                return None;\n            }\n        } else {\n            // No code, check for invalid bracket text\n            if header.starts_with(\"[\") {\n                return None;\n            }\n            msg_start = 5;\n        }\n    } else {\n        // warning, note, help\n        // Check for invalid bracket text\n        if header.starts_with(\"[\") {\n            return None;\n        }\n        msg_start = level.len();\n    }\n\n    // Check for colon and space after level/code\n    let rest = &header[msg_start..];\n    if !rest.starts_with(\": \") {\n        return None;\n    }\n\n    let message = &rest[2..];\n    if message.is_empty() {\n        return None;\n    }\n\n    // Check first and last character of message\n    let first_char = message.chars().next().unwrap();\n    let last_char = message.chars().last().unwrap();\n    if first_char.is_whitespace() || last_char.is_whitespace() || first_char == '\\r' || last_char == '\\r' {\n        return None;\n    }\n    // Specifically: \"not be a space, a tab or a carriage return\"\n    if matches!(first_char, ' ' | '\\t' | '\\r') || matches!(last_char, ' ' | '\\t' | '\\r') {\n        return None;\n    }\n\n    // Parse second line for location\n    let location = match second_line {\n        Some(line) => {\n            // Check if it begins with --> after removing leading spaces\n            let trimmed = line.trim_start();\n            if !trimmed.starts_with(\"-->\") {\n                None\n            } else {\n                // Must be exactly: spaces, -->, space, place\n                // Find position of -->\n                let pos = line.find(\"-->\").unwrap();\n                // Check that before --> there are only spaces\n                let before = &line[..pos];\n                if before.chars().any",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "length",
+ "task": "rustc_diag_header",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 923,
+  "predicted_ms": 310608.749,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.2935324690419456,
+  "prompt_ms": 22752.01,
+  "prompt_n": 4,
+  "prompt_per_second": 0.1758086428407864,
+  "wall_s": 333.622
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 927
+ },
+ "wrapped_completion": null
+}

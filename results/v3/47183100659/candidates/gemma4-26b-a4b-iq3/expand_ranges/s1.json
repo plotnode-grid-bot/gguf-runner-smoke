@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "f085b97e9de3bf6840dd593bca464631437a67702bace9a13ca6916ffdc34f97",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 152.728
+ },
+ "gguf_sha256": "3b7aec683e176e1d957d007e0fb590611d82aec4db358d99b7f9714b6bc7bfc2",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b-iq3",
+ "prompt_sha256": "683524b73290ac774a7e1b0e1124c4c0b3c0f86c0547dae6857dd112464d01fe",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn expand_ranges(s: &str, max_len: usize) -> Option<Vec<u32>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut ranges: Vec<(u32, u32)> = Vec::new();\n\n    for item in s.split(',') {\n        let trimmed = item.trim_start().trim_end();\n        if trimmed.is_empty() {\n            return None;\n        }\n        if trimmed.contains(' ') {\n            return None;\n        }\n\n        if let Some(dash_pos) = trimmed.find('-') {\n            let (part1, part2) = trimmed.split_at(dash_pos);\n            let part2 = &part2[1..];\n\n            if part1.is_empty() || part2.is_empty() || part1.contains('-') || part2.contains('-') {\n                return None;\n            }\n\n            let n = parse_u32(part1)?;\n            let m = parse_u32(part2)?;\n\n            let (start, end) = if n <= m { (n, m) } else { (m, n) };\n            \n            if (end as u64) - (start as u64) + 1u64 > max_len as u64 {\n                // We still need to process to check for malformed items, \n                // but we can flag that this range is too big.\n                // However, the prompt says if the result *would* have more than max_len.\n                // We'll handle the size check at the end after collecting unique values.\n            }\n            ranges.push((start, end));\n        } else {\n            let n = parse_u32(trimmed)?;\n            ranges.push((n, n));\n        }\n    }\n\n    let mut values = Vec::new();\n    let mut i = 0;\n    while i < ranges.len() {\n        let (mut start, mut end) = ranges[i];\n        let mut j = i + 1;\n        while j < ranges.len() {\n            let (next_s, next_e) = ranges[j];\n            if next_s <= end + 1 && next_e >= start.saturating_sub(1) {\n                // This logic is slightly complex for overlapping ranges.\n                // Simpler: Collect all individual numbers, but we must avoid overflow/huge lists.\n                // Let's use a different approach.\n            }\n            j += 1;\n        }\n        i += 1;\n    }\n\n    // Correct approach: Since we need to return a sorted Vec and check max_len,\n    // and ranges can overlap, we should merge the ranges first.\n    let mut merged: Vec<(u32, u32)> = Vec::new();\n    for (s, e) in ranges {\n        merged.push((s, e));\n    }\n    merged.sort_unstable_by_key(|r| r.0);\n\n    let mut final_ranges: Vec<(u32, u32)> = Vec::new();\n    for (s, e) in merged {\n        if let Some(last) = final_ranges.last_mut() {\n            if s <= last.1.saturating_add(1) {\n                if last.1 < e {\n                    last.1 = e;\n                }\n                // If s is within last, they overlap or touch.\n                // But we must handle the case where s is less than last.0 (shouldn't happen due to sort)\n                // or where the new range is fully contained.\n                if s < last.0 {\n                   // This case is actually covered by the sort and the logic.\n                }\n                // Special case: if s is within the range, we merge.\n                // If s is exactly last.1 + 1, it's a continuous range.\n                if s <= last.1.saturating_add(1) {\n                    let new_e = std::cmp::max(last.1, e);\n                    let new_s = std::cmp::min(last.0, s);\n                    *last = (new_s, new_e);\n                }\n            } else {\n                final_ranges.push((s, e));\n            }\n        } else {\n            final_ranges.push((s, e));\n        }\n",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "length",
+ "task": "expand_ranges",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 704,
+  "predicted_ms": 152216.964,
+  "predicted_n": 1024,
+  "predicted_per_second": 6.72067010875345,
+  "prompt_ms": 509.015,
+  "prompt_n": 5,
+  "prompt_per_second": 9.822893234973428,
+  "wall_s": 152.728
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 709
+ },
+ "wrapped_completion": null
+}

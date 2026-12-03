@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a788d733501aa6b7ecc0d413a847c887d17b9de26a3b53022da194dd56bbe570",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: the `?` operator can only be used in a closure that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:47:33\n   |\n46 |         let step = step_str.map_or(1, |s| {\n   |                                       --- this function should return `Result` or `Option` to accept `?`\n47 |             let v = parse_u32(s)?;\n   |                                 ^ cannot use the `?` operator in a closure that returns `{integer}`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:48:32\n   |\n48 |             if v == 0 { return None; }\n   |                                ^^^^ expected integer, found `Option<_>`\n   |\n   = note: expected type `{integer}`\n              found enum `Option<_>`\nnote: return type inferred to be `{integer}` here\n  --> src/lib.rs:47:21\n   |\n47 |             let v = parse_u32(s)?;\n   |                     ^^^^^^^^^^^^^",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "use std::collections::HashSet;\n\npub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n    let mut set: HashSet<u32> = HashSet::new();\n    let mut last_was_comma = false;\n    for item in field.split(',') {\n        if item.is_empty() {\n            return None;\n        }\n        if last_was_comma {\n            return None;\n        }\n        last_was_comma = false;\n        let (base_str, step_str) = if let Some(pos) = item.find('/') {\n            if item[pos + 1..].find('/').is_some() {\n                return None;\n            }\n            (&item[..pos], Some(&item[pos + 1..]))\n        } else {\n            (item, None)\n        };\n        let (lo, hi) = if base_str == \"*\" {\n            (min, max)\n        } else if let Some(pos) = base_str.find('-') {\n            if base_str[pos + 1..].find('-').is_some() {\n                return None;\n            }\n            let n_str = &base_str[..pos];\n            let m_str = &base_str[pos + 1..];\n            let n = parse_u32(n_str)?;\n            let m = parse_u32(m_str)?;\n            if n < min || m > max || n > m {\n                return None;\n            }\n            (n, m)\n        } else {\n            let n = parse_u32(base_str)?;\n            if n < min || n > max {\n                return None;\n            }\n            (n, n)\n        };\n        let step = step_str.map_or(1, |s| {\n            let v = parse_u32(s)?;\n            if v == 0 { return None; }\n            v\n        });\n        let mut cur = lo;\n        loop {\n            set.insert(cur);\n            if cur == hi { break; }\n            let next = cur.checked_add(step)?;\n            if next > hi { break; }\n            cur = next;\n        }\n    }\n    let mut vec: Vec<u32> = set.into_iter().collect();\n    vec.sort_unstable();\n    Some(vec)\n}\n\nfn parse_u32(s: &str) -> Option<u32> {\n    if s.is_empty() || s.len() > 10 {\n        return None;\n    }\n    let mut val: u32 = 0;\n    for b in s.bytes() {\n        if !(b as char).is_ascii_digit() {\n            return None;\n        }\n        let d = (b - b'0') as u32;\n        val = val.checked_mul(10)?.checked_add(d)?;\n    }\n    Some(val)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2188,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 521
+   },
+   "wall_ms": 588
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 517
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1156
+ }
+}

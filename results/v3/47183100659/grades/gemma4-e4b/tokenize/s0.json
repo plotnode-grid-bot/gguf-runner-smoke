@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "33f69314f4c907886a607158edbc1727dd93e2207d96211bf1f8d1fcbf9086fd",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3786d78268362f5c318e578b893ba94629f76367dbc5d776b7de3777220214a2",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let chars: Vec<char> = src.chars().collect();\n    let mut i = 0;\n    let n = chars.len();\n\n    while i < n {\n        let current_char = chars[i];\n        let offset = i;\n\n        if current_char.is_ascii_whitespace() {\n            if current_char == ' ' {\n                i += 1;\n                continue;\n            } else {\n                return Err(offset);\n            }\n        }\n\n        if current_char.is_ascii_digit() {\n            let start_i = i;\n            let mut j = i;\n            while j < n && chars[j].is_ascii_digit() {\n                j += 1;\n            }\n            let digits_str: String = chars[start_i..j].iter().collect();\n            let num_len = digits_str.len();\n\n            if num_len > 1 && digits_str.starts_with('0') {\n                return Err(start_i);\n            }\n\n            let mut value: u32 = 0;\n            let mut overflow = false;\n            for c in digits_str.chars() {\n                let digit = c.to_digit(10).unwrap() as u32;\n                if value > 65535 - digit {\n                    overflow = true;\n                    break;\n                }\n                value = value.saturating_add(digit);\n            }\n\n            if overflow || value > 65535 {\n                return Err(start_i);\n            }\n\n            let next_char_is_letter_or_underscore = if j < n {\n                chars[j].is_ascii_alphabetic() || chars[j] == '_'\n            } else {\n                false\n            };\n\n            if num_len > 1 && next_char_is_letter_or_underscore {\n                return Err(start_i);\n            }\n\n            tokens.push(format!(\"num:{}\", digits_str));\n            i = j;\n            continue;\n        }\n\n        if current_char.is_ascii_alphabetic() || current_char == '_' {\n            let start_i = i;\n            let mut j = i;\n            while j < n && (chars[j].is_ascii_alphabetic() || chars[j].is_ascii_digit() || chars[j] == '_') {\n                j += 1;\n            }\n            let word = chars[start_i..j].iter().collect::<String>();\n\n            let token_type = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                \"key\"\n            } else {\n                \"name\"\n            };\n            tokens.push(format!(\"{}:{}\", token_type, word));\n            i = j;\n            continue;\n        }\n\n        // Operators\n        let mut matched = false;\n        if i + 1 < n {\n            let two_char = chars[i..i+2].iter().collect::<String>();\n            if two_char == \"==\" || two_char == \"!=\" || two_char == \"<=\" || two_char == \">=\" || two_char == \"->\" {\n                tokens.push(format!(\"op:{}\", two_char));\n                i += 2;\n                matched = true;\n            }\n        }\n\n        if !matched {\n            let single_char = current_char;\n            let is_single_op = match single_char {\n                '+' | '-' | '*' | '/' | '<' | '>' | '=' | '(' | ')' | '{' | '}' | ';' | ',' => true,\n                _ => false,\n            };\n\n            if is_single_op {\n                tokens.push(format!(\"op:{}\", single_char));\n                i += 1;\n                continue;\n            }\n        }\n\n        // Error case\n        return Err(offset);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3306,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 574
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1724
+   },
+   "wall_ms": 1815
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Err(1)",
+     "index": 1,
+     "input": "tokenize(\"a>=b\")",
+     "want": "Ok([\"name:a\", \"op:>=\", \"name:b\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 420
+   },
+   "status": "wrong_answer",
+   "wall_ms": 1011
+  },
+  {
+   "failures": [
+    {
+     "index": 13
+    },
+    {
+     "index": 26
+    },
+    {
+     "index": 29
+    },
+    {
+     "index": 460
+    },
+    {
+     "index": 573
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 433
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 731,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3290
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7166
+ }
+}

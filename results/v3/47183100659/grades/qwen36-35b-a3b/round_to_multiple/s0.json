@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c3e905ff6acce3de140408c5b2ea31c33f508fa751b7cbff9991197d3b2a6d90",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "round_to_multiple"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:21:9\n   |\n21 |     let (q, r) = x.div_euclid(step);\n   |         ^^^^^^   ------------------ this expression has type `i64`\n   |         |\n   |         expected `i64`, found `(_, _)`\n   |\n   = note: expected type `i64`\n             found tuple `(_, _)`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn round_to_multiple(x: i64, step: i64) -> Option<i64> {\n    if step <= 0 {\n        return None;\n    }\n\n    // We need to find the multiple of step nearest to x.\n    // The multiples are k * step for integer k.\n    // We want to find k such that |x - k * step| is minimized.\n    // k = round(x / step) in the sense of nearest integer, with ties going away from zero.\n\n    // To avoid floating point, we can compute k using integer arithmetic.\n    // k = (x + step / 2) / step for positive x? Not quite, because of ties.\n    // Let's think about it differently.\n    // We want to find the two multiples around x: floor(x/step)*step and ceil(x/step)*step.\n    // Then pick the one closer to x. If tie, pick the one farther from zero.\n\n    // Let's compute the quotient and remainder.\n    // But i64 division truncates towards zero, which is not what we want for floor.\n    // We can use div_euclid for floor division.\n\n    let (q, r) = x.div_euclid(step);\n    // So x = q * step + r, where 0 <= r < step.\n    // The two candidate multiples are q * step and (q + 1) * step.\n    // Distance to q * step is r.\n    // Distance to (q + 1) * step is step - r.\n\n    // If r < step - r, then q * step is closer.\n    // If r > step - r, then (q + 1) * step is closer.\n    // If r == step - r, it's a tie. We pick the one farther from zero.\n\n    // Let's handle the tie case.\n    // If r == step - r, then 2 * r == step.\n    // The two multiples are q * step and (q + 1) * step.\n    // We need to compare |q * step| and |(q + 1) * step|.\n    // The one with larger absolute value is farther from zero.\n\n    // But we need to be careful about overflow when computing q * step and (q + 1) * step.\n    // Also, we need to check if the final result fits in i64.\n\n    // Let's compute the distances.\n    // dist1 = r\n    // dist2 = step - r\n\n    if r == step - r {\n        // Tie. Pick the multiple farther from zero.\n        // Candidates: q * step and (q + 1) * step.\n        // We need to check if either fits in i64.\n        // We can check by seeing if q * step overflows.\n        \n        // Check if q * step overflows\n        let mul1 = q.checked_mul(step);\n        let mul2 = (q + 1).checked_mul(step);\n        \n        match (mul1, mul2) {\n            (Some(v1), Some(v2)) => {\n                // Both fit. Pick the one with larger absolute value.\n                if v1.abs() >= v2.abs() {\n                    Some(v1)\n                } else {\n                    Some(v2)\n                }\n            }\n            (Some(v1), None) => {\n                // Only v1 fits.\n                Some(v1)\n            }\n            (None, Some(v2)) => {\n                // Only v2 fits.\n                Some(v2)\n            }\n            (None, None) => {\n                // Neither fits.\n                None\n            }\n        }\n    } else if r < step - r {\n        // q * step is closer.\n        let result = q.checked_mul(step);\n        result\n    } else {\n        // (q + 1) * step is closer.\n        let result = (q + 1).checked_mul(step);\n        result\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3060,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 569
+   },
+   "wall_ms": 651
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 528
+   },
+   "wall_ms": 590
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "626a3f9b4f446d2700af1f77e3fb32aa1367cda6bb6b33f0a6142c096392bbe0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1249
+ }
+}

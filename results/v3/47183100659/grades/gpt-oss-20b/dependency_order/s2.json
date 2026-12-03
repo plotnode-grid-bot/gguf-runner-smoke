@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "27118784b8b03770fb7885ab895fe474fe7291656f3535cc11d641238930aec3",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "dependency_order"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:23:9\n   |\n23 |     for (_, val) in out.values_mut() {\n   |         ^^^^^^^^    ---------------- this is an iterator with items of type `&mut Vec<u32>`\n   |         |\n   |         expected `Vec<u32>`, found `(_, _)`\n   |\n   = note: expected struct `Vec<u32>`\n               found tuple `(_, _)`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "use std::collections::{BTreeSet, HashMap};\n\npub fn dependency_order(ids: &[u32], deps: &[(u32, u32)]) -> Option<Vec<u32>> {\n    let mut nodes: BTreeSet<u32> = BTreeSet::new();\n    for &id in ids { nodes.insert(id); }\n\n    let mut indeg: HashMap<u32, usize> = HashMap::new();\n    let mut out: HashMap<u32, Vec<u32>> = HashMap::new();\n\n    for &id in ids {\n        indeg.insert(id, 0);\n        out.insert(id, Vec::new());\n    }\n\n    for &(a, b) in deps {\n        if !nodes.contains(&a) || !nodes.contains(&b) { return None; }\n        if a == b { return None; }\n        let entry = out.get_mut(&b).unwrap();\n        entry.push(a);\n        *indeg.get_mut(&a).unwrap() += 1;\n    }\n\n    for (_, val) in out.values_mut() {\n        val.sort();\n    }\n\n    let mut ready: BTreeSet<u32> = BTreeSet::new();\n    for (&k, &v) in &indeg {\n        if v == 0 { ready.insert(k); }\n    }\n\n    let mut result: Vec<u32> = Vec::new();\n    while let Some(id) = ready.pop_first() {\n        result.push(id);\n        if let Some(neigh) = out.get(&id) {\n            for &n in neigh {\n                let e = indeg.get_mut(&n).unwrap();\n                *e -= 1;\n                if *e == 0 { ready.insert(n); }\n            }\n        }\n    }\n\n    if result.len() == nodes.len() { Some(result) } else { None }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1281,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 518
+   },
+   "wall_ms": 593
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 475
+   },
+   "wall_ms": 532
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "95623abd19920f23c1c58f7081d7cb0760da60ce5e9c29a0bafc1d4eb9671376",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1132
+ }
+}

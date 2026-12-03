@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8e8d34f14b8b06eaafc21ce424456b46a3df594dee48f725ac4d82da94c4a682",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `is_some` found for reference `&str` in the current scope\n  --> src/lib.rs:59:17\n   |\n59 |         if rest.is_some() { return None; }\n   |                 ^^^^^^^ method not found in `&str`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    fn parse_decimal_hundredths(s: &str) -> Option<u64> {\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.len() != 2 || parts[1].len() != 2 { return None; }\n        let int_part = parts[0];\n        if int_part.is_empty() { return None; }\n        if int_part.len() > 1 && int_part.starts_with('0') { return None; }\n        let int_val: u64 = int_part.parse().ok()?;\n        let frac_val: u64 = parts[1].parse().ok()?;\n        Some(int_val * 100 + frac_val)\n    }\n    fn parse_whole(s: &str) -> Option<u64> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u64>().ok()\n    }\n    let timing_part = match line.rfind('|') {\n        Some(idx) => &line[idx + 1..],\n        None => line,\n    };\n    let timing_part = timing_part.trim_start_matches(' ');\n    let labels = [(\"prompt eval time\", \"prompt\"), (\"eval time\", \"eval\"), (\"total time\", \"total\")];\n    let mut pos = 0;\n    let kind = labels.iter().find_map(|(lbl, k)| {\n        if timing_part[pos..].starts_with(lbl) {\n            pos += lbl.len();\n            Some(k.to_string())\n        } else {\n            None\n        }\n    })?;\n    if timing_part[pos..].starts_with(' ') { pos += 1; } else { return None; }\n    if !timing_part[pos..].starts_with('=') { return None; }\n    pos += 1;\n    if !timing_part[pos..].starts_with(' ') { return None; }\n    pos += 1;\n    let rest = &timing_part[pos..];\n    let mut parts = rest.splitn(2, \" ms / \");\n    let ms_str = parts.next()?;\n    let rest = parts.next()?;\n    let ms = parse_decimal_hundredths(ms_str)?;\n    let mut parts = rest.splitn(2, \" tokens\");\n    let token_str = parts.next()?;\n    let rest = parts.next()?;\n    let token_count = parse_whole(token_str)?;\n    let mut extra = None;\n    if kind != \"total\" {\n        if !rest.starts_with(' ') { return None; }\n        let rest = &rest[1..];\n        if !rest.starts_with('(') { return None; }\n        let rest = &rest[1..];\n        let mut rest = rest.trim_start_matches(' ');\n        let mut parts = rest.splitn(2, \" ms per token,\");\n        let _ms_per_token = parts.next()?;\n        let rest = parts.next()?;\n        let mut parts = rest.splitn(2, \" tokens per second)\");\n        let tps_str = parts.next()?;\n        let rest = parts.next()?;\n        if rest.is_some() { return None; }\n        let tps = parse_decimal_hundredths(tps_str)?;\n        extra = Some(tps);\n    } else {\n        if !rest.is_empty() { return None; }\n    }\n    Some((kind, ms, token_count, extra))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2608,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 512
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 363
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 886
+ }
+}

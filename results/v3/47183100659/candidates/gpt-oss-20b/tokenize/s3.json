@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "d2b4bb22ee6efac3181e20a94fa43a2bd1727846b3121430048878107a09aecf",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 357.979
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "97530041c816570a41fda3824d35ea60a6fe8ec9f64fd8d144a116e41b11837b",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\nuse std::str::FromStr;\n\npub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut chars = src.char_indices().peekable();\n    let mut tokens = Vec::new();\n    while let Some((idx, ch)) = chars.next() {\n        match ch {\n            ' ' => continue,\n            '\\t' | '\\n' | '\\r' => return Err(idx),\n            '0'..='9' => {\n                let mut end = idx + ch.len_utf8();\n                let mut val: u128 = (ch as u8 - b'0') as u128;\n                let mut has_leading_zero = ch == '0';\n                let mut prev_end = end;\n                while let Some((next_idx, next_ch)) = chars.peek() {\n                    if next_ch.is_ascii_digit() {\n                        let d = (*next_ch as u8 - b'0') as u128;\n                        val = val * 10 + d;\n                        end = *next_idx + (*next_ch).len_utf8();\n                        if *next_ch == '0' && !has_leading_zero {\n                            // no leading zero\n                        }\n                        chars.next();\n                    } else {\n                        break;\n                    }\n                }\n                let run_start = idx;\n                if has_leading_zero && end - idx > 1 {\n                    return Err(run_start);\n                }\n                if val > 65535 {\n                    return Err(run_start);\n                }\n                if let Some((_, nxt)) = chars.peek() {\n                    if nxt.is_ascii_alphabetic() || *nxt == '_' {\n                        return Err(run_start);\n                    }\n                }\n                tokens.push(format!(\"num:{:p?}\", &src[run_start..end]));\n            }\n            'a'..='z' | 'A'..='Z' | '_' => {\n                let mut end = idx + ch.len_utf8();\n                let mut word_start = idx;\n                while let Some((next_idx, next_ch)) = chars.peek() {\n                    if next_ch.is_ascii_alphanumeric() || *next_ch == '_' {\n                        end = *next_idx + (*next_ch).len_utf8();\n                        chars.next();\n                    } else {\n                        break;\n                    }\n                }\n                let word = &src[word_start..end];\n                match word {\n                    \"let\" | \"fn\" | \"return\" => tokens.push(format!(\"key:{}\", word)),\n                    _ => tokens.push(format!(\"name:{}\", word)),\n                }\n            }\n            _ => {\n                let two = [ch, chars.peek().map(|(_, c)| *c).unwrap_or('\\0')];\n                let op2 = format!(\"{}{}\", two[0], two[1]);\n                let mut is_op = false;\n                let next_idx = chars.peek().map(|(i, _)| i);\n                if [\"==\", \"!=\", \"<=\", \">=\", \"->\"].contains(&op2[..]) {\n                    tokens.push(format!(\"op:{}\", op2));\n                    if let Some((i, _)) = chars.next() {\n                        // consumed second char\n                    }\n                    is_op = true;\n                } else {\n                    let single = ch as char;\n                    if \"+-*/<>=(){};,=<>\")\".contains(single) {\n                        tokens.push(format!(\"op:{}\", single));\n                        is_op = true;\n                    }\n                }\n                if !is_op {\n                    return Err(idx);\n                }\n            }\n        }\n    }\n    Ok(tokens)\n}\n```",
+ "reasoning_text": "Implement iterator over bytes. Need offset in bytes. Use usize index. Process. Use while idx < len. Skip space only ' '. Tab/newline error. Handle number: check digit, collect run indices start..end. Check leading zero with >1. Convert to u32 via u32::from_str_radix by parsing as decimal possibly large? We can compute using u64 and check >65535. We must handle big runs: if >=32 bits overflow; we can parse with u64 and track if >65535. If run >32 digits we just error? But rule: do not overflow. So we parse with u128 maybe? Use loop adding digit*10. Use u128. If >65535 then error. If exceeds u128? impossible. Then check boundary char for letter or underscore. Use src[idx..].chars? Need ascii check. Use bytes. For letter/underscore start word: has bytes 0x41-0x5A,0x61-0x7A or '_'. Run while next bytes are ascii letters digits underscore. On finish, get slice. Compare to let, fn, return. Then produce key or name.\n\nOperators: 2-char list. Else single char op if in set.\n\nElse error.\n\nReturn Ok(vec).",
+ "run_id": "47183100659",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "tokenize",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 328709.944,
+  "predicted_n": 999,
+  "predicted_per_second": 3.0361113748356816,
+  "prompt_ms": 28974.512,
+  "prompt_n": 536,
+  "prompt_per_second": 18.499017343242915,
+  "wall_s": 357.979
+ },
+ "tokens": {
+  "generated": 999,
+  "prompt": 648
+ },
+ "wrapped_completion": null
+}

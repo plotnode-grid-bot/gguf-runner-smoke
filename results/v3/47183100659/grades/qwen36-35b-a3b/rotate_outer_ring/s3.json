@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "8bfbe0c2c7926c9ce007a9f407cf52f1a54b4a40f2902028a6c15a4693e1d223",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "57e762fee7db8eaf45ba3905f04a82a5d8109fd1b9b9f93fa73d02ead6cbbb52",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "rotate_outer_ring"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {\n    if rows == 0 || cols == 0 {\n        if grid.is_empty() {\n            return Some(Vec::new());\n        }\n        return None;\n    }\n\n    // Check for overflow when computing rows * cols\n    let total = rows.checked_mul(cols)?;\n    if total != grid.len() {\n        return None;\n    }\n\n    if total == 1 {\n        // 1x1 grid, no change\n        return Some(grid.to_vec());\n    }\n\n    // Collect the outer ring cells in clockwise order\n    let mut ring_indices = Vec::new();\n    \n    if rows == 1 {\n        // Single row: all cells are in the ring, from left to right\n        for c in 0..cols {\n            ring_indices.push(c);\n        }\n    } else if cols == 1 {\n        // Single column: all cells are in the ring, from top to bottom\n        for r in 0..rows {\n            ring_indices.push(r);\n        }\n    } else {\n        // Multi-row and multi-column grid\n        // Top row: left to right\n        for c in 0..cols {\n            ring_indices.push(c); // row 0, col c => index 0*cols + c = c\n        }\n        // Right column: top to bottom (excluding top-right corner which is already included)\n        for r in 1..rows - 1 {\n            ring_indices.push(r * cols + (cols - 1));\n        }\n        // Bottom row: right to left (excluding bottom-right corner)\n        for c in (1..cols).rev() {\n            ring_indices.push((rows - 1) * cols + c);\n        }\n        // Left column: bottom to top (excluding bottom-left and top-left corners)\n        for r in (1..rows - 1).rev() {\n            ring_indices.push(r * cols);\n        }\n    }\n\n    let ring_len = ring_indices.len();\n    if ring_len == 0 {\n        return Some(grid.to_vec());\n    }\n\n    // Normalize k\n    let k = k % ring_len;\n\n    // Create the new grid\n    let mut new_grid = grid.to_vec();\n    \n    // For each ring index i, the new value comes from ring index (i - k) mod ring_len\n    // But we want: value at ring index j moves to ring index (j + k) mod ring_len\n    // So new_ring[(j + k) % ring_len] = old_ring[j]\n    // Or equivalently: new_ring[i] = old_ring[(i - k) mod ring_len]\n    \n    // Extract old ring values\n    let mut old_ring_values = Vec::with_capacity(ring_len);\n    for &idx in &ring_indices {\n        old_ring_values.push(grid[idx]);\n    }\n\n    // Place rotated values back\n    for i in 0..ring_len {\n        // The value that was at ring index (i - k) mod ring_len moves to ring index i\n        let src_idx = if i >= k {\n            i - k\n        } else {\n            ring_len - k + i\n        };\n        let new_val = old_ring_values[src_idx];\n        new_grid[ring_indices[i]] = new_val;\n    }\n\n    Some(new_grid)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2707,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 579
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1776
+   },
+   "wall_ms": 1900
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([4, 1, 2, 8, 5, 3, 7, 9, 6])",
+     "index": 0,
+     "input": "rotate_outer_ring([1, 2, 3, 4, 5, 6, 7, 8, 9], 3, 3, 1)",
+     "want": "Some([4, 1, 2, 7, 5, 3, 8, 9, 6])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "status": "wrong_answer",
+   "wall_ms": 897
+  },
+  {
+   "failures": [
+    {
+     "index": 15
+    },
+    {
+     "index": 16
+    },
+    {
+     "index": 17
+    },
+    {
+     "index": 1571
+    },
+    {
+     "index": 1958
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2047,
+    "cases_run": 2047,
+    "mismatches": 890,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3065
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4a947c9908a0bd33fd7301acfa1b1fd0b706c6118e42bb56fc25e8c6df137239",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 6875
+ }
+}

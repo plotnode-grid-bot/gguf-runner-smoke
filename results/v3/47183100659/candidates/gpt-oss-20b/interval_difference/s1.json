@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "3f7ac7591d7f1caa1eb2c8f27b0b4ab40b8282ee0e87caa7e1bc623f63e6d2c5",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 456.568
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "07ffadf13efb589778e1d7cc4334bff66194380cb45df1fbf6e3f34541d47008",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut events: Vec<(i32, i32, i32)> = Vec::new(); // (pos, delta_keep, delta_remove)\n    for &(s, e) in keep.iter() {\n        if s < e {\n            events.push((s, 1, 0));\n            events.push((e, -1, 0));\n        }\n    }\n    for &(s, e) in remove.iter() {\n        if s < e {\n            events.push((s, 0, -1));\n            events.push((e, 0, 1));\n        }\n    }\n    if events.is_empty() {\n        return Vec::new();\n    }\n    events.sort_by_key(|&(pos, _, _)| pos);\n    let mut res: Vec<(i32, i32)> = Vec::new();\n    let mut keep_cnt = 0i32;\n    let mut rem_cnt = 0i32;\n    let mut prev_pos = events[0].0;\n    for (pos, d_k, d_r) in events {\n        if prev_pos < pos && keep_cnt > 0 && rem_cnt == 0 {\n            res.push((prev_pos, pos));\n        }\n        keep_cnt += d_k;\n        rem_cnt += d_r;\n        prev_pos = pos;\n    }\n    res\n}\n```\n",
+ "reasoning_text": "Need diff logic. We'll merge keep into list final: subtract intervals remove. We'll convert both to list of events? simpler: make vector of all boundaries with weight? We can use sweep line: collect events: for each keep (s,e) add +1 at s, -1 at e. for remove +(-1?) we want subtract: use weight 0? Actually keep should be active if in keep, but remove should cancel. Better: treat as intervals to be included: for each keep, add weight 1 at s, -1 at e. For each remove, add weight -1 at s, +1 at e. After sorting events by coordinate (use stable). Then sweep computing delta. Keep active count >0 means included. But need to consider that overlapping remove may net cancel? We just want integers that are in keep AND not in remove. So maintain two counters: keep_active, remove_active. active_in_result = keep_active>0 && remove_active==0. We'll create events list. For each (s,e) where s<e: add event(s,1,0); event(e,-1,0). For remove: event(s,0,-1); event(e,0,1). Sort by pos. For same pos, process keep events first? order doesn't matter as long as deltas applied simultaneously before deciding next segment. We'll maintain counts before segment.\n\nWe iterate through sorted unique positions. For each segment between prev_pos and pos, if prev_pos < pos and keep_active>0 && remove_active==0 add range(prev_pos, pos). Then update counts with all events at pos. Need to apply events after segment. For segment to next pos, counts reflect after processing events at prev_pos. Actually we should process events at a position before deciding segment starting at that position. For half-open, events at position change inclusion starting at position. So at start pos, counts updated, segment from pos to next pos uses updated counts. Therefore algorithm: sort events. iterate i over events grouped by pos. At each unique pos, first update counts with all events at that pos, then next boundary. But we need to add segment from this pos to next pos if counts>0. So we need to know next_pos. Approach: iterate positions in order, maintain current_pos. When at new event pos, before updating counts, we look at current_top? start from -infinity? Instead easier: iterate events sorted; maintain current_pos from previous pos. Initially counts zero. For each event at pos, we first consider segment from current_pos to pos with previous counts (before applying this pos events). That matches half-open? At current_pos counts reflect after previous pos events. So compute segment current_pos..pos based on counts. Then update counts with events at pos. Then set current_pos=pos. After loop, nothing. Works. Need to start current_pos from first event pos? Actually initial current_pos = None; we can set current_pos = first event pos after processing? With counts zero, before first event, segment empty. So we can set current_pos = first event pos; process events, then continue to next event. For last event after processing, no following segment.\n\nImplement via grouped events.\n\nReturn res vec. Ensure final maybe merge adjacent? But we only add segments when counts closed. If two generated segments touch? never because next segment will start at pos with counts maybe>0 and previous ended at pos; they touch only if previous segment ended at pos and next segment starts at same pos. That would happen if counts stays >0 across, but we wouldn't split. Because counts didn't change between same pos? Actually there can be events at same pos that cause counts to change, potentially splitting. We'll add segment if prev_counts >0? So if counts_nonzero across same pos? But we process per event pos, not per unit. If counts stays >0 across same pos, we don't add extra segment. So merging fine.\n\nReturn.\n\nEdge: i32::MAX: event at MAX? e can be MAX+? But event at e may be MAX; we don't add segment beyond MAX. next_pos may be overflow? But since e <= i32::MAX, next_pos exists. segment pos to next_pos may exceed i32? but max can be MAX and next event may be MAX? no. no segment beyond MAX. initial pos may be i32::MIN. Distinct works.",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "interval_difference",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 459,
+  "predicted_ms": 455589.374,
+  "predicted_n": 1224,
+  "predicted_per_second": 2.6844348656823587,
+  "prompt_ms": 750.076,
+  "prompt_n": 5,
+  "prompt_per_second": 6.665991179560471,
+  "wall_s": 456.568
+ },
+ "tokens": {
+  "generated": 1224,
+  "prompt": 464
+ },
+ "wrapped_completion": null
+}

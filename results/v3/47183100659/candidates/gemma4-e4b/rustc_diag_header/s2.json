@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "0ec244ff24efe3dbe07b41308bc32743e79b23c9815dfd5eee92bfe5324f4037",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 297.565
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "38847d0838aa3f7c1e2c083412c25f70821483266a000fd26e53e56701986f52",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)>\nwhere\n    u32: From<u16>,\n{\n    let mut lines = text.lines();\n    let header_line = lines.next()?;\n    let location_line = lines.next();\n\n    // 1. Parse Header Line\n    let (level, code, message) = parse_header(header_line)?;\n\n    // 2. Parse Location Line\n    let location = if let Some(loc_line) = location_line {\n        parse_location_line(loc_line)\n    } else {\n        None\n    };\n\n    Some((level, code, message, location))\n}\n\nfn parse_header(header_line: &str) -> Option<(String, Option<u16>, String)> {\n    let mut level_end = 0;\n    let mut level = String::new();\n\n    // Find end of level (space or '[')\n    for (i, char) in header_line.char_indices() {\n        if char == ' ' || char == '[' {\n            level_end = i;\n            break;\n        }\n        level.push(char);\n        level_end = i + char.len_utf8();\n    }\n\n    if level.is_empty() {\n        return None;\n    }\n\n    let level_str = level.to_lowercase();\n    if ![\"error\", \"warning\", \"note\", \"help\"].contains(&level_str.as_str()) {\n        return None;\n    }\n\n    let mut code = None;\n    let mut message_start_index = 0;\n\n    if level_str == \"error\" {\n        let remainder = &header_line[level_end..];\n        let mut code_match = false;\n\n        if remainder.starts_with(\"[E\") {\n            let start_code = 2;\n            let end_code = remainder.find(']').map(|i| i).unwrap_or(remainder.len());\n\n            if end_code > start_code {\n                let digits_str = &remainder[start_code..end_code];\n                if digits_str.chars().all(|c| c.is_ascii_digit()) && digits_str.len() == 4 {\n                    if let Ok(code_val) = digits_str.parse::<u16>() {\n                        code = Some(code_val);\n                        code_match = true;\n                        message_start_index = end_code + 1; // Start after ']'\n                    }\n                }\n            }\n        }\n\n        // Check structure for error: Level[E####]: Message\n        let expected_separator = \": \";\n        if !remainder.starts_with(\"[E\") && !remainder.starts_with(\":\") {\n             // If it's an error but doesn't match the bracket structure, it fails.\n             // We must check if it matches the simple \"level: message\" if no bracket was found,\n             // but the rules imply for error, if the code format isn't strictly followed, it's None.\n             // Re-evaluating: The rules say: \"Only when the level is error, an optional code: [E followed by exactly four ASCII digits and ]. For example [E0308].\"\n             // This implies the bracket structure must be present or it fails, unless the bracket structure is optional *and* the ':' separator handles it.\n             // Based on the example \"error[E12]: bad\" returns None, the format must be strict.\n\n             let after_level = &header_line[level_end..];\n             if !after_level.starts_with(\"[E\") {\n                // If level is error, and it doesn't start with [E, it might fail unless the structure allows E0308 not to be strictly present if the code isn't required.\n                // Since the example \"error[E12]: bad\" fails, the format is strict.\n                return None;\n             }\n        }\n    } else {\n        // For warning, note, help, check for just \": \" separator\n        if remainder.starts_with(\": \") {\n            message_start_index = level_end + 2;\n        } else {\n            return None; // Must have \": \" separator if not an error with code\n        }\n    }\n\n    // Find the final separator \": \" that delimits",
+ "run_id": "47183100659",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "rustc_diag_header",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 35,
+  "predicted_ms": 264538.108,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.867117700864482,
+  "prompt_ms": 32740.82,
+  "prompt_n": 909,
+  "prompt_per_second": 27.763507450332643,
+  "wall_s": 297.565
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 944
+ },
+ "wrapped_completion": null
+}

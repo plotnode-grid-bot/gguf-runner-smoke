@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b8aa9c1aaf741d32b36026c3271025201b5f5c8cd7b613e769cae6922487b489",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "parse_size"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:37:12\n   |\n37 |     if let Some(unit) = unit_str {\n   |            ^^^^^^^^^^   -------- this expression has type `&str`\n   |            |\n   |            expected `str`, found `Option<_>`\n   |\n   = note: expected type `str`\n              found enum `Option<_>`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_size(s: &str) -> Option<u64> {\n    let parts: Vec<&str> = s.splitn(2, ' ').collect();\n    let number_str = parts[0];\n    let unit_str = parts.get(1).map(|&s| s).unwrap_or(\"\");\n\n    if number_str.is_empty() {\n        return None;\n    }\n\n    let number: u64 = match number_str.parse() {\n        Ok(n) => n,\n        Err(_) => return None,\n    };\n\n    let multiplier: u64 = if unit_str.is_empty() {\n        1 // No unit, assumed bytes\n    } else {\n        match unit_str {\n            \"B\" | \"\" => 1,\n            \"KB\" => 1000,\n            \"MB\" => 1000 * 1000,\n            \"GB\" => 1000 * 1000 * 1000,\n            \"TB\" => 1000 * 1000 * 1000 * 1000,\n            \"KiB\" => 1024,\n            \"MiB\" => 1024 * 1024,\n            \"GiB\" => 1024 * 1024 * 1024,\n            \"TiB\" => 1024 * 1024 * 1024 * 1024,\n            _ => return None,\n        }\n    };\n\n    // Check for leading zero rule if more than one digit\n    if number_str.len() > 1 && number_str.starts_with('0') {\n        return None;\n    }\n\n    if let Some(unit) = unit_str {\n        if unit.len() > 0 && unit.chars().any(|c| c.is_whitespace()) {\n            // Unit part should not contain internal whitespace if it exists\n            return None;\n        }\n    } else {\n        // If unit_str is empty, we need to ensure there was no trailing space in the original string.\n        // This is handled by checking the original string against the parsed number and unit parts.\n        if s.ends_with(' ') && parts.len() == 1 {\n            return None;\n        }\n    }\n\n    let result = number.checked_mul(multiplier);\n\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1590,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 655
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 613
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "abb50bdd96e6c2fa45304c872ea5bf85bfa2976395cef8678dbf479bf18ea2e5",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1276
+ }
+}

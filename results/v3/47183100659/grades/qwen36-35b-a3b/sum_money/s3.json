@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d8e615ac46c99abd9da7e7dfc8eb7ccca9a55e62ca4a1ad76a2e5edf4f062803",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0384",
+ "diagnostics": "error[E0308]: mismatched types\n --> src/lib.rs:7:16\n  |\n7 |         if let Err(_) = total_cents.checked_add(cents) {\n  |                ^^^^^^   ------------------------------ this expression has type `Option<i64>`\n  |                |\n  |                expected `Option<i64>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<i64>`\n             found enum `Result<_, _>`\n\nerror[E0384]: cannot assign twice to immutable variable `dot_pos`\n  --> src/lib.rs:44:13\n   |\n37 |     let dot_pos = start;\n   |         ------- first assignment to `dot_pos`\n...\n44 |             dot_pos = i;\n   |             ^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n37 |     let mut dot_pos = start;\n   |         +++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:39:9\n   |\n39 |     let mut whole_part_end = start;\n   |         ----^^^^^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `whole_part_end`\n  --> src/lib.rs:39:9\n   |\n39 |     let mut whole_part_end = start;\n   |         ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_whole_part_end`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_amount(item)?;\n        // Check for overflow before adding\n        if let Err(_) = total_cents.checked_add(cents) {\n            return None;\n        }\n        total_cents += cents;\n    }\n\n    Some(format_total(total_cents))\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n    let mut start = 0;\n\n    // Check for sign\n    let negative = if bytes[0] == b'-' {\n        start = 1;\n        true\n    } else if bytes[0] == b'+' {\n        // Invalid: + is not allowed\n        return None;\n    } else {\n        false\n    };\n\n    // Find the dot\n    let dot_pos = start;\n    let mut dot_found = false;\n    let mut whole_part_end = start;\n    \n    for i in start..len {\n        if bytes[i] == b'.' {\n            dot_found = true;\n            dot_pos = i;\n            break;\n        }\n    }\n\n    if !dot_found {\n        return None;\n    }\n\n    // Check for trailing space or anything after dot\n    // The format must be: optional sign, digits, dot, exactly two digits\n    // So after the dot, there must be exactly two characters, and they must be digits.\n    // And before the dot, there must be one or more digits.\n    \n    // Check the cents part (after dot)\n    let cents_start = dot_pos + 1;\n    let cents_end = len;\n    \n    // Must have exactly two digits for cents\n    if cents_end - cents_start != 2 {\n        return None;\n    }\n    \n    for i in cents_start..cents_end {\n        if !bytes[i].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Check the whole part (before dot)\n    // Must be at least one digit\n    if start >= dot_pos {\n        return None;\n    }\n\n    // Check for leading zeros in whole part\n    // \"0\" is allowed, but \"00\", \"01\", etc. are not.\n    let whole_len = dot_pos - start;\n    if whole_len == 0 {\n        return None;\n    }\n    \n    // Check if it's just \"0\"\n    if whole_len == 1 && bytes[start] == b'0' {\n        // Valid zero\n    } else if bytes[start] == b'0' {\n        // Leading zero and length > 1, invalid\n        return None;\n    } else {\n        // Check all digits are valid\n        for i in start..dot_pos {\n            if !bytes[i].is_ascii_digit() {\n                return None;\n            }\n        }\n    }\n\n    // Parse the whole part and cents\n    let whole_str = &s[start..dot_pos];\n    let cents_str = &s[dot_pos + 1..dot_pos + 3];\n    \n    let whole_part: i64 = whole_str.parse().ok()?;\n    let cents_part: i64 = cents_str.parse().ok()?;\n    \n    let total = whole_part * 100 + cents_part;\n    \n    if negative {\n        -total\n    } else {\n        total\n    }\n}\n\nfn format_total(total_cents: i64) -> String {\n    if total_cents == 0 {\n        return \"0.00\".to_string();\n    }\n    \n    let negative = total_cents < 0;\n    let abs_cents = if negative { -total_cents } else { total_cents };\n    \n    let whole = abs_cents / 100;\n    let cents = abs_cents % 100;\n    \n    let mut result = String::new();\n    if negative {\n        result.push('-');\n    }\n    result.push_str(&whole.to_string());\n    result.push('.');\n    if cents < 10 {\n        result.push('0');\n    }\n    result.push_str(&cents.to_string());\n    \n    result\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_amount(item)?;\n        // Check for overflow before adding\n        if let Err(_) = total_cents.checked_add(cents) {\n            return None;\n        }\n        total_cents += cents;\n    }\n\n    Some(format_total(total_cents))\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n    let mut start = 0;\n\n    // Check for sign\n    let negative = if bytes[0] == b'-' {\n        start = 1;\n        true\n    } else if bytes[0] == b'+' {\n        // Invalid: + is not allowed\n        return None;\n    } else {\n        false\n    };\n\n    // Find the dot\n    let dot_pos = start;\n    let mut dot_found = false;\n    let mut whole_part_end = start;\n    \n    for i in start..len {\n        if bytes[i] == b'.' {\n            dot_found = true;\n            dot_pos = i;\n            break;\n        }\n    }\n\n    if !dot_found {\n        return None;\n    }\n\n    // Check for trailing space or anything after dot\n    // The format must be: optional sign, digits, dot, exactly two digits\n    // So after the dot, there must be exactly two characters, and they must be digits.\n    // And before the dot, there must be one or more digits.\n    \n    // Check the cents part (after dot)\n    let cents_start = dot_pos + 1;\n    let cents_end = len;\n    \n    // Must have exactly two digits for cents\n    if cents_end - cents_start != 2 {\n        return None;\n    }\n    \n    for i in cents_start..cents_end {\n        if !bytes[i].is_ascii_digit() {\n            return None;\n        }\n    }\n\n    // Check the whole part (before dot)\n    // Must be at least one digit\n    if start >= dot_pos {\n        return None;\n    }\n\n    // Check for leading zeros in whole part\n    // \"0\" is allowed, but \"00\", \"01\", etc. are not.\n    let whole_len = dot_pos - start;\n    if whole_len == 0 {\n        return None;\n    }\n    \n    // Check if it's just \"0\"\n    if whole_len == 1 && bytes[start] == b'0' {\n        // Valid zero\n    } else if bytes[start] == b'0' {\n        // Leading zero and length > 1, invalid\n        return None;\n    } else {\n        // Check all digits are valid\n        for i in start..dot_pos {\n            if !bytes[i].is_ascii_digit() {\n                return None;\n            }\n        }\n    }\n\n    // Parse the whole part and cents\n    let whole_str = &s[start..dot_pos];\n    let cents_str = &s[dot_pos + 1..dot_pos + 3];\n    \n    let whole_part: i64 = whole_str.parse().ok()?;\n    let cents_part: i64 = cents_str.parse().ok()?;\n    \n    let total = whole_part * 100 + cents_part;\n    \n    if negative {\n        Some(-total)\n    } else {\n        Some(total)\n    }\n}\n\nfn format_total(total_cents: i64) -> String {\n    if total_cents == 0 {\n        return \"0.00\".to_string();\n    }\n    \n    let negative = total_cents < 0;\n    let abs_cents = if negative { -total_cents } else { total_cents };\n    \n    let whole = abs_cents / 100;\n    let cents = abs_cents % 100;\n    \n    let mut result = String::new();\n    if negative {\n        result.push('-');\n    }\n    result.push_str(&whole.to_string());\n    result.push('.');\n    if cents < 10 {\n        result.push('0');\n    }\n    result.push_str(&cents.to_string());\n    \n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3332,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 639
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 617
+   },
+   "wall_ms": 676
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0384"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n --> src/lib.rs:7:16\n  |\n7 |         if let Err(_) = total_cents.checked_add(cents) {\n  |                ^^^^^^   ------------------------------ this expression has type `Option<i64>`\n  |                |\n  |                expected `Option<i64>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<i64>`\n             found enum `Result<_, _>`\n\nerror[E0384]: cannot assign twice to immutable variable `dot_pos`\n  --> src/lib.rs:44:13\n   |\n37 |     let dot_pos = start;\n   |         ------- first assignment to `dot_pos`\n...\n44 |             dot_pos = i;\n   |             ^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n37 |     let mut dot_pos = start;\n   |         +++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:39:9\n   |\n39 |     let mut whole_part_end = start;\n   |         ----^^^^^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `whole_part_end`\n  --> src/lib.rs:39:9\n   |\n39 |     let mut whole_part_end = start;\n   |         ^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_whole_part_end`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:7:16\n  |\n7 |         if let Err(_) = total_cents.checked_add(cents) {\n  |                ^^^^^^   ------------------------------ this expression has type `Option<i64>`\n  |                |\n  |                expected `Option<i64>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<i64>`\n             found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:111:9\n    |\n 16 | fn parse_amount(s: &str) -> Option<i64> {\n    |                             ----------- expected `Option<i64>` because of return type\n...\n111 |         -total\n    |         ^^^^^^ expected `Option<i64>`, found `i64`\n    |\n    = note: expected enum `Option<i64>`\n               found type `i64`\nhelp: try wrapping the expression in `Some`\n    |\n111 |         Some(-total)\n    |         +++++      +\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:113:9\n    |\n 16 | fn parse_amount(s: &str) -> Option<i64> {\n    |                             ----------- expected `Option<i64>` because of return type\n...\n113 |         total\n    |         ^^^^^ expected `Option<i64>`, found `i64`\n    |\n    = note: expected enum `Option<i64>`\n               found type `i64`\nhelp: try wrapping the expression in `Some`\n    |\n113 |         Some(total)\n    |         +++++     +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 567
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1898
+ }
+}

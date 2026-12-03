@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 385.919
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "5e1187ceb0e0fc4c3b963951f2193b54bf82d70a3a25ffdfec4037c62ac971be",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let mut lines = text.split('\\n');\n\n    // Parse header line if present\n    let first_line = lines.next()?;\n    let signal_header: Option<u32> = if first_line.is_empty() {\n        None\n    } else {\n        if first_line.starts_with(\"Command terminated by signal \") {\n            let suffix = &first_line[\"Command terminated by signal \".len()..];\n            if suffix.is_empty() {\n                return None;\n            }\n            let n_str = suffix.split(' ').next()?;\n            if !is_valid_number(n_str) {\n                return None;\n            }\n            let n: u32 = n_str.parse().ok()?;\n            if n < 1 || n > 64 {\n                return None;\n            }\n            // Check nothing follows the number (no other chars except possibly empty)\n            if n_str.len() != suffix.len() {\n                return None;\n            }\n            Some(n)\n        } else if first_line.starts_with(\"Command exited with non-zero status \") {\n            let suffix = &first_line[\"Command exited with non-zero status \".len()..];\n            if suffix.is_empty() {\n                return None;\n            }\n            let n_str = suffix.split(' ').next()?;\n            if !is_valid_number(n_str) {\n                return None;\n            }\n            let n: u32 = n_str.parse().ok()?;\n            if n < 1 || n > 255 {\n                return None;\n            }\n            if n_str.len() != suffix.len() {\n                return None;\n            }\n            None // No signal, but non-zero exit\n        } else {\n            return None;\n        }\n    };\n\n    // Parse data lines\n    let mut max_rss: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n\n    for line in lines {\n        if line.is_empty() {\n            continue;\n        }\n        if !line.starts_with('\\t') {\n            return None;\n        }\n        let content = &line[1..]; // Remove leading tab\n\n        if content.starts_with(\"Maximum resident set size (kbytes): \") {\n            let val_str = &content[\"Maximum resident set size (kbytes): \".len()..];\n            if !is_valid_number(val_str) {\n                return None;\n            }\n            let val: u64 = val_str.parse().ok()?;\n            if max_rss.is_some() {\n                return None;\n            }\n            max_rss = Some(val);\n        } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n            let val_str = &content[\"Elapsed (wall clock) time (h:mm:ss or m:ss): \".len()..];\n            let parsed = parse_elapsed(val_str)?;\n            if elapsed.is_some() {\n                return None;\n            }\n            elapsed = Some(parsed);\n        } else if content.starts_with(\"Exit status: \") {\n            let val_str = &content[\"Exit status: \".len()..];\n            if !is_valid_number(val_str) {\n                return None;\n            }\n            let val: u32 = val_str.parse().ok()?;\n            if val > 255 {\n                return None;\n            }\n            if exit_status.is_some() {\n                return None;\n            }\n            exit_status = Some(val);\n        }\n        // Other data lines are ignored\n    }\n\n    // Validate all three fields are present\n    let max_rss = max_rss?;\n    let elapsed = elapsed?;\n    let exit_status = exit_status?;\n\n    // Validate header/exit status agreement\n    match signal_header {\n        Some(sig) => {\n            // Signal header: exit status can be anything 0-255 (already validated), signal is sig\n            return Some((max_rss, elapsed, exit_status, Some(sig)));\n        }\n        None => {\n            // No signal header: exit status must be 0\n            if exit_status != 0 {\n                return None;\n            }\n            return Some((max_rss, elapsed, exit_status, None));\n        }\n    }\n}\n\nfn is_valid_number(s: &str) -> bool {\n    if",
+ "run_id": "47183100659",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 56,
+  "predicted_ms": 339273.672,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.015264915693193,
+  "prompt_ms": 46394.804,
+  "prompt_n": 961,
+  "prompt_per_second": 20.71352645438485,
+  "wall_s": 385.919
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 1017
+ },
+ "wrapped_completion": null
+}

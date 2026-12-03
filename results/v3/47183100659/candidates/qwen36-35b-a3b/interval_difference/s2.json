@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "3f7ac7591d7f1caa1eb2c8f27b0b4ab40b8282ee0e87caa7e1bc623f63e6d2c5",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 328.951
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "f800009478ef7beea86c0b000ab1595f7533e757a1c4aaf3be04e3fe73fe0f51",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // Collect all interval boundaries with their types\n    // We'll use a sweep-line approach:\n    // 1. Collect all intervals from keep and remove\n    // 2. Sort all endpoints\n    // 3. Sweep through, tracking coverage count for keep and remove\n    \n    // First, filter out invalid intervals (start >= end)\n    let valid_keep: Vec<(i32, i32)> = keep\n        .iter()\n        .filter(|&&(s, e)| s < e)\n        .cloned()\n        .collect();\n    \n    let valid_remove: Vec<(i32, i32)> = remove\n        .iter()\n        .filter(|&&(s, e)| s < e)\n        .cloned()\n        .collect();\n    \n    if valid_keep.is_empty() {\n        return Vec::new();\n    }\n    \n    // Create events: (position, type)\n    // type: +1 for keep start, -1 for keep end, +1 for remove start, -1 for remove end\n    // But we need to track keep_count and remove_count separately\n    \n    struct Event {\n        pos: i32,\n        // delta for keep coverage\n        keep_delta: i8,\n        // delta for remove coverage\n        remove_delta: i8,\n    }\n    \n    let mut events: Vec<Event> = Vec::new();\n    \n    for &(s, e) in &valid_keep {\n        events.push(Event { pos: s, keep_delta: 1, remove_delta: 0 });\n        events.push(Event { pos: e, keep_delta: -1, remove_delta: 0 });\n    }\n    \n    for &(s, e) in &valid_remove {\n        events.push(Event { pos: s, keep_delta: 0, remove_delta: 1 });\n        events.push(Event { pos: e, keep_delta: 0, remove_delta: -1 });\n    }\n    \n    // Sort events by position. If positions are equal, process ends before starts\n    // to minimize overlap at boundaries. Actually, we need to be careful:\n    // For half-open intervals, [a, b) and [b, c) don't overlap.\n    // At position b, we should process the end of [a, b) before the start of [b, c).\n    // So sort: by position, then by type: ends before starts.\n    // We can encode: end events have lower priority in sorting when at same position?\n    // Let's use: if positions equal, process remove end before remove start? \n    // Actually, let's think about it differently.\n    \n    // We want: when at position p, if there's a keep end and a keep start at p,\n    // process end first. Same for remove.\n    // Also, we need to decide: if keep ends and remove starts at same position,\n    // the point p is not covered by keep (since keep is [a, p)) and may be covered by remove [p, b).\n    // So the point p should not be in the result.\n    \n    // Let's sort by position, and for same position, process:\n    // - remove end before remove start (so coverage drops before it rises)\n    // - keep end before keep start\n    // - remove end before keep end? Actually, the order among different types at same position matters.\n    \n    // A simpler approach: sort by position, and for ties, process in order:\n    // remove_end, keep_end, remove_start, keep_start\n    // This ensures that at a boundary point, we process all \"ends\" before all \"starts\".\n    \n    // Let's assign sort keys:\n    // remove_end: 0, keep_end: 1, remove_start: 2, keep_start: 3\n    \n    // But we can just sort with a custom comparator.\n    \n    events.sort_by(|a, b| {\n        a.pos.cmp(&b.pos).then_with(|| {\n            // Assign a type order\n            let a_type = if a.keep_delta == -1 && a.remove_delta == 0 { 1 } // keep_end\n            else if a.remove_delta == -1 && a.keep_delta == 0 { 0 } // remove_end\n            else if a.keep_delta == 1 && a.remove_delta == 0 { 3 } // keep_start\n            else if a.remove_delta == 1 && a.keep_delta == 0 { 2 } // remove_start\n           ",
+ "run_id": "47183100659",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "interval_difference",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 42,
+  "predicted_ms": 310218.104,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.297679880088494,
+  "prompt_ms": 18424.297,
+  "prompt_n": 396,
+  "prompt_per_second": 21.49335738563051,
+  "wall_s": 328.951
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 438
+ },
+ "wrapped_completion": null
+}

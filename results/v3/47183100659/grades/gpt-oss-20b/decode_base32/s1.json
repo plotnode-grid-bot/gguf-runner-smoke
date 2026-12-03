@@ -1,0 +1,210 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "da54c9dc41420a2035e975135027fb83b83abf31bcc80811e8b8b338d7da1d9e",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7763c8d50a5fb069a21764f8894a8895359c9c4d0458e50f08235796f9a3b4e7",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0618]: expected function, found enum variant `None<bool>`\n --> src/lib.rs:7:35\n  |\n7 |     let mut is_deliberate_upper = None::<bool>();\n  |                                   ^^^^^^^^^^^^--\n  |                                   |\n  |                                   call expression requires function\n  |\nhelp: `None<bool>` is a unit enum variant, and does not take parentheses to be constructed\n  |\n7 -     let mut is_deliberate_upper = None::<bool>();\n7 +     let mut is_deliberate_upper = None::<bool>;\n  |",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0618"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    // Determine if we have upper/lower case usage\n    let mut is_deliberate_upper = None::<bool>();\n    for (i, ch) in s.chars().enumerate() {\n        if ch == '=' {\n            // Padding must be at the end\n            if i != s.len() - 1 {\n                // check if any later char is not '='\n                let rest = &s[i..];\n                if rest.chars().any(|c| c != '=') {\n                    return None;\n                }\n            }\n            continue;\n        }\n        match ch {\n            'A'..='Z' | 'a'..='z' | '2'..='7' => {\n                // check case\n                let is_upper = ch.is_ascii_uppercase();\n                if let Some(prev) = is_deliberate_upper {\n                    if prev != is_upper {\n                        return None;\n                    }\n                } else {\n                    if ch.is_ascii_alphabetic() {\n                        is_deliberate_upper = Some(is_upper);\n                    }\n                }\n            }\n            _ => return None,\n        }\n    }\n\n    // Count padding at end\n    let pad_len = s.chars().rev().take_while(|&c| c == '=').count();\n    let data_len = s.len() - pad_len;\n    if data_len % 8 != 0 {\n        return None;\n    }\n    // Valid padding counts\n    match pad_len {\n        0 | 1 | 3 | 4 | 6 => {}\n        _ => return None,\n    }\n\n    // Function to map char to 5-bit value\n    fn val(c: char) -> Option<u8> {\n        match c {\n            'A'..='Z' => Some((c as u8) - ('A' as u8)),\n            'a'..='z' => Some((c as u8) - ('a' as u8)),\n            '2'..='7' => Some((c as u8) - ('2' as u8) + 26),\n            _ => None,\n        }\n    }\n\n    let mut_bits: Vec<u8> = s.chars()\n        .take(data_len)\n        .filter_map(val)\n        .collect();\n\n    let mut buffer = 0u32;\n    let mut bit_cnt = 0u8;\n    let mut out = Vec::new();\n    for v in mut_bits {\n        buffer = (buffer << 5) | (v as u32);\n        bit_cnt += 5;\n        while bit_cnt >= 8 {\n            bit_cnt -= 8;\n            let b = (buffer >> bit_cnt) as u8;\n            out.push(b);\n        }\n    }\n    // Remaining bits must be zero\n    if bit_cnt > 0 {\n        let mask = (1u32 << bit_cnt) - 1;\n        if (buffer & mask) != 0 {\n            return None;\n        }\n    }\n    Some(out)\n}\n",
+  "fixed": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    // Determine if we have upper/lower case usage\n    let mut is_deliberate_upper = None::<bool>;\n    for (i, ch) in s.chars().enumerate() {\n        if ch == '=' {\n            // Padding must be at the end\n            if i != s.len() - 1 {\n                // check if any later char is not '='\n                let rest = &s[i..];\n                if rest.chars().any(|c| c != '=') {\n                    return None;\n                }\n            }\n            continue;\n        }\n        match ch {\n            'A'..='Z' | 'a'..='z' | '2'..='7' => {\n                // check case\n                let is_upper = ch.is_ascii_uppercase();\n                if let Some(prev) = is_deliberate_upper {\n                    if prev != is_upper {\n                        return None;\n                    }\n                } else {\n                    if ch.is_ascii_alphabetic() {\n                        is_deliberate_upper = Some(is_upper);\n                    }\n                }\n            }\n            _ => return None,\n        }\n    }\n\n    // Count padding at end\n    let pad_len = s.chars().rev().take_while(|&c| c == '=').count();\n    let data_len = s.len() - pad_len;\n    if data_len % 8 != 0 {\n        return None;\n    }\n    // Valid padding counts\n    match pad_len {\n        0 | 1 | 3 | 4 | 6 => {}\n        _ => return None,\n    }\n\n    // Function to map char to 5-bit value\n    fn val(c: char) -> Option<u8> {\n        match c {\n            'A'..='Z' => Some((c as u8) - ('A' as u8)),\n            'a'..='z' => Some((c as u8) - ('a' as u8)),\n            '2'..='7' => Some((c as u8) - ('2' as u8) + 26),\n            _ => None,\n        }\n    }\n\n    let mut_bits: Vec<u8> = s.chars()\n        .take(data_len)\n        .filter_map(val)\n        .collect();\n\n    let mut buffer = 0u32;\n    let mut bit_cnt = 0u8;\n    let mut out = Vec::new();\n    for v in mut_bits {\n        buffer = (buffer << 5) | (v as u32);\n        bit_cnt += 5;\n        while bit_cnt >= 8 {\n            bit_cnt -= 8;\n            let b = (buffer >> bit_cnt) as u8;\n            out.push(b);\n        }\n    }\n    // Remaining bits must be zero\n    if bit_cnt > 0 {\n        let mask = (1u32 << bit_cnt) - 1;\n        if (buffer & mask) != 0 {\n            return None;\n        }\n    }\n    Some(out)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2375,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0618"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 528
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 558
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0618]: expected function, found enum variant `None<bool>`\n --> src/lib.rs:7:35\n  |\n7 |     let mut is_deliberate_upper = None::<bool>();\n  |                                   ^^^^^^^^^^^^--\n  |                                   |\n  |                                   call expression requires function\n  |\nhelp: `None<bool>` is a unit enum variant, and does not take parentheses to be constructed\n  |\n7 -     let mut is_deliberate_upper = None::<bool>();\n7 +     let mut is_deliberate_upper = None::<bool>;\n  |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 521
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1775
+   },
+   "wall_ms": 1841
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "decode_base32(\"MZXW6===\")",
+     "want": "Some([102, 111, 111])"
+    },
+    {
+     "got": "None",
+     "index": 1,
+     "input": "decode_base32(\"mzxw6===\")",
+     "want": "Some([102, 111, 111])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "status": "wrong_answer",
+   "wall_ms": 955
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 5
+    },
+    {
+     "index": 6
+    },
+    {
+     "index": 7
+    },
+    {
+     "index": 14
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 1006,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3145
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 8074
+ }
+}

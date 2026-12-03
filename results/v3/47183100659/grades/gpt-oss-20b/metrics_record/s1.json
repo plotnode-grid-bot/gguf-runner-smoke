@@ -1,0 +1,193 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "667f8fa25bf5733e1ab1611488afb04b8d0a7c3db5cbf5560baeb5255fbfc48c",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f6fedf4a457f7a64ed2be98e254074d795f44fb09336b2d752543547dc46dd41",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "metrics_record"
+ },
+ "cases": 2000,
+ "detail": "hidden: 13 mismatches, 5 panics",
+ "diagnostics": "error: expected `{`, found keyword `false`\n --> src/lib.rs:7:117\n  |\n7 |         if REQUIRED.contains(&key) || key == \"repaired\" { true } else if key.starts_with(\"attempt0_\") { true } else false\n  |                                                                                                                     ^^^^^ expected `{`\n  |\nhelp: you might have meant to write this as part of a block\n  |\n7 |         if REQUIRED.contains(&key) || key == \"repaired\" { true } else if key.starts_with(\"attempt0_\") { true } else { false }\n  |                                                                                                                     +       +",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    fn is_valid_key(key: &str) -> bool {\n        const REQUIRED: &[&str] = &[\n            \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n            \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n        ];\n        if REQUIRED.contains(&key) || key == \"repaired\" { true } else if key.starts_with(\"attempt0_\") { true } else false\n    }\n    fn check_value(key: &str, val: &str) -> bool {\n        match key {\n            \"id\" | \"task\" => {\n                if !val.starts_with('\\\"') || !val.ends_with('\\\"') { return false }\n                let inner = &val[1..val.len()-1];\n                if inner.is_empty() { return false }\n                let mut chars = inner.chars();\n                match chars.next() {\n                    Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit() => (),\n                    _ => return false,\n                }\n                for c in chars {\n                    if !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_' || c == '.') {\n                        return false;\n                    }\n                }\n                true\n            }\n            \"passed\" => val == \"true\" || val == \"false\",\n            \"repaired\" => val == \"true\" || val == \"false\" || val == \"null\",\n            \"error\" => val == \"null\" || val == \"\\\"compile\\\"\" || val == \"\\\"no-code\\\"\",\n            \"elapsed_sec\" => is_decimal(val),\n            \"gen_tps\" | \"prompt_tps\" => is_decimal(val) || val == \"null\",\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => is_whole_number(val),\n            \"eval_tokens\" | \"prompt_tokens\" => is_whole_number(val) || val == \"null\",\n            _ => true,\n        }\n    }\n    fn is_whole_number(s: &str) -> bool {\n        if s.is_empty() { return false }\n        if s.len() > 1 && s.starts_with('0') { return false }\n        s.chars().all(|c| c.is_ascii_digit())\n    }\n    fn is_decimal(s: &str) -> bool {\n        if s.is_empty() { return false }\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.len() > 2 { return false }\n        if parts[0].is_empty() { return false }\n        if parts[0].len() > 1 && parts[0].starts_with('0') { return false }\n        if !parts[0].chars().all(|c| c.is_ascii_digit()) { return false }\n        if parts.len() == 2 {\n            let frac = parts[1];\n            if frac.is_empty() { return false }\n            if !frac.chars().all(|c| c.is_ascii_digit()) { return false }\n        }\n        true\n    }\n    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();\n    for (key, val) in fields {\n        if !is_valid_key(key) {\n            return Err(format!(\"unknown:{}\", key));\n        }\n        if !seen.insert(key.as_str()) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n        if !check_value(key, val) {\n            return Err(format!(\"value:{}\", key));\n        }\n    }\n    const REQUIRED_ORDER: &[&str] = &[\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n    ];\n    for &req in REQUIRED_ORDER {\n        if !fields.iter().any(|(k, _)| k == req) {\n            return Err(format!(\"missing:{}\", req));\n        }\n    }\n    let mut vals: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();\n    for (k, v) in fields {\n        vals.insert(k, v);\n    }\n    let tests_run = vals.get(\"tests_run\").unwrap();\n    let tests_passed = vals.get(\"tests_passed\").unwrap();\n    if tests_passed.parse::<u64>().unwrap() > tests_run.parse::<u64>().unwrap() {\n        return Err(\"rule:tests\".into());\n    }\n    if vals.get(\"error\") != Some(&\"null\") && tests_run.parse::<u64>().unwrap() != 0 {\n        return Err(\"rule:error_tests\".into());\n    }\n    let passed = vals.get(\"passed\").unwrap();\n    let err = vals.get(\"error\").unwrap();\n    let truns = tests_run.parse::<u64>().unwrap();\n    let tpassed = tests_passed.parse::<u64>().unwrap();\n    let passed_ok = (*passed == \"true\" && *err == \"null\" && truns > 0 && tpassed == truns)\n        || (*passed == \"false\" && (*err != \"null\" || truns == 0 || tpassed != truns));\n    if !passed_ok { return Err(\"rule:passed\".into()); }\n    let pt = vals.get(\"prompt_tokens\").unwrap();\n    let et = vals.get(\"eval_tokens\").unwrap();\n    if (pt == &\"null\") != (et == &\"null\") {\n        return Err(\"rule:tokens\".into());\n    }\n    Ok(())\n}\n",
+  "fixed": "pub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    fn is_valid_key(key: &str) -> bool {\n        const REQUIRED: &[&str] = &[\n            \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n            \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n        ];\n        if REQUIRED.contains(&key) || key == \"repaired\" { true } else if key.starts_with(\"attempt0_\") { true } else { false }\n    }\n    fn check_value(key: &str, val: &str) -> bool {\n        match key {\n            \"id\" | \"task\" => {\n                if !val.starts_with('\\\"') || !val.ends_with('\\\"') { return false }\n                let inner = &val[1..val.len()-1];\n                if inner.is_empty() { return false }\n                let mut chars = inner.chars();\n                match chars.next() {\n                    Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit() => (),\n                    _ => return false,\n                }\n                for c in chars {\n                    if !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_' || c == '.') {\n                        return false;\n                    }\n                }\n                true\n            }\n            \"passed\" => val == \"true\" || val == \"false\",\n            \"repaired\" => val == \"true\" || val == \"false\" || val == \"null\",\n            \"error\" => val == \"null\" || val == \"\\\"compile\\\"\" || val == \"\\\"no-code\\\"\",\n            \"elapsed_sec\" => is_decimal(val),\n            \"gen_tps\" | \"prompt_tps\" => is_decimal(val) || val == \"null\",\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => is_whole_number(val),\n            \"eval_tokens\" | \"prompt_tokens\" => is_whole_number(val) || val == \"null\",\n            _ => true,\n        }\n    }\n    fn is_whole_number(s: &str) -> bool {\n        if s.is_empty() { return false }\n        if s.len() > 1 && s.starts_with('0') { return false }\n        s.chars().all(|c| c.is_ascii_digit())\n    }\n    fn is_decimal(s: &str) -> bool {\n        if s.is_empty() { return false }\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.len() > 2 { return false }\n        if parts[0].is_empty() { return false }\n        if parts[0].len() > 1 && parts[0].starts_with('0') { return false }\n        if !parts[0].chars().all(|c| c.is_ascii_digit()) { return false }\n        if parts.len() == 2 {\n            let frac = parts[1];\n            if frac.is_empty() { return false }\n            if !frac.chars().all(|c| c.is_ascii_digit()) { return false }\n        }\n        true\n    }\n    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();\n    for (key, val) in fields {\n        if !is_valid_key(key) {\n            return Err(format!(\"unknown:{}\", key));\n        }\n        if !seen.insert(key.as_str()) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n        if !check_value(key, val) {\n            return Err(format!(\"value:{}\", key));\n        }\n    }\n    const REQUIRED_ORDER: &[&str] = &[\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n    ];\n    for &req in REQUIRED_ORDER {\n        if !fields.iter().any(|(k, _)| k == req) {\n            return Err(format!(\"missing:{}\", req));\n        }\n    }\n    let mut vals: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();\n    for (k, v) in fields {\n        vals.insert(k, v);\n    }\n    let tests_run = vals.get(\"tests_run\").unwrap();\n    let tests_passed = vals.get(\"tests_passed\").unwrap();\n    if tests_passed.parse::<u64>().unwrap() > tests_run.parse::<u64>().unwrap() {\n        return Err(\"rule:tests\".into());\n    }\n    if vals.get(\"error\") != Some(&\"null\") && tests_run.parse::<u64>().unwrap() != 0 {\n        return Err(\"rule:error_tests\".into());\n    }\n    let passed = vals.get(\"passed\").unwrap();\n    let err = vals.get(\"error\").unwrap();\n    let truns = tests_run.parse::<u64>().unwrap();\n    let tpassed = tests_passed.parse::<u64>().unwrap();\n    let passed_ok = (*passed == \"true\" && *err == \"null\" && truns > 0 && tpassed == truns)\n        || (*passed == \"false\" && (*err != \"null\" || truns == 0 || tpassed != truns));\n    if !passed_ok { return Err(\"rule:passed\".into()); }\n    let pt = vals.get(\"prompt_tokens\").unwrap();\n    let et = vals.get(\"eval_tokens\").unwrap();\n    if (pt == &\"null\") != (et == &\"null\") {\n        return Err(\"rule:tokens\".into());\n    }\n    Ok(())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4492,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 473
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 641
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error: expected `{`, found keyword `false`\n --> src/lib.rs:7:117\n  |\n7 |         if REQUIRED.contains(&key) || key == \"repaired\" { true } else if key.starts_with(\"attempt0_\") { true } else false\n  |                                                                                                                     ^^^^^ expected `{`\n  |\nhelp: you might have meant to write this as part of a block\n  |\n7 |         if REQUIRED.contains(&key) || key == \"repaired\" { true } else if key.starts_with(\"attempt0_\") { true } else { false }\n  |                                                                                                                     +       +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 633
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2328
+   },
+   "wall_ms": 2392
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 2063
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "status": "pass",
+   "wall_ms": 832
+  },
+  {
+   "failures": [
+    {
+     "index": 33
+    },
+    {
+     "index": 56
+    },
+    {
+     "index": 1885
+    },
+    {
+     "index": 800
+    },
+    {
+     "index": 1285
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2081,
+    "cases_run": 2081,
+    "mismatches": 13,
+    "missing": 0,
+    "panics": 5,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3236
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "1a143918ba5e00450cdd54fe321829f3da495f781949522227b3e607e8c7b1bc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 10712
+ }
+}

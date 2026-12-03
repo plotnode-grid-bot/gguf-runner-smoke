@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6b599052b84beca636c1a98cf3937d73a3153a6b248587f589039a36f747f481",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0716",
+ "diagnostics": "error[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:40:35\n   |\n40 |                         suffix = &format!(\"({})\", inner_suffix);\n   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^- temporary value is freed at the end of this statement\n   |                                   |\n   |                                   creates a temporary value which is freed while still in use\n41 |                         let full_name = format!(\"{}{}\", base, suffix);\n   |                                                               ------ borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value\n\nwarning: value assigned to `suffix` is never read\n  --> src/lib.rs:25:26\n   |\n25 |         let mut suffix = \"\";\n   |                          ^^ this value is reassigned later and never used\n...\n39 |                         suffix = \"(\";\n   |                         ------------ `suffix` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `suffix` is never read\n  --> src/lib.rs:39:25\n   |\n39 |                         suffix = \"(\";\n   |                         ^^^^^^^^^^^^ this value is reassigned later and never used\n40 |                         suffix = &format!(\"({})\", inner_suffix);\n   |                         --------------------------------------- `suffix` is overwritten here before the previous value is read",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0716"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let name_part = parts[0].trim();\n    let value_part = parts[1];\n\n    let name = if name_part.is_empty() {\n        None\n    } else {\n        let mut name_chars = name_part.chars().peekable();\n        let mut base_end = 0;\n        while let Some(c) = name_chars.next() {\n            if c.is_ascii_alphanumeric() || c == '_' {\n                base_end += 1;\n            } else {\n                break;\n            }\n        }\n\n        let base = &name_part[..base_end];\n        let suffix_start_index = base_end;\n        let mut suffix = \"\";\n\n        if let Some(c) = name_chars.peek() {\n            if *c == '(' {\n                let remaining = name_part[suffix_start_index..].trim_start();\n                if remaining.starts_with('(') {\n                    let close_paren_index = remaining.find(')').unwrap_or(remaining.len());\n                    if close_paren_index < remaining.len() - 1 {\n                        return None;\n                    }\n                    let full_suffix_with_parens = &remaining[..close_paren_index + 1];\n                    let inner_suffix = &full_suffix_with_parens[1..full_suffix_with_parens.len() - 1];\n\n                    if inner_suffix.chars().all(|c| c.is_ascii_lowercase()) && !inner_suffix.is_empty() {\n                        suffix = \"(\";\n                        suffix = &format!(\"({})\", inner_suffix);\n                        let full_name = format!(\"{}{}\", base, suffix);\n                        return Some((full_name, 0, false)); // Temporary return, need full logic flow\n                    } else {\n                        return None;\n                    }\n                }\n            }\n        }\n\n        if base.is_empty() {\n            None\n        } else {\n            Some(base.to_string())\n        }\n    };\n\n    let name_str = match name {\n        Some(n) => n,\n        None => return None,\n    };\n\n    let trimmed_value_part = value_part.trim_start();\n    let mut has_kb = false;\n    let mut num_str_raw: &str = trimmed_value_part;\n\n    let (num_str, units) = if trimmed_value_part.ends_with(\" kB\") {\n        let end_index = trimmed_value_part.len() - 3;\n        if trimmed_value_part.chars().nth(end_index - 2) == Some(' ') && trimmed_value_part.chars().nth(end_index - 1) == Some('k') && trimmed_value_part.chars().nth(end_index) == Some('B') {\n            (\n                &trimmed_value_part[..end_index - 1],\n                \" kB\"\n            )\n        } else {\n            (trimmed_value_part, \"\")\n        }\n    } else if trimmed_value_part.ends_with(\" KB\") {\n        // Should not happen based on spec (lowercase k)\n        (trimmed_value_part, \"\")\n    } else {\n        (trimmed_value_part, \"\")\n    };\n\n\n    if units == \" kB\" {\n        has_kb = true;\n    }\n\n    let number: u64 = match num_str.parse() {\n        Ok(n) => n,\n        Err(_) => return None,\n    };\n\n    let final_value = if has_kb {\n        match num_str.parse::<u64>() {\n            Ok(n) => match n.checked_mul(1024) {\n                Some(v) => v,\n                None => return None,\n            },\n            Err(_) => return None,\n        }\n    } else {\n        number\n    };\n\n    Some((name_str, final_value, has_kb))\n}\n",
+  "fixed": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let name_part = parts[0].trim();\n    let value_part = parts[1];\n\n    let name = if name_part.is_empty() {\n        None\n    } else {\n        let mut name_chars = name_part.chars().peekable();\n        let mut base_end = 0;\n        while let Some(c) = name_chars.next() {\n            if c.is_ascii_alphanumeric() || c == '_' {\n                base_end += 1;\n            } else {\n                break;\n            }\n        }\n\n        let base = &name_part[..base_end];\n        let suffix_start_index = base_end;\n        let mut suffix = \"\";\n\n        if let Some(c) = name_chars.peek() {\n            if *c == '(' {\n                let remaining = name_part[suffix_start_index..].trim_start();\n                if remaining.starts_with('(') {\n                    let close_paren_index = remaining.find(')').unwrap_or(remaining.len());\n                    if close_paren_index < remaining.len() - 1 {\n                        return None;\n                    }\n                    let full_suffix_with_parens = &remaining[..close_paren_index + 1];\n                    let inner_suffix = &full_suffix_with_parens[1..full_suffix_with_parens.len() - 1];\n\n                    if inner_suffix.chars().all(|c| c.is_ascii_lowercase()) && !inner_suffix.is_empty() {\n                        suffix = \"(\";\n                        suffix = &format!(\"({})\", inner_suffix);\n                        let full_name = format!(\"{}{}\", base, suffix);\n                        return Some((full_name, 0, false)); // Temporary return, need full logic flow\n                    } else {\n                        return None;\n                    }\n                }\n            }\n        }\n\n        if base.is_empty() {\n            None\n        } else {\n            Some(base.to_string())\n        }\n    };\n\n    let name_str = match name {\n        Some(n) => n,\n        None => return None,\n    };\n\n    let trimmed_value_part = value_part.trim_start();\n    let mut has_kb = false;\n    let _num_str_raw: &str = trimmed_value_part;\n\n    let (num_str, units) = if trimmed_value_part.ends_with(\" kB\") {\n        let end_index = trimmed_value_part.len() - 3;\n        if trimmed_value_part.chars().nth(end_index - 2) == Some(' ') && trimmed_value_part.chars().nth(end_index - 1) == Some('k') && trimmed_value_part.chars().nth(end_index) == Some('B') {\n            (\n                &trimmed_value_part[..end_index - 1],\n                \" kB\"\n            )\n        } else {\n            (trimmed_value_part, \"\")\n        }\n    } else if trimmed_value_part.ends_with(\" KB\") {\n        // Should not happen based on spec (lowercase k)\n        (trimmed_value_part, \"\")\n    } else {\n        (trimmed_value_part, \"\")\n    };\n\n\n    if units == \" kB\" {\n        has_kb = true;\n    }\n\n    let number: u64 = match num_str.parse() {\n        Ok(n) => n,\n        Err(_) => return None,\n    };\n\n    let final_value = if has_kb {\n        match num_str.parse::<u64>() {\n            Ok(n) => match n.checked_mul(1024) {\n                Some(v) => v,\n                None => return None,\n            },\n            Err(_) => return None,\n        }\n    } else {\n        number\n    };\n\n    Some((name_str, final_value, has_kb))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3349,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0716"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 462
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 464
+   },
+   "wall_ms": 511
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0716"
+   ],
+   "diagnostics_after": "error[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:40:35\n   |\n40 |                         suffix = &format!(\"({})\", inner_suffix);\n   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^- temporary value is freed at the end of this statement\n   |                                   |\n   |                                   creates a temporary value which is freed while still in use\n41 |                         let full_name = format!(\"{}{}\", base, suffix);\n   |                                                               ------ borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value\n\nwarning: value assigned to `suffix` is never read\n  --> src/lib.rs:25:26\n   |\n25 |         let mut suffix = \"\";\n   |                          ^^ this value is reassigned later and never used\n...\n39 |                         suffix = \"(\";\n   |                         ------------ `suffix` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `suffix` is never read\n  --> src/lib.rs:39:25\n   |\n39 |                         suffix = \"(\";\n   |                         ^^^^^^^^^^^^ this value is reassigned later and never used\n40 |                         suffix = &format!(\"({})\", inner_suffix);\n   |                         --------------------------------------- `suffix` is overwritten here before the previous value is read",
+   "diagnostics_before": "error[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:40:35\n   |\n40 |                         suffix = &format!(\"({})\", inner_suffix);\n   |                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^- temporary value is freed at the end of this statement\n   |                                   |\n   |                                   creates a temporary value which is freed while still in use\n41 |                         let full_name = format!(\"{}{}\", base, suffix);\n   |                                                               ------ borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:64:9\n   |\n64 |     let mut num_str_raw: &str = trimmed_value_part;\n   |         ----^^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `num_str_raw`\n  --> src/lib.rs:64:9\n   |\n64 |     let mut num_str_raw: &str = trimmed_value_part;\n   |         ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_num_str_raw`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `suffix` is never read\n  --> src/lib.rs:25:26\n   |\n25 |         let mut suffix = \"\";\n   |                          ^^ this value is reassigned later and never used\n...\n39 |                         suffix = \"(\";\n   |                         ------------ `suffix` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `suffix` is never read\n  --> src/lib.rs:39:25\n   |\n39 |                         suffix = \"(\";\n   |                         ^^^^^^^^^^^^ this value is reassigned later and never used\n40 |                         suffix = &format!(\"({})\", inner_suffix);\n   |                         --------------------------------------- `suffix` is overwritten here before the previous value is read",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 413
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1427
+ }
+}

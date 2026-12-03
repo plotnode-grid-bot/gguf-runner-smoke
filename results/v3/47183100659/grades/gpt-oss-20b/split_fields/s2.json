@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c84a479533f0f6592274baca0f19d059f3d3856ec27fecb1dd9f1fcda7723376",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "E0434",
+ "diagnostics": "error[E0434]: can't capture dynamic environment in a fn item\n  --> src/lib.rs:22:59\n   |\n22 | ...                   } else if next_idx + 1 == line.len() {\n   |                                                 ^^^^\n   |\n   = help: use the `|| { ... }` closure form instead",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0434"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    fn parse_zone<'a>(chars: &mut std::str::CharIndices<'a>) -> Option<(String, bool)> {\n        let mut field = String::new();\n        let mut seen_quote = false;\n        while let Some((idx, ch)) = chars.next() {\n            match ch {\n                '\"' => {\n                    if !seen_quote {\n                        seen_quote = true;\n                    } else {\n                        // Possibly closing or escaped\n                        if let Some((next_idx, next_ch)) = chars.next() {\n                            if next_ch == '\"' {\n                                field.push('\"');\n                                continue;\n                            } else {\n                                // Closing quote\n                                if next_ch == ',' {\n                                    // Final comma, consume it\n                                    chars.next(); // skip comma\n                                    return Some((field, true));\n                                } else if next_idx + 1 == line.len() {\n                                    // End of line\n                                    return Some((field, true));\n                                } else {\n                                    return None; // invalid after closing\n                                }\n                            }\n                        } else {\n                            // End of line after second quote\n                            return Some((field, true));\n                        }\n                    }\n                }\n                ',' => {\n                    if seen_quote {\n                        field.push(',');\n                    } else {\n                        return Some((field, false));\n                    }\n                }\n                _ => {\n                    field.push(ch);\n                }\n            }\n        }\n        // End of line\n        if seen_quote {\n            None\n        } else {\n            Some((field, false))\n        }\n    }\n\n    let mut chars = line.char_indices();\n    let mut fields = Vec::new();\n\n    while let Some(_sub) = chars.clone().next() {\n        // Need to peek whether next char is a quote and this begins field\n        let (field, finished) = parse_zone(&mut chars)?;\n        fields.push(field);\n        if !finished {\n            // Field ended with comma, continue\n        }\n    }\n\n    // If the line is empty, we should return one empty field\n    if line.is_empty() {\n        return Some(vec![String::new()]);\n    }\n\n    Some(fields)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2592,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0434"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 643
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 524
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "e9715309752191c0e49af9ec1c64a25c1ee0f0807a82de74bd8eef69ef7262cf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1179
+ }
+}

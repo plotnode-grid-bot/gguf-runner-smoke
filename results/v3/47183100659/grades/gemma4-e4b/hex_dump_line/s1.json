@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "72847ba58cbcf0f08c8c72e5e89bbea14934b55c574537399b4a6d973de377e6",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ca2da05b3869ca8ff3d1f6efd44a83878464270dacfdf0fe6265212d1b8ca23f",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "hidden: 178 mismatches, 2 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let offset_str = parts[0].trim();\n    let data_str = parts[1].trim();\n\n    if offset_str.len() != 4 {\n        return None;\n    }\n\n    let offset_str_chars: Vec<char> = offset_str.chars().collect();\n    for c in &offset_str_chars {\n        if !c.is_ascii_hexdigit() {\n            return None;\n        }\n    }\n\n    let offset_result = u32::from_str_radix(offset_str, 16);\n    let offset = match offset_result {\n        Ok(o) => o,\n        Err(_) => return None,\n    };\n\n    if data_str.is_empty() {\n        return None;\n    }\n\n    let byte_strings: Vec<&str> = data_str.split_whitespace().collect();\n\n    // The format requires exactly one space between each byte representation,\n    // and no extra characters. If we split by whitespace, we might lose\n    // information about extra spaces between bytes if the original input\n    // had more than one space.\n\n    // Let's re-evaluate the data string structure: \"XX XX XX ...\"\n    let expected_len = if byte_strings.len() > 0 {\n        // If there are N bytes, there should be N strings, each 2 chars long,\n        // separated by N-1 single spaces.\n        byte_strings.len()\n    } else {\n        0\n    };\n\n    // Check for double spaces or trailing/leading spaces in the data part\n    // (except for the initial space after ':')\n    let mut cursor = 0;\n    let mut bytes = Vec::new();\n\n    while cursor < data_str.len() {\n        if data_str.as_bytes()[cursor] == b' ' {\n            cursor += 1;\n            if cursor >= data_str.len() {\n                // Trailing space at the end of the data part\n                return None;\n            }\n            // Expecting the start of a byte representation now\n            if data_str.as_bytes()[cursor] == b' ' {\n                // Double space detected\n                return None;\n            }\n        } else {\n            // Start of a byte representation\n            let start = cursor;\n            let end = cursor + 2;\n\n            if end > data_str.len() {\n                // Incomplete byte at the end\n                return None;\n            }\n\n            let byte_str = &data_str[start..end];\n            if !byte_str.chars().all(|c| c.is_ascii_hexdigit()) {\n                return None;\n            }\n\n            match u8::from_str_radix(byte_str, 16) {\n                Ok(byte) => bytes.push(byte),\n                Err(_) => return None, // Should not happen if is_ascii_hexdigit passed, but for safety\n            }\n\n            cursor = end;\n        }\n    }\n\n    // If the loop finished, we parsed all characters.\n    if cursor != data_str.len() {\n        // Should not happen based on the loop structure, but defensive check\n        return None;\n    }\n    \n    // Check constraints on byte count (1 to 16)\n    if bytes.is_empty() || bytes.len() > 16 {\n        return None;\n    }\n\n    // Check offset + byte count constraint\n    let byte_count = bytes.len() as u32;\n    let total_address = offset.checked_add(byte_count).unwrap_or(u32::MAX);\n\n    if total_address > 65536 {\n        return None;\n    }\n\n\n    Some((offset, bytes))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3222,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 441
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1777
+   },
+   "wall_ms": 1871
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "status": "pass",
+   "wall_ms": 860
+  },
+  {
+   "failures": [
+    {
+     "index": 5
+    },
+    {
+     "index": 6
+    },
+    {
+     "index": 18
+    },
+    {
+     "index": 20
+    },
+    {
+     "index": 23
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2070,
+    "cases_run": 2070,
+    "mismatches": 178,
+    "missing": 0,
+    "panics": 2,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3327
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "2fd174318046c9af9a0009b38024fc73dfc11456c82d8194a15b33fa5b53e655",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6910
+ }
+}

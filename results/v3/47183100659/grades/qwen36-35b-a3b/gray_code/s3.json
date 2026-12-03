@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "b7448f9bfa0d1db70dcb9f9433ef3dc9461f6f8931c6a227dacc7609862eabde",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "96ea827f4503181c52a883b3d5a1be787b7da8e3efd3d43a6c7721b8c5b368f3",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "gray_code"
+ },
+ "cases": 2000,
+ "detail": "hidden: 267 mismatches, 267 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn gray_code(value: u64, width: u32, to_gray: bool) -> Option<u64> {\n    if width < 1 || width > 64 {\n        return None;\n    }\n\n    let max_val = 1u64 << width;\n    if value >= max_val {\n        return None;\n    }\n\n    if to_gray {\n        // Convert binary to Gray code\n        // G[i] = B[i] XOR B[i+1]\n        // For width bits, the highest bit (width-1) has no higher bit within the width,\n        // so it is copied unchanged. But the standard formula G = B ^ (B >> 1) works\n        // if we consider bits beyond width as 0. Since value fits in width bits,\n        // bits >= width are 0, so B >> 1 will have 0 at position width-1 if width-1 is the top.\n        // Actually, let's do it bit by bit or use the standard trick.\n        // Standard trick: gray = binary ^ (binary >> 1)\n        // This works for infinite precision. Since we mask to width later, it should be fine.\n        let gray = value ^ (value >> 1);\n        // Mask to width bits to ensure we only return valid bits\n        let mask = if width == 64 {\n            !0u64\n        } else {\n            (1u64 << width) - 1\n        };\n        Some(gray & mask)\n    } else {\n        // Convert Gray code to binary\n        // B[i] = G[i] XOR B[i+1]\n        // We can reconstruct from MSB to LSB or use a parallel prefix method.\n        // Since width <= 64, we can do it iteratively from MSB.\n        let mut binary = 0u64;\n        // Start from the most significant bit (width - 1) down to 0\n        // The MSB of gray code is the same as the MSB of binary.\n        // For i from width-1 down to 0:\n        //   bit i of binary = bit i of gray XOR bit (i+1) of binary\n        // But we don't have bit (i+1) of binary yet when going down? No, we go from high to low.\n        // Actually, the recurrence is:\n        // B[width-1] = G[width-1]\n        // B[i] = G[i] ^ B[i+1] for i < width-1\n        // So we start from the top.\n        \n        let mut binary_bits = 0u64;\n        let mut prev_bit = 0u64; // This represents B[i+1], initially B[width] which is 0 (outside width)\n        \n        // We process from MSB (width-1) to LSB (0)\n        // But the formula B[i] = G[i] ^ B[i+1] means we need B[i+1] to compute B[i].\n        // So we should start from the highest bit and go down? No, B[width-1] depends on nothing (or B[width]=0).\n        // B[width-2] depends on B[width-1].\n        // So we can compute from MSB downwards.\n        \n        let mut current_binary = 0u64;\n        let mut next_binary_bit = 0u64; // This is B[i+1]\n        \n        // Iterate from bit index = width - 1 down to 0\n        for i in (0..width).rev() {\n            let bit_mask = 1u64 << i;\n            let g_bit = (value & bit_mask) >> i;\n            // B[i] = G[i] ^ B[i+1]\n            let b_bit = g_bit ^ next_binary_bit;\n            if b_bit == 1 {\n                current_binary |= bit_mask;\n            }\n            next_binary_bit = b_bit;\n        }\n        \n        Some(current_binary)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2964,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 412
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1268
+   },
+   "wall_ms": 1319
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "status": "pass",
+   "wall_ms": 791
+  },
+  {
+   "failures": [
+    {
+     "index": 42
+    },
+    {
+     "index": 99
+    },
+    {
+     "index": 117
+    },
+    {
+     "index": 169
+    },
+    {
+     "index": 170
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2065,
+    "cases_run": 2065,
+    "mismatches": 267,
+    "missing": 0,
+    "panics": 267,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3187
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "8691a67eb585552f9c9a252fb372f8f91f9ccf3143ff7c86abb70e7f8a8687a4",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6235
+ }
+}

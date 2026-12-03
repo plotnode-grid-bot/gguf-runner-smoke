@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "52ddc40b07c5bbcd9722f3843e26e44d312fe87e5eaf1843b8e65ad26e029a35",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n   --> src/lib.rs:100:30\n    |\n100 |         bits = (bits << 5) | val;\n    |                              ^^^ expected `u32`, found `u8`\n\nerror[E0277]: no implementation for `u32 | u8`\n   --> src/lib.rs:100:28\n    |\n100 |         bits = (bits << 5) | val;\n    |                            ^ no implementation for `u32 | u8`\n    |\n    = help: the trait `BitOr<u8>` is not implemented for `u32`\nhelp: the following other types implement trait `BitOr<Rhs>`\n   --> <toolchain>/library/core/src/internal_macros.rs:22:8\n    |\n    = note: `&u32` implements `BitOr<u32>`\n   ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n    |\n    = note: `u32` implements `BitOr<&u32>`\n   ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n    |\n    = note: `&u32` implements `BitOr`\n   --> <toolchain>/library/core/src/ops/bit.rs:278:8\n    |\n    = note: `u32` implements `BitOr`\n   ::: <toolchain>/library/core/src/ops/bit.rs:291:0\n    |\n    = note: in this macro invocation\n    = note: this error originates in the macro `forward_ref_binop` which comes from the expansion of the macro `bitor_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    // Check for invalid characters and determine case\n    let mut has_upper = false;\n    let mut has_lower = false;\n    let mut last_data_index = None;\n    let mut padding_count = 0;\n\n    // First pass: validate characters and find structure\n    for (i, &c) in s.as_bytes().iter().enumerate() {\n        match c {\n            b'A'..=b'Z' => {\n                has_upper = true;\n                last_data_index = Some(i);\n            }\n            b'a'..=b'z' => {\n                has_lower = true;\n                last_data_index = Some(i);\n            }\n            b'2'..=b'7' => {\n                last_data_index = Some(i);\n            }\n            b'=' => {\n                // '=' is only valid at the end\n                // We'll count padding later, but check if it appears before data\n                // Actually, we need to find where data ends\n            }\n            _ => {\n                // Invalid character\n                return None;\n            }\n        }\n    }\n\n    // Check case consistency\n    if has_upper && has_lower {\n        return None;\n    }\n\n    // Normalize to uppercase for decoding\n    let normalized = s.to_uppercase();\n    let bytes = normalized.as_bytes();\n    let len = bytes.len();\n\n    // Find the last non-padding character\n    let mut last_data_idx = None;\n    for i in (0..len).rev() {\n        if bytes[i] != b'=' {\n            last_data_idx = Some(i);\n            break;\n        }\n    }\n\n    // If no data characters found, it's all padding which is invalid (unless empty, but we handled empty)\n    let last_data_idx = match last_data_idx {\n        Some(idx) => idx,\n        None => return None, // All padding, no data\n    };\n\n    // Count padding characters\n    padding_count = len - 1 - last_data_idx;\n\n    // Validate padding count: must be 0, 1, 3, 4, or 6\n    match padding_count {\n        0 | 1 | 3 | 4 | 6 => {}\n        _ => return None,\n    }\n\n    // Total length must be multiple of 8\n    if len % 8 != 0 {\n        return None;\n    }\n\n    // Check that there are no '=' before the last data character\n    for i in 0..=last_data_idx {\n        if bytes[i] == b'=' {\n            return None;\n        }\n    }\n\n    // Now decode\n    // Each character gives 5 bits\n    // We need to collect bits and form bytes\n    let mut bits: u32 = 0;\n    let mut bit_count: u32 = 0;\n    let mut result = Vec::new();\n\n    for i in 0..=last_data_idx {\n        let c = bytes[i];\n        let val = match c {\n            b'A'..=b'Z' => c - b'A',\n            b'2'..=b'7' => c - b'2' + 26,\n            _ => return None, // Should not happen given validation\n        };\n\n        // Shift val into bits\n        bits = (bits << 5) | val;\n        bit_count += 5;\n\n        // Extract bytes\n        while bit_count >= 8 {\n            bit_count -= 8;\n            let byte = (bits >> bit_count) & 0xFF;\n            result.push(byte);\n            // Mask out the bits we've used\n            bits &= (1 << bit_count) - 1;\n        }\n    }\n\n    // Check remaining bits\n    if bit_count > 0 {\n        // The remaining bits must be zero\n        if bits != 0 {\n            return None;\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    // Check for invalid characters and determine case\n    let mut has_upper = false;\n    let mut has_lower = false;\n    let mut last_data_index = None;\n    let mut padding_count = 0;\n\n    // First pass: validate characters and find structure\n    for (i, &c) in s.as_bytes().iter().enumerate() {\n        match c {\n            b'A'..=b'Z' => {\n                has_upper = true;\n                last_data_index = Some(i);\n            }\n            b'a'..=b'z' => {\n                has_lower = true;\n                last_data_index = Some(i);\n            }\n            b'2'..=b'7' => {\n                last_data_index = Some(i);\n            }\n            b'=' => {\n                // '=' is only valid at the end\n                // We'll count padding later, but check if it appears before data\n                // Actually, we need to find where data ends\n            }\n            _ => {\n                // Invalid character\n                return None;\n            }\n        }\n    }\n\n    // Check case consistency\n    if has_upper && has_lower {\n        return None;\n    }\n\n    // Normalize to uppercase for decoding\n    let normalized = s.to_uppercase();\n    let bytes = normalized.as_bytes();\n    let len = bytes.len();\n\n    // Find the last non-padding character\n    let mut last_data_idx = None;\n    for i in (0..len).rev() {\n        if bytes[i] != b'=' {\n            last_data_idx = Some(i);\n            break;\n        }\n    }\n\n    // If no data characters found, it's all padding which is invalid (unless empty, but we handled empty)\n    let last_data_idx = match last_data_idx {\n        Some(idx) => idx,\n        None => return None, // All padding, no data\n    };\n\n    // Count padding characters\n    padding_count = len - 1 - last_data_idx;\n\n    // Validate padding count: must be 0, 1, 3, 4, or 6\n    match padding_count {\n        0 | 1 | 3 | 4 | 6 => {}\n        _ => return None,\n    }\n\n    // Total length must be multiple of 8\n    if len % 8 != 0 {\n        return None;\n    }\n\n    // Check that there are no '=' before the last data character\n    for i in 0..=last_data_idx {\n        if bytes[i] == b'=' {\n            return None;\n        }\n    }\n\n    // Now decode\n    // Each character gives 5 bits\n    // We need to collect bits and form bytes\n    let mut bits: u32 = 0;\n    let mut bit_count: u32 = 0;\n    let mut result = Vec::new();\n\n    for i in 0..=last_data_idx {\n        let c = bytes[i];\n        let val = match c {\n            b'A'..=b'Z' => c - b'A',\n            b'2'..=b'7' => c - b'2' + 26,\n            _ => return None, // Should not happen given validation\n        };\n\n        // Shift val into bits\n        bits = (bits << 5) | val;\n        bit_count += 5;\n\n        // Extract bytes\n        while bit_count >= 8 {\n            bit_count -= 8;\n            let byte = (bits >> bit_count) & 0xFF;\n            result.push(byte.try_into().unwrap());\n            // Mask out the bits we've used\n            bits &= (1 << bit_count) - 1;\n        }\n    }\n\n    // Check remaining bits\n    if bit_count > 0 {\n        // The remaining bits must be zero\n        if bits != 0 {\n            return None;\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3248,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 507
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 464
+   },
+   "wall_ms": 521
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n   --> src/lib.rs:100:30\n    |\n100 |         bits = (bits << 5) | val;\n    |                              ^^^ expected `u32`, found `u8`\n\nerror[E0277]: no implementation for `u32 | u8`\n   --> src/lib.rs:100:28\n    |\n100 |         bits = (bits << 5) | val;\n    |                            ^ no implementation for `u32 | u8`\n    |\n    = help: the trait `BitOr<u8>` is not implemented for `u32`\nhelp: the following other types implement trait `BitOr<Rhs>`\n   --> <toolchain>/library/core/src/internal_macros.rs:22:8\n    |\n    = note: `&u32` implements `BitOr<u32>`\n   ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n    |\n    = note: `u32` implements `BitOr<&u32>`\n   ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n    |\n    = note: `&u32` implements `BitOr`\n   --> <toolchain>/library/core/src/ops/bit.rs:278:8\n    |\n    = note: `u32` implements `BitOr`\n   ::: <toolchain>/library/core/src/ops/bit.rs:291:0\n    |\n    = note: in this macro invocation\n    = note: this error originates in the macro `forward_ref_binop` which comes from the expansion of the macro `bitor_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "diagnostics_before": "error[E0308]: mismatched types\n   --> src/lib.rs:100:30\n    |\n100 |         bits = (bits << 5) | val;\n    |                              ^^^ expected `u32`, found `u8`\n\nerror[E0277]: no implementation for `u32 | u8`\n   --> src/lib.rs:100:28\n    |\n100 |         bits = (bits << 5) | val;\n    |                            ^ no implementation for `u32 | u8`\n    |\n    = help: the trait `BitOr<u8>` is not implemented for `u32`\nhelp: the following other types implement trait `BitOr<Rhs>`\n   --> <toolchain>/library/core/src/internal_macros.rs:22:8\n    |\n    = note: `&u32` implements `BitOr<u32>`\n   ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n    |\n    = note: `u32` implements `BitOr<&u32>`\n   ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n    |\n    = note: `&u32` implements `BitOr`\n   --> <toolchain>/library/core/src/ops/bit.rs:278:8\n    |\n    = note: `u32` implements `BitOr`\n   ::: <toolchain>/library/core/src/ops/bit.rs:291:0\n    |\n    = note: in this macro invocation\n    = note: this error originates in the macro `forward_ref_binop` which comes from the expansion of the macro `bitor_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:121:10\n    |\n107 |             result.push(byte);\n    |             ------      ---- this argument has type `u32`...\n    |             |\n    |             ... which causes `result` to have type `Vec<u32>`\n...\n121 |     Some(result)\n    |     ---- ^^^^^^ expected `Vec<u8>`, found `Vec<u32>`\n    |     |\n    |     arguments to this enum variant are incorrect\n    |\n    = note: expected struct `Vec<u8>`\n               found struct `Vec<u32>`\nhelp: the type constructed contains `Vec<u32>` due to the type of the argument passed\n   --> src/lib.rs:121:5\n    |\n121 |     Some(result)\n    |     ^^^^^------^\n    |          |\n    |          this argument influences the type of `Some`\nnote: tuple variant defined here\n   --> <toolchain>/library/core/src/option.rs:605:4\nhelp: you can convert a `u32` to a `u8` and panic if the converted value doesn't fit\n    |\n107 |             result.push(byte.try_into().unwrap());\n    |                             ++++++++++++++++++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 458
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1498
+ }
+}

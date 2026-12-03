@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "614f0c37609b3cf728d40da3a476500b9318c1ecdcb38872c6cfe1f1dc32715a",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "243b5531e7fe5fb05a2743601e0ffb70daf09231c327b335cea73a7832428cc6",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": "hidden: 365 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n    let len = bytes.len();\n\n    while i < len {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut j = i;\n        let mut is_overlong = false;\n\n        loop {\n            let byte = bytes[j];\n            let payload = byte & 0x7f;\n\n            // Check for overlong encoding: if we have already read at least one byte\n            // and the current byte is 0x00, it's overlong.\n            // Note: shift == 0 means this is the first byte.\n            if shift > 0 && payload == 0 {\n                is_overlong = true;\n            }\n\n            value |= (payload as u64) << shift;\n\n            // Check if this is the last byte\n            if byte & 0x80 == 0 {\n                // This is the end of the varint\n                if is_overlong {\n                    return None;\n                }\n\n                // Check if value fits in u64\n                // Since we shift by up to 7 * 9 = 63 bits, and payload is 7 bits,\n                // the maximum value after 10 bytes is bounded.\n                // However, we need to ensure that the bits we've accumulated don't exceed u64::MAX.\n                // Actually, the problem statement says: \"A tenth byte of 0x02 to 0x7f would set bits above bit 63.\"\n                // So if shift >= 63, we must ensure the payload is small enough.\n                // Specifically, if shift == 63, payload can only be 0 or 1.\n                if shift >= 63 {\n                    if payload > 1 {\n                        return None;\n                    }\n                }\n\n                result.push(value);\n                i = j + 1;\n                break;\n            }\n\n            // Check if we have too many bytes (more than 10)\n            j += 1;\n            if j >= len {\n                // Truncated: the final byte of the input has its high bit set\n                return None;\n            }\n            if j - i + 1 > 10 {\n                // Too many bytes for a single integer\n                return None;\n            }\n\n            shift += 7;\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2175,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 569
+   },
+   "wall_ms": 621
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1668
+   },
+   "wall_ms": 1754
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "pass",
+   "wall_ms": 759
+  },
+  {
+   "failures": [
+    {
+     "index": 45
+    },
+    {
+     "index": 139
+    },
+    {
+     "index": 179
+    },
+    {
+     "index": 212
+    },
+    {
+     "index": 521
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 365,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3189
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "81c21786678ed92c8e6975845d346b28d7723d67191ef2ad39bad0655718e071",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6870
+ }
+}

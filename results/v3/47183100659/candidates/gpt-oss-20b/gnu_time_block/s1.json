@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 436.883
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "f45df20fea6f2ea000e21acd12071f3fe19d4e6ce5be0cda8ea45c9816052884",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u64> {\n        if s.is_empty() || s.contains(' ') { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(dot) = s.find('.') {\n            let (hms, frac) = s.split_at(dot);\n            let frac = &frac[1..];\n            if frac.len() != 2 { return None; }\n            let min: u64 = parse_number(hms)?;\n            let sec: u64 = parse_number(&hms[1..])?; // ignore error on invalid split\n            return min.checked_mul(6000)?.checked_add(sec.checked_mul(100)?).checked_add(frac.parse::<u64>().ok()?);\n        } else {\n            let parts: Vec<&str> = s.split(':').collect();\n            match parts.len() {\n                2 => {\n                    let min = parse_number(parts[0])?;\n                    let sec = parse_number(parts[1])?;\n                    return min.checked_mul(6000)?.checked_add(sec.checked_mul(100)?);\n                }\n                3 => {\n                    let h = parse_number(parts[0])?;\n                    let m = parse_number(parts[1])?;\n                    let s = parse_number(parts[2])?;\n                    if h > (u64::MAX / 360000) { return None; }\n                    return h.checked_mul(360000)?\n                        .checked_add(m.checked_mul(6000)?)\n                        .checked_add(s.checked_mul(100)?);\n                }\n                _ => None\n            }\n        }\n    }\n    let mut lines = text.split('\\n');\n    let first_line = lines.next()?;\n    let header = first_line.strip_prefix(\"Command \")\n        .and_then(|r| r.strip_prefix(\"terminated by signal \")\n            .or_else(|| r.strip_prefix(\"exited with non-zero status \")));\n    let (header_signal, header_exit) = match header {\n        Some(\"terminated by signal \".into()) => (None, None),\n        None => return None,\n    };\n    let mut data: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();\n    for line in lines {\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            for label in &[\"Maximum resident set size (kbytes):\",\n                    \"Elapsed (wall clock) time (h:mm:ss or m:ss):\",\n                    \"Exit status:\"] {\n                if content.starts_with(label) {\n                    let after = &content[label.len()..];\n                    if !after.starts_with(' ') { return None; }\n                    data.insert(*label, &after[1..]);\n                }\n            }\n        } else {\n            return None;\n        }\n    }\n    let max_res = data.get(\"Maximum resident set size (kbytes):\")?;\n    let max_res_val = parse_number(max_res)?;\n    let exit_val: u32 = parse_number(data.get(\"Exit status:\")?)?.try_into().ok()?;\n    let elapsed_val: u64 = parse_elapsed(data.get(\"Elapsed (wall clock) time (h:mm:ss or m:ss):\")?)?;\n    if header.is_none() && exit_val != 0 { return None; }\n    let signal = None;\n    Some((max_res_val, elapsed_val, exit_val, signal))\n}\n```",
+ "reasoning_text": "Implement parsing with split lines, handle header, parse data lines with regex or manual. Use iter, HashMap for labels. Return None on errors.",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "gnu_time_block",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 387766.509,
+  "predicted_n": 821,
+  "predicted_per_second": 2.1146746327182164,
+  "prompt_ms": 48883.238,
+  "prompt_n": 882,
+  "prompt_per_second": 18.042994615045757,
+  "wall_s": 436.883
+ },
+ "tokens": {
+  "generated": 821,
+  "prompt": 994
+ },
+ "wrapped_completion": null
+}

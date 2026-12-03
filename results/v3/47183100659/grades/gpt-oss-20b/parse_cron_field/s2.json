@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "faeddb09225809358660484335dc69afef1a51f816a778555324c593e8d6bc33",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:17:18\n   |\n 9 |           let step = if let Some(s) = part.next() {\n   |  ____________________-\n10 | |             if s.is_empty() { return None; }\n11 | |             for c in s.chars() {\n12 | |                 if !c.is_ascii_digit() { return None; }\n...  |\n16 | |             val\n   | |             --- expected because of this\n17 | |         } else { None }?;\n   | |__________________^^^^_- `if` and `else` have incompatible types\n   |                    |\n   |                    expected `u32`, found `Option<_>`\n   |\n   = note: expected type `u32`\n              found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n17 |         } else { None }??;\n   |                        +",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() { return None; }\n    let mut set = std::collections::BTreeSet::new();\n    for item in field.split(',') {\n        if item.is_empty() { return None; }\n        let mut part = item.split('/');\n        let base_str = part.next()?;\n        if part.next().is_some() { return None; } // second slash\n        let step = if let Some(s) = part.next() {\n            if s.is_empty() { return None; }\n            for c in s.chars() {\n                if !c.is_ascii_digit() { return None; }\n            }\n            let val: u32 = s.parse().ok()?;\n            if val == 0 { return None; }\n            val\n        } else { None };\n\n        let (lo, hi) = if base_str == \"*\" {\n            (min, max)\n        } else if let Some(idx) = base_str.find('-') {\n            if base_str[idx+1..].contains('-') { return None; }\n            let l = &base_str[..idx];\n            let r = &base_str[idx+1..];\n            if l.is_empty() || r.is_empty() { return None; }\n            for c in l.chars() { if !c.is_ascii_digit() { return None; } }\n            for c in r.chars() { if !c.is_ascii_digit() { return None; } }\n            let n: u32 = l.parse().ok()?;\n            let m: u32 = r.parse().ok()?;\n            if n > m { return None; }\n            (n, m)\n        } else {\n            for c in base_str.chars() { if !c.is_ascii_digit() { return None; } }\n            let n: u32 = base_str.parse().ok()?;\n            if n < min || n > max { return None; }\n            (n, n)\n        };\n\n        if lo < min || hi > max { return None; }\n\n        let step_val = step.unwrap_or(1);\n        let mut v = lo;\n        loop {\n            set.insert(v);\n            if step_val == 1 {\n                if v == hi { break; }\n            } else {\n                let next = v.checked_add(step_val)?;\n                if next > hi { break; }\n                v = next;\n            }\n        }\n    }\n    Some(set.into_iter().collect())\n}\n",
+  "fixed": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() { return None; }\n    let mut set = std::collections::BTreeSet::new();\n    for item in field.split(',') {\n        if item.is_empty() { return None; }\n        let mut part = item.split('/');\n        let base_str = part.next()?;\n        if part.next().is_some() { return None; } // second slash\n        let step = if let Some(s) = part.next() {\n            if s.is_empty() { return None; }\n            for c in s.chars() {\n                if !c.is_ascii_digit() { return None; }\n            }\n            let val: u32 = s.parse().ok()?;\n            if val == 0 { return None; }\n            val\n        } else { None }?;\n\n        let (lo, hi) = if base_str == \"*\" {\n            (min, max)\n        } else if let Some(idx) = base_str.find('-') {\n            if base_str[idx+1..].contains('-') { return None; }\n            let l = &base_str[..idx];\n            let r = &base_str[idx+1..];\n            if l.is_empty() || r.is_empty() { return None; }\n            for c in l.chars() { if !c.is_ascii_digit() { return None; } }\n            for c in r.chars() { if !c.is_ascii_digit() { return None; } }\n            let n: u32 = l.parse().ok()?;\n            let m: u32 = r.parse().ok()?;\n            if n > m { return None; }\n            (n, m)\n        } else {\n            for c in base_str.chars() { if !c.is_ascii_digit() { return None; } }\n            let n: u32 = base_str.parse().ok()?;\n            if n < min || n > max { return None; }\n            (n, n)\n        };\n\n        if lo < min || hi > max { return None; }\n\n        let step_val = step.unwrap_or(1);\n        let mut v = lo;\n        loop {\n            set.insert(v);\n            if step_val == 1 {\n                if v == hi { break; }\n            } else {\n                let next = v.checked_add(step_val)?;\n                if next > hi { break; }\n                v = next;\n            }\n        }\n    }\n    Some(set.into_iter().collect())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2001,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 408
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 565
+   },
+   "wall_ms": 613
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:17:18\n   |\n 9 |           let step = if let Some(s) = part.next() {\n   |  ____________________-\n10 | |             if s.is_empty() { return None; }\n11 | |             for c in s.chars() {\n12 | |                 if !c.is_ascii_digit() { return None; }\n...  |\n16 | |             val\n   | |             --- expected because of this\n17 | |         } else { None }?;\n   | |__________________^^^^_- `if` and `else` have incompatible types\n   |                    |\n   |                    expected `u32`, found `Option<_>`\n   |\n   = note: expected type `u32`\n              found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n17 |         } else { None }??;\n   |                        +",
+   "diagnostics_before": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:17:18\n   |\n 9 |           let step = if let Some(s) = part.next() {\n   |  ____________________-\n10 | |             if s.is_empty() { return None; }\n11 | |             for c in s.chars() {\n12 | |                 if !c.is_ascii_digit() { return None; }\n...  |\n16 | |             val\n   | |             --- expected because of this\n17 | |         } else { None };\n   | |__________________^^^^_- `if` and `else` have incompatible types\n   |                    |\n   |                    expected `u32`, found `Option<_>`\n   |\n   = note: expected type `u32`\n              found enum `Option<_>`\nhelp: use the `?` operator to extract the `Option<_>` value, propagating an `Option::None` value to the caller\n   |\n17 |         } else { None }?;\n   |                        +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 570
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1605
+ }
+}

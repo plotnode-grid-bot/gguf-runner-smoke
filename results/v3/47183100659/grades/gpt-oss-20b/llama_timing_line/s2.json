@@ -1,0 +1,83 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e4f818c32bafadbe82719a94e604618a68c203746171714c65b73f9001d0c965",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: unexpected closing delimiter: `}`\n  --> src/lib.rs:88:1\n   |\n 1 | pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n   |                                                                                 - the nearest open delimiter\n...\n 7 |     fn parse_decimal Hundredths | s: &str) -> Option<u64> {\n   |                                          - missing open `(` for this delimiter\n...\n88 | }\n   | ^ unexpected closing delimiter",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    fn parse_whole(s: &str) -> Option<u64> {\n        if s.is_empty() { return None; }\n        if s.starts_with('0') && s.len() > 1 { return None; }\n        s.chars().all(|c| c.is_ascii_digit()).then(|| s.parse::<u64>().ok()).flatten()\n    }\n    fn parse_decimal Hundredths | s: &str) -> Option<u64> {\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.len() != 2 { return None; }\n        let integral = parts[0];\n        let frac = parts[1];\n        if frac.len() != 2 { return None; }\n        if integral.is_empty() { return None; }\n        if integral.starts_with('0') && integral.len() > 1 { return None; }\n        let int_val = integral.parse::<u64>().ok()?;\n        let frac_val = frac.parse::<u64>().ok()?;\n        (int_val * 100 + frac_val).into()\n    }\n    let p = line.rfind('|').map_or(line, |i| &line[i+1..]);\n    let mut i = 0usize;\n    fn skip_spaces(s: &str, i: &mut usize) {\n        while let Some(' ') = s.chars().nth(*i) { *i += 1; }\n    }\n    skip_spaces(p, &mut i);\n    let kind = if p[i..].starts_with(\"prompt eval time\") { i += 17; (\"prompt\".to_owned(), i) }\n                else if p[i..].starts_with(\"eval time\") { i += 9; (\"eval\".to_owned(), i) }\n                else if p[i..].starts_with(\"total time\") { i += 10; (\"total\".to_owned(), i) }\n                else { return None; } ;\n    skip_spaces(p, &mut i);\n    if p.get(i..=i)? != Some(\"=\") { return None; }\n    i += 1;\n    skip_spaces(p, &mut i);\n    let val_start = i;\n    while let Some(c) = p.chars().nth(i) { if c.is_ascii_digit() { i+=1; } else { break; } }\n    if i==val_start {return None;}\n    let ms_str = &p[val_start..i];\n    let ms = parse_decimal ms_str?; // hundredths\n    skip_spaces(p, &mut i);\n    if i+1>p.len() || &p[i..i+2] != \" ms\"? { return None; } // \" ms\"\n    i+=3;\n    skip_spaces(p, &mut i);\n    if i+1>p.len() || p[i] != '/' { return None; }\n    i+=1;\n    skip_spaces(p, &mut i);\n    let tok_start = i;\n    while let Some(c) = p.chars().nth(i) { if c.is_ascii_digit() { i+=1; } else { break; } }\n    if i==tok_start {return None;}\n    let token_str = &p[tok_start..i];\n    let token_count = parse_whole token_str?;\n    skip_spaces(p, &mut i);\n    if i+6>p.len() || &p[i..i+6] != \" tokens\" { return None; }\n    i+=6;\n    if kind == \"total\" {\n        // ensure end\n        skip_spaces(p, &mut i);\n        if i != p.len() { return None; }\n        return Some((kind, ms, token_count, None));\n    }\n    // parse detailed part\n    skip_spaces(p, &mut i);\n    if i+1>p.len() || p[i] != '(' { return None; }\n    i+=1;\n    skip_spaces(p, &mut i);\n    // skip the ms part\n    let _dec_start = i;\n    while let Some(c) = p.chars().nth(i) { if c.is_ascii_digit() || c=='.' { i+=1; } else { break; } }\n    skip_spaces(p, &mut i);\n    if i+12>p.len() || &p[i..i+12] != \" ms per token\" { return None; }\n    i+=12;\n    skip_spaces(p, &mut i);\n    if i+1>p.len() || p[i] != ',' { return None; }\n    i+=1;\n    skip_spaces(p, &mut i);\n    let tps_start = i;\n    while let Some(c) = p.chars().nth(i) { if c.is_ascii_digit() { i+=1; } else { break; } }\n    if i==tps_start {return None;}\n    let tps_str = &p[tps_start..i];\n    let tps = parse_whole tps_str?;\n    skip_spaces(p, &mut i);\n    if i+15>p.len() || &p[i..i+15] != \" tokens per second\" { return None; }\n    i+=15;\n    skip_spaces(p, &mut i);\n    if i+1>p.len() || p[i] != ')' { return None; }\n    i+=1;\n    skip_spaces(p, &mut i);\n    if i != p.len() { return None; }\n    Some((kind, ms, token_count, Some(tps*100)))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3566,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 357
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 415
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 785
+ }
+}

@@ -1,0 +1,210 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "14891d27dd5123716de838c7b9cf435a60f09f6ecbe64051c7ed5d4901a95d80",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "93e1c960d3dba28ead94683371e327604a0a775317ec38467d6137e8148e4d52",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0384]: cannot assign to immutable argument `cents`\n   --> src/lib.rs:104:9\n    |\n104 |         cents = -cents;\n    |         ^^^^^^^^^^^^^^ cannot assign to immutable argument\n    |\nhelp: consider making this binding mutable\n    |\n 99 | fn format_total(mut cents: i64) -> Option<String> {\n    |                 +++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_amount(item)?;\n        total_cents = total_cents.checked_add(cents)?;\n    }\n\n    format_total(total_cents)\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n\n    // Check for leading/trailing space\n    if s != s.trim() {\n        return None;\n    }\n\n    let mut start = 0;\n    let mut is_negative = false;\n\n    if bytes[0] == b'-' {\n        is_negative = true;\n        start = 1;\n    } else if bytes[0] == b'+' {\n        return None;\n    }\n\n    if start >= len {\n        return None;\n    }\n\n    // Find the dot\n    let dot_pos = match bytes[start..].iter().position(|&b| b == b'.') {\n        Some(pos) => start + pos,\n        None => return None,\n    };\n\n    // There must be exactly two digits after the dot\n    let cents_start = dot_pos + 1;\n    let cents_end = len;\n\n    if cents_end - cents_start != 2 {\n        return None;\n    }\n\n    // Check that cents are exactly two digits\n    if !bytes[dot_pos + 1].is_ascii_digit() || !bytes[dot_pos + 2].is_ascii_digit() {\n        return None;\n    }\n\n    // Check that the whole part (between start and dot_pos) is valid\n    let whole_start = start;\n    let whole_end = dot_pos;\n\n    if whole_start == whole_end {\n        return None;\n    }\n\n    // Check for leading zeros in the whole part\n    if whole_end - whole_start > 1 && bytes[whole_start] == b'0' {\n        return None;\n    }\n\n    // Parse whole part\n    let whole_str = &s[whole_start..whole_end];\n    let whole: i64 = whole_str.parse().ok()?;\n\n    // Parse cents part\n    let cents_str = &s[dot_pos + 1..];\n    let cents: i64 = cents_str.parse().ok()?;\n\n    let total_cents = whole * 100 + cents;\n\n    // Check if it fits in i64 (it should, but let's be safe with the bounds)\n    // The max valid amount is 92233720368547758.07 which is 9223372036854775807 cents\n    // The min valid amount is -92233720368547758.08 which is -9223372036854775808 cents\n    if is_negative {\n        let expected_min = -9223372036854775808i64;\n        if total_cents < expected_min {\n            return None;\n        }\n    } else {\n        let expected_max = 9223372036854775807i64;\n        if total_cents > expected_max {\n            return None;\n        }\n    }\n\n    Some(total_cents)\n}\n\nfn format_total(cents: i64) -> Option<String> {\n    let mut s = String::new();\n\n    if cents < 0 {\n        s.push('-');\n        cents = -cents;\n    }\n\n    let whole = cents / 100;\n    let cent_part = cents % 100;\n\n    s.push_str(&whole.to_string());\n    s.push('.');\n\n    if cent_part < 10 {\n        s.push('0');\n    }\n    s.push_str(&cent_part.to_string());\n\n    Some(s)\n}\n",
+  "fixed": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = parse_amount(item)?;\n        total_cents = total_cents.checked_add(cents)?;\n    }\n\n    format_total(total_cents)\n}\n\nfn parse_amount(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let bytes = s.as_bytes();\n    let len = bytes.len();\n\n    // Check for leading/trailing space\n    if s != s.trim() {\n        return None;\n    }\n\n    let mut start = 0;\n    let mut is_negative = false;\n\n    if bytes[0] == b'-' {\n        is_negative = true;\n        start = 1;\n    } else if bytes[0] == b'+' {\n        return None;\n    }\n\n    if start >= len {\n        return None;\n    }\n\n    // Find the dot\n    let dot_pos = match bytes[start..].iter().position(|&b| b == b'.') {\n        Some(pos) => start + pos,\n        None => return None,\n    };\n\n    // There must be exactly two digits after the dot\n    let cents_start = dot_pos + 1;\n    let cents_end = len;\n\n    if cents_end - cents_start != 2 {\n        return None;\n    }\n\n    // Check that cents are exactly two digits\n    if !bytes[dot_pos + 1].is_ascii_digit() || !bytes[dot_pos + 2].is_ascii_digit() {\n        return None;\n    }\n\n    // Check that the whole part (between start and dot_pos) is valid\n    let whole_start = start;\n    let whole_end = dot_pos;\n\n    if whole_start == whole_end {\n        return None;\n    }\n\n    // Check for leading zeros in the whole part\n    if whole_end - whole_start > 1 && bytes[whole_start] == b'0' {\n        return None;\n    }\n\n    // Parse whole part\n    let whole_str = &s[whole_start..whole_end];\n    let whole: i64 = whole_str.parse().ok()?;\n\n    // Parse cents part\n    let cents_str = &s[dot_pos + 1..];\n    let cents: i64 = cents_str.parse().ok()?;\n\n    let total_cents = whole * 100 + cents;\n\n    // Check if it fits in i64 (it should, but let's be safe with the bounds)\n    // The max valid amount is 92233720368547758.07 which is 9223372036854775807 cents\n    // The min valid amount is -92233720368547758.08 which is -9223372036854775808 cents\n    if is_negative {\n        let expected_min = -9223372036854775808i64;\n        if total_cents < expected_min {\n            return None;\n        }\n    } else {\n        let expected_max = 9223372036854775807i64;\n        if total_cents > expected_max {\n            return None;\n        }\n    }\n\n    Some(total_cents)\n}\n\nfn format_total(mut cents: i64) -> Option<String> {\n    let mut s = String::new();\n\n    if cents < 0 {\n        s.push('-');\n        cents = -cents;\n    }\n\n    let whole = cents / 100;\n    let cent_part = cents % 100;\n\n    s.push_str(&whole.to_string());\n    s.push('.');\n\n    if cent_part < 10 {\n        s.push('0');\n    }\n    s.push_str(&cent_part.to_string());\n\n    Some(s)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2792,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0384"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 471
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 532
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0384]: cannot assign to immutable argument `cents`\n   --> src/lib.rs:104:9\n    |\n104 |         cents = -cents;\n    |         ^^^^^^^^^^^^^^ cannot assign to immutable argument\n    |\nhelp: consider making this binding mutable\n    |\n 99 | fn format_total(mut cents: i64) -> Option<String> {\n    |                 +++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 520
+   },
+   "wall_ms": 650
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1828
+   },
+   "wall_ms": 1876
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(\"2.25\")",
+     "index": 1,
+     "input": "sum_money(&[\"1.00\", \"-1.25\"])",
+     "want": "Some(\"-0.25\")"
+    },
+    {
+     "got": "Some(\"12.84\")",
+     "index": 0,
+     "input": "sum_money(&[\"12.34\", \"-0.50\"])",
+     "want": "Some(\"11.84\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "status": "wrong_answer",
+   "wall_ms": 987
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 5
+    },
+    {
+     "index": 43
+    },
+    {
+     "index": 81
+    },
+    {
+     "index": 221
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 520
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 1041,
+    "missing": 0,
+    "panics": 180,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3400
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 8538
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f1ab763c2d00ef684a950f54c1476bff5330b47de8852fb25dbca7b60e84f6b4",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no variant, associated function, or constant named `compare` found for enum `std::cmp::Ordering` in the current scope\n  --> src/lib.rs:67:61\n   |\n67 | ...                   return Some(std::cmp::Ordering::compare(ca_val, cb_val));\n   |                                                       ^^^^^^^ variant, associated function, or constant not found in `std::cmp::Ordering`\n\nerror[E0599]: no variant, associated function, or constant named `compare` found for enum `std::cmp::Ordering` in the current scope\n  --> src/lib.rs:83:49\n   |\n83 |                 return Some(std::cmp::Ordering::compare(&na.len(), &nb.len()));\n   |                                                 ^^^^^^^ variant, associated function, or constant not found in `std::cmp::Ordering`\n\nerror[E0599]: no variant, associated function, or constant named `compare` found for enum `std::cmp::Ordering` in the current scope\n  --> src/lib.rs:43:45\n   |\n43 |             return Some(std::cmp::Ordering::compare(&s1.len(), &s2.len()));\n   |                                             ^^^^^^^ variant, associated function, or constant not found in `std::cmp::Ordering`\n\nerror[E0599]: no variant, associated function, or constant named `compare` found for enum `std::cmp::Ordering` in the current scope\n  --> src/lib.rs:47:49\n   |\n47 |                 return Some(std::cmp::Ordering::compare(v1, v2));\n   |                                                 ^^^^^^^ variant, associated function, or constant not found in `std::cmp::Ordering`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn compare_natural(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn is_valid(s: &str) -> bool {\n        s.bytes().all(|b| b >= b' ' && b <= b'~')\n    }\n\n    if !is_valid(a) || !is_valid(b) {\n        return None;\n    }\n\n    #[derive(PartialEq, Eq)]\n    enum Chunk<'a> {\n        Num(&'a [u8]),\n        Char(u8),\n    }\n\n    fn get_chunks(s: &str) -> Vec<Chunk> {\n        let bytes = s.as_bytes();\n        let mut chunks = Vec::new();\n        let mut i = 0;\n        while i < bytes.len() {\n            if bytes[i].is_ascii_digit() {\n                let start = i;\n                while i < bytes.len() && bytes[i].is_ascii_digit() {\n                    i += 1;\n                }\n                chunks.push(Chunk::Num(&bytes[start..i]));\n            } else {\n                chunks.push(Chunk::Char(bytes[i]));\n                i += 1;\n            }\n        }\n        chunks\n    }\n\n    let chunks_a = get_chunks(a);\n    let chunks_b = get_chunks(b);\n\n    fn compare_nums(n1: &[u8], n2: &[u8]) -> Option<std::cmp::Ordering> {\n        let s1 = n1.iter().skip_while(|&&b| b == b'0').map(|&b| b as i32).collect::<Vec<_>>();\n        let s2 = n2.iter().skip_while(|&&b| b == b'0').map(|&b| b as i32).collect::<Vec<_>>();\n\n        if s1.len() != s2.len() {\n            return Some(std::cmp::Ordering::compare(&s1.len(), &s2.len()));\n        }\n        for (v1, v2) in s1.iter().zip(s2.iter()) {\n            if v1 != v2 {\n                return Some(std::cmp::Ordering::compare(v1, v2));\n            }\n        }\n        None\n    }\n\n    let mut iter_a = chunks_a.iter().enumerate();\n    let mut iter_b = chunks_b.iter().enumerate();\n\n    loop {\n        match (iter_a.next(), iter_b.next()) {\n            (Some((i, ca)), Some((j, cb))) => {\n                match (ca, cb) {\n                    (Chunk::Num(na), Chunk::Num(nb)) => {\n                        if let Some(ord) = compare_nums(na, nb) {\n                            return Some(ord);\n                        }\n                    }\n                    (Chunk::Char(ca_val), Chunk::Char(cb_val)) => {\n                        if ca_val != cb_val {\n                            return Some(std::cmp::Ordering::compare(ca_val, cb_val));\n                        }\n                    }\n                    (Chunk::Num(_), Chunk::Char(_)) => return Some(std::cmp::Ordering::Less),\n                    (Chunk::Char(_), Chunk::Num(_)) => return Some(std::cmp::Ordering::Greater),\n                }\n            }\n            (None, Some(_)) => return Some(std::cmp::Ordering::Less),\n            (Some(_), None) => return Some(std::cmp::Ordering::Greater),\n            (None, None) => break,\n        }\n    }\n\n    for (ca, cb) in chunks_a.iter().zip(chunks_b.iter()) {\n        if let (Chunk::Num(na), Chunk::Num(nb)) = (ca, cb) {\n            if na.len() != nb.len() {\n                return Some(std::cmp::Ordering::compare(&na.len(), &nb.len()));\n            }\n        }\n    }\n\n    Some(std::cmp::Ordering::Equal)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2961,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 11
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 670
+   },
+   "wall_ms": 795
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 471
+   },
+   "wall_ms": 532
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1347
+ }
+}

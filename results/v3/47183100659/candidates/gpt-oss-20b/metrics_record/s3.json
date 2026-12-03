@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 478.367
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "03ea07688e8a20dd484a4f2a29682841ed106c626853655ee95cda84cc881cf9",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let required = [\n        \"elapsed_sec\",\n        \"error\",\n        \"eval_tokens\",\n        \"gen_tps\",\n        \"id\",\n        \"passed\",\n        \"prompt_tokens\",\n        \"prompt_tps\",\n        \"rss_kib\",\n        \"task\",\n        \"tests_passed\",\n        \"tests_run\",\n    ];\n    let mut_seen = std::collections::HashSet::new();\n    let mut_vals = std::collections::HashMap::new();\n\n    for (key, value) in fields.iter() {\n        // known?\n        let known = required.contains(&key.as_str())\n            || key == \"repaired\"\n            || (key.starts_with(\"attempt0_\") && !key.is_empty());\n        if !known {\n            return Err(format!(\"unknown:{}\", key));\n        }\n        // duplicate?\n        if mut_seen.contains(key) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n        mut_seen.insert(key.clone());\n\n        // value check\n        let valid = match key.as_str() {\n            \"id\" | \"task\" => {\n                if value.len() < 2 || !value.starts_with('\"') || !value.ends_with('\"')\n                    || value[1..value.len() - 1].chars().any(|c| c.is_ascii_whitespace()) {\n                    return Err(format!(\"value:{}\", key));\n                }\n                let inner = &value[1..value.len() - 1];\n                if inner.is_empty()\n                    || !inner.chars().next().unwrap().is_ascii_lowercase()\n                        && !inner.chars().next().unwrap().is_ascii_digit()\n                {\n                    return Err(format!(\"value:{}\", key));\n                }\n                for c in inner.chars() {\n                    if !matches!(c, 'a'..='z' | '0'..='9' | '-' | '_' | '.') {\n                        return Err(format!(\"value:{}\", key));\n                    }\n                }\n                true\n            }\n            \"passed\" => value == \"true\" || value == \"false\",\n            \"repaired\" => value == \"true\" || value == \"false\" || value == \"null\",\n            \"error\" => {\n                if value == \"null\" || value == \"\\\"compile\\\"\" || value == \"\\\"no-code\\\"\"\n                {\n                    true\n                } else {\n                    return Err(format!(\"value:{}\", key));\n                }\n            }\n            \"elapsed_sec\" => validate_decimal(value),\n            \"gen_tps\" | \"prompt_tps\" => validate_decimal_or_null(value),\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => validate_whole(value),\n            \"eval_tokens\" | \"prompt_tokens\" => validate_whole_or_null(value),\n            _ => {\n                // attempt0_ keys accept any\n                true\n            }\n        };\n        if !valid {\n            return Err(format!(\"value:{}\", key));\n        }\n        mut_vals.insert(key.clone(), value.clone());\n    }\n\n    // missing required keys\n    for &k in &required {\n        if !mut_seen.contains(k) {\n            return Err(format!(\"missing:{}\", k));\n        }\n    }\n\n    // rule checks\n    let tests_run: u64 = mut_vals[\"tests_run\"]\n        .parse()\n        .map_err(|_| format!(\"rule:tests\"))?;\n    let tests_passed: u64 = mut_vals[\"tests_passed\"]\n        .parse()\n        .map_err(|_| format!(\"rule:tests\"))?;\n    if tests_passed > tests_run {\n        return Err(\"rule:tests\".to_string());\n    }\n\n    let error = &mut_vals[\"error\"];\n    if error != \"null\" && tests_run != 0 {\n        return Err(\"rule:error_tests\".to_string());\n    }\n\n    let passed = &mut_vals[\"passed\"] == \"true\";\n    let passed_ok = passed == (error == \"null\" && tests_run > 0 && tests_passed == tests_run);\n    if !passed_ok {\n        return Err(\"rule:passed\".to_string());\n    }\n\n    let eval = &mut_vals[\"eval_tokens\"];\n    let prompt = &mut_vals[\"prompt_tokens\"];\n    if !((eval == \"null\" && prompt == \"null\") || (eval != \"null\" && prompt != \"null\")) {\n        return Err(\"rule:tokens\".to_string());\n    }\n\n    Ok(())\n}\n\nfn validate_whole(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n    if s.len() > 1 && s.starts_with('0') {\n        return false;\n    }\n    if !s.chars().all(|c| c.is_ascii_digit()) {\n        return false;\n    }\n    s.parse::<u64>().is_ok()\n}\nfn validate_decimal(s: &str) -> bool {\n    let parts: Vec<&str> = s.split('.').collect();\n    if parts.len() > 2 {\n        return false;\n    }\n    let whole = parts[0];\n    if whole.is_empty() || (whole.len() > 1 && whole.starts_with('0')) {\n        return false;\n    }\n    if !whole.chars().all(|c| c.is_ascii_digit()) {\n        return false;\n    }\n    if parts.len() == 2 {\n        let frac = parts[1];\n        if frac.is_empty() || !frac.chars().all(|c| c.is_ascii_digit()) {\n            return false;\n        }\n    }\n    true\n}\nfn validate_decimal_or_null(s: &str) -> bool {\n    s == \"null\" || validate_decimal(s)\n}\nfn validate_whole_or_null(s: &str) -> bool {\n    s == \"null\" || validate_whole(s)\n}\n```",
+ "reasoning_text": "Implement checks. Use regex or manual. Provide helper to validate value per key. Use order arrays.",
+ "run_id": "47183100659",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "metrics_record",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 968,
+  "predicted_ms": 477315.832,
+  "predicted_n": 1241,
+  "predicted_per_second": 2.5978606131799125,
+  "prompt_ms": 802.539,
+  "prompt_n": 5,
+  "prompt_per_second": 6.230226817637523,
+  "wall_s": 478.367
+ },
+ "tokens": {
+  "generated": 1241,
+  "prompt": 973
+ },
+ "wrapped_completion": null
+}

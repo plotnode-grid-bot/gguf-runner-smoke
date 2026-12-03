@@ -1,0 +1,116 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d0e2986a9446307a5243c303495a3941dadd1aa92fa211c37bf4d3ecd2910a05",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0425, E0433, E0599",
+ "diagnostics": "error[E0425]: cannot find type `Solution` in this scope\n  --> src/lib.rs:82:6\n   |\n82 | impl Solution {\n   |      ^^^^^^^^ not found in this scope\n\nerror[E0599]: no method named `unwrap` found for mutable reference `&mut Copied<std::slice::Iter<'_, char>>` in the current scope\n  --> src/lib.rs:18:77\n   |\n18 |                 let next_char = chars[i + chars.len() - chars_iter.by_ref().unwrap().len() + 1];\n   |                                                                             ^^^^^^ method not found in `&mut Copied<std::slice::Iter<'_, char>>`\n\nerror[E0433]: cannot find `Self` in this scope\n  --> src/lib.rs:39:38\n   |\n39 |                     let count_u128 = Self::parse_large_integer(&count_str);\n   |                                      ^^^^ `Self` is only available in impls, traits, and type definitions",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425",
+  "E0433",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    if src.is_empty() {\n        return Some(\"\".to_string());\n    }\n\n    let chars: Vec<char> = src.chars().collect();\n    let mut chars_iter = chars.iter().copied();\n    let mut result = String::new();\n    let mut current_len = 0;\n\n    while let Some(c) = chars_iter.next() {\n        let mut count_str = String::new();\n        let mut is_digit = false;\n\n        if c.is_ascii_digit() {\n            let mut i = 0;\n            while i < chars.len() {\n                let next_char = chars[i + chars.len() - chars_iter.as_ref().unwrap().len() + 1];\n                if next_char.is_ascii_digit() {\n                    count_str.push(next_char);\n                    i += 1;\n                } else {\n                    break;\n                }\n            }\n\n            if !count_str.is_empty() {\n                if count_str.starts_with('0') && count_str.len() > 1 {\n                    return None;\n                }\n                \n                let char_after_count_opt = chars_iter.next();\n                let char_after_count = match char_after_count_opt {\n                    Some(ch) => ch,\n                    None => return None,\n                };\n                \n                if !char_after_count.is_ascii_digit() {\n                    let count_u128 = Self::parse_large_integer(&count_str);\n                    if count_u128.is_err() {\n                        return None; \n                    }\n                    let count = count_u128.unwrap();\n\n                    if count > (max_chars as u128).checked_sub(current_len as u128).unwrap_or(0) {\n                        return None;\n                    }\n                    \n                    let repeated_char = char_after_count;\n                    for _ in 0..count as usize {\n                        result.push(repeated_char);\n                    }\n                    current_len += count as usize;\n                } else {\n                    // This case should not be reached based on the loop structure if char_after_count_opt was used correctly\n                    // But handling potential leftover logic for safety related to iteration state.\n                    // Re-inserting the character and breaking if the structure is ambiguous.\n                }\n            } else {\n                // Not a count, so it's a character with count 1.\n                let count = 1;\n                if 1 > (max_chars as u128).checked_sub(current_len as u128).unwrap_or(0) {\n                    return None;\n                }\n                result.push(c);\n                current_len += 1;\n            }\n        } else {\n            // Not a digit, so it must be a character with count 1.\n            let count = 1;\n            if 1 > (max_chars as u128).checked_sub(current_len as u128).unwrap_or(0) {\n                return None;\n            }\n            result.push(c);\n            current_len += 1;\n        }\n    }\n\n    Some(result)\n}\n\nimpl Solution {\n    fn parse_large_integer(s: &str) -> Result<u128, ()> {\n        let mut res: u128 = 0;\n        for c in s.chars() {\n            if let Some(digit) = c.to_digit(10) {\n                res = res.checked_mul(10).and_then(|r| r.checked_add(digit as u128)).ok_or(())?;\n            } else {\n                return Err(());\n            }\n        }\n        Ok(res)\n    }\n}\n",
+  "fixed": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    if src.is_empty() {\n        return Some(\"\".to_string());\n    }\n\n    let chars: Vec<char> = src.chars().collect();\n    let mut chars_iter = chars.iter().copied();\n    let mut result = String::new();\n    let mut current_len = 0;\n\n    while let Some(c) = chars_iter.next() {\n        let mut count_str = String::new();\n        let mut is_digit = false;\n\n        if c.is_ascii_digit() {\n            let mut i = 0;\n            while i < chars.len() {\n                let next_char = chars[i + chars.len() - chars_iter.by_ref().unwrap().len() + 1];\n                if next_char.is_ascii_digit() {\n                    count_str.push(next_char);\n                    i += 1;\n                } else {\n                    break;\n                }\n            }\n\n            if !count_str.is_empty() {\n                if count_str.starts_with('0') && count_str.len() > 1 {\n                    return None;\n                }\n                \n                let char_after_count_opt = chars_iter.next();\n                let char_after_count = match char_after_count_opt {\n                    Some(ch) => ch,\n                    None => return None,\n                };\n                \n                if !char_after_count.is_ascii_digit() {\n                    let count_u128 = Self::parse_large_integer(&count_str);\n                    if count_u128.is_err() {\n                        return None; \n                    }\n                    let count = count_u128.unwrap();\n\n                    if count > (max_chars as u128).checked_sub(current_len as u128).unwrap_or(0) {\n                        return None;\n                    }\n                    \n                    let repeated_char = char_after_count;\n                    for _ in 0..count as usize {\n                        result.push(repeated_char);\n                    }\n                    current_len += count as usize;\n                } else {\n                    // This case should not be reached based on the loop structure if char_after_count_opt was used correctly\n                    // But handling potential leftover logic for safety related to iteration state.\n                    // Re-inserting the character and breaking if the structure is ambiguous.\n                }\n            } else {\n                // Not a count, so it's a character with count 1.\n                let count = 1;\n                if 1 > (max_chars as u128).checked_sub(current_len as u128).unwrap_or(0) {\n                    return None;\n                }\n                result.push(c);\n                current_len += 1;\n            }\n        } else {\n            // Not a digit, so it must be a character with count 1.\n            let count = 1;\n            if 1 > (max_chars as u128).checked_sub(current_len as u128).unwrap_or(0) {\n                return None;\n            }\n            result.push(c);\n            current_len += 1;\n        }\n    }\n\n    Some(result)\n}\n\nimpl Solution {\n    fn parse_large_integer(s: &str) -> Result<u128, ()> {\n        let mut res: u128 = 0;\n        for c in s.chars() {\n            if let Some(digit) = c.to_digit(10) {\n                res = res.checked_mul(10).and_then(|r| r.checked_add(digit as u128)).ok_or(())?;\n            } else {\n                return Err(());\n            }\n        }\n        Ok(res)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3366,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425",
+    "E0433",
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 719
+   },
+   "wall_ms": 790
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 616
+   },
+   "wall_ms": 677
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425",
+    "E0433",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `Solution` in this scope\n  --> src/lib.rs:82:6\n   |\n82 | impl Solution {\n   |      ^^^^^^^^ not found in this scope\n\nerror[E0599]: no method named `unwrap` found for mutable reference `&mut Copied<std::slice::Iter<'_, char>>` in the current scope\n  --> src/lib.rs:18:77\n   |\n18 |                 let next_char = chars[i + chars.len() - chars_iter.by_ref().unwrap().len() + 1];\n   |                                                                             ^^^^^^ method not found in `&mut Copied<std::slice::Iter<'_, char>>`\n\nerror[E0433]: cannot find `Self` in this scope\n  --> src/lib.rs:39:38\n   |\n39 |                     let count_u128 = Self::parse_large_integer(&count_str);\n   |                                      ^^^^ `Self` is only available in impls, traits, and type definitions",
+   "diagnostics_before": "error[E0425]: cannot find type `Solution` in this scope\n  --> src/lib.rs:82:6\n   |\n82 | impl Solution {\n   |      ^^^^^^^^ not found in this scope\n\nerror[E0599]: no method named `as_ref` found for struct `Copied<I>` in the current scope\n  --> src/lib.rs:18:68\n   |\n18 |                 let next_char = chars[i + chars.len() - chars_iter.as_ref().unwrap().len() + 1];\n   |                                                                    ^^^^^^\n   |\nhelp: there is a method `by_ref` with a similar name\n   |\n18 -                 let next_char = chars[i + chars.len() - chars_iter.as_ref().unwrap().len() + 1];\n18 +                 let next_char = chars[i + chars.len() - chars_iter.by_ref().unwrap().len() + 1];\n   |\n\nerror[E0433]: cannot find `Self` in this scope\n  --> src/lib.rs:39:38\n   |\n39 |                     let count_u128 = Self::parse_large_integer(&count_str);\n   |                                      ^^^^ `Self` is only available in impls, traits, and type definitions",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 549
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1ec16d179f15e005536bf9d90c64974cd72726700c7f3a7198b87086b576d9c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 2041
+ }
+}

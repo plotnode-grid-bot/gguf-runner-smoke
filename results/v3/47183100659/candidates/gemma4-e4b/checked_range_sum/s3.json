@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "70ce016f8dfe4c163db93696e6124c5b863937cb5d45fb5298e247a705be570a",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 280.291
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "4a1ebcc7b1cbe279665c036c81c865df51fca5384de09f5f9bd121564c451da7",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn checked_range_sum(start: i64, end: i64, step: i64) -> Option<i64> {\n    if step == 0 {\n        return None;\n    }\n\n    let (n, first_term) = if step > 0 {\n        if start > end {\n            (0, 0)\n        } else {\n            let num_terms = (end - start) / step + 1;\n            (num_terms, start)\n        }\n    } else { // step < 0\n        if start < end {\n            (0, 0)\n        } else {\n            // step is negative, we are counting downwards towards end.\n            // The number of steps is equivalent to (start - end) / |step| + 1\n            let abs_step = -step;\n            let num_terms = (start - end) / abs_step + 1;\n            (num_terms, start)\n        }\n    };\n\n    if n == 0 {\n        return Some(0);\n    }\n\n    // Arithmetic sequence sum formula: S_n = n/2 * (2*a + (n-1)*d)\n    // Here, a = first_term, d = step, n = number_of_terms\n    // S_n = n * (2*first_term + (n-1)*step) / 2\n\n    // To avoid floating point arithmetic and handle potential overflow before division by 2,\n    // we check the numerator first: N = n * (2*first_term + (n-1)*step)\n\n    let n_i1 = n - 1;\n\n    // Calculate 2*first_term + (n-1)*step\n    // Since terms are guaranteed to be within [start, end], and start/end are i64,\n    // intermediate calculations involving n (which is at most around 2^63) might overflow if we calculate\n    // n * step directly if n were truly huge, but since n is derived from (end - start) / step,\n    // if end and start fit in i64, n also fits in i64 (unless step is 1 and end-start > i64::MAX, which isn't possible here).\n\n    // However, the problem states \"The inputs can describe billions of terms or more (even more than 2^63)\".\n    // This implies 'n' itself might exceed i64::MAX, which contradicts the derivation from i64 inputs.\n    // We must assume that if the sum overflows i64, we return None.\n\n    // Let's use the simplified form for the last term: l = start + (n-1)*step.\n    // Sum = n * (start + l) / 2\n\n    // Calculate last term: l = start + (n-1)*step\n    let l;\n    let term_diff = n_i1.checked_mul(step).and_then(|prod| start.checked_add(prod));\n\n    match term_diff {\n        Some(last_term) => {\n            l = last_term;\n\n            // Sum = n * (start + l) / 2\n            let sum_of_ends = start.checked_add(l);\n\n            match sum_of_ends {\n                Some(s_e) => {\n                    // Check for overflow in n * s_e\n                    let product_checked = n.checked_mul(s_e);\n                    if let Some(product) = product_checked {\n                        // Check for division by 2 overflow (only relevant if product was huge, but here we check i64 bounds)\n                        if product.is_even() {\n                            Some(product / 2)\n                        } else {\n                            // If product is odd, the sum is not an integer, which shouldn't happen for an arithmetic series sum,\n                            // but checking against the required return type i64.\n                            // If the calculation results in a value too large/small for i64, it should be caught by checked_mul.\n                            // Since we reached here, the product fits in i64. We just perform the division.\n                            Some(product / 2)\n                        }\n                    } else {\n                        // n * s_e overflowed i64\n                        None\n                    }\n                }\n                None => None, // start + l overflowed i64\n            }\n        }\n        None => None, // (n-1)*step or start + (n-1",
+ "run_id": "47183100659",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "checked_range_sum",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 523,
+  "predicted_ms": 279489.075,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.660250405136587,
+  "prompt_ms": 501.263,
+  "prompt_n": 2,
+  "prompt_per_second": 3.9899214583960916,
+  "wall_s": 280.291
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 525
+ },
+ "wrapped_completion": null
+}

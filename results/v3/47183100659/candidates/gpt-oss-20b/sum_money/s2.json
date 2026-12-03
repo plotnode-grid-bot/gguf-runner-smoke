@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "4af8caa4f23d1e5bed8d3f9dac325ef8ef7110706c03ad1c371c1d7385e8a9ac",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 452.327
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "b2d2c5ad647d9d9ab37efccaa6214886b47411bd5b48007f707456430f7f3123",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn sum_money(items: &[&str]) -> Option<String> {\n    const I64_MAX: i128 = i128::from(i64::MAX);\n    const I64_MIN: i128 = i128::from(i64::MIN);\n    fn parse_amount(s: &str) -> Option<i128> {\n        let bytes = s.as_bytes();\n        if bytes.is_empty() { return None; }\n        let mut i = 0usize;\n        let mut negative = false;\n        if bytes[i] == b'-' {\n            negative = true;\n            i += 1;\n            if i >= bytes.len() { return None; }\n        } else if bytes[i] == b'+' { return None; }\n        // whole part\n        let mut whole_start = i;\n        while i < bytes.len() && bytes[i] >= b'0' && bytes[i] <= b'9' {\n            i += 1;\n        }\n        if whole_start == i { return None; } // no digits\n        // no leading zeros unless single zero\n        if i - whole_start > 1 && bytes[whole_start] == b'0' { return None; }\n        let whole_slice = &s[whole_start..i];\n        let whole: i128 = whole_slice.parse().ok()?;\n        // dot\n        if i >= bytes.len() || bytes[i] != b'.' { return None; }\n        i += 1;\n        // cents\n        if i + 2 != bytes.len() { return None; }\n        if ! bytes[i].is_ascii_digit() || ! bytes[i+1].is_ascii_digit() { return None; }\n        let cent_slice = &s[i..i+2];\n        let cent: i128 = cent_slice.parse().ok()?;\n        // compute cents\n        let mut cents = whole * 100 + cent;\n        if negative {\n            cents = -cents;\n        }\n        if cents < I64_MIN || cents > I64_MAX { return None; }\n        Some(cents)\n    }\n    let mut total: i128 = 0;\n    for &item in items {\n        let val = parse_amount(item)?;\n        total += val;\n        if total < I64_MIN || total > I64_MAX { return None; }\n    }\n    // format total\n    let abs_total = if total < 0 { -total } else { total };\n    let whole = abs_total / 100;\n    let cent = abs_total % 100;\n    let whole_str = whole.to_string();\n    let cent_str = format!(\"{:02}\", cent);\n    let sign = if total < 0 { \"-\" } else { \"\" };\n    // zero special\n    let result = if total == 0 { \"0.00\".to_string() } else { format!(\"{}{}.{}\", sign, whole_str, cent_str) };\n    Some(result)\n}\n```",
+ "reasoning_text": "Implement parse helper. Use regex? but no crates. Use manual. Use chars. Validate. Convert to cents: whole *100 + cents. Manage negative. Ensure within i64 bounds. Then iterate with i128 intermediate? But need check overflow after each addition; use i128 for calc then check range. Range bounds given. Use i128 for sum and check bounds. Then format: sign if negative and not zero. Whole part absolute /100. Use abs. Ensure no leading zeros. When zero whole part single 0. cents part two digits. Return string.\n\nNeed to handle -0.00 as zero. When input -0.00 interpreted as 0. For parsing, treat sign optional leading '-', but -0.00 allowed produce 0. Parse using absolute? Actually -0.00 produces 0 cents. So treat as zero sign ignored. Formatting: zero -> \"0.00\". No minus. Ensure min value -92233720368547758.08 includes cents -8; parse.\n\nImplement with i128 for intermediate to avoid overflow. But check that each amount as cents fits i64 when parsed: That is given constraint but we can just ensure parsed cents within i64 range. i64 min: -92233720368547758.08? Wait that is 92233720368547758.08? but cents range: -92233720368547758.08 to 92233720368547758.07. Let's convert to cents via abs? Actually number of cents max: 9223372036854775807? Wait compute: 92233720368547758.07 *100 = 9223372036854775807. That's > i64 max 9,223,372,036,854,775,807 which equals i64::MAX? i64::MAX is 9,223,372,036,854,775,807 indeed. So ok.\n\nImplement parse_amount. Use string slice.\n\nCheck chars: optional first '-' not '+', then digits, dot, two digits. Ensure no leading zero for whole part unless single zero. If whole part length>1 and starts with '0', invalid. For \"-0.00\" whole part \"0\" allowed.\n\nAfter parse, compute cents: whole*100 + cent. whole as i64. Use whole as i64 parse. Ensure within bounds. Compute cents = whole*100 + cent, if negative whole, subtract. But if whole negative and whole part is 0? e.g., -0.00 -> whole=0 cent=0. It's zero. We ignore sign.\n\nIf whole is negative; we need to compute negative amount appropriately. Simplest: compute total_cents = whole*100 + cent then if negative sign, total_cents = -total_cents. But when whole negative and whole part 0? then whole*100=0. Works.\n\nBut check that whole fits i64: whole <= 92233720368547758.\n\nWe can compute using i128 to avoid overflow when computing cents.\n\nImplement.\n\nFormatting: total_cents: i128? but we know it fits i64 after check. Convert to i128 for formatting then to string.\n\nBreak abs_total = if negative? if negative -> abs = -total_cents as i128. whole_part = abs/100; cents_part = abs%100. Convert to string. whole_part to_string. Ensure no leading zeros due to to_string.\n\nReturn string.\n\nEdge: total zero: always \"0.00\". Ensure no minus.\n\nLet's code.",
+ "run_id": "47183100659",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "sum_money",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 557,
+  "predicted_ms": 451838.185,
+  "predicted_n": 1345,
+  "predicted_per_second": 2.9745161976516,
+  "prompt_ms": 256.029,
+  "prompt_n": 1,
+  "prompt_per_second": 3.905807545239016,
+  "wall_s": 452.327
+ },
+ "tokens": {
+  "generated": 1345,
+  "prompt": 558
+ },
+ "wrapped_completion": null
+}

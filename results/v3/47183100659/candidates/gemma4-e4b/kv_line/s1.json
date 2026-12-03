@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "7b21097bacf0a8ddb7e2767c130beec624d53f67dc8988628b07eb495798c5b8",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 291.472
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "70211ab2e46727b93ffc1ab0cbc1a5af12bd0b8e1ba4c4505681d38837245a83",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let lines: Vec<&str> = text.lines().collect();\n    let mut result_map: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut key_order: Vec<String> = Vec::new();\n\n    for line in lines {\n        let trimmed_line = line.trim_start();\n        if trimmed_line.is_empty() || trimmed_line.starts_with('#') {\n            continue;\n        }\n\n        let parts: Vec<&str> = trimmed_line.splitn(2, '=').collect();\n        if parts.len() != 2 {\n            return None;\n        }\n\n        let raw_key = parts[0].trim_end();\n        if raw_key.is_empty() {\n            return None;\n        }\n\n        let key_chars: std::str::Chars = raw_key.chars();\n        let is_valid_key = key_chars.all(|c| \"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_.-\".contains(c));\n        if !is_valid_key {\n            return None;\n        }\n        let key = raw_key.to_string();\n\n        let raw_value = parts[1];\n        let mut value = None;\n\n        let mut value_str = String::new();\n        let mut processed_value: Option<String> = None;\n\n        // 4. Quoted value\n        if raw_value.trim_start().starts_with('\"') {\n            let mut in_quotes = true;\n            let mut content = String::new();\n            let mut chars = raw_value[1..].chars().peekable();\n            let mut end_of_value_marker_found = false;\n\n            while let Some(c) = chars.next() {\n                if c == '\\\\' {\n                    match chars.next() {\n                        Some('\"') | Some('\\\\') => {\n                            content.push(if c == '\"' { '\"' } else { '\\\\' });\n                        }\n                        Some(other) => {\n                            return None; // Backslash followed by anything else, or end of line\n                        }\n                        None => return None, // Backslash at end of line while in quotes\n                    }\n                } else if c == '\"' {\n                    in_quotes = false;\n                    if chars.peek().map_or(false, |&next| next == '#') {\n                        // Valid termination, potentially followed by comment\n                        let next_char = chars.peek().cloned();\n                        if next_char == Some('#') {\n                            end_of_value_marker_found = true;\n                            break;\n                        } else {\n                            // Quote followed by non-blank, non-# char after parsing value\n                            return None;\n                        }\n                    } else {\n                        // Closing quote not followed by # or nothing\n                        end_of_value_marker_found = true;\n                        break;\n                    }\n                } else {\n                    content.push(c);\n                }\n            }\n\n            if in_quotes {\n                return None; // Unclosed quote\n            }\n\n            // After closing quote, only blank characters or optional # and rest of line\n            let remaining = chars.collect::<String>();\n            let remaining_trimmed = remaining.trim_start();\n            if !remaining_trimmed.is_empty() && !remaining_trimmed.starts_with('#') {\n                return None; // Invalid text after closing quote\n            }\n\n            processed_value = Some(content);\n\n        } else {\n            // 5. Plain value\n            let comment_start = raw_value.find('#').unwrap_or(raw_value.len());\n            let plain_value_raw = &raw_value[..comment_start];\n            let plain_value_trimmed = plain_value_raw.trim_end();\n\n            let contains_quote = plain_value_raw.chars().any(|c| c == '\"');\n            if contains_quote {\n                return None;\n            }\n            value = Some(plain_value_trimmed.to_string());\n        }\n\n        let final_value = match processed_value {\n            Some(v) => v,\n            None => value.unwrap().to_string(), // Must be Some if logic above is followed, but safe conversion\n        };\n\n        // Update map and order\n        if !result_map.contains_key(&key)",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "length",
+ "task": "kv_line",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 689,
+  "predicted_ms": 290209.415,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.5250407020737082,
+  "prompt_ms": 964.91,
+  "prompt_n": 5,
+  "prompt_per_second": 5.181830429781016,
+  "wall_s": 291.472
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 694
+ },
+ "wrapped_completion": null
+}

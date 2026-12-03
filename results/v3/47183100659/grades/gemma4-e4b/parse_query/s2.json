@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "02005275e0813c0a48a063ecd776fad08796628568dd7b8816321a7b7d737d58",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "parse_query"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `is_char_boundary_checked` found for struct `String` in the current scope\n  --> src/lib.rs:96:20\n   |\n96 |         if !result.is_char_boundary_checked() {\n   |                    ^^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_char_boundary` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:373:4",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let segments: Vec<&str> = s.split('&').collect();\n    let mut pairs: Vec<(String, String)> = Vec::new();\n\n    for segment in segments {\n        if segment.is_empty() {\n            return None;\n        }\n\n        let mut parts = segment.splitn(2, '=');\n        let key_raw_opt = parts.next();\n        let value_raw_opt = parts.next();\n\n        let key_raw = key_raw_opt.unwrap_or(\"\");\n        let value_raw = value_raw_opt.unwrap_or(\"\");\n\n        if key_raw.is_empty() {\n            return None;\n        }\n\n        let decoded_key = match decode_string(key_raw) {\n            Ok(s) => s,\n            Err(_) => return None,\n        };\n        let decoded_value = match decode_string(value_raw) {\n            Ok(s) => s,\n            Err(_) => return None,\n        };\n\n        pairs.push((decoded_key, decoded_value));\n    }\n\n    Some(pairs)\n}\n\nfn decode_string(s: &str) -> Result<String, ()> {\n    let mut result = String::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        match c {\n            '+' => {\n                result.push(' ');\n            }\n            '%' => {\n                match chars.peek() {\n                    Some(&next_char) if next_char.is_ascii_digit() || next_char.is_ascii_alphabetic() => {\n                        if let Some(&third_char) = chars.peek().and_then(|&c| {\n                            if c.is_ascii_digit() || c.is_ascii_alphabetic() {\n                                Some(chars.next().unwrap())\n                            } else {\n                                None\n                            }\n                        }) {\n                            let hex_str = format!(\"{}{}\", next_char, third_char);\n                            match u8::from_str_radix(&hex_str, 16) {\n                                Ok(byte) => {\n                                    if let Ok(decoded_char) = std::str::from_utf8(&[byte]) {\n                                        result.push(decoded_char.chars().next().unwrap());\n                                    } else {\n                                        return Err(());\n                                    }\n                                }\n                                Err(_) => return Err(()),\n                            }\n                        } else {\n                            return Err(());\n                        }\n                    }\n                    _ => return Err(()),\n                }\n            }\n            other => {\n                result.push(other);\n            }\n        }\n    }\n\n    if !result.is_empty() && result.chars().next().unwrap().is_ascii_control() {\n        // Check for non-UTF8 issues which might manifest as control characters if parsing was imperfect,\n        // but the main check is the UTF-8 validation after construction.\n    }\n\n    // Final UTF-8 validation check on the constructed string\n    if result.is_ascii() && result.chars().all(|c| c.is_ascii()) {\n        // If it's all ASCII, it's valid UTF-8.\n    } else {\n        // If it contains non-ASCII characters, ensure the construction process didn't break UTF-8 rules.\n        // Since we build it character by character based on decoding logic, if the decoding was successful\n        // into a character, it should be valid.\n        // However, we must explicitly check the resulting string bytes if any escapes were involved.\n        if !result.is_char_boundary_checked() {\n            return Err(());\n        }\n    }\n\n    Ok(result)\n}\n",
+  "fixed": "pub fn parse_query(s: &str) -> Option<Vec<(String, String)>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let segments: Vec<&str> = s.split('&').collect();\n    let mut pairs: Vec<(String, String)> = Vec::new();\n\n    for segment in segments {\n        if segment.is_empty() {\n            return None;\n        }\n\n        let mut parts = segment.splitn(2, '=');\n        let key_raw_opt = parts.next();\n        let value_raw_opt = parts.next();\n\n        let key_raw = key_raw_opt.unwrap_or(\"\");\n        let value_raw = value_raw_opt.unwrap_or(\"\");\n\n        if key_raw.is_empty() {\n            return None;\n        }\n\n        let decoded_key = match decode_string(key_raw) {\n            Ok(s) => s,\n            Err(_) => return None,\n        };\n        let decoded_value = match decode_string(value_raw) {\n            Ok(s) => s,\n            Err(_) => return None,\n        };\n\n        pairs.push((decoded_key, decoded_value));\n    }\n\n    Some(pairs)\n}\n\nfn decode_string(s: &str) -> Result<String, ()> {\n    let mut result = String::new();\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        match c {\n            '+' => {\n                result.push(' ');\n            }\n            '%' => {\n                match chars.peek() {\n                    Some(&next_char) if next_char.is_ascii_digit() || next_char.is_ascii_alphabetic() => {\n                        if let Some(third_char) = chars.peek().and_then(|&c| {\n                            if c.is_ascii_digit() || c.is_ascii_alphabetic() {\n                                Some(chars.next().unwrap())\n                            } else {\n                                None\n                            }\n                        }) {\n                            let hex_str = format!(\"{}{}\", next_char, third_char);\n                            match u8::from_str_radix(&hex_str, 16) {\n                                Ok(byte) => {\n                                    if let Ok(decoded_char) = std::str::from_utf8(&[byte]) {\n                                        result.push(decoded_char.chars().next().unwrap());\n                                    } else {\n                                        return Err(());\n                                    }\n                                }\n                                Err(_) => return Err(()),\n                            }\n                        } else {\n                            return Err(());\n                        }\n                    }\n                    _ => return Err(()),\n                }\n            }\n            other => {\n                result.push(other);\n            }\n        }\n    }\n\n    if !result.is_empty() && result.chars().next().unwrap().is_ascii_control() {\n        // Check for non-UTF8 issues which might manifest as control characters if parsing was imperfect,\n        // but the main check is the UTF-8 validation after construction.\n    }\n\n    // Final UTF-8 validation check on the constructed string\n    if result.is_ascii() && result.chars().all(|c| c.is_ascii()) {\n        // If it's all ASCII, it's valid UTF-8.\n    } else {\n        // If it contains non-ASCII characters, ensure the construction process didn't break UTF-8 rules.\n        // Since we build it character by character based on decoding logic, if the decoding was successful\n        // into a character, it should be valid.\n        // However, we must explicitly check the resulting string bytes if any escapes were involved.\n        if !result.is_char_boundary_checked() {\n            return Err(());\n        }\n    }\n\n    Ok(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3605,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 533
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 670
+   },
+   "wall_ms": 725
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `is_char_boundary_checked` found for struct `String` in the current scope\n  --> src/lib.rs:96:20\n   |\n96 |         if !result.is_char_boundary_checked() {\n   |                    ^^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_char_boundary` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:373:4",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:52:37\n   |\n52 |                           if let Some(&third_char) = chars.peek().and_then(|&c| {\n   |  _____________________________________^^^^^^^^^^^____-\n   | |                                     |\n   | |                                     expected `char`, found `&_`\n53 | |                             if c.is_ascii_digit() || c.is_ascii_alphabetic() {\n54 | |                                 Some(chars.next().unwrap())\n55 | |                             } else {\n...  |\n58 | |                         }) {\n   | |__________________________- this expression has type `Option<char>`\n   |\n   = note:   expected type `char`\n           found reference `&_`\nhelp: consider removing `&` from the pattern\n   |\n52 -                         if let Some(&third_char) = chars.peek().and_then(|&c| {\n52 +                         if let Some(third_char) = chars.peek().and_then(|&c| {\n   |\n\nerror[E0599]: no method named `is_char_boundary_checked` found for struct `String` in the current scope\n  --> src/lib.rs:96:20\n   |\n96 |         if !result.is_char_boundary_checked() {\n   |                    ^^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_char_boundary` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:373:4",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 565
+   },
+   "wall_ms": 623
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b4008e22a95cf299052f71a4962364d105c8a8709361a4e6a24d5af86e43afa",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1897
+ }
+}

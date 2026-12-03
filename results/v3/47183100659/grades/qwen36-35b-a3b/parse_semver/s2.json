@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "a44d55830c7fc6be7b6095c1e94f89d129f98554365d8f562cd217b2074bf6f5",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1572ff9b2e7c89f77217da6ed4f27dc0a20867efa3554109f8f742dc611baf85",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "parse_semver"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:40:32\n   |\n40 |     Some((major, minor, patch, sort_key))\n   |                                ^^^^^^^^ expected `Vec<(u8, u64, String)>`, found `Option<Vec<(u8, u64, String)>>`\n   |\n   = note: expected struct `Vec<_>`\n                found enum `Option<Vec<_>>`\nhelp: use the `?` operator to extract the `Option<Vec<(u8, u64, String)>>` value, propagating an `Option::None` value to the caller\n   |\n40 |     Some((major, minor, patch, sort_key?))\n   |                                        +",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    // We need to parse the version string according to SemVer rules.\n    // Format: MAJOR.MINOR.PATCH[-prerelease]\n    // No build metadata, no leading zeros in core numbers, no leading 'v', etc.\n\n    let mut parts = s.split('-');\n    \n    // The core version part (MAJOR.MINOR.PATCH)\n    let core_part = parts.next()?;\n    \n    // Check if there are more dash-separated parts.\n    // If there's a second part, it's the pre-release.\n    // If there's a third part or more, it's invalid (build metadata not allowed).\n    let pre_release = parts.next()?;\n    \n    // If there are more parts after the pre-release, it's invalid.\n    if parts.next().is_some() {\n        return None;\n    }\n    \n    // Parse core version\n    let core_nums: Vec<&str> = core_part.split('.').collect();\n    if core_nums.len() != 3 {\n        return None;\n    }\n    \n    let major = parse_u64_no_leading_zero(core_nums[0])?;\n    let minor = parse_u64_no_leading_zero(core_nums[1])?;\n    let patch = parse_u64_no_leading_zero(core_nums[2])?;\n    \n    // Parse pre-release\n    let sort_key = if pre_release.is_empty() {\n        // No pre-release identifier provided, but there was a dash.\n        // According to the problem: \"An empty identifier (for example \"1.0.0-\", ...) makes the string invalid.\"\n        return None;\n    } else {\n        parse_pre_release(pre_release)\n    };\n    \n    Some((major, minor, patch, sort_key))\n}\n\nfn parse_u64_no_leading_zero(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    // Check for leading zero\n    if s.len() > 1 && s.starts_with('0') {\n        return None;\n    }\n    s.parse::<u64>().ok()\n}\n\nfn parse_pre_release(s: &str) -> Option<Vec<(u8, u64, String)>> {\n    let identifiers: Vec<&str> = s.split('.').collect();\n    \n    // An empty identifier is invalid\n    for ident in &identifiers {\n        if ident.is_empty() {\n            return None;\n        }\n    }\n    \n    let mut sort_key = Vec::new();\n    \n    for ident in identifiers {\n        if ident.chars().all(|c| c.is_ascii_digit()) {\n            // Numeric identifier\n            // No leading zero (already checked by parse_u64_no_leading_zero if we use it)\n            // But wait, the problem says: \"An identifier made only of digits is numeric. It follows the same rules as the core numbers: no leading zero and it must fit in a u64.\"\n            if ident.len() > 1 && ident.starts_with('0') {\n                return None;\n            }\n            let value = ident.parse::<u64>().ok()?;\n            sort_key.push((0, value, String::new()));\n        } else {\n            // Alphanumeric identifier\n            // Check that it only contains ASCII letters, ASCII digits and dashes\n            for c in ident.chars() {\n                if !c.is_ascii_alphanumeric() && c != '-' {\n                    return None;\n                }\n            }\n            sort_key.push((1, 0, ident.to_string()));\n        }\n    }\n    \n    Some(sort_key)\n}\n",
+  "fixed": "pub fn parse_semver(s: &str) -> Option<(u64, u64, u64, Vec<(u8, u64, String)>)> {\n    // We need to parse the version string according to SemVer rules.\n    // Format: MAJOR.MINOR.PATCH[-prerelease]\n    // No build metadata, no leading zeros in core numbers, no leading 'v', etc.\n\n    let mut parts = s.split('-');\n    \n    // The core version part (MAJOR.MINOR.PATCH)\n    let core_part = parts.next()?;\n    \n    // Check if there are more dash-separated parts.\n    // If there's a second part, it's the pre-release.\n    // If there's a third part or more, it's invalid (build metadata not allowed).\n    let pre_release = parts.next()?;\n    \n    // If there are more parts after the pre-release, it's invalid.\n    if parts.next().is_some() {\n        return None;\n    }\n    \n    // Parse core version\n    let core_nums: Vec<&str> = core_part.split('.').collect();\n    if core_nums.len() != 3 {\n        return None;\n    }\n    \n    let major = parse_u64_no_leading_zero(core_nums[0])?;\n    let minor = parse_u64_no_leading_zero(core_nums[1])?;\n    let patch = parse_u64_no_leading_zero(core_nums[2])?;\n    \n    // Parse pre-release\n    let sort_key = if pre_release.is_empty() {\n        // No pre-release identifier provided, but there was a dash.\n        // According to the problem: \"An empty identifier (for example \"1.0.0-\", ...) makes the string invalid.\"\n        return None;\n    } else {\n        parse_pre_release(pre_release)\n    };\n    \n    Some((major, minor, patch, sort_key?))\n}\n\nfn parse_u64_no_leading_zero(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n    // Check for leading zero\n    if s.len() > 1 && s.starts_with('0') {\n        return None;\n    }\n    s.parse::<u64>().ok()\n}\n\nfn parse_pre_release(s: &str) -> Option<Vec<(u8, u64, String)>> {\n    let identifiers: Vec<&str> = s.split('.').collect();\n    \n    // An empty identifier is invalid\n    for ident in &identifiers {\n        if ident.is_empty() {\n            return None;\n        }\n    }\n    \n    let mut sort_key = Vec::new();\n    \n    for ident in identifiers {\n        if ident.chars().all(|c| c.is_ascii_digit()) {\n            // Numeric identifier\n            // No leading zero (already checked by parse_u64_no_leading_zero if we use it)\n            // But wait, the problem says: \"An identifier made only of digits is numeric. It follows the same rules as the core numbers: no leading zero and it must fit in a u64.\"\n            if ident.len() > 1 && ident.starts_with('0') {\n                return None;\n            }\n            let value = ident.parse::<u64>().ok()?;\n            sort_key.push((0, value, String::new()));\n        } else {\n            // Alphanumeric identifier\n            // Check that it only contains ASCII letters, ASCII digits and dashes\n            for c in ident.chars() {\n                if !c.is_ascii_alphanumeric() && c != '-' {\n                    return None;\n                }\n            }\n            sort_key.push((1, 0, ident.to_string()));\n        }\n    }\n    \n    Some(sort_key)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3029,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 461
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 404
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:40:32\n   |\n40 |     Some((major, minor, patch, sort_key))\n   |                                ^^^^^^^^ expected `Vec<(u8, u64, String)>`, found `Option<Vec<(u8, u64, String)>>`\n   |\n   = note: expected struct `Vec<_>`\n                found enum `Option<Vec<_>>`\nhelp: use the `?` operator to extract the `Option<Vec<(u8, u64, String)>>` value, propagating an `Option::None` value to the caller\n   |\n40 |     Some((major, minor, patch, sort_key?))\n   |                                        +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 303
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1467
+   },
+   "wall_ms": 1511
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "parse_semver(\"1.2.3\")",
+     "want": "Some((1, 2, 3, [(2, 0, \"\")]))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "status": "wrong_answer",
+   "wall_ms": 1126
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 74
+    },
+    {
+     "index": 84
+    },
+    {
+     "index": 90
+    },
+    {
+     "index": 127
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2053,
+    "cases_run": 2053,
+    "mismatches": 547,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3523
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "1e5fdf0f330d228fb00f3223f6a003932f1961f415fba3f343fb58206eae56a0",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7866
+ }
+}

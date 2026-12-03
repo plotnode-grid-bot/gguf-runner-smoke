@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4560943558353ab1a30081382f142ef9b99758a579083af9547dd9b67cd0181d",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:80:32\n   |\n80 |     let num_start = rest_chars.as_str();\n   |                                ^^^^^^ method not found in `Peekable<Chars<'_>>`\n\nerror[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n   --> src/lib.rs:108:36\n    |\n108 |         let remaining = rest_chars.as_str();\n    |                                    ^^^^^^ method not found in `Peekable<Chars<'_>>`\n\nerror[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n   --> src/lib.rs:119:32\n    |\n119 |     let remaining = rest_chars.as_str();\n    |                                ^^^^^^ method not found in `Peekable<Chars<'_>>`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    // Parse the field name: everything before the first colon\n    let colon_pos = line.find(':')?;\n    let name_part = &line[..colon_pos];\n    \n    // Validate name: base + optional suffix\n    // Base: one or more ASCII letters, digits, underscores, first char must be ASCII letter\n    // Suffix: ( + lowercase letters + )\n    let mut chars = name_part.chars().peekable();\n    \n    // Check for empty name\n    if chars.peek().is_none() {\n        return None;\n    }\n    \n    // Parse base\n    let mut base = String::new();\n    while let Some(&c) = chars.peek() {\n        if c.is_ascii_alphanumeric() || c == '_' {\n            base.push(c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n    \n    // Base must have at least one character and start with a letter\n    if base.is_empty() || !base.chars().next().unwrap().is_ascii_alphabetic() {\n        return None;\n    }\n    \n    // Check for optional suffix\n    let mut suffix = String::new();\n    if let Some(&'(') = chars.peek() {\n        chars.next(); // consume '('\n        // Must have at least one lowercase letter\n        let mut has_lower = false;\n        while let Some(&c) = chars.peek() {\n            if c.is_ascii_lowercase() {\n                suffix.push(c);\n                has_lower = true;\n                chars.next();\n            } else {\n                break;\n            }\n        }\n        if !has_lower {\n            return None;\n        }\n        // Must end with ')'\n        if let Some(&')') = chars.peek() {\n            chars.next(); // consume ')'\n        } else {\n            return None;\n        }\n    }\n    \n    let name = base + &suffix;\n    \n    // After colon, there must be one or more blank characters (space or tab)\n    let rest = &line[colon_pos + 1..];\n    let mut rest_chars = rest.chars().peekable();\n    \n    // Consume blanks\n    let mut blank_count = 0;\n    while let Some(&c) = rest_chars.peek() {\n        if c == ' ' || c == '\\t' {\n            blank_count += 1;\n            rest_chars.next();\n        } else {\n            break;\n        }\n    }\n    \n    if blank_count == 0 {\n        return None;\n    }\n    \n    // Now parse the number: one or more ASCII digits, no sign, no leading zero (except 0 itself)\n    let num_start = rest_chars.as_str();\n    let mut num_str = String::new();\n    \n    while let Some(&c) = rest_chars.peek() {\n        if c.is_ascii_digit() {\n            num_str.push(c);\n            rest_chars.next();\n        } else {\n            break;\n        }\n    }\n    \n    if num_str.is_empty() {\n        return None;\n    }\n    \n    // Check for leading zero: if first char is '0' and length > 1, invalid\n    if num_str.len() > 1 && num_str.starts_with('0') {\n        return None;\n    }\n    \n    // Parse the number\n    let value: u64 = num_str.parse().ok()?;\n    \n    // Check for optional unit: exactly one space followed by \"kB\"\n    let has_kb = if let Some(&' ') = rest_chars.peek() {\n        rest_chars.next(); // consume space\n        // Must be followed by \"kB\"\n        let remaining = rest_chars.as_str();\n        if remaining == \"kB\" {\n            true\n        } else {\n            return None;\n        }\n    } else {\n        false\n    };\n    \n    // After the number (and optional unit), the line must end\n    let remaining = rest_chars.as_str();\n    if !remaining.is_empty() {\n        return None;\n    }\n    \n    // Compute final value\n    let final_value = if has_kb {\n        // Check for overflow: value * 1024\n        value.checked_mul(1024)?\n    } else {\n        value\n    };\n    \n    Some((name, final_value, has_kb))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3642,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 565
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 519
+   },
+   "wall_ms": 619
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1197
+ }
+}

@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "433799efc51144e558064d73da7731348ea8498c7f38f836ecacf8d99e04294c",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0282",
+ "diagnostics": "error[E0282]: type annotations needed\n  --> src/lib.rs:75:54\n   |\n75 |                 if path.is_empty() || path.contains(|c| c.is_ascii_whitespace()) { return None; }\n   |                                                      ^  - type must be known at this point\n   |\nhelp: consider giving this closure parameter an explicit type\n   |\n75 |                 if path.is_empty() || path.contains(|c: /* Type */| c.is_ascii_whitespace()) { return None; }\n   |                                                       ++++++++++++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0282"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.splitn(3, '\\n');\n    let header = lines.next()?;\n    let rest = lines.next().unwrap_or(\"\");\n    // Header\n    let (level, code, message) = {\n        let mut it = header.splitn(2, ':');\n        let level_part = it.next()?;\n        if !matches!(level_part, \"error\" | \"warning\" | \"note\" | \"help\") {\n            return None;\n        }\n        let rest_part = it.next()?;\n        if rest_part.starts_with(' ') {\n            let before = rest_part;\n            let (code_opt, msg) = if level_part == \"error\" && before.starts_with('[') {\n                if let Some(end) = before.find(']') {\n                    if end == 5 && before[..5] == \"[E\" && before.chars().nth(5).is_some() {\n                        let digits: &str = &before[3..5];\n                        if digits.chars().all(|c| c.is_ascii_digit()) {\n                            let code_val = u16::from_str_radix(digits, 10).ok()?;\n                            let msg_part = &before[end + 1..];\n                            if msg_part.starts_with(' ') {\n                                (Some(code_val), &msg_part[1..])\n                            } else {\n                                (None, rest_part)\n                            }\n                        } else {\n                            (None, rest_part)\n                        }\n                    } else {\n                        (None, rest_part)\n                    }\n                } else {\n                    (None, rest_part)\n                }\n            } else {\n                (None, rest_part)\n            };\n            if msg.is_empty() || msg.starts_with(|c: char| c.is_ascii_whitespace() && c != '\\n' && c != '\\r' && c != '\\t') {\n                return None;\n            }\n            (level_part.to_string(), code_opt, msg.to_string())\n        } else {\n            return None;\n        }\n    };\n    // Location\n    let location = if rest.is_empty() {\n        None\n    } else {\n        let trimmed = rest.trim_start();\n        if !trimmed.starts_with(\"--> \") {\n            None\n        } else {\n            let place = &trimmed[5..];\n            if place.is_empty() {\n                return None;\n            }\n            let last_col = place.rfind(':')?;\n            let sec_col = place[..last_col].rfind(':');\n            if let Some(sec) = sec_col {\n                // column\n                let line_part = &place[sec + 1..last_col];\n                let col_part = &place[last_col + 1..];\n                if line_part.is_empty() || col_part.is_empty() {\n                    return None;\n                }\n                if !is_valid_number(line_part) || !is_valid_number(col_part) {\n                    return None;\n                }\n                let line_num: u32 = line_part.parse().ok()?;\n                let col_num: u32 = col_part.parse().ok()?;\n                if line_num < 1 { return None; }\n                let path = &place[..sec];\n                if path.is_empty() || path.contains(|c| c.is_ascii_whitespace()) { return None; }\n                Some((path.to_string(), line_num, Some(col_num)))\n            } else {\n                // no column\n                let line_part = &place[last_col + 1..];\n                if line_part.is_empty() {\n                    return None;\n                }\n                if !is_valid_number(line_part) {\n                    return None;\n                }\n                let line_num: u32 = line_part.parse().ok()?;\n                if line_num < 1 { return None; }\n                let path = &place[..last_col];\n                if path.is_empty() || path.contains(|c| c.is_ascii_whitespace()) { return None; }\n                Some((path.to_string(), line_num, None))\n            }\n        }\n    };\n    Some((level, code, message, location))\n}\n\nfn is_valid_number(s: &str) -> bool {\n    s.chars().all(|c| c.is_ascii_digit()) && (s.len() == 1 || !s.starts_with('0'))\n}\n",
+  "fixed": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.splitn(3, '\\n');\n    let header = lines.next()?;\n    let rest = lines.next().unwrap_or(\"\");\n    // Header\n    let (level, code, message) = {\n        let mut it = header.splitn(2, ':');\n        let level_part = it.next()?;\n        if !matches!(level_part, \"error\" | \"warning\" | \"note\" | \"help\") {\n            return None;\n        }\n        let rest_part = it.next()?;\n        if rest_part.starts_with(' ') {\n            let before = rest_part;\n            let (code_opt, msg) = if level_part == \"error\" && before.starts_with('[') {\n                if let Some(end) = before.find(']') {\n                    if end == 5 && before[..5] == *\"[E\" && before.chars().nth(5).is_some() {\n                        let digits: &str = &before[3..5];\n                        if digits.chars().all(|c| c.is_ascii_digit()) {\n                            let code_val = u16::from_str_radix(digits, 10).ok()?;\n                            let msg_part = &before[end + 1..];\n                            if msg_part.starts_with(' ') {\n                                (Some(code_val), &msg_part[1..])\n                            } else {\n                                (None, rest_part)\n                            }\n                        } else {\n                            (None, rest_part)\n                        }\n                    } else {\n                        (None, rest_part)\n                    }\n                } else {\n                    (None, rest_part)\n                }\n            } else {\n                (None, rest_part)\n            };\n            if msg.is_empty() || msg.starts_with(|c: char| c.is_ascii_whitespace() && c != '\\n' && c != '\\r' && c != '\\t') {\n                return None;\n            }\n            (level_part.to_string(), code_opt, msg.to_string())\n        } else {\n            return None;\n        }\n    };\n    // Location\n    let location = if rest.is_empty() {\n        None\n    } else {\n        let trimmed = rest.trim_start();\n        if !trimmed.starts_with(\"--> \") {\n            None\n        } else {\n            let place = &trimmed[5..];\n            if place.is_empty() {\n                return None;\n            }\n            let last_col = place.rfind(':')?;\n            let sec_col = place[..last_col].rfind(':');\n            if let Some(sec) = sec_col {\n                // column\n                let line_part = &place[sec + 1..last_col];\n                let col_part = &place[last_col + 1..];\n                if line_part.is_empty() || col_part.is_empty() {\n                    return None;\n                }\n                if !is_valid_number(line_part) || !is_valid_number(col_part) {\n                    return None;\n                }\n                let line_num: u32 = line_part.parse().ok()?;\n                let col_num: u32 = col_part.parse().ok()?;\n                if line_num < 1 { return None; }\n                let path = &place[..sec];\n                if path.is_empty() || path.contains(|c| c.is_ascii_whitespace()) { return None; }\n                Some((path.to_string(), line_num, Some(col_num)))\n            } else {\n                // no column\n                let line_part = &place[last_col + 1..];\n                if line_part.is_empty() {\n                    return None;\n                }\n                if !is_valid_number(line_part) {\n                    return None;\n                }\n                let line_num: u32 = line_part.parse().ok()?;\n                if line_num < 1 { return None; }\n                let path = &place[..last_col];\n                if path.is_empty() || path.contains(|c| c.is_ascii_whitespace()) { return None; }\n                Some((path.to_string(), line_num, None))\n            }\n        }\n    };\n    Some((level, code, message, location))\n}\n\nfn is_valid_number(s: &str) -> bool {\n    s.chars().all(|c| c.is_ascii_digit()) && (s.len() == 1 || !s.starts_with('0'))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4004,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 508
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "wall_ms": 472
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "diagnostics_after": "error[E0282]: type annotations needed\n  --> src/lib.rs:75:54\n   |\n75 |                 if path.is_empty() || path.contains(|c| c.is_ascii_whitespace()) { return None; }\n   |                                                      ^  - type must be known at this point\n   |\nhelp: consider giving this closure parameter an explicit type\n   |\n75 |                 if path.is_empty() || path.contains(|c: /* Type */| c.is_ascii_whitespace()) { return None; }\n   |                                                       ++++++++++++",
+   "diagnostics_before": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:17:48\n   |\n17 |                     if end == 5 && before[..5] == \"[E\" && before.chars().nth(5).is_some() {\n   |                                                ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n17 |                     if end == 5 && before[..5] == *\"[E\" && before.chars().nth(5).is_some() {\n   |                                                   +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 558
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1557
+ }
+}

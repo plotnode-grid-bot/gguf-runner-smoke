@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b6c9af25905d0f71700bbeb7f7c9255789fa5109f6f31dc7437f99c8ee6bcbeb",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:57:28\n   |\n57 |                 push_token(&mut_res.unwrap(), \"num\", num_slice);\n   |                 ---------- ^^^^^^^^^^^^^^^^^ types differ in mutability\n   |                 |\n   |                 arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Vec<_>`\n                      found reference `&Vec<_>`\nnote: function defined here\n  --> src/lib.rs:22:8\n   |\n22 |     fn push_token(res: &mut Vec<String>, kind: &str, val: &str) {\n   |        ^^^^^^^^^^ ---------------------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:69:59\n   |\n69 |                     \"let\" | \"fn\" | \"return\" => push_token(&mut_res.unwrap(), \"key\", word),\n   |                                                ---------- ^^^^^^^^^^^^^^^^^ types differ in mutability\n   |                                                |\n   |                                                arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Vec<_>`\n                      found reference `&Vec<_>`\nnote: function defined here\n  --> src/lib.rs:22:8\n   |\n22 |     fn push_token(res: &mut Vec<String>, kind: &str, val: &str) {\n   |        ^^^^^^^^^^ ---------------------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:70:37\n   |\n70 |                     _ => push_token(&mut_res.unwrap(), \"name\", word),\n   |                          ---------- ^^^^^^^^^^^^^^^^^ types differ in mutability\n   |                          |\n   |                          arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Vec<_>`\n                      found reference `&Vec<_>`\nnote: function defined here\n  --> src/lib.rs:22:8\n   |\n22 |     fn push_token(res: &mut Vec<String>, kind: &str, val: &str) {\n   |        ^^^^^^^^^^ ---------------------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:84:32\n   |\n84 |                     push_token(&mut_res.unwrap(), \"op\", op);\n   |                     ---------- ^^^^^^^^^^^^^^^^^ types differ in mutability\n   |                     |\n   |                     arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Vec<_>`\n                      found reference `&Vec<_>`\nnote: function defined here\n  --> src/lib.rs:22:8\n   |\n22 |     fn push_token(res: &mut Vec<String>, kind: &str, val: &str) {\n   |        ^^^^^^^^^^ ---------------------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:90:40\n   |\n90 | ...                   push_token(&mut_res.unwrap(), \"op\", &src[mut_pos..mut_pos+1]);\n   |                       ---------- ^^^^^^^^^^^^^^^^^ types differ in mutability\n   |                       |\n   |                       arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Vec<_>`\n                      found reference `&Vec<_>`\nnote: function defined here\n  --> src/lib.rs:22:8\n   |\n22 |     fn push_token(res: &mut Vec<String>, kind: &str, val: &str) {\n   |        ^^^^^^^^^^ ---------------------",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut_res: Result<Vec<String>, usize> = Ok(Vec::new());\n    let mut_pos: usize = 0;\n    let mut_bytes: Vec<u8> = src.as_bytes().to_vec();\n    let mut_len = mut_bytes.len();\n\n    // helper to return error at current position\n    fn err_at(pos: usize) -> Result<Vec<String>, usize> {\n        Err(pos)\n    }\n\n    // return current char if exists\n    fn cur(mut_pos: usize, bytes: &[u8]) -> Option<u8> {\n        if mut_pos < bytes.len() {\n            Some(bytes[mut_pos])\n        } else {\n            None\n        }\n    }\n\n    // collect token\n    fn push_token(res: &mut Vec<String>, kind: &str, val: &str) {\n        res.push(format!(\"{}:{}\", kind, val));\n    }\n\n    while mut_pos < mut_len {\n        let c = cur(mut_pos, &mut_bytes).unwrap();\n        match c {\n            b' ' => { mut_pos += 1; },\n            b'\\t' | b'\\n' | b'\\r' => return err_at(mut_pos),\n            b'0'..=b'9' => {\n                let start = mut_pos;\n                while mut_pos < mut_len {\n                    match cur(mut_pos, &mut_bytes).unwrap() {\n                        b'0'..=b'9' => mut_pos += 1,\n                        _ => break,\n                    }\n                }\n                let num_slice = &src[start..mut_pos];\n                if num_slice.len() > 1 && num_slice.as_bytes()[0] == b'0' {\n                    return err_at(start);\n                }\n                let mut_val: u64 = match num_slice.parse() {\n                    Ok(v) => v,\n                    Err(_) => return err_at(start),\n                };\n                if mut_val > 65535 {\n                    return err_at(start);\n                }\n                if mut_pos < mut_len {\n                    if let Some(next) = cur(mut_pos, &mut_bytes) {\n                        if (b'a'..=b'z').contains(&next) || (b'A'..=b'Z').contains(&next) || next == b'_' {\n                            return err_at(start);\n                        }\n                    }\n                }\n                push_token(&mut_res.unwrap(), \"num\", num_slice);\n            },\n            b'A'..=b'Z' | b'a'..=b'z' | b'_' => {\n                let start = mut_pos;\n                while mut_pos < mut_len {\n                    match cur(mut_pos, &mut_bytes).unwrap() {\n                        b'A'..=b'Z' | b'a'..=b'z' | b'_' | b'0'..=b'9' => mut_pos += 1,\n                        _ => break,\n                    }\n                }\n                let word = &src[start..mut_pos];\n                match word {\n                    \"let\" | \"fn\" | \"return\" => push_token(&mut_res.unwrap(), \"key\", word),\n                    _ => push_token(&mut_res.unwrap(), \"name\", word),\n                }\n            },\n            _ => {\n                let try_two = if mut_pos + 1 < mut_len {\n                    let span = &src[mut_pos..mut_pos + 2];\n                    match span {\n                        \"==\" | \"!=\" | \"<=\" | \">=\" | \"->\" => Some(span),\n                        _ => None,\n                    }\n                } else {\n                    None\n                };\n                if let Some(op) = try_two {\n                    push_token(&mut_res.unwrap(), \"op\", op);\n                    mut_pos += 2;\n                } else {\n                    match c {\n                        b'+' | b'-' | b'*' | b'/' | b'<' | b'>' | b'=' | b'(' | b')' |\n                        b'{' | b'}' | b';' | b',' => {\n                            push_token(&mut_res.unwrap(), \"op\", &src[mut_pos..mut_pos+1]);\n                            mut_pos += 1;\n                        }\n                        _ => return err_at(mut_pos),\n                    }\n                }\n            },\n        }\n    }\n    mut_res\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3710,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 720
+   },
+   "wall_ms": 783
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 462
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1258
+ }
+}

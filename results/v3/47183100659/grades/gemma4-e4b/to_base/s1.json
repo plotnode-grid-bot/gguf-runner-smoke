@@ -1,0 +1,200 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "5287c2be29312ecc893fee972389030d90587085ccaff76255bdb013d8a80756",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a206058170c8ed80c2e70629b7bcd7dce7bbb274ba104d3ec949b8405417726b",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "to_base"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0384]: cannot assign twice to immutable variable `start_of_group`\n  --> src/lib.rs:56:13\n   |\n53 |             let start_of_group = start.saturating_sub(group);\n   |                 -------------- first assignment to `start_of_group`\n...\n56 |             start_of_group = start_of_group.saturating_sub(group);\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n53 |             let mut start_of_group = start.saturating_sub(group);\n   |                 +++\n\nerror[E0382]: borrow of moved value: `groups`\n  --> src/lib.rs:62:20\n   |\n51 |         let mut groups = Vec::new();\n   |             ---------- move occurs because `groups` has type `Vec<String>`, which does not implement the `Copy` trait\n...\n60 |         for (i, group) in groups.into_iter().enumerate() {\n   |                                  ----------- `groups` moved due to this method call\n61 |             group_string.push_str(&group);\n62 |             if i < groups.len() - 1 {\n   |                    ^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `groups`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n60 |         for (i, group) in groups.clone().into_iter().enumerate() {\n   |                                 ++++++++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:33:9\n   |\n33 |     let mut digit_string: String = digits.into_iter().collect();\n   |         ----^^^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:50:13\n   |\n50 |         let mut start = length;\n   |             ----^^^^^\n   |             |\n   |             help: remove this `mut`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382",
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 || group < 1 || min_width > 100 {\n        return None;\n    }\n\n    if value == 0 {\n        let mut s = String::new();\n        s.push('0');\n        let padding_needed = min_width.saturating_sub(1);\n        for _ in 0..padding_needed {\n            s.insert(0, '0');\n        }\n        return Some(s);\n    }\n\n    let base_u64 = base as u64;\n    let mut digits = Vec::new();\n    let mut temp_value = value;\n\n    while temp_value > 0 {\n        let remainder = (temp_value % base_u64) as usize;\n        let char_digit = match remainder {\n            0..=9 => (b'0' + remainder as u8) as char,\n            10..=35 => (b'a' + (remainder - 10) as u8) as char,\n            _ => unreachable!(),\n        };\n        digits.push(char_digit);\n        temp_value /= base_u64;\n    }\n\n    digits.reverse();\n\n    let mut digit_string: String = digits.into_iter().collect();\n\n    // Apply minimum width padding (only to digits)\n    let current_length = digit_string.len();\n    let padding_needed = min_width.saturating_sub(current_length);\n\n    let mut padded_string = String::with_capacity(current_length + padding_needed);\n    for _ in 0..padding_needed {\n        padded_string.insert(0, '0');\n    }\n    padded_string.push_str(&digit_string);\n\n    // Apply grouping\n    let mut result = String::new();\n    let length = padded_string.len();\n\n    if length > 0 {\n        let mut start = length;\n        let mut groups = Vec::new();\n        while start > 0 {\n            let start_of_group = start.saturating_sub(group);\n            let group_str: String = padded_string[start_of_group..start].chars().collect();\n            groups.insert(0, group_str);\n            start_of_group = start_of_group.saturating_sub(group);\n        }\n\n        let mut group_string = String::new();\n        for (i, group) in groups.into_iter().enumerate() {\n            group_string.push_str(&group);\n            if i < groups.len() - 1 {\n                group_string.push('_');\n            }\n        }\n        result = group_string;\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 || group < 1 || min_width > 100 {\n        return None;\n    }\n\n    if value == 0 {\n        let mut s = String::new();\n        s.push('0');\n        let padding_needed = min_width.saturating_sub(1);\n        for _ in 0..padding_needed {\n            s.insert(0, '0');\n        }\n        return Some(s);\n    }\n\n    let base_u64 = base as u64;\n    let mut digits = Vec::new();\n    let mut temp_value = value;\n\n    while temp_value > 0 {\n        let remainder = (temp_value % base_u64) as usize;\n        let char_digit = match remainder {\n            0..=9 => (b'0' + remainder as u8) as char,\n            10..=35 => (b'a' + (remainder - 10) as u8) as char,\n            _ => unreachable!(),\n        };\n        digits.push(char_digit);\n        temp_value /= base_u64;\n    }\n\n    digits.reverse();\n\n    let digit_string: String = digits.into_iter().collect();\n\n    // Apply minimum width padding (only to digits)\n    let current_length = digit_string.len();\n    let padding_needed = min_width.saturating_sub(current_length);\n\n    let mut padded_string = String::with_capacity(current_length + padding_needed);\n    for _ in 0..padding_needed {\n        padded_string.insert(0, '0');\n    }\n    padded_string.push_str(&digit_string);\n\n    // Apply grouping\n    let mut result = String::new();\n    let length = padded_string.len();\n\n    if length > 0 {\n        let start = length;\n        let mut groups = Vec::new();\n        while start > 0 {\n            let mut start_of_group = start.saturating_sub(group);\n            let group_str: String = padded_string[start_of_group..start].chars().collect();\n            groups.insert(0, group_str);\n            start_of_group = start_of_group.saturating_sub(group);\n        }\n\n        let mut group_string = String::new();\n        for (i, group) in groups.clone().into_iter().enumerate() {\n            group_string.push_str(&group);\n            if i < groups.len() - 1 {\n                group_string.push('_');\n            }\n        }\n        result = group_string;\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2135,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382",
+    "E0384"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 514
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 520
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0384]: cannot assign twice to immutable variable `start_of_group`\n  --> src/lib.rs:56:13\n   |\n53 |             let start_of_group = start.saturating_sub(group);\n   |                 -------------- first assignment to `start_of_group`\n...\n56 |             start_of_group = start_of_group.saturating_sub(group);\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n53 |             let mut start_of_group = start.saturating_sub(group);\n   |                 +++\n\nerror[E0382]: borrow of moved value: `groups`\n  --> src/lib.rs:62:20\n   |\n51 |         let mut groups = Vec::new();\n   |             ---------- move occurs because `groups` has type `Vec<String>`, which does not implement the `Copy` trait\n...\n60 |         for (i, group) in groups.into_iter().enumerate() {\n   |                                  ----------- `groups` moved due to this method call\n61 |             group_string.push_str(&group);\n62 |             if i < groups.len() - 1 {\n   |                    ^^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `groups`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: you can `clone` the value and consume it, but this might not be your desired behavior\n   |\n60 |         for (i, group) in groups.clone().into_iter().enumerate() {\n   |                                 ++++++++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:33:9\n   |\n33 |     let mut digit_string: String = digits.into_iter().collect();\n   |         ----^^^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:50:13\n   |\n50 |         let mut start = length;\n   |             ----^^^^^\n   |             |\n   |             help: remove this `mut`",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 592
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1575
+   },
+   "wall_ms": 1627
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "TIMEOUT",
+     "index": 0,
+     "input": "to_base(255, 2, 0, 4)",
+     "want": "Some(\"1111_1111\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 471
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 1,
+    "mismatches": 1,
+    "missing": 3,
+    "panics": 0,
+    "timed_out": true
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2384
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2994
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 4
+    },
+    {
+     "index": 6
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2064,
+    "cases_run": 7,
+    "mismatches": 3,
+    "missing": 2057,
+    "panics": 0,
+    "timed_out": true
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2377
+   },
+   "status": "wrong_answer",
+   "wall_ms": 5213
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "d2363dbd4d39ac822058c104bdadcd7eb775fc1e956799cff4b10bd91e4218e7",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 11883
+ }
+}

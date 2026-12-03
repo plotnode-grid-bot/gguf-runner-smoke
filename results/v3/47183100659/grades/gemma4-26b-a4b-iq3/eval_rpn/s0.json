@@ -1,0 +1,83 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7f0b0ce4062a97b84b321cd758824d9a601f532e8daccdd4dbebae0ffa135ce0",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: literal out of range for `i64`\n  --> src/lib.rs:83:19\n   |\n83 |         if res == 9223372036854775808 {\n   |                   ^^^^^^^^^^^^^^^^^^^\n   |\n   = note: the literal `9223372036854775808` does not fit into the type `i64` whose range is `-9223372036854775808..=9223372036854775807`\n   = help: consider using the type `u64` instead\n   = note: `#[deny(overflowing_literals)]` on by default\n\nwarning: comparison is useless due to type limits\n  --> src/lib.rs:83:12\n   |\n83 |         if res == 9223372036854775808 {\n   |            ^^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\n   = note: `#[warn(unused_comparisons)]` on by default",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let tokens = expr.split(|c| c == ' ' || c == '\\t' || c == '\\n' || c == '\\r');\n    let mut has_tokens = false;\n\n    for token in tokens {\n        if token.is_empty() {\n            continue;\n        }\n        has_tokens = true;\n\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            let b = stack.pop()?;\n            let a = stack.pop()?;\n            let res = match token {\n                \"+\" => a.checked_add(b)?,\n                \"-\" => a.checked_sub(b)?,\n                \"*\" => a.checked_mul(b)?,\n                \"/\" => {\n                    if b == 0 {\n                        return None;\n                    }\n                    if a == i64::MIN && b == -1 {\n                        return None;\n                    }\n                    a / b\n                }\n                _ => unreachable!(),\n            };\n            stack.push(res);\n        } else {\n            let val = parse_int(token)?;\n            stack.push(val);\n        }\n    }\n\n    if !has_tokens || stack.len() != 1 {\n        None\n    } else {\n        stack.pop()\n    }\n}\n\nfn parse_int(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut start = 0;\n    let is_negative = if s.starts_with('-') {\n        start = 1;\n        true\n    } else {\n        false\n    };\n\n    if start == s.len() {\n        return None;\n    }\n\n    let digits = &s[start..];\n    if digits.is_empty() || !digits.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n\n    if digits.len() > 1 && digits.starts_with('0') {\n        return None;\n    }\n    if digits == \"0\" && is_negative {\n        return None;\n    }\n\n    let mut res: i64 = 0;\n    for c in digits.chars() {\n        let digit = (c as u8 - b'0') as i64;\n        res = res.checked_mul(10)?.checked_add(digit)?;\n    }\n\n    if is_negative {\n        // Special case for i64::MIN which is -9223372036854775808\n        // Since we parsed the absolute value, we must check if it's exactly 2^63\n        // or if it overflows when negated.\n        if res == 9223372036854775808 {\n            Some(i64::MIN)\n        } else {\n            Some(-res)\n        }\n    } else {\n        Some(res)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2263,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 451
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 421
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 887
+ }
+}

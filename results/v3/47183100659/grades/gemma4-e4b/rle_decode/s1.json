@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "75da17c9a1f8590e6659dbd6480220ad1ce17378065ce40466d8eb384f6fadd1",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0425",
+ "diagnostics": "error[E0425]: cannot find value `count` in this scope\n  --> src/lib.rs:65:16\n   |\n65 |             if count > max_chars {\n   |                ^^^^^ not found in this scope\n\nerror[E0425]: cannot find value `count` in this scope\n  --> src/lib.rs:68:13\n   |\n68 |             count\n   |             ^^^^^ not found in this scope\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:24:49\n   |\n24 |             if count_str.len() > 1 && count_str[0] == '0' {\n   |                                                 ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n   = note: required for `String` to implement `Index<{integer}>`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    if src.is_empty() {\n        return Some(\"\".to_string());\n    }\n\n    let chars: Vec<char> = src.chars().collect();\n    let mut i = 0;\n    let mut result = String::new();\n\n    while i < chars.len() {\n        let start_i = i;\n        let mut count_str = String::new();\n        let mut has_count = false;\n\n        // Parse count\n        let mut j = i;\n        while j < chars.len() && chars[j].is_ascii_digit() {\n            count_str.push(chars[j]);\n            j += 1;\n        }\n\n        if !count_str.is_empty() {\n            // Check for leading zero\n            if count_str.len() > 1 && count_str[0] == '0' {\n                return None;\n            }\n\n            // Calculate count safely, considering max_chars limit\n            let count_res = if count_str.len() > 18 {\n                // If the count string is very long, it must exceed max_chars (max_chars < 10^6)\n                // A string of 19 digits is guaranteed to be larger than 10^18, which is far larger than max_chars.\n                // We check against a slightly safer bound if needed, but for simplicity,\n                // if it's significantly long, we treat it as too large unless max_chars is huge.\n                // Since max_chars < 1000000, a count string length > 7 is likely too large.\n                // Let's use a simpler bound check: if the number of digits is too large to fit in usize\n                // after checking against max_chars.\n                None\n            } else {\n                match count_str.parse::<usize>() {\n                    Ok(c) => Some(c),\n                    Err(_) => None, // Should not happen if length check passes and it's digits\n                }\n            };\n\n            if count_res.is_none() {\n                return None; // Overflow or too large based on internal limits (treat as too big)\n            }\n            let count = count_res.unwrap();\n            has_count = true;\n            i = j;\n        }\n\n        // Check for character\n        if i >= chars.len() {\n            // Input ends with a count that has no character after it\n            return None;\n        }\n\n        let char_to_repeat = chars[i];\n        i += 1;\n\n        // Determine the actual repetition count\n        let repeat_count = if has_count {\n            // Check if the repetition will exceed max_chars\n            if count > max_chars {\n                return None;\n            }\n            count\n        } else {\n            // Count is 1\n            1\n        };\n\n        // Build the segment and check against remaining capacity\n        let current_len = result.len();\n        let needed_len = repeat_count;\n\n        if current_len + needed_len > max_chars {\n            return None;\n        }\n\n        // Append the character 'repeat_count' times\n        for _ in 0..repeat_count {\n            result.push(char_to_repeat);\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2950,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0425"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 636
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 639
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1ec16d179f15e005536bf9d90c64974cd72726700c7f3a7198b87086b576d9c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1284
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "23ad0251b3b2eae16503aa4435036b353e124819ab6b389f06d44cb8d0f3d182",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 287.833
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "925aabaf628a4bfd0a3e27f0d3d756e157a26b3be143d095cd52507bbcdd5504",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    // check start and end char\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    // trim the outer pipe characters\n    let inner = &line[1..line.len() - 1];\n    // split by pipe, expecting 10 cells\n    let cells: Vec<&str> = inner.split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n    // parse each cell after trimming spaces\n    let mut vals = Vec::with_capacity(10);\n    for cell in cells {\n        let trimmed = cell.trim_matches(' ');\n        if trimmed.is_empty() {\n            return None;\n        }\n        // determine column type by index\n        let val = match cells.iter().position(|c| c == cell).unwrap() {\n            0 | 1 | 2 | 3 => { // integers\n                if trimmed.chars().any(|ch| !ch.is_ascii_digit()) {\n                    return None;\n                }\n                trimmed.parse::<u64>().ok()?\n            }\n            4 | 6 | 8 => { // thousandths\n                match parse_decimal::<3>(trimmed) {\n                    Some(v) => v,\n                    None => return None,\n                }\n            }\n            5 | 7 | 9 => { // hundredths\n                match parse_decimal::<2>(trimmed) {\n                    Some(v) => v,\n                    None => return None,\n                }\n            }\n            _ => unreachable!(),\n        };\n        vals.push(val);\n    }\n    // perform cross checks\n    let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n        (vals[0], vals[1], vals[2], vals[3], vals[4], vals[5], vals[6], vals[7], vals[8], vals[9]);\n    if b < 1 {\n        return None;\n    }\n    let required_nkv = pp.checked_mul(tg)?;\n    let total_nkv = required_nkv.checked_mul(b)?;\n    if total_nkv != nkv {\n        return None;\n    }\n    let required_total_time = t_pp.checked_add(t_tg)?;\n    if required_total_time as i64 - t as i64 > 1 || t as i64 - required_total_time as i64 > 1 {\n        return None;\n    }\n    Some(vals)\n}\n\nfn parse_decimal<const FRAC: usize>(s: &str) -> Option<u64> {\n    let mut parts = s.split('.');\n    let whole = parts.next()?;\n    let frac = parts.next()?;\n    if parts.next().is_some() {\n        return None;\n    }\n    if frac.len() != FRAC {\n        return None;\n    }\n    if !whole.chars().all(|c| c.is_ascii_digit()) || !frac.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    if whole.len() > 1 && whole.starts_with('0') {\n        return None;\n    }\n    let whole_val = whole.parse::<u64>().ok()?;\n    let frac_val = frac.parse::<u64>().ok()?;\n    let scale = 10u64.pow(FRAC as u32);\n    whole_val.checked_mul(scale)?.checked_add(frac_val)\n}\n```",
+ "reasoning_text": "Implement parsing with checks.",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "batched_bench_row",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 861,
+  "predicted_ms": 287366.625,
+  "predicted_n": 743,
+  "predicted_per_second": 2.582067419972657,
+  "prompt_ms": 244.957,
+  "prompt_n": 1,
+  "prompt_per_second": 4.082349146993145,
+  "wall_s": 287.833
+ },
+ "tokens": {
+  "generated": 743,
+  "prompt": 862
+ },
+ "wrapped_completion": null
+}

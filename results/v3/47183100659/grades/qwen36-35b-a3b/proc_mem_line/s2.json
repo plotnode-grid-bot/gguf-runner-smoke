@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "fa3103c46ce842f4ebae2a9314740dea6cecdd3d39bcf6c78bc54d7cf0a18335",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `as_str` found for struct `Peekable<I>` in the current scope\n  --> src/lib.rs:85:27\n   |\n85 |     let remaining = chars.as_str();\n   |                           ^^^^^^ method not found in `Peekable<Chars<'_>>`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let line = line.trim_end();\n    \n    // Must contain a colon\n    let colon_pos = line.find(':')?;\n    \n    // Extract name part (before colon)\n    let name_part = &line[..colon_pos];\n    \n    // Parse name: base + optional suffix\n    let mut chars = name_part.chars().peekable();\n    \n    // Base: must start with ASCII letter\n    let first = chars.next()?;\n    if !first.is_ascii_alphabetic() {\n        return None;\n    }\n    \n    let mut base = String::new();\n    base.push(first);\n    \n    while let Some(c) = chars.peek() {\n        if c.is_ascii_alphanumeric() || c == &'_' {\n            base.push(chars.next()?);\n        } else {\n            break;\n        }\n    }\n    \n    // Optional suffix: (lowercase letters)\n    let mut name = base.clone();\n    let mut has_suffix = false;\n    \n    if chars.peek() == Some(&'(') {\n        chars.next(); // consume '('\n        let mut suffix = String::new();\n        let mut suffix_started = false;\n        \n        loop {\n            match chars.peek() {\n                Some(')') => {\n                    chars.next(); // consume ')'\n                    break;\n                }\n                Some(&c) if c.is_ascii_lowercase() => {\n                    suffix.push(c);\n                    suffix_started = true;\n                    chars.next();\n                }\n                _ => return None, // invalid character in suffix or no suffix\n            }\n        }\n        \n        if !suffix_started {\n            return None; // empty parentheses\n        }\n        \n        has_suffix = true;\n        name.push('(');\n        name.push_str(&suffix);\n        name.push(')');\n    }\n    \n    // After name, expect colon (already consumed), then blanks\n    let after_colon = &line[colon_pos + 1..];\n    \n    // Must have at least one blank character (space or tab)\n    let mut chars = after_colon.chars().peekable();\n    \n    let mut blanks_consumed = false;\n    while let Some(&c) = chars.peek() {\n        if c == ' ' || c == '\\t' {\n            chars.next();\n            blanks_consumed = true;\n        } else {\n            break;\n        }\n    }\n    \n    if !blanks_consumed {\n        return None;\n    }\n    \n    // Now parse the number\n    let remaining = chars.as_str();\n    \n    // Number: one or more digits, no leading zero (except 0 itself)\n    if remaining.is_empty() {\n        return None;\n    }\n    \n    let num_str = remaining;\n    \n    // Check if it's a valid number string\n    if !num_str.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    \n    // Check for leading zero (except \"0\" itself)\n    if num_str.len() > 1 && num_str.starts_with('0') {\n        return None;\n    }\n    \n    // Parse the number\n    let num: u64 = match num_str.parse() {\n        Ok(n) => n,\n        Err(_) => return None,\n    };\n    \n    // Check for unit kB\n    let has_kb = if remaining.len() > 0 && remaining.ends_with(\" kB\") {\n        // Verify the space before kB\n        let without_kb = &remaining[..remaining.len() - 3];\n        if without_kb == num_str {\n            true\n        } else {\n            return None;\n        }\n    } else {\n        false\n    };\n    \n    // Calculate value\n    let value = if has_kb {\n        match num.checked_mul(1024) {\n            Some(v) => v,\n            None => return None,\n        }\n    } else {\n        num\n    };\n    \n    Some((name, value, has_kb))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3423,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 514
+   },
+   "wall_ms": 610
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 489
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1111
+ }
+}

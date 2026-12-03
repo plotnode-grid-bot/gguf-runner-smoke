@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "b5b3f6557e152f0f0fdf88db11d4eee9d0edf58cdc8a77a5528215fe3b6636e0",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "89cd5ed6c21908bf821ec261bef3ae9d4217f56d3f67c46ba868bc4eafff5be4",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "find_balanced"
+ },
+ "cases": 2000,
+ "detail": "hidden: 193 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn find_balanced(text: &str) -> Option<(usize, usize)> {\n    enum State {\n        BeforeGroup,\n        InGroup(Vec<char>),\n        InString(usize),         // start of string (index of '\"')\n    }\n    let mut state = State::BeforeGroup;\n    let mut iter = text.char_indices().peekable();\n    let mut byte_offset = 0usize;\n    while let Some((idx, ch)) = iter.next() {\n        match ch {\n            '\"' => {\n                match &state {\n                    State::BeforeGroup | State::InGroup(_) => {\n                        state = State::InString(idx);\n                    }\n                    State::InString(start) => {\n                        // check escape\n                        if *start + 1 == idx {\n                            // escaped quote, ignore\n                        } else {\n                            state = State::BeforeGroup; // string ends\n                        }\n                    }\n                }\n            }\n            '\\\\' => {\n                if let State::InString(_) = state {\n                    // skip next char if any\n                    if iter.peek().is_some() {\n                        iter.next();\n                    }\n                }\n            }\n            '(' | '[' | '{' => {\n                match &mut state {\n                    State::BeforeGroup => {\n                        state = State::InGroup(vec![ch]);\n                        // store start\n                        let start = idx;\n                        // continue scanning to find matching\n                        let mut stack = vec![ch];\n                        let mut inner_iter = iter.peekable();\n                        let mut inner_offset = idx + ch.len_utf8();\n                        while let Some((inner_idx, inner_ch)) = inner_iter.next() {\n                            match inner_ch {\n                                '\"' => {\n                                    // jump over string\n                                    let mut esc = false;\n                                    while let Some((_, s)) = inner_iter.next() {\n                                        if s == '\\\\' { esc = !esc; continue; }\n                                        if s == '\"' && !esc { break; }\n                                        esc = false;\n                                    }\n                                    inner_offset = inner_idx + 1;\n                                }\n                                '(' | '[' | '{' => stack.push(inner_ch),\n                                ')' | ']' | '}' => {\n                                    if stack.pop() == Some(match inner_ch {\n                                        ')' => '(',\n                                        ']' => '[',\n                                        '}' => '{',\n                                        _ => unreachable!(),\n                                    }) {\n                                        if stack.is_empty() {\n                                            return Some((start, inner_idx + 1));\n                                        }\n                                    } else {\n                                        return None;\n                                    }\n                                }\n                                _ => {}\n                            }\n                            inner_offset = inner_idx + inner_ch.len_utf8();\n                        }\n                        return None;\n                    }\n                    State::InGroup(_) => {\n                        if let State::InGroup(ref mut stack) = state {\n                            stack.push(ch);\n                        }\n                    }\n                    _ => {}\n                }\n            }\n            ')' | ']' | '}' => {\n                if let State::InGroup(ref mut stack) = state {\n                    let expected = match ch {\n                        ')' => '(',\n                        ']' => '[',\n                        '}' => '{',\n                        _ => unreachable!(),\n                    };\n                    if stack.pop() == Some(expected) {\n                        if stack.is_empty() {\n                            // find start from earlier\n                            let start = match stack.as_slice() {\n                                [] => byte_offset,\n                                _ => unreachable!(),\n                            };\n                            return Some((start, idx + 1));\n                        }\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            }\n            _ => {}\n        }\n        byte_offset = idx + ch.len_utf8();\n    }\n    None\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4747,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 525
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2132
+   },
+   "wall_ms": 2194
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "status": "pass",
+   "wall_ms": 1058
+  },
+  {
+   "failures": [
+    {
+     "index": 71
+    },
+    {
+     "index": 1260
+    },
+    {
+     "index": 32
+    },
+    {
+     "index": 827
+    },
+    {
+     "index": 1500
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2074,
+    "cases_run": 2074,
+    "mismatches": 193,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3441
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "1547e9fb4f1cee4784b22b73647d9778aeeb3a76f336d533a4f906ff1f043a38",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7687
+ }
+}

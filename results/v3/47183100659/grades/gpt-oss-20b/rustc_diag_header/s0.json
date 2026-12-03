@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "39563453e0c116a29857384b8fea8dd93145558d32e651d830684fe902c63b15",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:57:13\n   |\n52 |           let (path, line_str, col_str) = if let Some(col) = second_last_col {\n   |  _________________________________________-\n53 | |             let line_part = &before_last[col + 1..];\n54 | |             let path_part = &before_last[..col];\n55 | |             (path_part, line_part, Some(after_last))\n   | |             ---------------------------------------- expected because of this\n56 | |         } else {\n57 | |             (&before_last, after_last, None)\n   | |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `(&str, &str, Option<&str>)`, found `(&&str, &str, Option<_>)`\n58 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\n   = note: expected tuple `(&_, &_, Option<&str>)`\n              found tuple `(&&_, &_, Option<_>)`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.splitn(3, '\\n');\n    let header = lines.next()?;\n    let second = lines.next();\n    // parse header\n    let mut parts = header.splitn(2, ':');\n    let level = parts.next()?;\n    let rest = parts.next()?;\n    if !matches!(level, \"error\" | \"warning\" | \"note\" | \"help\") {\n        return None;\n    }\n    let level = level.to_string();\n    let mut code: Option<u16> = None;\n    let mut message = rest;\n    if level == \"error\" {\n        if let Some(start) = rest.find('[') {\n            if let Some(end) = rest[start..].find(']') {\n                let code_str = &rest[start + 1..start + end];\n                if code_str.starts_with('E') && code_str.len() == 5 && code_str[1..].chars().all(|c| c.is_ascii_digit()) {\n                    let num: u16 = code_str[1..].parse().ok()?;\n                    code = Some(num);\n                    message = &rest[start + end + 1..];\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        }\n    }\n    if !message.starts_with(' ') || message.is_empty() {\n        return None;\n    }\n    let message = message[1..].to_string();\n    if message.is_empty() || message.starts_with([' ', '\\t', '\\r']) || message.ends_with([' ', '\\t', '\\r']) {\n        return None;\n    }\n    // parse second line\n    let location = second.and_then(|l| {\n        let l = l.trim_start();\n        if !l.starts_with(\"-->\") {\n            return None;\n        }\n        let place = &l[3..].trim_start();\n        if place.is_empty() {\n            return None;\n        }\n        let last_col = place.rfind(':')?;\n        let before_last = &place[..last_col];\n        let after_last = &place[last_col + 1..];\n        let second_last_col = before_last.rfind(':');\n        let (path, line_str, col_str) = if let Some(col) = second_last_col {\n            let line_part = &before_last[col + 1..];\n            let path_part = &before_last[..col];\n            (path_part, line_part, Some(after_last))\n        } else {\n            (&before_last, after_last, None)\n        };\n        if path.is_empty() || path.contains([' ', '\\t']) {\n            return None;\n        }\n        let line: u32 = line_str.parse().ok()?;\n        if line == 0 {\n            return None;\n        }\n        let column = col_str.and_then(|c| {\n            let num: u32 = c.parse().ok()?;\n            if num == 0 || !c.starts_with('0') && c.starts_with('0') {\n                None\n            } else {\n                Some(num)\n            }\n        });\n        Some((path.to_string(), line, column))\n    });\n    Some((level, code, message, location))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2755,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 618
+   },
+   "wall_ms": 704
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 461
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1177
+ }
+}

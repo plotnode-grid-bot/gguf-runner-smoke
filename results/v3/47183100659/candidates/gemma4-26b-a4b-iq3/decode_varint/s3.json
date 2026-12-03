@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 148.38
+ },
+ "gguf_sha256": "3b7aec683e176e1d957d007e0fb590611d82aec4db358d99b7f9714b6bc7bfc2",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b-iq3",
+ "prompt_sha256": "158fd07378b86acf633820060027555516a2e759210274fe80d2b33126836dca",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift = 0;\n        let mut bytes_in_int = 0;\n        let mut found_end = false;\n\n        loop {\n            if i >= bytes.len() {\n                return None;\n            }\n\n            let byte = bytes[i];\n            i += 1;\n            bytes_in_int += 1;\n\n            if shift >= 70 {\n                return None;\n            }\n\n            let payload = (byte & 0x7F) as u64;\n\n            if bytes_in_int == 10 {\n                if payload > 1 {\n                    return None;\n                }\n                if shift + 7 > 64 && payload > 0 {\n                    return None;\n                }\n                // For the 10th byte, it can only be 0x00 or 0x01 to stay within 64 bits.\n                // But 0x00 as the 10th byte is always overlong (unless the value is 0, \n                // but 0 is always 1 byte). Actually, a 10-byte sequence is only valid\n                // if it doesn't overflow u64.\n                // Max u64 is 18,446,744,073,709,551,615.\n                // 7 bits * 9 = 63 bits. The 10th byte provides the 64th bit.\n                // If the 10th byte is 0x01, it's bit 64 (which is the 65th bit).\n                // Wait, u64 max is 2^64 - 1.\n                // 1st byte: bits 0-6\n                // ...\n                // 9th byte: bits 56-62\n                // 10th byte: bits 63-69? No.\n                // Let's re-evaluate:\n                // Byte 1: 0..7\n                // Byte 2: 7..14\n                // ...\n                // Byte 9: 56..63\n                // Byte 10: 63..70.\n                // To fit in u64, the 10th byte can only contribute bit 63.\n                // So (payload & 1) is bit 63, and (payload & 2) would be bit 64 (overflow).\n                // Therefore, the 10th byte must have payload <= 1.\n                // If payload is 1, value is (1 << 63). \n                // However, if payload is 1, it's fine. If payload is 0, it's 0.\n                // But wait, if the 10th byte is 0x00, it's an overlong encoding of a smaller number.\n                // If the 10th byte is 0x01, it's the 64th bit.\n                \n                // Let's use a stricter check:\n                if (payload & !1) != 0 {\n                    return None;\n                }\n                value |= payload << shift;\n                found_end = true;\n                break;\n            }\n\n            value |= payload << shift;\n            shift += 7;\n\n            if (byte & 0x80) == 0 {\n                found_end = true;\n                break;\n            }\n        }\n\n        if !found_end {\n            return None;\n        }\n\n        // Overlong check:\n        // If bytes_in_int > 1, the value must be > 2^(7*(bytes_in_int-1)) - 1\n        // Or more simply: if bytes_in_int > 1, the first byte's payload cannot be 0\n        // if it's the only bit, but that's not quite right.\n        // The rule is: the shortest encoding is required.\n        // For a value V, if V < 128, it must be 1 byte.\n        // If 128 <= V < 16384, it must be 2 bytes.\n        // Essentially",
+ "run_id": "47183100659",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "decode_varint",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 537,
+  "predicted_ms": 147899.773,
+  "predicted_n": 1024,
+  "predicted_per_second": 6.916846315916929,
+  "prompt_ms": 478.85,
+  "prompt_n": 5,
+  "prompt_per_second": 10.441683199331733,
+  "wall_s": 148.38
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 542
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 359.244
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "00405e16951b1c22e95cb0b5f04b6f8baf08eb6d80cfbf5e5bb449035602831b",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let known_keys = vec![\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\", \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n        \"repaired\",\n    ];\n\n    let mut seen_keys = std::collections::HashSet::new();\n    let mut key_order = Vec::new();\n\n    for (i, (key, value)) in fields.iter().enumerate() {\n        // Step 1.1: Check if key is known\n        let is_known = known_keys.contains(&key.as_str())\n            || key.starts_with(\"attempt0_\");\n\n        if !is_known {\n            return Err(format!(\"unknown:{}\", key));\n        }\n\n        // Step 1.2: Check for duplicates\n        if seen_keys.contains(key) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n        seen_keys.insert(key.clone());\n        key_order.push((key.clone(), value.clone()));\n\n        // Step 1.3: Check value form\n        if let Err(e) = validate_value(key, value) {\n            return Err(format!(\"value:{}\", key));\n        }\n    }\n\n    // Step 2. Check for missing required keys\n    let required_keys = vec![\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\", \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n    ];\n\n    for key in required_keys.iter() {\n        if !key_order.iter().any(|(k, _)| k == key) {\n            return Err(format!(\"missing:{}\", key));\n        }\n    }\n\n    // Map for easy access in Step 3\n    let mut record_data: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();\n    for (key, value) in key_order.iter() {\n        record_data.insert(key.as_str(), value);\n    }\n\n    // Step 3. Rules across fields\n    \n    // 1. tests_passed must not be greater than tests_run\n    let tests_passed_str = record_data.get(\"tests_passed\").unwrap();\n    let tests_run_str = record_data.get(\"tests_run\").unwrap();\n    \n    let tests_passed = u64::parse(tests_passed_str).unwrap();\n    let tests_run = u64::parse(tests_run_str).unwrap();\n    if tests_passed > tests_run {\n        return Err(\"rule:tests\".to_string());\n    }\n\n    // 2. If error is not null, tests_run must be 0.\n    let error_str = record_data.get(\"error\").unwrap();\n    if error_str != \"null\" {\n        if tests_run != 0 {\n            return Err(\"rule:error_tests\".to_string());\n        }\n    }\n\n    // 3. passed must be true exactly when error is null, tests_run is greater than 0 and tests_passed equals tests_run.\n    let passed_str = record_data.get(\"passed\").unwrap();\n    let is_passed_true = passed_str == \"true\";\n    let error_is_null = record_data.get(\"error\").unwrap() == \"null\";\n    let tests_run_gt_zero = tests_run > 0;\n    let passed_equals_run = tests_passed == tests_run;\n\n    let condition_met = error_is_null && tests_run_gt_zero && passed_equals_run;\n\n    if is_passed_true != condition_met {\n        return Err(\"rule:passed\".to_string());\n    }\n\n    // 4. prompt_tokens and eval_tokens must be both null or both not null.\n    let pt_str = record_data.get(\"prompt_tokens\").unwrap();\n    let et_str = record_data.get(\"eval_tokens\").unwrap();\n    \n    let pt_is_null = pt_str == \"null\";\n    let et_is_null = et_str",
+ "run_id": "47183100659",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "metrics_record",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 37,
+  "predicted_ms": 323375.68,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.1635032046936864,
+  "prompt_ms": 35594.407,
+  "prompt_n": 954,
+  "prompt_per_second": 26.801963578154286,
+  "wall_s": 359.244
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 991
+ },
+ "wrapped_completion": null
+}

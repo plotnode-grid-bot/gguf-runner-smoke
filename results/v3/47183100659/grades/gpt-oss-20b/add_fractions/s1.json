@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "56fb9e448ae333e31be2e06e7f6018a013dcf85d07afcb92a4ed7446f065f648",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "709b7c64a1beed130640d50bb335b4ef31779da52f7ba600566166a34d3a4b62",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "add_fractions"
+ },
+ "cases": 2000,
+ "detail": "hidden: 32 mismatches, 32 panics",
+ "diagnostics": "error[E0384]: cannot assign twice to immutable variable `mut_den`\n  --> src/lib.rs:37:9\n   |\n33 |     let mut_den = den_i128 / g_res;\n   |         ------- first assignment to `mut_den`\n...\n37 |         mut_den = -mut_den;\n   |         ^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n33 |     let mut mut_den = den_i128 / g_res;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_num`\n  --> src/lib.rs:38:9\n   |\n32 |     let mut_num = num_i128 / g_res;\n   |         ------- first assignment to `mut_num`\n...\n38 |         mut_num = -mut_num;\n   |         ^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n32 |     let mut mut_num = num_i128 / g_res;\n   |         +++\n\nwarning: unused import: `std::cmp::Ordering`\n --> src/lib.rs:1:5\n  |\n1 | use std::cmp::Ordering;\n  |     ^^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "use std::cmp::Ordering;\n\npub fn add_fractions(a: (i64, i64), b: (i64, i64)) -> Option<(i64, i64)> {\n    let (n1, d1) = a;\n    let (n2, d2) = b;\n\n    if d1 == 0 || d2 == 0 {\n        return None;\n    }\n\n    // Reduce each fraction first to avoid large intermediate values\n    let g1 = gcd(n1, d1);\n    let n1r = n1 / g1;\n    let d1r = d1 / g1;\n\n    let g2 = gcd(n2, d2);\n    let n2r = n2 / g2;\n    let d2r = d2 / g2;\n\n    // Compute numerator: n1r/d1r + n2r/d2r = (n1r*d2r + n2r*d1r) / (d1r*d2r)\n    // Use i128 to avoid overflow\n    let num_i128 = (n1r as i128) * (d2r as i128)\n        + (n2r as i128) * (d1r as i128);\n    let den_i128 = (d1r as i128) * (d2r as i128);\n\n    if den_i128 == 0 {\n        return None;\n    }\n\n    // Reduce result\n    let g_res = gcd_i128(num_i128, den_i128);\n    let mut_num = num_i128 / g_res;\n    let mut_den = den_i128 / g_res;\n\n    // Make denominator positive\n    if mut_den < 0 {\n        mut_den = -mut_den;\n        mut_num = -mut_num;\n    }\n\n    // Handle zero\n    if mut_num == 0 {\n        return Some((0, 1));\n    }\n\n    // Check fits in i64\n    if mut_num < i64::MIN as i128 || mut_num > i64::MAX as i128 {\n        return None;\n    }\n    if mut_den < i64::MIN as i128 || mut_den > i64::MAX as i128 {\n        return None;\n    }\n\n    Some((mut_num as i64, mut_den as i64))\n}\n\n// greatest common divisor for i64\nfn gcd(a: i64, b: i64) -> i64 {\n    if b == 0 {\n        a.abs()\n    } else {\n        gcd(b, a % b)\n    }\n}\n\n// gcd for i128\nfn gcd_i128(mut a: i128, mut b: i128) -> i128 {\n    if a < 0 { a = -a; }\n    if b < 0 { b = -b; }\n    if b == 0 { a }\n    else { gcd_i128(b, a % b) }\n}\n",
+  "fixed": "\npub fn add_fractions(a: (i64, i64), b: (i64, i64)) -> Option<(i64, i64)> {\n    let (n1, d1) = a;\n    let (n2, d2) = b;\n\n    if d1 == 0 || d2 == 0 {\n        return None;\n    }\n\n    // Reduce each fraction first to avoid large intermediate values\n    let g1 = gcd(n1, d1);\n    let n1r = n1 / g1;\n    let d1r = d1 / g1;\n\n    let g2 = gcd(n2, d2);\n    let n2r = n2 / g2;\n    let d2r = d2 / g2;\n\n    // Compute numerator: n1r/d1r + n2r/d2r = (n1r*d2r + n2r*d1r) / (d1r*d2r)\n    // Use i128 to avoid overflow\n    let num_i128 = (n1r as i128) * (d2r as i128)\n        + (n2r as i128) * (d1r as i128);\n    let den_i128 = (d1r as i128) * (d2r as i128);\n\n    if den_i128 == 0 {\n        return None;\n    }\n\n    // Reduce result\n    let g_res = gcd_i128(num_i128, den_i128);\n    let mut mut_num = num_i128 / g_res;\n    let mut mut_den = den_i128 / g_res;\n\n    // Make denominator positive\n    if mut_den < 0 {\n        mut_den = -mut_den;\n        mut_num = -mut_num;\n    }\n\n    // Handle zero\n    if mut_num == 0 {\n        return Some((0, 1));\n    }\n\n    // Check fits in i64\n    if mut_num < i64::MIN as i128 || mut_num > i64::MAX as i128 {\n        return None;\n    }\n    if mut_den < i64::MIN as i128 || mut_den > i64::MAX as i128 {\n        return None;\n    }\n\n    Some((mut_num as i64, mut_den as i64))\n}\n\n// greatest common divisor for i64\nfn gcd(a: i64, b: i64) -> i64 {\n    if b == 0 {\n        a.abs()\n    } else {\n        gcd(b, a % b)\n    }\n}\n\n// gcd for i128\nfn gcd_i128(mut a: i128, mut b: i128) -> i128 {\n    if a < 0 { a = -a; }\n    if b < 0 { b = -b; }\n    if b == 0 { a }\n    else { gcd_i128(b, a % b) }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1623,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0384"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 521
+   },
+   "wall_ms": 601
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 571
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0384]: cannot assign twice to immutable variable `mut_den`\n  --> src/lib.rs:37:9\n   |\n33 |     let mut_den = den_i128 / g_res;\n   |         ------- first assignment to `mut_den`\n...\n37 |         mut_den = -mut_den;\n   |         ^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n33 |     let mut mut_den = den_i128 / g_res;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_num`\n  --> src/lib.rs:38:9\n   |\n32 |     let mut_num = num_i128 / g_res;\n   |         ------- first assignment to `mut_num`\n...\n38 |         mut_num = -mut_num;\n   |         ^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n32 |     let mut mut_num = num_i128 / g_res;\n   |         +++\n\nwarning: unused import: `std::cmp::Ordering`\n --> src/lib.rs:1:5\n  |\n1 | use std::cmp::Ordering;\n  |     ^^^^^^^^^^^^^^^^^^\n  |\n  = note: `#[warn(unused_imports)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 563
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1575
+   },
+   "wall_ms": 1618
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "pass",
+   "wall_ms": 677
+  },
+  {
+   "failures": [
+    {
+     "index": 630
+    },
+    {
+     "index": 695
+    },
+    {
+     "index": 20
+    },
+    {
+     "index": 1948
+    },
+    {
+     "index": 1458
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2044,
+    "cases_run": 2044,
+    "mismatches": 32,
+    "missing": 0,
+    "panics": 32,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3212
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02b7f957df1d3a9bd7d832123b87cf405fa36ae4ed7d07351f9505d373316685",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7674
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "0ec244ff24efe3dbe07b41308bc32743e79b23c9815dfd5eee92bfe5324f4037",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 381.873
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "ac6463e5b77ba7e8f5eaa1a9a24aa93ecb16f13d0b1df10e5b4ceff8a08007b1",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.lines();\n    let header = lines.next()?;\n    let second_line = lines.next();\n    // Ignore any further lines\n\n    // Parse level\n    let level = if header.starts_with(\"error\") {\n        \"error\"\n    } else if header.starts_with(\"warning\") {\n        \"warning\"\n    } else if header.starts_with(\"note\") {\n        \"note\"\n    } else if header.starts_with(\"help\") {\n        \"help\"\n    } else {\n        return None;\n    };\n\n    // Parse code and message\n    let code = if level == \"error\" {\n        // Check for optional code [E####]\n        if header.len() > 6 && header[5..9] == \"[E\" && header.len() >= 13 && header[9..13].chars().all(|c| c.is_ascii_digit()) && header[13] == ']' {\n            let digits = &header[5..13]; // \"[E\" + 4 digits\n            let code_str = &digits[2..]; // 4 digits\n            let code_num = code_str.parse::<u16>().ok()?;\n            // Check that the rest is \": \"\n            if header.len() > 14 && &header[14..16] == \": \" {\n                Some(code_num)\n            } else {\n                return None;\n            }\n        } else {\n            // No code, so it should be \": \" directly after level\n            if header.len() > 5 && &header[5..7] == \": \" {\n                None\n            } else {\n                return None;\n            }\n        }\n    } else {\n        // warning, note, help: no code allowed\n        if header.len() > level.len() && &header[level.len()..level.len()+2] == \": \" {\n            None\n        } else {\n            return None;\n        }\n    };\n\n    // Extract message\n    let msg_start = if level == \"error\" {\n        if code.is_some() {\n            14 // 5 (level) + 1 (space) + 8 ([E####]) + 1 (:) + 1 (space) = 14? Let's recount.\n            // \"error\" is 5 chars. \"[E0308]\" is 7 chars. \": \" is 2 chars.\n            // Total prefix length: 5 + 7 + 2 = 14.\n            14\n        } else {\n            5 + 2 // \"error\" + \": \"\n        }\n    } else {\n        level.len() + 2 // level + \": \"\n    };\n\n    if header.len() < msg_start {\n        return None;\n    }\n\n    let message = &header[msg_start..];\n    if message.is_empty() {\n        return None;\n    }\n\n    // Check first and last characters of message are not space, tab, or carriage return\n    let first_char = message.chars().next().unwrap();\n    let last_char = message.chars().last().unwrap();\n    if matches!(first_char, ' ' | '\\t' | '\\r') || matches!(last_char, ' ' | '\\t' | '\\r') {\n        return None;\n    }\n\n    // Parse location from second line\n    let location = match second_line {\n        Some(line) => {\n            // Check if it starts with --> after trimming leading spaces\n            let trimmed = line.trim_start();\n            if !trimmed.starts_with(\"-->\") {\n                None\n            } else {\n                // Must be exactly: spaces, -->, space, place\n                // Find the position of \"-->\"\n                let pos = line.find(\"-->\").unwrap();\n                // Check that it is preceded only by spaces\n                let before_arrow = &line[..pos];\n                if before_arrow.chars().any(|c| c != ' ') {\n                    return None;\n                }\n                // Check that after \"-->\" there is exactly one space then the place\n                let after_arrow = &line[pos+3..];\n                if !after_arrow.starts_with(' ') {\n                    return None;\n                }\n                let place = &after_arrow[1..]; // rest of the line\n                \n                // Parse place: path:line or path:line:column\n                // Find last colon\n                let last_colon_pos = place.rfind",
+ "run_id": "47183100659",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "length",
+ "task": "rustc_diag_header",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 42,
+  "predicted_ms": 338791.549,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.019555839038948,
+  "prompt_ms": 42806.785,
+  "prompt_n": 885,
+  "prompt_per_second": 20.674292638421687,
+  "wall_s": 381.873
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 927
+ },
+ "wrapped_completion": null
+}

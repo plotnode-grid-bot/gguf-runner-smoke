@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "aa1567ea5470d6920bfad3163c9cea0c41dcc0d70415ebc38dde95fc4a52d514",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "346e9b66c82e5cfaf7a27dbdd351a24ac04c9333dd95188d9f9e6c752e9d0c1f",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:76:47\n   |\n 1 | pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n   |                                              -------------------------- expected `Option<std::cmp::Ordering>` because of return type\n...\n76 |                 (Some(tag_a), Some(tag_b)) => tag_a.cmp(&tag_b),\n   |                                               ^^^^^^^^^^^^^^^^^ expected `Option<Ordering>`, found `Ordering`\n   |\n   = note: expected enum `Option<std::cmp::Ordering>`\n              found enum `std::cmp::Ordering`\nhelp: try wrapping the expression in `Some`\n   |\n76 |                 (Some(tag_a), Some(tag_b)) => Some(tag_a.cmp(&tag_b)),\n   |                                               +++++                 +",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version_string(version_str: &str) -> Option<(Vec<u16>, Option<String>)> {\n        let parts_with_tag = if let Some(dash_index) = version_str.rfind('-') {\n            let tag = version_str[dash_index + 1..].to_string();\n            let num_part_str = &version_str[..dash_index];\n            Some((num_part_str, Some(tag)))\n        } else {\n            let num_part_str = version_str;\n            Some((num_part_str, None))\n        };\n\n        let (num_part_str, tag_opt) = parts_with_tag?;\n\n        let mut numeric_parts = Vec::new();\n        let parts: Vec<&str> = num_part_str.split('.').collect();\n\n        if parts.is_empty() {\n            return None;\n        }\n\n        for part_str in parts {\n            if part_str.is_empty() {\n                return None;\n            }\n\n            if part_str.chars().any(|c| !c.is_ascii_digit()) {\n                return None;\n            }\n\n            if part_str.starts_with('0') && part_str.len() > 1 {\n                return None;\n            }\n\n            let num_val = part_str.parse::<u16>().ok()?;\n            if num_val > 65535 {\n                return None;\n            }\n            numeric_parts.push(num_val);\n        }\n\n        if let Some(tag) = &tag_opt {\n            if tag.is_empty() {\n                return None; // Dash present but no tag after it\n            }\n            if tag.chars().any(|c| !(c >= 'a' && c <= 'z')) {\n                return None;\n            }\n        }\n\n        Some((numeric_parts, tag_opt))\n    }\n\n    let parse_a = parse_version_string(a);\n    let parse_b = parse_version_string(b);\n\n    match (parse_a, parse_b) {\n        (Some(va), Some(vb)) => {\n            let (mut nums_a, tag_a_opt) = va;\n            let (mut nums_b, tag_b_opt) = vb;\n\n            let max_len = nums_a.len().max(nums_b.len());\n\n            for i in 0..max_len {\n                let num_a = *nums_a.get(i).unwrap_or(&0);\n                let num_b = *nums_b.get(i).unwrap_or(&0);\n\n                match num_a.cmp(&num_b) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => continue,\n                }\n            }\n\n            // Numeric parts are equal, compare tags\n            match (tag_a_opt, tag_b_opt) {\n                (Some(tag_a), Some(tag_b)) => tag_a.cmp(&tag_b),\n                (Some(_), None) => Some(std::cmp::Ordering::Greater), // Version with tag is newer than same numbers without tag\n                (None, Some(_)) => Some(std::cmp::Ordering::Less),    // Version without tag is older than same numbers with tag\n                (None, None) => Some(std::cmp::Ordering::Equal),\n            }\n        }\n        _ => None,\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version_string(version_str: &str) -> Option<(Vec<u16>, Option<String>)> {\n        let parts_with_tag = if let Some(dash_index) = version_str.rfind('-') {\n            let tag = version_str[dash_index + 1..].to_string();\n            let num_part_str = &version_str[..dash_index];\n            Some((num_part_str, Some(tag)))\n        } else {\n            let num_part_str = version_str;\n            Some((num_part_str, None))\n        };\n\n        let (num_part_str, tag_opt) = parts_with_tag?;\n\n        let mut numeric_parts = Vec::new();\n        let parts: Vec<&str> = num_part_str.split('.').collect();\n\n        if parts.is_empty() {\n            return None;\n        }\n\n        for part_str in parts {\n            if part_str.is_empty() {\n                return None;\n            }\n\n            if part_str.chars().any(|c| !c.is_ascii_digit()) {\n                return None;\n            }\n\n            if part_str.starts_with('0') && part_str.len() > 1 {\n                return None;\n            }\n\n            let num_val = part_str.parse::<u16>().ok()?;\n            if num_val > 65535 {\n                return None;\n            }\n            numeric_parts.push(num_val);\n        }\n\n        if let Some(tag) = &tag_opt {\n            if tag.is_empty() {\n                return None; // Dash present but no tag after it\n            }\n            if tag.chars().any(|c| !(c >= 'a' && c <= 'z')) {\n                return None;\n            }\n        }\n\n        Some((numeric_parts, tag_opt))\n    }\n\n    let parse_a = parse_version_string(a);\n    let parse_b = parse_version_string(b);\n\n    match (parse_a, parse_b) {\n        (Some(va), Some(vb)) => {\n            let (mut nums_a, tag_a_opt) = va;\n            let (mut nums_b, tag_b_opt) = vb;\n\n            let max_len = nums_a.len().max(nums_b.len());\n\n            for i in 0..max_len {\n                let num_a = *nums_a.get(i).unwrap_or(&0);\n                let num_b = *nums_b.get(i).unwrap_or(&0);\n\n                match num_a.cmp(&num_b) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => continue,\n                }\n            }\n\n            // Numeric parts are equal, compare tags\n            match (tag_a_opt, tag_b_opt) {\n                (Some(tag_a), Some(tag_b)) => Some(tag_a.cmp(&tag_b)),\n                (Some(_), None) => Some(std::cmp::Ordering::Greater), // Version with tag is newer than same numbers without tag\n                (None, Some(_)) => Some(std::cmp::Ordering::Less),    // Version without tag is older than same numbers with tag\n                (None, None) => Some(std::cmp::Ordering::Equal),\n            }\n        }\n        _ => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2883,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 639
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 569
+   },
+   "wall_ms": 621
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n  --> src/lib.rs:58:18\n   |\n58 |             let (mut nums_a, tag_a_opt) = va;\n   |                  ----^^^^^^\n   |                  |\n   |                  help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:59:18\n   |\n59 |             let (mut nums_b, tag_b_opt) = vb;\n   |                  ----^^^^^^\n   |                  |\n   |                  help: remove this `mut`\n\nwarning: comparison is useless due to type limits\n  --> src/lib.rs:35:16\n   |\n35 |             if num_val > 65535 {\n   |                ^^^^^^^^^^^^^^^\n   |\n   = note: `#[warn(unused_comparisons)]` on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:76:47\n   |\n 1 | pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n   |                                              -------------------------- expected `Option<std::cmp::Ordering>` because of return type\n...\n76 |                 (Some(tag_a), Some(tag_b)) => tag_a.cmp(&tag_b),\n   |                                               ^^^^^^^^^^^^^^^^^ expected `Option<Ordering>`, found `Ordering`\n   |\n   = note: expected enum `Option<std::cmp::Ordering>`\n              found enum `std::cmp::Ordering`\nhelp: try wrapping the expression in `Some`\n   |\n76 |                 (Some(tag_a), Some(tag_b)) => Some(tag_a.cmp(&tag_b)),\n   |                                               +++++                 +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 471
+   },
+   "wall_ms": 580
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1776
+   },
+   "wall_ms": 1822
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(Greater)",
+     "index": 1,
+     "input": "compare_versions(\"2.0-rc\", \"2\")",
+     "want": "Some(Less)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 751
+  },
+  {
+   "failures": [
+    {
+     "index": 104
+    },
+    {
+     "index": 555
+    },
+    {
+     "index": 734
+    },
+    {
+     "index": 1075
+    },
+    {
+     "index": 1188
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 219,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3186
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7988
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0ac454aea9f16ef5f5446359e3d6897e13678d7e3c197346ddd47c6bac12c737",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0765",
+ "diagnostics": "error[E0765]: unterminated double quote string\n  --> src/lib.rs:73:51\n   |\n73 |                           tokens.push(format!(\"op:{}\", single));\n   |  ___________________________________________________^\n74 | |                         is_op = true;\n...  |\n83 | |     Ok(tokens)\n84 | | }\n   | |__^",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0765"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "use std::str::FromStr;\n\npub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut chars = src.char_indices().peekable();\n    let mut tokens = Vec::new();\n    while let Some((idx, ch)) = chars.next() {\n        match ch {\n            ' ' => continue,\n            '\\t' | '\\n' | '\\r' => return Err(idx),\n            '0'..='9' => {\n                let mut end = idx + ch.len_utf8();\n                let mut val: u128 = (ch as u8 - b'0') as u128;\n                let mut has_leading_zero = ch == '0';\n                let mut prev_end = end;\n                while let Some((next_idx, next_ch)) = chars.peek() {\n                    if next_ch.is_ascii_digit() {\n                        let d = (*next_ch as u8 - b'0') as u128;\n                        val = val * 10 + d;\n                        end = *next_idx + (*next_ch).len_utf8();\n                        if *next_ch == '0' && !has_leading_zero {\n                            // no leading zero\n                        }\n                        chars.next();\n                    } else {\n                        break;\n                    }\n                }\n                let run_start = idx;\n                if has_leading_zero && end - idx > 1 {\n                    return Err(run_start);\n                }\n                if val > 65535 {\n                    return Err(run_start);\n                }\n                if let Some((_, nxt)) = chars.peek() {\n                    if nxt.is_ascii_alphabetic() || *nxt == '_' {\n                        return Err(run_start);\n                    }\n                }\n                tokens.push(format!(\"num:{:p?}\", &src[run_start..end]));\n            }\n            'a'..='z' | 'A'..='Z' | '_' => {\n                let mut end = idx + ch.len_utf8();\n                let mut word_start = idx;\n                while let Some((next_idx, next_ch)) = chars.peek() {\n                    if next_ch.is_ascii_alphanumeric() || *next_ch == '_' {\n                        end = *next_idx + (*next_ch).len_utf8();\n                        chars.next();\n                    } else {\n                        break;\n                    }\n                }\n                let word = &src[word_start..end];\n                match word {\n                    \"let\" | \"fn\" | \"return\" => tokens.push(format!(\"key:{}\", word)),\n                    _ => tokens.push(format!(\"name:{}\", word)),\n                }\n            }\n            _ => {\n                let two = [ch, chars.peek().map(|(_, c)| *c).unwrap_or('\\0')];\n                let op2 = format!(\"{}{}\", two[0], two[1]);\n                let mut is_op = false;\n                let next_idx = chars.peek().map(|(i, _)| i);\n                if [\"==\", \"!=\", \"<=\", \">=\", \"->\"].contains(&op2[..]) {\n                    tokens.push(format!(\"op:{}\", op2));\n                    if let Some((i, _)) = chars.next() {\n                        // consumed second char\n                    }\n                    is_op = true;\n                } else {\n                    let single = ch as char;\n                    if \"+-*/<>=(){};,=<>\")\".contains(single) {\n                        tokens.push(format!(\"op:{}\", single));\n                        is_op = true;\n                    }\n                }\n                if !is_op {\n                    return Err(idx);\n                }\n            }\n        }\n    }\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3355,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0765"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 408
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 421
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 838
+ }
+}

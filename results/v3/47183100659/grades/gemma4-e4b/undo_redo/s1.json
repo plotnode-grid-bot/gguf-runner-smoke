@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6c912659ee93f388421f2f5aa4463b84405e665eb0f153778a331591f8ed8296",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "undo_redo"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:63:18\n   |\n61 | /         match op {\n62 | |             0 => state.set(v),\n   | |                  ------------ this is found to be of type `()`\n63 | |             1 => state.undo(),\n   | |                  ^^^^^^^^^^^^ expected `()`, found `bool`\n64 | |             2 => state.redo(),\n65 | |             _ => {}\n66 | |         }\n   | |_________- `match` arms have incompatible types",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn undo_redo(start: u32, log: &[(u8, u32)]) -> u32 {\n    struct State {\n        current: u32,\n        undo_stack: std::collections::VecDeque<u32>,\n        redo_stack: std::collections::VecDeque<u32>,\n    }\n\n    impl State {\n        fn new(start: u32) -> Self {\n            State {\n                current: start,\n                undo_stack: std::collections::VecDeque::new(),\n                redo_stack: std::collections::VecDeque::new(),\n            }\n        }\n\n        fn set(&mut self, v: u32) {\n            // Push current value to undo list, respecting limit of 3\n            if self.undo_stack.len() == 3 {\n                self.undo_stack.pop_front();\n            }\n            self.undo_stack.push_back(self.current);\n            self.current = v;\n            // Clear redo list\n            self.redo_stack.clear();\n        }\n\n        fn undo(&mut self) -> bool {\n            if self.undo_stack.is_empty() {\n                false\n            } else {\n                // Push current value to redo list\n                self.redo_stack.push_back(self.current);\n                // Take newest entry from undo list\n                let previous_value = self.undo_stack.pop_back().unwrap();\n                self.current = previous_value;\n                true\n            }\n        }\n\n        fn redo(&mut self) -> bool {\n            if self.redo_stack.is_empty() {\n                false\n            } else {\n                // Push current value to undo list, respecting limit of 3\n                if self.undo_stack.len() == 3 {\n                    self.undo_stack.pop_front();\n                }\n                self.undo_stack.push_back(self.current);\n                // Take newest entry from redo list\n                let next_value = self.redo_stack.pop_back().unwrap();\n                self.current = next_value;\n                true\n            }\n        }\n    }\n\n    let mut state = State::new(start);\n\n    for &(op, v) in log {\n        match op {\n            0 => state.set(v),\n            1 => state.undo(),\n            2 => state.redo(),\n            _ => {}\n        }\n    }\n\n    state.current\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2112,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 565
+   },
+   "wall_ms": 623
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 515
+   },
+   "wall_ms": 635
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "78fb58ce67ec9ab4b2adb2ccf32eda6cd0984299f5261a2a15fd1311b56e0fe2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1271
+ }
+}

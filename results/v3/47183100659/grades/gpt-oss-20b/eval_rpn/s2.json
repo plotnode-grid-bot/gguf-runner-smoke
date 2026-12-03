@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "cbd710ce9fa8f6532831188eb93d97eb5ab6f33d4d0c6bfb83f8e104167ae59a",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6406aa867be09fb98bdc4aa5b721dbd9f744530a2b501edd683a488fb178f302",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "hidden: 166 mismatches, 73 panics",
+ "diagnostics": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:56:69\n   |\n56 |             if token == \"0\" || token.starts_with('-') && token[1..] == \"0\" {\n   |                                                                     ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n56 |             if token == \"0\" || token.starts_with('-') && token[1..] == *\"0\" {\n   |                                                                        +",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn is_sep(c: char) -> bool {\n        c == ' ' || c == '\\t' || c == '\\n' || c == '\\r'\n    }\n    let mut stack: Vec<i64> = Vec::new();\n    let mut i = 0usize;\n    let bytes = expr.as_bytes();\n    while i < bytes.len() {\n        // skip separators\n        while i < bytes.len() && is_sep(bytes[i] as char) {\n            i += 1;\n        }\n        if i >= bytes.len() {\n            break;\n        }\n        // find end of token\n        let start = i;\n        while i < bytes.len() && !is_sep(bytes[i] as char) {\n            i += 1;\n        }\n        let token = &expr[start..i];\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            let r = stack.pop()?;\n            let l = stack.pop()?;\n            let res = match token {\n                \"+\" => l.checked_add(r),\n                \"-\" => l.checked_sub(r),\n                \"*\" => l.checked_mul(r),\n                \"/\" => {\n                    if r == 0 {\n                        None\n                    } else {\n                        l.checked_div(r)\n                    }\n                }\n                _ => None,\n            }?;\n            stack.push(res);\n        } else {\n            // parse integer\n            let mut idx = 0;\n            let mut neg = false;\n            if token.starts_with('-') {\n                if token.len() == 1 {\n                    return None;\n                }\n                neg = true;\n                idx = 1;\n            }\n            if idx >= token.len() {\n                return None;\n            }\n            if token.as_bytes()[idx] == b'0' && idx + 1 != token.len() {\n                return None;\n            }\n            if token == \"0\" || token.starts_with('-') && token[1..] == \"0\" {\n                // \"-0\" already excluded\n            }\n            let mut acc: i64 = 0;\n            for &b in token.as_bytes()[idx..].iter() {\n                let d = (b - b'0') as i64;\n                if let Some(v) = acc.checked_mul(10).and_then(|v| v.checked_add(d)) {\n                    acc = v;\n                } else {\n                    return None;\n                }\n            }\n            if neg {\n                if acc == i64::MIN {\n                    return None;\n                }\n                acc = acc.wrapping_neg();\n            }\n            stack.push(acc);\n        }\n    }\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn is_sep(c: char) -> bool {\n        c == ' ' || c == '\\t' || c == '\\n' || c == '\\r'\n    }\n    let mut stack: Vec<i64> = Vec::new();\n    let mut i = 0usize;\n    let bytes = expr.as_bytes();\n    while i < bytes.len() {\n        // skip separators\n        while i < bytes.len() && is_sep(bytes[i] as char) {\n            i += 1;\n        }\n        if i >= bytes.len() {\n            break;\n        }\n        // find end of token\n        let start = i;\n        while i < bytes.len() && !is_sep(bytes[i] as char) {\n            i += 1;\n        }\n        let token = &expr[start..i];\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            let r = stack.pop()?;\n            let l = stack.pop()?;\n            let res = match token {\n                \"+\" => l.checked_add(r),\n                \"-\" => l.checked_sub(r),\n                \"*\" => l.checked_mul(r),\n                \"/\" => {\n                    if r == 0 {\n                        None\n                    } else {\n                        l.checked_div(r)\n                    }\n                }\n                _ => None,\n            }?;\n            stack.push(res);\n        } else {\n            // parse integer\n            let mut idx = 0;\n            let mut neg = false;\n            if token.starts_with('-') {\n                if token.len() == 1 {\n                    return None;\n                }\n                neg = true;\n                idx = 1;\n            }\n            if idx >= token.len() {\n                return None;\n            }\n            if token.as_bytes()[idx] == b'0' && idx + 1 != token.len() {\n                return None;\n            }\n            if token == \"0\" || token.starts_with('-') && token[1..] == *\"0\" {\n                // \"-0\" already excluded\n            }\n            let mut acc: i64 = 0;\n            for &b in token.as_bytes()[idx..].iter() {\n                let d = (b - b'0') as i64;\n                if let Some(v) = acc.checked_mul(10).and_then(|v| v.checked_add(d)) {\n                    acc = v;\n                } else {\n                    return None;\n                }\n            }\n            if neg {\n                if acc == i64::MIN {\n                    return None;\n                }\n                acc = acc.wrapping_neg();\n            }\n            stack.push(acc);\n        }\n    }\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2450,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 459
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 515
+   },
+   "wall_ms": 574
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:56:69\n   |\n56 |             if token == \"0\" || token.starts_with('-') && token[1..] == \"0\" {\n   |                                                                     ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n56 |             if token == \"0\" || token.starts_with('-') && token[1..] == *\"0\" {\n   |                                                                        +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 471
+   },
+   "wall_ms": 558
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1419
+   },
+   "wall_ms": 1462
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1869
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "status": "pass",
+   "wall_ms": 958
+  },
+  {
+   "failures": [
+    {
+     "index": 643
+    },
+    {
+     "index": 1895
+    },
+    {
+     "index": 28
+    },
+    {
+     "index": 33
+    },
+    {
+     "index": 312
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 166,
+    "missing": 0,
+    "panics": 73,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3542
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 9886
+ }
+}

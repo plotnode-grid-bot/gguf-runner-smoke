@@ -1,0 +1,142 @@
+{
+ "behaviour_hash": "5a3d6937c76d62d8e1dd981d4703dee18cb4762e8984f74477e993c1ae75ffc3",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "34e39bbb3bce7f4afacd6bab3f4bb6844622ffb485981aee79d6d23fdddd6f92",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "compare_natural"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "use std::cmp::Ordering;\n\npub fn compare_natural(a: &str, b: &str) -> Option<Ordering> {\n    fn is_printable_ascii(c: char) -> bool {\n        c >= ' ' && c <= '~'\n    }\n\n    #[derive(Clone)]\n    enum Chunk<'a> {\n        Num(&'a [u8]),\n        Char(u8),\n    }\n\n    fn chunks(s: &str) -> Option<Vec<Chunk>> {\n        let bytes = s.as_bytes();\n        for &c in bytes {\n            if c < 32 || c > 126 {\n                return None;\n            }\n        }\n        let mut i = 0;\n        let mut v = Vec::new();\n        while i < bytes.len() {\n            if bytes[i].is_ascii_digit() {\n                let start = i;\n                while i < bytes.len() && bytes[i].is_ascii_digit() {\n                    i += 1;\n                }\n                v.push(Chunk::Num(&bytes[start..i]));\n            } else {\n                v.push(Chunk::Char(bytes[i]));\n                i += 1;\n            }\n        }\n        Some(v)\n    }\n\n    let a_chunks = chunks(a)?;\n    let b_chunks = chunks(b)?;\n    let mut ai = 0;\n    let mut bi = 0;\n    let mut special_less = None;\n    while ai < a_chunks.len() && bi < b_chunks.len() {\n        match (&a_chunks[ai], &b_chunks[bi]) {\n            (Chunk::Num(a_num), Chunk::Num(b_num)) => {\n                let a_trim = a_num.iter().skip_while(|&&x| x == b'0').count();\n                let b_trim = b_num.iter().skip_while(|&&x| x == b'0').count();\n                if a_trim == 0 && b_trim == 0 {\n                    // both zero\n                } else if a_trim != b_trim {\n                    return Some(if a_trim < b_trim { Ordering::Less } else { Ordering::Greater });\n                } else {\n                    // same trimmed length, compare digit by digit\n                    let a_digits = &a_num[a_num.len() - a_trim..];\n                    let b_digits = &b_num[b_num.len() - b_trim..];\n                    let ord = a_digits.cmp(b_digits);\n                    if ord != Ordering::Equal {\n                        return Some(ord);\n                    }\n                }\n                // unequal lengths contribute to potential Future special comparison\n                if special_less.is_none()\n                    && a_num.len() != b_num.len()\n                    && a_num.iter().skip_while(|&&x| x == b'0').count() == b_num.iter().skip_while(|&&x| x == b'0').count()\n                {\n                    special_less = Some(if a_num.len() < b_num.len() { Ordering::Less } else { Ordering::Greater });\n                }\n            }\n            (Chunk::Char(ac), Chunk::Char(bc)) => {\n                if ac != bc {\n                    return Some(if ac < bc { Ordering::Less } else { Ordering::Greater });\n                }\n            }\n            (Chunk::Num(_), Chunk::Char(_)) => return Some(Ordering::Less),\n            (Chunk::Char(_), Chunk::Num(_)) => return Some(Ordering::Greater),\n        }\n        ai += 1;\n        bi += 1;\n    }\n    if ai < a_chunks.len() {\n        return Some(Ordering::Greater);\n    }\n    if bi < b_chunks.len() {\n        return Some(Ordering::Less);\n    }\n    special_less.unwrap_or(Ordering::Equal).into()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3087,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 458
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1520
+   },
+   "wall_ms": 1561
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "status": "pass",
+   "wall_ms": 736
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2077,
+    "cases_run": 2077,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "status": "pass",
+   "wall_ms": 3403
+  }
+ ],
+ "status": "pass",
+ "task_hash": "3a14affab47699d5c81a3ce639b4bee0bdaf68ec8a0705a4ff7353e37ea3c6fd",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6555
+ }
+}

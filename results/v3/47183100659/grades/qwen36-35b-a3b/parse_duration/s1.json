@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ebef2f496bedfebf94de0f8a5c91b78838c67f51dd431b8af38efe9e7f3dd020",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:17:35\n   |\n17 |         let number = parse_number(&mut chars)?;\n   |                      ------------ ^^^^^^^^^^ expected `&mut Chars<'_>`, found `&mut Peekable<Chars<'_>>`\n   |                      |\n   |                      arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Chars<'_>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:87:4\n   |\n87 | fn parse_number(chars: &mut std::str::Chars) -> Option<u64> {\n   |    ^^^^^^^^^^^^ ---------------------------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:89:15\n   |\n89 |     while let Some(c) = chars.peekable() {\n   |               ^^^^^^^   ---------------- this expression has type `Peekable<&mut Chars<'_>>`\n   |               |\n   |               expected `Peekable<&mut Chars<'_>>`, found `Option<_>`\n   |\n   = note: expected struct `Peekable<&mut Chars<'_>>`\n                found enum `Option<_>`\nhelp: you might have meant to use field `peeked` whose type is `Option<Option<<&mut Chars<'_> as Iterator>::Item>>`\n   |\n89 |     while let Some(c) = chars.peekable().peeked {\n   |                                         +++++++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut total: u64 = 0;\n\n    // We expect parts in order: h, then m, then s.\n    // Each unit can appear at most once.\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    loop {\n        // Parse a number\n        let number = parse_number(&mut chars)?;\n\n        // Parse a unit\n        let unit = chars.next()?;\n\n        let seconds_per_unit = match unit {\n            'h' => {\n                if seen_h {\n                    return None;\n                }\n                seen_h = true;\n                3600u64\n            }\n            'm' => {\n                if seen_m {\n                    return None;\n                }\n                seen_m = true;\n                60u64\n            }\n            's' => {\n                if seen_s {\n                    return None;\n                }\n                seen_s = true;\n                1u64\n            }\n            _ => return None,\n        };\n\n        // Multiply and add to total, checking for overflow\n        let contribution = number.checked_mul(seconds_per_unit)?;\n        total = total.checked_add(contribution)?;\n\n        // Check if there are more characters\n        if chars.peek().is_none() {\n            break;\n        }\n    }\n\n    // Validate order: h must come before m, m before s\n    // We track the order by checking which ones were seen\n    // If we saw m before h, or s before m, that's invalid.\n    // But our loop processes in order of appearance.\n    // We need to ensure that if multiple units are present, they are in h, m, s order.\n    // Since we process sequentially, if we see 'm' then later 'h', that's wrong.\n    // But we don't know future units when we parse.\n    // We need to track the last seen unit type and ensure it's non-decreasing in the order h < m < s.\n\n    // Actually, let's rethink. We need to ensure the order is h, then m, then s.\n    // So we can assign a priority: h=1, m=2, s=3. Each subsequent unit must have priority >= previous.\n    // But also each unit appears at most once.\n\n    // Let me rewrite the logic to track order properly.\n\n    // Actually, the above logic already processes parts in order. But it doesn't enforce the h->m->s order.\n    // For example, \"1m1h\" would parse as m then h, which is wrong.\n    // We need to ensure that the units appear in the order h, m, s.\n\n    // Let's use a different approach: track the expected next unit.\n    // Start with expected = h. When h is seen, expected = m. When m is seen, expected = s. When s is seen, done.\n    // But parts can be skipped. So if expected is h and we see m, that's wrong unless h was already seen? No.\n    // The rule is: parts must appear in order h, then m, then s. Each unit may appear at most once.\n    // So the sequence of units in the string must be a subsequence of [h, m, s].\n\n    // Let me restart the parsing with proper order validation.\n\n    None\n}\n\nfn parse_number(chars: &mut std::str::Chars) -> Option<u64> {\n    let mut digits = String::new();\n    while let Some(c) = chars.peek() {\n        if c.is_digit(10) {\n            digits.push(*c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if digits.is_empty() {\n        return None;\n    }\n\n    // Check for leading zeros\n    if digits.len() > 1 && digits.starts_with('0') {\n        return None;\n    }\n\n    digits.parse::<u64>().ok()\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut total: u64 = 0;\n\n    // We expect parts in order: h, then m, then s.\n    // Each unit can appear at most once.\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    loop {\n        // Parse a number\n        let number = parse_number(&mut chars)?;\n\n        // Parse a unit\n        let unit = chars.next()?;\n\n        let seconds_per_unit = match unit {\n            'h' => {\n                if seen_h {\n                    return None;\n                }\n                seen_h = true;\n                3600u64\n            }\n            'm' => {\n                if seen_m {\n                    return None;\n                }\n                seen_m = true;\n                60u64\n            }\n            's' => {\n                if seen_s {\n                    return None;\n                }\n                seen_s = true;\n                1u64\n            }\n            _ => return None,\n        };\n\n        // Multiply and add to total, checking for overflow\n        let contribution = number.checked_mul(seconds_per_unit)?;\n        total = total.checked_add(contribution)?;\n\n        // Check if there are more characters\n        if chars.peek().is_none() {\n            break;\n        }\n    }\n\n    // Validate order: h must come before m, m before s\n    // We track the order by checking which ones were seen\n    // If we saw m before h, or s before m, that's invalid.\n    // But our loop processes in order of appearance.\n    // We need to ensure that if multiple units are present, they are in h, m, s order.\n    // Since we process sequentially, if we see 'm' then later 'h', that's wrong.\n    // But we don't know future units when we parse.\n    // We need to track the last seen unit type and ensure it's non-decreasing in the order h < m < s.\n\n    // Actually, let's rethink. We need to ensure the order is h, then m, then s.\n    // So we can assign a priority: h=1, m=2, s=3. Each subsequent unit must have priority >= previous.\n    // But also each unit appears at most once.\n\n    // Let me rewrite the logic to track order properly.\n\n    // Actually, the above logic already processes parts in order. But it doesn't enforce the h->m->s order.\n    // For example, \"1m1h\" would parse as m then h, which is wrong.\n    // We need to ensure that the units appear in the order h, m, s.\n\n    // Let's use a different approach: track the expected next unit.\n    // Start with expected = h. When h is seen, expected = m. When m is seen, expected = s. When s is seen, done.\n    // But parts can be skipped. So if expected is h and we see m, that's wrong unless h was already seen? No.\n    // The rule is: parts must appear in order h, then m, then s. Each unit may appear at most once.\n    // So the sequence of units in the string must be a subsequence of [h, m, s].\n\n    // Let me restart the parsing with proper order validation.\n\n    None\n}\n\nfn parse_number(chars: &mut std::str::Chars) -> Option<u64> {\n    let mut digits = String::new();\n    while let Some(c) = chars.peekable() {\n        if c.is_digit(10) {\n            digits.push(*c);\n            chars.next();\n        } else {\n            break;\n        }\n    }\n\n    if digits.is_empty() {\n        return None;\n    }\n\n    // Check for leading zeros\n    if digits.len() > 1 && digits.starts_with('0') {\n        return None;\n    }\n\n    digits.parse::<u64>().ok()\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3500,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 520
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 618
+   },
+   "wall_ms": 735
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:17:35\n   |\n17 |         let number = parse_number(&mut chars)?;\n   |                      ------------ ^^^^^^^^^^ expected `&mut Chars<'_>`, found `&mut Peekable<Chars<'_>>`\n   |                      |\n   |                      arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Chars<'_>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:87:4\n   |\n87 | fn parse_number(chars: &mut std::str::Chars) -> Option<u64> {\n   |    ^^^^^^^^^^^^ ---------------------------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:89:15\n   |\n89 |     while let Some(c) = chars.peekable() {\n   |               ^^^^^^^   ---------------- this expression has type `Peekable<&mut Chars<'_>>`\n   |               |\n   |               expected `Peekable<&mut Chars<'_>>`, found `Option<_>`\n   |\n   = note: expected struct `Peekable<&mut Chars<'_>>`\n                found enum `Option<_>`\nhelp: you might have meant to use field `peeked` whose type is `Option<Option<<&mut Chars<'_> as Iterator>::Item>>`\n   |\n89 |     while let Some(c) = chars.peekable().peeked {\n   |                                         +++++++",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:17:35\n   |\n17 |         let number = parse_number(&mut chars)?;\n   |                      ------------ ^^^^^^^^^^ expected `&mut Chars<'_>`, found `&mut Peekable<Chars<'_>>`\n   |                      |\n   |                      arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut Chars<'_>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:87:4\n   |\n87 | fn parse_number(chars: &mut std::str::Chars) -> Option<u64> {\n   |    ^^^^^^^^^^^^ ---------------------------\n\nerror[E0599]: no method named `peek` found for mutable reference `&mut Chars<'_>` in the current scope\n  --> src/lib.rs:89:31\n   |\n89 |     while let Some(c) = chars.peek() {\n   |                               ^^^^\n   |\nhelp: there is a method `peekable` with a similar name\n   |\n89 |     while let Some(c) = chars.peekable() {\n   |                                   ++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 668
+   },
+   "wall_ms": 722
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "9d5c7af939f9a808f2d2b6180ef683bcdbfb0d899103951e7a68b9e1fd2fde4a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1991
+ }
+}

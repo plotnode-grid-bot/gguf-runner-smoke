@@ -1,0 +1,89 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "14c4a807fc943c4e6a237eb4b0d960fd71d497e851fb6a576b59b26a9d8028ff",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:40:9\n   |\n39 |     let has_kb = match rest[digits_end..] {\n   |                        ------------------ this expression has type `str`\n40 |         \"\" => false,\n   |         ^^ expected `str`, found `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:9\n   |\n39 |     let has_kb = match rest[digits_end..] {\n   |                        ------------------ this expression has type `str`\n40 |         \"\" => false,\n41 |         \" kB\" => true,\n   |         ^^^^^ expected `str`, found `&str`\n\nerror[E0277]: the `?` operator can only be used in a function that returns `Result` or `Option` (or another type that implements `FromResidual`)\n  --> src/lib.rs:50:29\n   |\n48 | fn validate_name(name: &str) -> bool {\n   | ------------------------------------ this function should return `Result` or `Option` to accept `?`\n49 |     let mut chars = name.chars();\n50 |     let first = chars.next()?;\n   |                             ^ cannot use the `?` operator in a function that returns `bool`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    // split on first colon\n    let mut parts = line.splitn(2, ':');\n    let name_part = parts.next()?;\n    let rest = parts.next()?;\n    // validate name\n    if !validate_name(name_part) {\n        return None;\n    }\n    // trim leading blanks (space or tab) after colon\n    let rest = rest.trim_start_matches(|c| c == ' ' || c == '\\t');\n    // The rest must be number followed by optional \" kB\"\n    // Parse number\n    let mut num_end = rest.len();\n    for (i, c) in rest.char_indices().rev() {\n        if !c.is_ascii_digit() {\n            num_end = i;\n            break;\n        }\n    }\n    // find longest continuous digits from start\n    let mut digits_end = 0;\n    for (i, c) in rest.char_indices() {\n        if !c.is_ascii_digit() {\n            digits_end = i;\n            break;\n        }\n    }\n    if digits_end == 0 {\n        return None;\n    }\n    let number_str = &rest[..digits_end];\n    // Ensure no leading zero unless single zero\n    if number_str.len() > 1 && number_str.starts_with('0') {\n        return None;\n    }\n    let value: u64 = number_str.parse().ok()?;\n    // After digits, rest must be either end or \" kB\"\n    let has_kb = match rest[digits_end..] {\n        \"\" => false,\n        \" kB\" => true,\n        _ => return None,\n    };\n    let value = if has_kb { value.checked_mul(1024)? } else { value };\n    Some((name_part.to_string(), value, has_kb))\n}\n\nfn validate_name(name: &str) -> bool {\n    let mut chars = name.chars();\n    let first = chars.next()?;\n    if !first.is_ascii_alphabetic() {\n        return false;\n    }\n    let mut base = String::new();\n    base.push(first);\n    for c in chars {\n        if c == '(' {\n            // suffix must exist\n            let suffix: String = chars.collect();\n            return c == '(' && !suffix.is_empty() && suffix.ends_with(')') &&\n                suffix[1..suffix.len()-1].chars().all(|k| k.is_ascii_lowercase());\n        } else if c.is_ascii_alphanumeric() || c == '_' {\n            base.push(c);\n        } else {\n            return false;\n        }\n    }\n    true\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2111,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 618
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 558
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1188
+ }
+}

@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 389.166
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "affb91f6e7dbb89d0810afb11a7101c2bf8f69afaf8e46ed65e21ee9912385e1",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    fn is_valid_key(key: &str) -> bool {\n        const REQUIRED: &[&str] = &[\n            \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n            \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n        ];\n        if REQUIRED.contains(&key) || key == \"repaired\" { true } else if key.starts_with(\"attempt0_\") { true } else false\n    }\n    fn check_value(key: &str, val: &str) -> bool {\n        match key {\n            \"id\" | \"task\" => {\n                if !val.starts_with('\\\"') || !val.ends_with('\\\"') { return false }\n                let inner = &val[1..val.len()-1];\n                if inner.is_empty() { return false }\n                let mut chars = inner.chars();\n                match chars.next() {\n                    Some(c) if c.is_ascii_lowercase() || c.is_ascii_digit() => (),\n                    _ => return false,\n                }\n                for c in chars {\n                    if !(c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_' || c == '.') {\n                        return false;\n                    }\n                }\n                true\n            }\n            \"passed\" => val == \"true\" || val == \"false\",\n            \"repaired\" => val == \"true\" || val == \"false\" || val == \"null\",\n            \"error\" => val == \"null\" || val == \"\\\"compile\\\"\" || val == \"\\\"no-code\\\"\",\n            \"elapsed_sec\" => is_decimal(val),\n            \"gen_tps\" | \"prompt_tps\" => is_decimal(val) || val == \"null\",\n            \"rss_kib\" | \"tests_run\" | \"tests_passed\" => is_whole_number(val),\n            \"eval_tokens\" | \"prompt_tokens\" => is_whole_number(val) || val == \"null\",\n            _ => true,\n        }\n    }\n    fn is_whole_number(s: &str) -> bool {\n        if s.is_empty() { return false }\n        if s.len() > 1 && s.starts_with('0') { return false }\n        s.chars().all(|c| c.is_ascii_digit())\n    }\n    fn is_decimal(s: &str) -> bool {\n        if s.is_empty() { return false }\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.len() > 2 { return false }\n        if parts[0].is_empty() { return false }\n        if parts[0].len() > 1 && parts[0].starts_with('0') { return false }\n        if !parts[0].chars().all(|c| c.is_ascii_digit()) { return false }\n        if parts.len() == 2 {\n            let frac = parts[1];\n            if frac.is_empty() { return false }\n            if !frac.chars().all(|c| c.is_ascii_digit()) { return false }\n        }\n        true\n    }\n    let mut seen: std::collections::HashSet<&str> = std::collections::HashSet::new();\n    for (key, val) in fields {\n        if !is_valid_key(key) {\n            return Err(format!(\"unknown:{}\", key));\n        }\n        if !seen.insert(key.as_str()) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n        if !check_value(key, val) {\n            return Err(format!(\"value:{}\", key));\n        }\n    }\n    const REQUIRED_ORDER: &[&str] = &[\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\",\n    ];\n    for &req in REQUIRED_ORDER {\n        if !fields.iter().any(|(k, _)| k == req) {\n            return Err(format!(\"missing:{}\", req));\n        }\n    }\n    let mut vals: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();\n    for (k, v) in fields {\n        vals.insert(k, v);\n    }\n    let tests_run = vals.get(\"tests_run\").unwrap();\n    let tests_passed = vals.get(\"tests_passed\").unwrap();\n    if tests_passed.parse::<u64>().unwrap() > tests_run.parse::<u64>().unwrap() {\n        return Err(\"rule:tests\".into());\n    }\n    if vals.get(\"error\") != Some(&\"null\") && tests_run.parse::<u64>().unwrap() != 0 {\n        return Err(\"rule:error_tests\".into());\n    }\n    let passed = vals.get(\"passed\").unwrap();\n    let err = vals.get(\"error\").unwrap();\n    let truns = tests_run.parse::<u64>().unwrap();\n    let tpassed = tests_passed.parse::<u64>().unwrap();\n    let passed_ok = (*passed == \"true\" && *err == \"null\" && truns > 0 && tpassed == truns)\n        || (*passed == \"false\" && (*err != \"null\" || truns == 0 || tpassed != truns));\n    if !passed_ok { return Err(\"rule:passed\".into()); }\n    let pt = vals.get(\"prompt_tokens\").unwrap();\n    let et = vals.get(\"eval_tokens\").unwrap();\n    if (pt == &\"null\") != (et == &\"null\") {\n        return Err(\"rule:tokens\".into());\n    }\n    Ok(())\n}\n```",
+ "reasoning_text": "Implement parsing logic. Use helper functions to validate values.",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "metrics_record",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 968,
+  "predicted_ms": 388204.612,
+  "predicted_n": 1230,
+  "predicted_per_second": 3.165856257266722,
+  "prompt_ms": 712.401,
+  "prompt_n": 5,
+  "prompt_per_second": 7.018519064403335,
+  "wall_s": 389.166
+ },
+ "tokens": {
+  "generated": 1230,
+  "prompt": 973
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "052e41d7f64c85fc58fbed17ba9323ef2167cd0305bfd895817871d5a8231e01",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4af6be34b51d9d3a401ed3691c957cd7d1c65e121f54d56e75d6caecdf982dc9",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "hidden: 59 mismatches, 1 panics",
+ "diagnostics": "error[E0004]: non-exhaustive patterns: `2_usize..` not covered\n  --> src/lib.rs:39:43\n   |\n39 |                 let digits_needed = match s.len() - dot_idx - 1 {\n   |                                           ^^^^^^^^^^^^^^^^^^^^^ pattern `2_usize..` not covered\n   |\n   = note: the matched value is of type `usize`\n   = note: match arms with guards don't count towards exhaustivity\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n   |\n42 ~                     needed if needed > 0 => needed,\n43 ~                     2_usize.. => todo!(),\n   |\n\nwarning: unused variable: `digits`\n  --> src/lib.rs:74:19\n   |\n74 |         let (val, digits) = parse_number(cleaned)?;\n   |                   ^^^^^^ help: if this is intentional, prefix it with an underscore: `_digits`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0004"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    fn trim_spaces(s: &str) -> &str {\n        let trimmed = s.trim_start_matches(' ');\n        trimmed.trim_end_matches(' ')\n    }\n    fn parse_number(s: &str) -> Option<(u64, usize)> {\n        if s.is_empty() {\n            return None;\n        }\n        let mut dot = None;\n        let mut digits_before = 0;\n        let mut digits_after = 0;\n        let mut idx = 0;\n        for c in s.chars() {\n            match c {\n                '0'..='9' => {\n                    if dot.is_none() {\n                        digits_before += 1;\n                    } else {\n                        digits_after += 1;\n                    }\n                }\n                '.' => {\n                    if dot.is_some() {\n                        return None;\n                    }\n                    dot = Some(idx);\n                }\n                _ => return None,\n            }\n            idx += 1;\n        }\n        match dot {\n            None => {\n                let n = s.parse::<u64>().ok()?;\n                Some((n, 0))\n            }\n            Some(dot_idx) => {\n                let digits_needed = match s.len() - dot_idx - 1 {\n                    0 => return None,\n                    1 => return None, // never used\n                    needed if needed > 0 => needed,\n                };\n                if digits_after != digits_needed {\n                    return None;\n                }\n                let int_part = &s[..dot_idx];\n                let frac_part = &s[dot_idx + 1..];\n                let int_val = int_part.parse::<u64>().ok()?;\n                let frac_val = frac_part.parse::<u64>().ok()?;\n                let scale = 10u64.pow(digits_needed as u32);\n                let val = int_val\n                    .checked_mul(scale)?\n                    .checked_add(frac_val)?;\n                Some((val, digits_needed))\n            }\n        }\n    }\n\n    // line must start and end with '|'\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    let mut cells = line[1..line.len()-1].split('|');\n    let mut vec = Vec::with_capacity(10);\n    for _ in 0..10 {\n        let cell = cells.next()?;\n        let cleaned = trim_spaces(cell);\n        if cleaned.is_empty() {\n            return None;\n        }\n        // ensure no tabs\n        if cleaned.contains('\\t') { return None; }\n        let (val, digits) = parse_number(cleaned)?;\n        vec.push(val);\n    }\n    if cells.next().is_some() {\n        return None;\n    }\n\n    let pp = vec[0];\n    let tg = vec[1];\n    let b = vec[2];\n    let nkv = vec[3];\n    let t_pp = vec[4];\n    let _s_pp = vec[5];\n    let t_tg = vec[6];\n    let _s_tg = vec[7];\n    let t_total = vec[8];\n    let _s_total = vec[9];\n\n    if b < 1 {\n        return None;\n    }\n    let total_tokens = pp.checked_add(tg)?;\n    let expected_nkv = total_tokens.checked_mul(b)?;\n    if expected_nkv != nkv {\n        return None;\n    }\n    let t_sum = t_pp.checked_add(t_tg)?;\n    if t_total < t_sum.checked_sub(1)? || t_total > t_sum.checked_add(1)? {\n        return None;\n    }\n    Some(vec)\n}\n",
+  "fixed": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    fn trim_spaces(s: &str) -> &str {\n        let trimmed = s.trim_start_matches(' ');\n        trimmed.trim_end_matches(' ')\n    }\n    fn parse_number(s: &str) -> Option<(u64, usize)> {\n        if s.is_empty() {\n            return None;\n        }\n        let mut dot = None;\n        let mut digits_before = 0;\n        let mut digits_after = 0;\n        let mut idx = 0;\n        for c in s.chars() {\n            match c {\n                '0'..='9' => {\n                    if dot.is_none() {\n                        digits_before += 1;\n                    } else {\n                        digits_after += 1;\n                    }\n                }\n                '.' => {\n                    if dot.is_some() {\n                        return None;\n                    }\n                    dot = Some(idx);\n                }\n                _ => return None,\n            }\n            idx += 1;\n        }\n        match dot {\n            None => {\n                let n = s.parse::<u64>().ok()?;\n                Some((n, 0))\n            }\n            Some(dot_idx) => {\n                let digits_needed = match s.len() - dot_idx - 1 {\n                    0 => return None,\n                    1 => return None, // never used\n                    needed if needed > 0 => needed,\n                    2_usize.. => todo!(),\n                };\n                if digits_after != digits_needed {\n                    return None;\n                }\n                let int_part = &s[..dot_idx];\n                let frac_part = &s[dot_idx + 1..];\n                let int_val = int_part.parse::<u64>().ok()?;\n                let frac_val = frac_part.parse::<u64>().ok()?;\n                let scale = 10u64.pow(digits_needed as u32);\n                let val = int_val\n                    .checked_mul(scale)?\n                    .checked_add(frac_val)?;\n                Some((val, digits_needed))\n            }\n        }\n    }\n\n    // line must start and end with '|'\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    let mut cells = line[1..line.len()-1].split('|');\n    let mut vec = Vec::with_capacity(10);\n    for _ in 0..10 {\n        let cell = cells.next()?;\n        let cleaned = trim_spaces(cell);\n        if cleaned.is_empty() {\n            return None;\n        }\n        // ensure no tabs\n        if cleaned.contains('\\t') { return None; }\n        let (val, _digits) = parse_number(cleaned)?;\n        vec.push(val);\n    }\n    if cells.next().is_some() {\n        return None;\n    }\n\n    let pp = vec[0];\n    let tg = vec[1];\n    let b = vec[2];\n    let nkv = vec[3];\n    let t_pp = vec[4];\n    let _s_pp = vec[5];\n    let t_tg = vec[6];\n    let _s_tg = vec[7];\n    let t_total = vec[8];\n    let _s_total = vec[9];\n\n    if b < 1 {\n        return None;\n    }\n    let total_tokens = pp.checked_add(tg)?;\n    let expected_nkv = total_tokens.checked_mul(b)?;\n    if expected_nkv != nkv {\n        return None;\n    }\n    let t_sum = t_pp.checked_add(t_tg)?;\n    if t_total < t_sum.checked_sub(1)? || t_total > t_sum.checked_add(1)? {\n        return None;\n    }\n    Some(vec)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3119,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0004"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 515
+   },
+   "wall_ms": 571
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 464
+   },
+   "wall_ms": 535
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable `digits_before` is assigned to, but never used\n  --> src/lib.rs:11:13\n   |\n11 |         let mut digits_before = 0;\n   |             ^^^^^^^^^^^^^^^^^\n   |\n   = note: consider using `_digits_before` instead\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `digits_before` is never read\n  --> src/lib.rs:18:25\n   |\n18 |                         digits_before += 1;\n   |                         ^^^^^^^^^^^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0004]: non-exhaustive patterns: `2_usize..` not covered\n  --> src/lib.rs:39:43\n   |\n39 |                 let digits_needed = match s.len() - dot_idx - 1 {\n   |                                           ^^^^^^^^^^^^^^^^^^^^^ pattern `2_usize..` not covered\n   |\n   = note: the matched value is of type `usize`\n   = note: match arms with guards don't count towards exhaustivity\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n   |\n42 ~                     needed if needed > 0 => needed,\n43 ~                     2_usize.. => todo!(),\n   |\n\nwarning: unused variable: `digits`\n  --> src/lib.rs:74:19\n   |\n74 |         let (val, digits) = parse_number(cleaned)?;\n   |                   ^^^^^^ help: if this is intentional, prefix it with an underscore: `_digits`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 410
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1919
+   },
+   "wall_ms": 1964
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "pass",
+   "wall_ms": 930
+  },
+  {
+   "failures": [
+    {
+     "index": 25
+    },
+    {
+     "index": 660
+    },
+    {
+     "index": 1566
+    },
+    {
+     "index": 1696
+    },
+    {
+     "index": 63
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2067,
+    "cases_run": 2067,
+    "mismatches": 59,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3160
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 8028
+ }
+}

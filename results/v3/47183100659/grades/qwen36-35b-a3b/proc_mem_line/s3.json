@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "040549d39bae6f8d6f736360cbfc1b7b3a89f9e5c5085cb86e66cfa2986ff4fd",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0fa81eee78ce2f86875fa386ec1c544e66494c2a98bb2e93091c9a141b1ff546",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "proc_mem_line"
+ },
+ "cases": 2000,
+ "detail": "hidden: 267 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    // Find the colon\n    let colon_pos = line.find(':')?;\n    \n    // Extract the name part (before the colon)\n    let name_part = &line[..colon_pos];\n    if name_part.is_empty() {\n        return None;\n    }\n    \n    // Parse the name: base + optional suffix\n    let mut chars = name_part.chars();\n    let mut base = String::new();\n    let mut in_base = true;\n    \n    for c in chars {\n        if in_base {\n            // Base must start with an ASCII letter\n            if base.is_empty() && !c.is_ascii_alphabetic() {\n                return None;\n            }\n            // Base characters: ASCII letters, digits, underscores\n            if c.is_ascii_alphanumeric() || c == '_' {\n                base.push(c);\n            } else if c == '(' {\n                // Start of optional suffix\n                in_base = false;\n                base.push(c);\n            } else {\n                return None;\n            }\n        } else {\n            // Inside suffix: should be lowercase letters\n            if c.is_ascii_lowercase() {\n                base.push(c);\n            } else {\n                return None;\n            }\n        }\n    }\n    \n    // Check if we have a complete suffix: must end with ')'\n    // The suffix is optional, so if we're still in_base, that's fine (no suffix)\n    // But if we started a suffix, we must have closed it\n    if !in_base {\n        // We were in the suffix part, check if the last character is ')'\n        if !base.ends_with(')') {\n            return None;\n        }\n    }\n    \n    // After the colon, there must be one or more blank characters (space or tab)\n    let after_colon = &line[colon_pos + 1..];\n    if after_colon.is_empty() {\n        return None;\n    }\n    \n    // Count leading blanks\n    let mut chars_after = after_colon.chars();\n    let mut blank_count = 0;\n    while let Some(c) = chars_after.next() {\n        if c == ' ' || c == '\\t' {\n            blank_count += 1;\n        } else {\n            break;\n        }\n    }\n    \n    if blank_count == 0 {\n        return None;\n    }\n    \n    // Now parse the number and optional unit\n    let remaining = &after_colon[blank_count..];\n    \n    // Parse the number: one or more digits, no leading zero (except \"0\" itself)\n    let num_str = remaining.trim_end();\n    \n    // Check if the line ends here (no trailing characters after number/unit)\n    // The remaining string should be either just digits, or digits + \" kB\"\n    \n    // Check for \" kB\" at the end\n    let (num_part, has_kb) = if num_str.ends_with(\" kB\") {\n        let unit_part = &num_str[..num_str.len() - 3];\n        if unit_part.is_empty() {\n            return None;\n        }\n        (unit_part, true)\n    } else {\n        (num_str, false)\n    };\n    \n    // num_part must be exactly the digits\n    if num_part.is_empty() {\n        return None;\n    }\n    \n    // Validate digits: no leading zero unless it's just \"0\"\n    if num_part.len() > 1 && num_part.starts_with('0') {\n        return None;\n    }\n    \n    // All characters must be digits\n    if !num_part.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    \n    // Parse the number\n    let value: u64 = num_part.parse().ok()?;\n    \n    // Check if value fits in u64 (it should since we parsed it)\n    // But we need to check if value * 1024 fits in u64 when has_kb is true\n    if has_kb {\n        let bytes = value.saturating_mul(1024);\n        // Check for overflow\n        if bytes < value {\n            // Overflow occurred\n            return None;\n        }\n        Some((base, bytes, true))\n    } else {\n        Some((base, value, false))\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3660,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 485
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1731
+   },
+   "wall_ms": 1808
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 525
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "status": "pass",
+   "wall_ms": 1072
+  },
+  {
+   "failures": [
+    {
+     "index": 45
+    },
+    {
+     "index": 43
+    },
+    {
+     "index": 44
+    },
+    {
+     "index": 1914
+    },
+    {
+     "index": 654
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2083,
+    "cases_run": 2083,
+    "mismatches": 267,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3298
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "6cf3215bff51962c64e08d12003db12a1b673d9d1b527e3698eb89ec358eb672",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7146
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "33cb0a5657a3b9e9a74d479e676a6d1036a0ff672153793f31401e94d3bf8c25",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 337.197
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "6174dc83617a88bb040b0504c14f86d4025d81a79b78e88e1e12ab0938b5efa0",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut chars = expr.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        // Check if this character is a separator\n        let is_separator = match c {\n            ' ' | '\\t' | '\\n' | '\\r' => true,\n            _ => false,\n        };\n\n        if is_separator {\n            continue;\n        }\n\n        // If we hit a non-separator, it must be part of a token.\n        // We need to parse the entire token.\n        // First, collect the token characters until the next separator or end.\n        let mut token_chars: Vec<char> = Vec::new();\n        token_chars.push(c);\n\n        while let Some(&next_c) = chars.peek() {\n            let next_is_separator = match next_c {\n                ' ' | '\\t' | '\\n' | '\\r' => true,\n                _ => false,\n            };\n            if next_is_separator {\n                break;\n            }\n            // Any other character belongs to the token.\n            // But we must ensure it's a valid character for a token.\n            // According to spec: \"Any other character belongs to a token, so a vertical tab, a form feed or a non-ASCII space is part of a token and makes it bad.\"\n            // So we just collect it. If it makes the token invalid, we'll detect it later.\n            chars.next();\n            token_chars.push(next_c);\n        }\n\n        let token: String = token_chars.into_iter().collect();\n\n        // Parse the token\n        let result = parse_token(&token);\n        match result {\n            Token::Num(val) => {\n                stack.push(val);\n            }\n            Token::Op(op) => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                let val = apply_op(left, right, op);\n                match val {\n                    Some(v) => stack.push(v),\n                    None => return None,\n                }\n            }\n            Token::Bad => return None,\n        }\n    }\n\n    if stack.len() == 1 {\n        Some(stack.pop().unwrap())\n    } else {\n        None\n    }\n}\n\nenum Token {\n    Num(i64),\n    Op(char),\n    Bad,\n}\n\nfn parse_token(token: &str) -> Token {\n    if token.is_empty() {\n        return Token::Bad;\n    }\n\n    // Check for operator\n    if token.len() == 1 {\n        match token.chars().next().unwrap() {\n            '+' | '-' | '*' | '/' => return Token::Op(token.chars().next().unwrap()),\n            _ => return Token::Bad,\n        }\n    }\n\n    // Check for integer\n    let bytes = token.as_bytes();\n    let len = bytes.len();\n    let mut start = 0;\n    let mut has_minus = false;\n\n    if bytes[0] == b'-' {\n        has_minus = true;\n        start = 1;\n    }\n\n    // Must have at least one digit after optional minus\n    if start >= len {\n        return Token::Bad;\n    }\n\n    // Check for leading zero\n    if bytes[start] == b'0' && len > start + 1 {\n        return Token::Bad;\n    }\n\n    // Check all remaining characters are digits\n    for &b in &bytes[start..] {\n        if !b.is_ascii_digit() {\n            return Token::Bad;\n        }\n    }\n\n    // Parse the integer\n    let s = &token[start..];\n    match s.parse::<i64>() {\n        Ok(val) => {\n            // Check for -0\n            if has_minus && val == 0 {\n                return Token::Bad;\n            }\n            Token::Num(val)\n        }\n        Err(_) => Token::Bad,\n    }\n}\n\nfn apply_op(left: i64, right: i64, op: char) -> Option<i64> {\n    match op {\n        '+' => left.checked_add(right),\n        '-' => left.checked_sub(right),\n        '*' => left.checked_mul(right),\n        '/' => {\n            if right == 0 {\n                return None;\n            }\n            // Check for i64::MIN / -1 overflow\n            if left == i",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "length",
+ "task": "eval_rpn",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 518,
+  "predicted_ms": 336424.257,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.0408033270918393,
+  "prompt_ms": 480.277,
+  "prompt_n": 4,
+  "prompt_per_second": 8.328527079164733,
+  "wall_s": 337.197
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 522
+ },
+ "wrapped_completion": null
+}

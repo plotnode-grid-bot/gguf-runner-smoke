@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "bbf927691a5206f5a1d5f37a87c20ca29808c9a3916d8d62442d8cd67aa1668b",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1623dc99dfb42bed1d6806b90209065177cbee5841c7be4652406ff9cd2bf247",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "parse_cidr"
+ },
+ "cases": 2000,
+ "detail": "hidden: 37 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_cidr(s: &str) -> Option<(u32, u8)> {\n    let parts: Vec<&str> = s.split('/').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let address_str = parts[0];\n    let prefix_str = parts[1];\n\n    let address_parts: Vec<&str> = address_str.split('.').collect();\n    if address_parts.len() != 4 {\n        return None;\n    }\n\n    let parse_part = |part: &str, is_address_part: bool| -> Option<u32> {\n        if part.is_empty() {\n            return None;\n        }\n        if part.len() > 3 {\n            return None;\n        }\n        if part.starts_with('0') && part.len() > 1 {\n            return None;\n        }\n\n        let val = part.parse::<u32>().ok()?;\n        if val > 255 {\n            return None;\n        }\n\n        if !is_address_part && (part.len() > 2 || part.contains(|c: char| c > '9')) {\n            // This check is primarily for the prefix length constraints, but\n            // we rely on the specific length check below for the prefix.\n            // For the prefix, we need to check if it's 1 or 2 digits.\n            if !part.chars().all(|c| c.is_ascii_digit()) {\n                return None;\n            }\n        }\n\n        Some(val)\n    };\n\n    let mut octets: [u32; 4] = [0; 4];\n    for (i, part) in address_parts.iter().enumerate() {\n        match parse_part(part, true) {\n            Some(val) => octets[i] = val,\n            None => return None,\n        }\n    }\n\n    let prefix_len: u8 = match prefix_str.parse::<u8>() {\n        Ok(len) if len >= 0 && len <= 32 => len,\n        _ => return None,\n    };\n\n    if prefix_len > 32 {\n        return None;\n    }\n\n    let address_u32 = (octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3];\n\n    if prefix_len == 0 {\n        if address_u32 != 0 {\n            return None;\n        }\n    } else if prefix_len == 32 {\n        // Any address is valid, host bits are all zero by definition if the address is fully specified\n        // and we check host bits below.\n    } else {\n        let host_mask = !((1u32 << (32 - prefix_len)) - 1) << (32 - prefix_len);\n        let host_bits = address_u32 & !((1u32 << (32 - prefix_len)) - 1);\n        if host_bits != address_u32 {\n             // This checks if the lowest (32 - prefix_len) bits are all zero.\n             // If address_u32 & ((1u32 << (32 - prefix_len)) - 1) != 0, then there are set host bits.\n             // The host bits are the lowest 32 - len bits.\n             let host_bits_mask: u32 = (1u32 << (32 - prefix_len)) - 1;\n             if (address_u32 & host_bits_mask) != 0 {\n                return None;\n             }\n        }\n    }\n    \n    // Re-check prefix length format constraints (1 or 2 digits, no leading zero)\n    if prefix_str.len() > 2 || (prefix_str.len() > 1 && prefix_str.starts_with('0') && prefix_str != \"0\") {\n        return None;\n    }\n    if prefix_str.chars().any(|c| !c.is_ascii_digit()) {\n        return None;\n    }\n\n\n    Some((address_u32, prefix_len))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2953,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 686
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2236
+   },
+   "wall_ms": 2288
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "status": "pass",
+   "wall_ms": 939
+  },
+  {
+   "failures": [
+    {
+     "index": 89
+    },
+    {
+     "index": 143
+    },
+    {
+     "index": 244
+    },
+    {
+     "index": 495
+    },
+    {
+     "index": 645
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2048,
+    "cases_run": 2048,
+    "mismatches": 37,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3088
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4dafbb1fed2c9b2fd10d307ee2d20bee44eda79c81ed053559c0c6654026bf5b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7531
+ }
+}

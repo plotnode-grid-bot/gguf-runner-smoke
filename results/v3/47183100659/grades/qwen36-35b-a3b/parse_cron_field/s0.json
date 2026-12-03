@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c7643226a5c1eec1e5913a83589c8913d79c4a7e0e6f40758c4badea8e92de3d",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "parse_cron_field"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:32:30\n   |\n32 |         let (lo, hi) = match base {\n   |                              ^^^^ not found in this scope\n\nerror[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:36:20\n   |\n36 |                 if base.contains(' ') || base.contains('*') {\n   |                    ^^^^ not found in this scope\n\nerror[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:36:42\n   |\n36 |                 if base.contains(' ') || base.contains('*') {\n   |                                          ^^^^ not found in this scope\n\nerror[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:40:41\n   |\n40 |                 if let Some(dash_idx) = base.find('-') {\n   |                                         ^^^^ not found in this scope\n\nerror[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:43:24\n   |\n43 |                     if base[..dash_idx].contains('-') || base[dash_idx+1..].contains('-') {\n   |                        ^^^^ not found in this scope\n\nerror[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:43:58\n   |\n43 |                     if base[..dash_idx].contains('-') || base[dash_idx+1..].contains('-') {\n   |                                                          ^^^^ not found in this scope\n\nerror[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:46:34\n   |\n46 |                     let n_str = &base[..dash_idx];\n   |                                  ^^^^ not found in this scope\n\nerror[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:47:34\n   |\n47 |                     let m_str = &base[dash_idx+1..];\n   |                                  ^^^^ not found in this scope\n\nerror[E0425]: cannot find value `base` in this scope\n  --> src/lib.rs:65:39\n   |\n65 |                     let n = parse_u32(base)?;\n   |                                       ^^^^ not found in this scope",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_cron_field(field: &str, min: u32, max: u32) -> Option<Vec<u32>> {\n    if field.is_empty() {\n        return None;\n    }\n\n    let mut results: Vec<u32> = Vec::new();\n    let mut items = field.split(',');\n\n    for item in items {\n        // Check for empty item (e.g., trailing comma)\n        if item.is_empty() {\n            return None;\n        }\n\n        // Parse the item: base [ '/' step ]\n        let (base_str, step_str) = if let Some(idx) = item.find('/') {\n            // Check for second slash\n            if item[0..idx].contains('/') || item[idx+1..].contains('/') {\n                return None;\n            }\n            let base = &item[..idx];\n            let step = &item[idx+1..];\n            if base.is_empty() || step.is_empty() {\n                return None;\n            }\n            (base, step)\n        } else {\n            (item, \"\")\n        };\n\n        // Parse base\n        let (lo, hi) = match base {\n            \"*\" => (min, max),\n            _ => {\n                // Check for invalid characters in base\n                if base.contains(' ') || base.contains('*') {\n                    return None;\n                }\n                \n                if let Some(dash_idx) = base.find('-') {\n                    // Range N-M\n                    // Check for second dash\n                    if base[..dash_idx].contains('-') || base[dash_idx+1..].contains('-') {\n                        return None;\n                    }\n                    let n_str = &base[..dash_idx];\n                    let m_str = &base[dash_idx+1..];\n                    \n                    if n_str.is_empty() || m_str.is_empty() {\n                        return None;\n                    }\n                    \n                    let n = parse_u32(n_str)?;\n                    let m = parse_u32(m_str)?;\n                    \n                    if n > m {\n                        return None;\n                    }\n                    if n < min || m > max {\n                        return None;\n                    }\n                    (n, m)\n                } else {\n                    // Single number N\n                    let n = parse_u32(base)?;\n                    if n < min || n > max {\n                        return None;\n                    }\n                    (n, n)\n                }\n            }\n        };\n\n        // Parse step if present\n        let step = if step_str.is_empty() {\n            1\n        } else {\n            parse_u32(step_str)?\n        };\n        \n        if step == 0 {\n            return None;\n        }\n\n        // Generate values\n        let mut current = lo;\n        loop {\n            if current > hi {\n                break;\n            }\n            results.push(current);\n            // Check for overflow before adding step\n            if current.saturating_add(step) < current {\n                break;\n            }\n            current = current.saturating_add(step);\n            // If current exceeds hi, we stop, but we need to be careful about the loop condition\n            // Actually, let's just use a while loop with explicit check\n            if current > hi {\n                break;\n            }\n        }\n    }\n\n    // Sort and deduplicate\n    results.sort();\n    results.dedup();\n    Some(results)\n}\n\nfn parse_u32(s: &str) -> Option<u32> {\n    if s.is_empty() {\n        return None;\n    }\n    // Check for invalid characters (only digits allowed)\n    if s.chars().any(|c| !c.is_ascii_digit()) {\n        return None;\n    }\n    s.parse::<u32>().ok()\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3532,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "errors": 9,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 617
+   },
+   "wall_ms": 684
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 535
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3b18bbf6331d2068ed5c1863395da2f0230a2a540505dabf469559ea0a557a15",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1235
+ }
+}

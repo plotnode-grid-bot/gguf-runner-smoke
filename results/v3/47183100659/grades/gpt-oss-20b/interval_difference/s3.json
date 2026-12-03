@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4520f1e2b34230376e6bf06aa1a4d2dbec09e410607818f8d0faff1348464bd7",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `i32` cannot be dereferenced\n  --> src/lib.rs:29:28\n   |\n29 |                         if *last_end == prev {\n   |                            ^^^^^^^^^ can't be dereferenced",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn interval_difference(\n    keep: &[(i32, i32)],\n    remove: &[(i32, i32)],\n) -> Vec<(i32, i32)> {\n    let mut points: Vec<(i32, i32)> = Vec::new();\n    for &(s, e) in keep {\n        if s < e {\n            points.push((s, 1)); // keep start\n            points.push((e, -1)); // keep end\n        }\n    }\n    for &(s, e) in remove {\n        if s < e {\n            points.push((s, 2)); // remove start\n            points.push((e, -2)); // remove end\n        }\n    }\n    points.sort_unstable_by_key(|&(p, _)| p);\n    let mut result: Vec<(i32, i32)> = Vec::new();\n    let mut active_keep: i32 = 0;\n    let mut active_remove: i32 = 0;\n    let mut prev_point: Option<i32> = None;\n    for &(point, kind) in &points {\n        if let Some(prev) = prev_point {\n            if point > prev {\n                let inside = active_keep > 0 && active_remove == 0;\n                if inside {\n                    if let Some(last_end) = result.last_mut().map(|&mut (_, e)| e) {\n                        if *last_end == prev {\n                            // extend\n                            result[result.len() - 1].1 = point;\n                        } else {\n                            result.push((prev, point));\n                        }\n                    } else {\n                        result.push((prev, point));\n                    }\n                }\n            }\n        }\n        match kind {\n            1 => active_keep += 1,\n            -1 => active_keep -= 1,\n            2 => active_remove += 1,\n            -2 => active_remove -= 1,\n            _ => {}\n        }\n        prev_point = Some(point);\n    }\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1624,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 464
+   },
+   "wall_ms": 534
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 527
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "d2f5c18bd7b6410ca029cda15df9938baf9381d7e4e2cc036371ee75c4fdfb13",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1072
+ }
+}

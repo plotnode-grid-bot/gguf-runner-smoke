@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "e78d899e68bf47636d199a797b5952ace3a699bc01f3cd4dc9d8204488f426b9",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 376.515
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "524f99148501a7b061046aa78feb4278d8d61f396af7c726b9602f10e02c35d6",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn metrics_record(fields: &[(String, String)]) -> Result<(), String> {\n    let required_keys = [\n        \"elapsed_sec\", \"error\", \"eval_tokens\", \"gen_tps\", \"id\", \"passed\",\n        \"prompt_tokens\", \"prompt_tps\", \"rss_kib\", \"task\", \"tests_passed\", \"tests_run\"\n    ];\n    let required_set: std::collections::HashSet<&str> = required_keys.iter().copied().collect();\n    \n    let mut seen_keys: std::collections::HashSet<&str> = std::collections::HashSet::new();\n    \n    // Store parsed values for later checks\n    let mut parsed_values = std::collections::HashMap::new();\n    \n    for (key, value) in fields {\n        // Step 1: Check key is known\n        let is_known = required_set.contains(key.as_str()) || key == \"repaired\" || key.starts_with(\"attempt0_\");\n        if !is_known {\n            return Err(format!(\"unknown:{}\", key));\n        }\n        \n        // Step 1: Check key not duplicate\n        if seen_keys.contains(key.as_str()) {\n            return Err(format!(\"duplicate:{}\", key));\n        }\n        seen_keys.insert(key.as_str());\n        \n        // Step 1: Check value form\n        let valid = check_value_form(key, value);\n        if !valid {\n            return Err(format!(\"value:{}\", key));\n        }\n        \n        // Store parsed value for later checks\n        let parsed = parse_value(key, value);\n        parsed_values.insert(key.as_str(), parsed);\n    }\n    \n    // Step 2: Check all required keys present\n    for &key in &required_keys {\n        if !seen_keys.contains(key) {\n            return Err(format!(\"missing:{}\", key));\n        }\n    }\n    \n    // Step 3: Rules across fields\n    // 1. tests_passed <= tests_run\n    if let (Some(&tests_passed), Some(&tests_run)) = (parsed_values.get(\"tests_passed\"), parsed_values.get(\"tests_run\")) {\n        if tests_passed > tests_run {\n            return Err(\"rule:tests\".to_string());\n        }\n    }\n    \n    // 2. If error is not null, tests_run must be 0\n    if let Some(&error) = parsed_values.get(\"error\") {\n        if error != ErrorVal::Null {\n            if let Some(&tests_run) = parsed_values.get(\"tests_run\") {\n                if tests_run != 0 {\n                    return Err(\"rule:error_tests\".to_string());\n                }\n            }\n        }\n    }\n    \n    // 3. passed must be true exactly when error is null, tests_run > 0 and tests_passed == tests_run\n    if let (Some(&passed), Some(&error), Some(&tests_run), Some(&tests_passed)) = (\n        parsed_values.get(\"passed\"),\n        parsed_values.get(\"error\"),\n        parsed_values.get(\"tests_run\"),\n        parsed_values.get(\"tests_passed\")\n    ) {\n        let expected_passed = error == ErrorVal::Null && tests_run > 0 && tests_passed == tests_run;\n        if *passed != expected_passed {\n            return Err(\"rule:passed\".to_string());\n        }\n    }\n    \n    // 4. prompt_tokens and eval_tokens must be both null or both not null\n    if let (Some(&prompt_tokens), Some(&eval_tokens)) = (parsed_values.get(\"prompt_tokens\"), parsed_values.get(\"eval_tokens\")) {\n        let prompt_is_null = prompt_tokens == TokenVal::Null;\n        let eval_is_null = eval_tokens == TokenVal::Null;\n        if prompt_is_null != eval_is_null {\n            return Err(\"rule:tokens\".to_string());\n        }\n    }\n    \n    Ok(())\n}\n\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\nenum ErrorVal {\n    Null,\n    Compile,\n    NoCode,\n}\n\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\nenum TokenVal {\n    Null,\n    Number(u64),\n}\n\n#[derive(Debug, Clone, Copy, PartialEq, Eq)]\nenum BoolVal {\n    True,\n    False,\n}\n\nfn check_value_form(key: &str, value: &str) -> bool {\n    if key == \"id\" || key == \"task\" {\n        check_string_value(value)\n    } else if key == \"passed\" {\n        value == \"true\" || value == \"false\"\n    } else if key == \"repaired\" {\n        value == \"true\" || value == \"false\" || value ==",
+ "run_id": "47183100659",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "length",
+ "task": "metrics_record",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 39,
+  "predicted_ms": 332476.661,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.0769077051095626,
+  "prompt_ms": 43734.215,
+  "prompt_n": 911,
+  "prompt_per_second": 20.83037274134222,
+  "wall_s": 376.515
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 950
+ },
+ "wrapped_completion": null
+}

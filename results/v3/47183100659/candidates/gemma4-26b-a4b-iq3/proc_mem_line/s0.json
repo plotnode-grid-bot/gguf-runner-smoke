@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "e63a94916091b8578a313137ea42ba22dff1a738611063f2cb1c7a47e84b75e6",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 179.047
+ },
+ "gguf_sha256": "3b7aec683e176e1d957d007e0fb590611d82aec4db358d99b7f9714b6bc7bfc2",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-26b-a4b-iq3",
+ "prompt_sha256": "c320156f81072a4e16a0b96eed24db04219f71c346fcaa8201d8e4223257bf01",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn proc_mem_line(line: &str) -> Option<(String, u64, bool)> {\n    let colon_pos = line.find(':')?;\n    let name_part = &line[..colon_pos];\n    \n    let (base, suffix) = if let Some(open_paren) = name_part.find('(') {\n        if !name_part.ends_with(')') {\n            return None;\n        }\n        let close_paren = name_part.len() - 1;\n        let suffix_content = &name_part[open_paren + 1..close_paren];\n        \n        if suffix_content.is_empty() || !suffix_content.chars().all(|c| c.is_ascii_lowercase()) {\n            return None;\n        }\n        (name_part[..open_paren], Some(suffix_content))\n    } else {\n        (name_part, None)\n    };\n\n    if base.is_empty() || !base.chars().next()?.is_ascii_alphabetic() {\n        return None;\n    }\n    if !base.chars().all(|c| c.is_ascii_alphanumeric() || c == '_') {\n        return None;\n    }\n\n    let name = if let Some(s) = suffix {\n        format!(\"{}({})\", base, s)\n    } else {\n        base.to_string()\n    };\n\n    let mut remainder = &line[colon_pos + 1..];\n    let mut whitespace_found = false;\n    while let Some(c) = remainder.chars().next() {\n        if c == ' ' || c == '\\t' {\n            whitespace_found = true;\n            remainder = &remainder[c.len_utf8()..];\n        } else {\n            break;\n        }\n    }\n    if !whitespace_found {\n        return None;\n    }\n\n    let mut num_str = String::new();\n    let mut num_start = true;\n    for c in remainder.chars() {\n        if c.is_ascii_digit() {\n            if num_str.len() > 0 && num_str == \"0\" {\n                return None;\n            }\n            if num_str.len() == 0 && c == '0' && remainder.len() > 1 {\n                let mut next_chars = remainder.chars().skip(1);\n                let mut has_more = false;\n                while let Some(nc) = next_chars.next() {\n                    if !nc.is_ascii_digit() { break; }\n                    has_more = true;\n                    break;\n                }\n                if has_more { return None; }\n            }\n            num_str.push(c);\n        } else {\n            break;\n        }\n    }\n\n    if num_str.is_empty() {\n        return None;\n    }\n\n    let val_raw: u64 = num_str.parse().ok()?;\n    let mut has_kb = false;\n    let mut final_val = val_raw;\n\n    let rest = &remainder[num_str.len()..];\n    if rest.is_empty() {\n        // Valid\n    } else if rest == \" kB\" {\n        has_kb = true;\n        final_val = val_raw.checked_mul(1024)?;\n    } else if rest == \"kB\" {\n        // The spec says \"exactly one space and the unit kB\"\n        return None;\n    } else {\n        return None;\n    }\n\n    // Final check: ensure no trailing characters in the original line\n    // The logic above handles the \"exactly one space\" via the comparison.\n    // But we must ensure the input string didn't have trailing junk.\n    // Since we parsed based on the remainder, if rest was \" kB\", \n    // we must ensure that was the end of the string.\n    if !rest.is_empty() && rest != \" kB\" {\n        return None;\n    }\n\n    Some((name, final_val, has_kb))\n}\n```",
+ "run_id": "47183100659",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "proc_mem_line",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 40,
+  "predicted_ms": 140434.777,
+  "predicted_n": 952,
+  "predicted_per_second": 6.771826895840764,
+  "prompt_ms": 38604.606,
+  "prompt_n": 578,
+  "prompt_per_second": 14.97230667242142,
+  "wall_s": 179.047
+ },
+ "tokens": {
+  "generated": 952,
+  "prompt": 618
+ },
+ "wrapped_completion": null
+}

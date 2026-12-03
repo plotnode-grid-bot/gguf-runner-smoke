@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c34b01fdaa8754e986d32b76af63c45bf0ae60af0443218d6e3e21c3b47e1f7a",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:58:39\n   |\n58 |                         chars_left -= repeat_count;\n   |                                       ^^^^^^^^^^^^ expected `usize`, found `u64`\n\nerror[E0277]: cannot subtract-assign `u64` from `usize`\n  --> src/lib.rs:58:36\n   |\n58 |                         chars_left -= repeat_count;\n   |                                    ^^ no implementation for `usize -= u64`\n   |\n   = help: the trait `SubAssign<u64>` is not implemented for `usize`\nhelp: `usize` implements trait `SubAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:857:8\n   |\n   = note: `SubAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:870:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `SubAssign<&usize>`\n   = note: this error originates in the macro `sub_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result = String::with_capacity(max_chars);\n    let mut chars_left = max_chars;\n    \n    let mut chars = src.chars();\n    \n    while let Some(first) = chars.next() {\n        if first.is_ascii_digit() {\n            // Parse the count\n            let mut count: u64 = 0;\n            let mut has_overflow = false;\n            \n            // We need to parse potentially very large numbers.\n            // Since max_chars < 1000000, any count > 1000000 is too large.\n            // We can parse digit by digit and stop if it exceeds max_chars + 1 (or similar threshold).\n            // But we also need to check for leading zero.\n            \n            // Check for leading zero\n            if first == '0' {\n                return None;\n            }\n            \n            count = first as u64 - '0' as u64;\n            \n            loop {\n                if let Some(next) = chars.next() {\n                    if next.is_ascii_digit() {\n                        let digit = next as u64 - '0' as u64;\n                        // Check for overflow or if count already exceeds max_chars significantly\n                        // Since max_chars is small (< 1000000), a u64 is plenty, but let's be safe.\n                        if count > 1000000 {\n                            // Already too big, but we need to consume remaining digits\n                            has_overflow = true;\n                        } else {\n                            count = count * 10 + digit;\n                            if count > 1000000 {\n                                has_overflow = true;\n                            }\n                        }\n                    } else {\n                        // This is the character to repeat\n                        let ch = next;\n                        let repeat_count = if has_overflow || count > chars_left {\n                            // If count is too large or exceeds remaining, we return None\n                            // But wait, we need to check if count > chars_left\n                            if count > chars_left {\n                                return None;\n                            }\n                            count\n                        } else {\n                            count\n                        };\n                        \n                        // Append the character repeat_count times\n                        for _ in 0..repeat_count {\n                            result.push(ch);\n                        }\n                        chars_left -= repeat_count;\n                        break;\n                    }\n                } else {\n                    // No character after the count\n                    return None;\n                }\n            }\n        } else {\n            // No count, so count is 1\n            let ch = first;\n            if chars_left == 0 {\n                return None;\n            }\n            result.push(ch);\n            chars_left -= 1;\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result = String::with_capacity(max_chars);\n    let mut chars_left = max_chars;\n    \n    let mut chars = src.chars();\n    \n    while let Some(first) = chars.next() {\n        if first.is_ascii_digit() {\n            // Parse the count\n            let mut count: u64 = 0;\n            let mut has_overflow = false;\n            \n            // We need to parse potentially very large numbers.\n            // Since max_chars < 1000000, any count > 1000000 is too large.\n            // We can parse digit by digit and stop if it exceeds max_chars + 1 (or similar threshold).\n            // But we also need to check for leading zero.\n            \n            // Check for leading zero\n            if first == '0' {\n                return None;\n            }\n            \n            count = first as u64 - '0' as u64;\n            \n            loop {\n                if let Some(next) = chars.next() {\n                    if next.is_ascii_digit() {\n                        let digit = next as u64 - '0' as u64;\n                        // Check for overflow or if count already exceeds max_chars significantly\n                        // Since max_chars is small (< 1000000), a u64 is plenty, but let's be safe.\n                        if count > 1000000 {\n                            // Already too big, but we need to consume remaining digits\n                            has_overflow = true;\n                        } else {\n                            count = count * 10 + digit;\n                            if count > 1000000 {\n                                has_overflow = true;\n                            }\n                        }\n                    } else {\n                        // This is the character to repeat\n                        let ch = next;\n                        let repeat_count = if has_overflow || count > chars_left.try_into().unwrap() {\n                            // If count is too large or exceeds remaining, we return None\n                            // But wait, we need to check if count > chars_left\n                            if count > chars_left.try_into().unwrap() {\n                                return None;\n                            }\n                            count\n                        } else {\n                            count\n                        };\n                        \n                        // Append the character repeat_count times\n                        for _ in 0..repeat_count {\n                            result.push(ch);\n                        }\n                        chars_left -= repeat_count;\n                        break;\n                    }\n                } else {\n                    // No character after the count\n                    return None;\n                }\n            }\n        } else {\n            // No count, so count is 1\n            let ch = first;\n            if chars_left == 0 {\n                return None;\n            }\n            result.push(ch);\n            chars_left -= 1;\n        }\n    }\n    \n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3063,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 564
+   },
+   "wall_ms": 658
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 466
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:58:39\n   |\n58 |                         chars_left -= repeat_count;\n   |                                       ^^^^^^^^^^^^ expected `usize`, found `u64`\n\nerror[E0277]: cannot subtract-assign `u64` from `usize`\n  --> src/lib.rs:58:36\n   |\n58 |                         chars_left -= repeat_count;\n   |                                    ^^ no implementation for `usize -= u64`\n   |\n   = help: the trait `SubAssign<u64>` is not implemented for `usize`\nhelp: `usize` implements trait `SubAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:857:8\n   |\n   = note: `SubAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:870:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `SubAssign<&usize>`\n   = note: this error originates in the macro `sub_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:43:71\n   |\n43 |                         let repeat_count = if has_overflow || count > chars_left {\n   |                                                               -----   ^^^^^^^^^^ expected `u64`, found `usize`\n   |                                                               |\n   |                                                               expected because this is `u64`\n   |\nhelp: you can convert a `usize` to a `u64` and panic if the converted value doesn't fit\n   |\n43 |                         let repeat_count = if has_overflow || count > chars_left.try_into().unwrap() {\n   |                                                                                 ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:40\n   |\n46 | ...                   if count > chars_left {\n   |                          -----   ^^^^^^^^^^ expected `u64`, found `usize`\n   |                          |\n   |                          expected because this is `u64`\n   |\nhelp: you can convert a `usize` to a `u64` and panic if the converted value doesn't fit\n   |\n46 |                             if count > chars_left.try_into().unwrap() {\n   |                                                  ++++++++++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:58:39\n   |\n58 |                         chars_left -= repeat_count;\n   |                                       ^^^^^^^^^^^^ expected `usize`, found `u64`\n\nerror[E0277]: cannot subtract-assign `u64` from `usize`\n  --> src/lib.rs:58:36\n   |\n58 |                         chars_left -= repeat_count;\n   |                                    ^^ no implementation for `usize -= u64`\n   |\n   = help: the trait `SubAssign<u64>` is not implemented for `usize`\nhelp: `usize` implements trait `SubAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:857:8\n   |\n   = note: `SubAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:870:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `SubAssign<&usize>`\n   = note: this error originates in the macro `sub_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 408
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1ec16d179f15e005536bf9d90c64974cd72726700c7f3a7198b87086b576d9c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1543
+ }
+}

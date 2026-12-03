@@ -1,0 +1,108 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "086d6605154efb61a3f712a6500c75f337c54c29210054aa239c9638bc81c7cb",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "gnu_time_block"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error: expected a pattern, found an expression\n  --> src/lib.rs:42:14\n   |\n42 |         Some(\"terminated by signal \".into()) => (None, None),\n   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a pattern\n   |\n   = note: arbitrary expressions are not allowed in patterns: <https://doc.rust-lang.org/book/ch19-00-patterns.html>",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u64> {\n        if s.is_empty() || s.contains(' ') { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(dot) = s.find('.') {\n            let (hms, frac) = s.split_at(dot);\n            let frac = &frac[1..];\n            if frac.len() != 2 { return None; }\n            let min: u64 = parse_number(hms)?;\n            let sec: u64 = parse_number(&hms[1..])?; // ignore error on invalid split\n            return min.checked_mul(6000)?.checked_add(sec.checked_mul(100)?).checked_add(frac.parse::<u64>().ok()?);\n        } else {\n            let parts: Vec<&str> = s.split(':').collect();\n            match parts.len() {\n                2 => {\n                    let min = parse_number(parts[0])?;\n                    let sec = parse_number(parts[1])?;\n                    return min.checked_mul(6000)?.checked_add(sec.checked_mul(100)?);\n                }\n                3 => {\n                    let h = parse_number(parts[0])?;\n                    let m = parse_number(parts[1])?;\n                    let s = parse_number(parts[2])?;\n                    if h > (u64::MAX / 360000) { return None; }\n                    return h.checked_mul(360000)?\n                        .checked_add(m.checked_mul(6000)?)\n                        .checked_add(s.checked_mul(100)?);\n                }\n                _ => None\n            }\n        }\n    }\n    let mut lines = text.split('\\n');\n    let first_line = lines.next()?;\n    let header = first_line.strip_prefix(\"Command \")\n        .and_then(|r| r.strip_prefix(\"terminated by signal \")\n            .or_else(|| r.strip_prefix(\"exited with non-zero status \")));\n    let (header_signal, header_exit) = match header {\n        Some(\"terminated by signal \".into()) => (None, None),\n        None => return None,\n    };\n    let mut data: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();\n    for line in lines {\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            for label in &[\"Maximum resident set size (kbytes):\",\n                    \"Elapsed (wall clock) time (h:mm:ss or m:ss):\",\n                    \"Exit status:\"] {\n                if content.starts_with(label) {\n                    let after = &content[label.len()..];\n                    if !after.starts_with(' ') { return None; }\n                    data.insert(*label, &after[1..]);\n                }\n            }\n        } else {\n            return None;\n        }\n    }\n    let max_res = data.get(\"Maximum resident set size (kbytes):\")?;\n    let max_res_val = parse_number(max_res)?;\n    let exit_val: u32 = parse_number(data.get(\"Exit status:\")?)?.try_into().ok()?;\n    let elapsed_val: u64 = parse_elapsed(data.get(\"Elapsed (wall clock) time (h:mm:ss or m:ss):\")?)?;\n    if header.is_none() && exit_val != 0 { return None; }\n    let signal = None;\n    Some((max_res_val, elapsed_val, exit_val, signal))\n}\n",
+  "fixed": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u64> {\n        if s.is_empty() || s.contains(' ') { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(dot) = s.find('.') {\n            let (hms, frac) = s.split_at(dot);\n            let frac = &frac[1..];\n            if frac.len() != 2 { return None; }\n            let min: u64 = parse_number(hms)?;\n            let sec: u64 = parse_number(&hms[1..])?; // ignore error on invalid split\n            return min.checked_mul(6000)?.checked_add(sec.checked_mul(100)?)?.checked_add(frac.parse::<u64>().ok()?);\n        } else {\n            let parts: Vec<&str> = s.split(':').collect();\n            match parts.len() {\n                2 => {\n                    let min = parse_number(parts[0])?;\n                    let sec = parse_number(parts[1])?;\n                    return min.checked_mul(6000)?.checked_add(sec.checked_mul(100)?);\n                }\n                3 => {\n                    let h = parse_number(parts[0])?;\n                    let m = parse_number(parts[1])?;\n                    let s = parse_number(parts[2])?;\n                    if h > (u64::MAX / 360000) { return None; }\n                    return h.checked_mul(360000)?\n                        .checked_add(m.checked_mul(6000)?)?\n                        .checked_add(s.checked_mul(100)?);\n                }\n                _ => None\n            }\n        }\n    }\n    let mut lines = text.split('\\n');\n    let first_line = lines.next()?;\n    let header = first_line.strip_prefix(\"Command \")\n        .and_then(|r| r.strip_prefix(\"terminated by signal \")\n            .or_else(|| r.strip_prefix(\"exited with non-zero status \")));\n    let (header_signal, header_exit) = match header {\n        Some(\"terminated by signal \".into()) => (None, None),\n        None => return None,\n    };\n    let mut data: std::collections::HashMap<&str, &str> = std::collections::HashMap::new();\n    for line in lines {\n        if line.is_empty() { continue; }\n        if line.starts_with('\\t') {\n            let content = &line[1..];\n            for label in &[\"Maximum resident set size (kbytes):\",\n                    \"Elapsed (wall clock) time (h:mm:ss or m:ss):\",\n                    \"Exit status:\"] {\n                if content.starts_with(label) {\n                    let after = &content[label.len()..];\n                    if !after.starts_with(' ') { return None; }\n                    data.insert(*label, &after[1..]);\n                }\n            }\n        } else {\n            return None;\n        }\n    }\n    let max_res = data.get(\"Maximum resident set size (kbytes):\")?;\n    let max_res_val = parse_number(max_res)?;\n    let exit_val: u32 = parse_number(data.get(\"Exit status:\")?)?.try_into().ok()?;\n    let elapsed_val: u64 = parse_elapsed(data.get(\"Elapsed (wall clock) time (h:mm:ss or m:ss):\")?)?;\n    if header.is_none() && exit_val != 0 { return None; }\n    let signal = None;\n    Some((max_res_val, elapsed_val, exit_val, signal))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3149,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 464
+   },
+   "wall_ms": 532
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 683
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected a pattern, found an expression\n  --> src/lib.rs:42:14\n   |\n42 |         Some(\"terminated by signal \".into()) => (None, None),\n   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a pattern\n   |\n   = note: arbitrary expressions are not allowed in patterns: <https://doc.rust-lang.org/book/ch19-00-patterns.html>",
+   "diagnostics_before": "error: expected a pattern, found an expression\n  --> src/lib.rs:42:14\n   |\n42 |         Some(\"terminated by signal \".into()) => (None, None),\n   |              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ not a pattern\n   |\n   = note: arbitrary expressions are not allowed in patterns: <https://doc.rust-lang.org/book/ch19-00-patterns.html>\n\nerror[E0599]: no method named `checked_add` found for enum `Option<T>` in the current scope\n  --> src/lib.rs:14:78\n   |\n14 |             return min.checked_mul(6000)?.checked_add(sec.checked_mul(100)?).checked_add(frac.parse::<u64>().ok()?);\n   |                    ----------------------                                    ^^^^^^^^^^^ method not found in `Option<u64>`\n   |                    |\n   |                    method `checked_add` is available on `u64`\n   |\nnote: the method `checked_add` exists on the type `u64`\n  --> <toolchain>/library/core/src/num/uint_macros.rs:888:8\n  --> <toolchain>/library/core/src/num/mod.rs:1318:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1342:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: use the `?` operator to extract the `u64` value, propagating an `Option::None` value to the caller\n   |\n14 |             return min.checked_mul(6000)?.checked_add(sec.checked_mul(100)?)?.checked_add(frac.parse::<u64>().ok()?);\n   |                                                                             +\n\nerror[E0599]: no method named `checked_add` found for enum `Option<T>` in the current scope\n  --> src/lib.rs:30:26\n   |\n28 |                       return h.checked_mul(360000)?\n   |                              ----------------------\n   |                              |\n   |  ____________________________method `checked_add` is available on `u64`\n   | |\n29 | |                         .checked_add(m.checked_mul(6000)?)\n30 | |                         .checked_add(s.checked_mul(100)?);\n   | |                         -^^^^^^^^^^^ method not found in `Option<u64>`\n   | |_________________________|\n   |\n   |\nnote: the method `checked_add` exists on the type `u64`\n  --> <toolchain>/library/core/src/num/uint_macros.rs:888:8\n  --> <toolchain>/library/core/src/num/mod.rs:1318:4\n  ::: <toolchain>/library/core/src/num/mod.rs:1342:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `uint_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: use the `?` operator to extract the `u64` value, propagating an `Option::None` value to the caller\n   |\n29 |                         .checked_add(m.checked_mul(6000)?)?\n   |                                                           +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 470
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "047e64c40787369637376158f1c311298fafb752761912b66def108f48500ff9",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1699
+ }
+}

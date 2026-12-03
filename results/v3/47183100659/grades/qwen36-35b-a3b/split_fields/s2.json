@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7ca9a0c3d7fbbc89b795c91d072f88bfb888b52f1c3daf20513c3ae11b32bae5",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `char` cannot be dereferenced\n  --> src/lib.rs:16:70\n   |\n16 |                     let next_is_quote = chars.clone().nth(1).map(|c| *c == '\"').unwrap_or(false);\n   |                                                                      ^^ can't be dereferenced",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut chars = line.chars().peekable();\n    let mut current_field = String::new();\n    let mut in_quoted = false;\n\n    while let Some(&ch) = chars.peek() {\n        if in_quoted {\n            match ch {\n                '\"' => {\n                    // Check if this is an escaped quote (two quotes)\n                    // We need to look ahead to see if the next char is also a quote\n                    // But the spec says: two double quotes in a row stand for one double quote\n                    // A single double quote that is not part of such a pair is the closing quote.\n                    // So we need to check if the next character is also a double quote.\n                    let next_is_quote = chars.clone().nth(1).map(|c| *c == '\"').unwrap_or(false);\n                    if next_is_quote {\n                        // This is an escaped quote\n                        chars.next(); // consume first quote\n                        chars.next(); // consume second quote\n                        current_field.push('\"');\n                    } else {\n                        // This is the closing quote\n                        chars.next(); // consume the closing quote\n                        in_quoted = false;\n                        // The closing quote must be followed by a comma or end of line\n                        match chars.peek() {\n                            Some(&',') | None => {\n                                fields.push(current_field);\n                                current_field.clear();\n                                if chars.peek().is_some() {\n                                    chars.next(); // consume the comma\n                                }\n                            }\n                            _ => return None,\n                        }\n                    }\n                }\n                ',' => {\n                    // Inside a quoted field, comma is ordinary\n                    chars.next();\n                    current_field.push(',');\n                }\n                _ => {\n                    chars.next();\n                    current_field.push(ch);\n                }\n            }\n        } else {\n            match ch {\n                '\"' => {\n                    // Start of a quoted field\n                    chars.next(); // consume the opening quote\n                    in_quoted = true;\n                    // current_field is already empty, which is correct for start of quoted field\n                }\n                ',' => {\n                    // End of a plain field (which is empty or has content)\n                    chars.next();\n                    fields.push(current_field);\n                    current_field.clear();\n                }\n                _ => {\n                    // Plain field character\n                    // Check if it's a double quote in a plain field\n                    if ch == '\"' {\n                        return None;\n                    }\n                    chars.next();\n                    current_field.push(ch);\n                }\n            }\n        }\n    }\n\n    // If we are still in a quoted field, the line is invalid (no closing quote)\n    if in_quoted {\n        return None;\n    }\n\n    // Push the last field\n    fields.push(current_field);\n\n    Some(fields)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3377,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 617
+   },
+   "wall_ms": 722
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 531
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "e9715309752191c0e49af9ec1c64a25c1ee0f0807a82de74bd8eef69ef7262cf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1264
+ }
+}

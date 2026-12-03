@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "6ffbe2dd4821611245f78a055419f57d10e4b4783b8c94144c53b787aa33649d",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "19a3384f54c68c6daea4e841e701e1c08b3df5e1dc737f75ed4e516d31739b20",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "rate_limiter"
+ },
+ "cases": 2000,
+ "detail": "hidden: 7 mismatches, 7 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rate_limiter(times: &[u32], capacity: u32, refill_every: u32) -> Option<Vec<bool>> {\n    if capacity == 0 || refill_every == 0 {\n        return None;\n    }\n\n    if times.is_empty() {\n        return Some(Vec::new());\n    }\n\n    for i in 1..times.len() {\n        if times[i] < times[i - 1] {\n            return None;\n        }\n    }\n\n    let mut tokens = capacity;\n    let mut timer = 0u32;\n    let mut results = Vec::with_capacity(times.len());\n\n    for &t in times {\n        let mut current_tokens = tokens;\n        let mut current_timer = timer;\n\n        if current_tokens < capacity {\n            let time_diff = if t >= current_timer {\n                t - current_timer\n            } else {\n                0\n            };\n\n            let gained = time_diff / refill_every;\n\n            let potential_tokens = current_tokens + gained;\n\n            if potential_tokens >= capacity {\n                tokens = capacity;\n                timer = t;\n            } else {\n                tokens = potential_tokens;\n                // New timer: old_timer + gained * refill_every.\n                // Since gained * refill_every <= time_diff <= t - old_timer,\n                // the new timer will be <= t.\n                // We must handle potential overflow if we were to calculate it as t - (t - old_timer) % refill_every,\n                // but the logic described is: \"the timer moves forward by gained times refill_every, so the leftover ticks are kept for later.\"\n                // This means the new timer is current_timer + gained * refill_every.\n                // Since we are dealing with u32, we must ensure this doesn't wrap around unexpectedly if t is near u32::MAX.\n                // However, since gained * refill_every <= t - current_timer, and t <= u32::MAX,\n                // current_timer + gained * refill_every <= t <= u32::MAX, so overflow is not an issue here.\n                timer = current_timer + gained * refill_every;\n            }\n        } else {\n            // Bucket is full, timer is set to t\n            timer = t;\n        }\n\n        // Decide\n        if tokens >= 1 {\n            tokens -= 1;\n            results.push(true);\n        } else {\n            results.push(false);\n        }\n    }\n\n    Some(results)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2256,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 405
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1420
+   },
+   "wall_ms": 1479
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 520
+   },
+   "status": "pass",
+   "wall_ms": 1120
+  },
+  {
+   "failures": [
+    {
+     "index": 554
+    },
+    {
+     "index": 1415
+    },
+    {
+     "index": 1483
+    },
+    {
+     "index": 1783
+    },
+    {
+     "index": 683
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2030,
+    "cases_run": 2030,
+    "mismatches": 7,
+    "missing": 0,
+    "panics": 7,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3223
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4d5854d410086d9fe450a01c13737c00051101ac17214e50a00a50f70d8dbf04",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6711
+ }
+}

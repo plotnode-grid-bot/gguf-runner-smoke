@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "46f4e301bd9c18fce1092ca8c1fe80b62742151b234b2bba8c40053673445cef",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: borrow of moved value: `cells`\n  --> src/lib.rs:21:25\n   |\n 9 |     let cells: Vec<&str> = inner.split('|').collect();\n   |         ----- move occurs because `cells` has type `Vec<&str>`, which does not implement the `Copy` trait\n...\n15 |     for cell in cells {\n   |                 ----- `cells` moved due to this implicit call to `.into_iter()`\n...\n21 |         let val = match cells.iter().position(|c| *c == cell).unwrap() {\n   |                         ^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `cells`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\n   = note: borrow occurs due to deref coercion to `[&str]`\nhelp: consider iterating over a slice of the `Vec<&str>`'s content to avoid moving into the `for` loop\n   |\n15 |     for cell in &cells {\n   |                 +\n\nwarning: unused variable: `s_pp`\n  --> src/lib.rs:45:32\n   |\n45 |     let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n   |                                ^^^^ help: if this is intentional, prefix it with an underscore: `_s_pp`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `s_tg`\n  --> src/lib.rs:45:44\n   |\n45 |     let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n   |                                            ^^^^ help: if this is intentional, prefix it with an underscore: `_s_tg`\n\nwarning: unused variable: `s`\n  --> src/lib.rs:45:53\n   |\n45 |     let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n   |                                                     ^ help: if this is intentional, prefix it with an underscore: `_s`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    // check start and end char\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    // trim the outer pipe characters\n    let inner = &line[1..line.len() - 1];\n    // split by pipe, expecting 10 cells\n    let cells: Vec<&str> = inner.split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n    // parse each cell after trimming spaces\n    let mut vals = Vec::with_capacity(10);\n    for cell in cells {\n        let trimmed = cell.trim_matches(' ');\n        if trimmed.is_empty() {\n            return None;\n        }\n        // determine column type by index\n        let val = match cells.iter().position(|c| c == cell).unwrap() {\n            0 | 1 | 2 | 3 => { // integers\n                if trimmed.chars().any(|ch| !ch.is_ascii_digit()) {\n                    return None;\n                }\n                trimmed.parse::<u64>().ok()?\n            }\n            4 | 6 | 8 => { // thousandths\n                match parse_decimal::<3>(trimmed) {\n                    Some(v) => v,\n                    None => return None,\n                }\n            }\n            5 | 7 | 9 => { // hundredths\n                match parse_decimal::<2>(trimmed) {\n                    Some(v) => v,\n                    None => return None,\n                }\n            }\n            _ => unreachable!(),\n        };\n        vals.push(val);\n    }\n    // perform cross checks\n    let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n        (vals[0], vals[1], vals[2], vals[3], vals[4], vals[5], vals[6], vals[7], vals[8], vals[9]);\n    if b < 1 {\n        return None;\n    }\n    let required_nkv = pp.checked_mul(tg)?;\n    let total_nkv = required_nkv.checked_mul(b)?;\n    if total_nkv != nkv {\n        return None;\n    }\n    let required_total_time = t_pp.checked_add(t_tg)?;\n    if required_total_time as i64 - t as i64 > 1 || t as i64 - required_total_time as i64 > 1 {\n        return None;\n    }\n    Some(vals)\n}\n\nfn parse_decimal<const FRAC: usize>(s: &str) -> Option<u64> {\n    let mut parts = s.split('.');\n    let whole = parts.next()?;\n    let frac = parts.next()?;\n    if parts.next().is_some() {\n        return None;\n    }\n    if frac.len() != FRAC {\n        return None;\n    }\n    if !whole.chars().all(|c| c.is_ascii_digit()) || !frac.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    if whole.len() > 1 && whole.starts_with('0') {\n        return None;\n    }\n    let whole_val = whole.parse::<u64>().ok()?;\n    let frac_val = frac.parse::<u64>().ok()?;\n    let scale = 10u64.pow(FRAC as u32);\n    whole_val.checked_mul(scale)?.checked_add(frac_val)\n}\n",
+  "fixed": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    // check start and end char\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    // trim the outer pipe characters\n    let inner = &line[1..line.len() - 1];\n    // split by pipe, expecting 10 cells\n    let cells: Vec<&str> = inner.split('|').collect();\n    if cells.len() != 10 {\n        return None;\n    }\n    // parse each cell after trimming spaces\n    let mut vals = Vec::with_capacity(10);\n    for cell in cells {\n        let trimmed = cell.trim_matches(' ');\n        if trimmed.is_empty() {\n            return None;\n        }\n        // determine column type by index\n        let val = match cells.iter().position(|c| *c == cell).unwrap() {\n            0 | 1 | 2 | 3 => { // integers\n                if trimmed.chars().any(|ch| !ch.is_ascii_digit()) {\n                    return None;\n                }\n                trimmed.parse::<u64>().ok()?\n            }\n            4 | 6 | 8 => { // thousandths\n                match parse_decimal::<3>(trimmed) {\n                    Some(v) => v,\n                    None => return None,\n                }\n            }\n            5 | 7 | 9 => { // hundredths\n                match parse_decimal::<2>(trimmed) {\n                    Some(v) => v,\n                    None => return None,\n                }\n            }\n            _ => unreachable!(),\n        };\n        vals.push(val);\n    }\n    // perform cross checks\n    let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n        (vals[0], vals[1], vals[2], vals[3], vals[4], vals[5], vals[6], vals[7], vals[8], vals[9]);\n    if b < 1 {\n        return None;\n    }\n    let required_nkv = pp.checked_mul(tg)?;\n    let total_nkv = required_nkv.checked_mul(b)?;\n    if total_nkv != nkv {\n        return None;\n    }\n    let required_total_time = t_pp.checked_add(t_tg)?;\n    if required_total_time as i64 - t as i64 > 1 || t as i64 - required_total_time as i64 > 1 {\n        return None;\n    }\n    Some(vals)\n}\n\nfn parse_decimal<const FRAC: usize>(s: &str) -> Option<u64> {\n    let mut parts = s.split('.');\n    let whole = parts.next()?;\n    let frac = parts.next()?;\n    if parts.next().is_some() {\n        return None;\n    }\n    if frac.len() != FRAC {\n        return None;\n    }\n    if !whole.chars().all(|c| c.is_ascii_digit()) || !frac.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n    if whole.len() > 1 && whole.starts_with('0') {\n        return None;\n    }\n    let whole_val = whole.parse::<u64>().ok()?;\n    let frac_val = frac.parse::<u64>().ok()?;\n    let scale = 10u64.pow(FRAC as u32);\n    whole_val.checked_mul(scale)?.checked_add(frac_val)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2674,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 619
+   },
+   "wall_ms": 727
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 669
+   },
+   "wall_ms": 726
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "diagnostics_after": "error[E0382]: borrow of moved value: `cells`\n  --> src/lib.rs:21:25\n   |\n 9 |     let cells: Vec<&str> = inner.split('|').collect();\n   |         ----- move occurs because `cells` has type `Vec<&str>`, which does not implement the `Copy` trait\n...\n15 |     for cell in cells {\n   |                 ----- `cells` moved due to this implicit call to `.into_iter()`\n...\n21 |         let val = match cells.iter().position(|c| *c == cell).unwrap() {\n   |                         ^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `cells`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\n   = note: borrow occurs due to deref coercion to `[&str]`\nhelp: consider iterating over a slice of the `Vec<&str>`'s content to avoid moving into the `for` loop\n   |\n15 |     for cell in &cells {\n   |                 +\n\nwarning: unused variable: `s_pp`\n  --> src/lib.rs:45:32\n   |\n45 |     let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n   |                                ^^^^ help: if this is intentional, prefix it with an underscore: `_s_pp`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `s_tg`\n  --> src/lib.rs:45:44\n   |\n45 |     let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n   |                                            ^^^^ help: if this is intentional, prefix it with an underscore: `_s_tg`\n\nwarning: unused variable: `s`\n  --> src/lib.rs:45:53\n   |\n45 |     let (pp, tg, b, nkv, t_pp, s_pp, t_tg, s_tg, t, s) =\n   |                                                     ^ help: if this is intentional, prefix it with an underscore: `_s`",
+   "diagnostics_before": "error[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:21:53\n   |\n21 |         let val = match cells.iter().position(|c| c == cell).unwrap() {\n   |                                                     ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n21 |         let val = match cells.iter().position(|c| *c == cell).unwrap() {\n   |                                                   +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 658
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 2131
+ }
+}

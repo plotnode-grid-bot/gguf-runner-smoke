@@ -1,0 +1,181 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "4b690544eaf34337ec4aa81fa366754e42c965d316630f3337ec78a90a869264",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "04da3ead020021426df2b548978d351b99b43f0ab34de84ba369cdd2f12ea47b",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "rotate_outer_ring"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0596]: cannot borrow `mut_grid` as mutable, as it is not declared as mutable\n  --> src/lib.rs:19:9\n   |\n19 |     let mut_grid: Vec<u8> = grid.to_vec();\n   |         ^^^^^^^^ not mutable\n...\n24 |         let right: Vec<u8> = mut_grid.split_off(0);\n   |                              -------- cannot borrow as mutable\n25 |         let (left, right) = right.split_at(cols - shift);\n26 |         mut_grid.clear();\n   |         -------- cannot borrow as mutable\n27 |         mut_grid.extend_from_slice(right);\n   |         -------- cannot borrow as mutable\n28 |         mut_grid.extend_from_slice(left);\n   |         -------- cannot borrow as mutable\n...\n35 |         let right: Vec<u8> = mut_grid.split_off(0);\n   |                              -------- cannot borrow as mutable\n36 |         let (left, right) = right.split_at(rows - shift);\n37 |         mut_grid.clear();\n   |         -------- cannot borrow as mutable\n38 |         mut_grid.extend_from_slice(right);\n   |         -------- cannot borrow as mutable\n39 |         mut_grid.extend_from_slice(left);\n   |         -------- cannot borrow as mutable\n...\n76 |         mut_grid[dst] = grid[src];\n   |         -------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n19 |     let mut mut_grid: Vec<u8> = grid.to_vec();\n   |         +++\n\nerror[E0596]: cannot borrow `mut_indices` as mutable, as it is not declared as mutable\n  --> src/lib.rs:51:13\n   |\n51 |         let mut_indices = Vec::with_capacity(2 * (rows + cols) - 4);\n   |             ^^^^^^^^^^^ not mutable\n...\n54 |             mut_indices.push(c);\n   |             ----------- cannot borrow as mutable\n...\n58 |             mut_indices.push(r * mut_cols + mut_cols - 1);\n   |             ----------- cannot borrow as mutable\n...\n63 |             mut_indices.push(idx);\n   |             ----------- cannot borrow as mutable\n...\n67 |             mut_indices.push(r * mut_cols);\n   |             ----------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n51 |         let mut mut_indices = Vec::with_capacity(2 * (rows + cols) - 4);\n   |             +++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {\n    // Check size with overflow check\n    let len = grid.len();\n    if rows == 0 || cols == 0 {\n        if len == 0 {\n            return Some(Vec::new());\n        } else {\n            return None;\n        }\n    }\n    if let Some(total) = rows.checked_mul(cols) {\n        if total != len {\n            return None;\n        }\n    } else {\n        return None;\n    }\n\n    let mut_grid: Vec<u8> = grid.to_vec();\n\n    if rows == 1 {\n        let shift = k % cols;\n        if shift == 0 { return Some(mut_grid); }\n        let right: Vec<u8> = mut_grid.split_off(0);\n        let (left, right) = right.split_at(cols - shift);\n        mut_grid.clear();\n        mut_grid.extend_from_slice(right);\n        mut_grid.extend_from_slice(left);\n        return Some(mut_grid);\n    }\n\n    if cols == 1 {\n        let shift = k % rows;\n        if shift == 0 { return Some(mut_grid); }\n        let right: Vec<u8> = mut_grid.split_off(0);\n        let (left, right) = right.split_at(rows - shift);\n        mut_grid.clear();\n        mut_grid.extend_from_slice(right);\n        mut_grid.extend_from_slice(left);\n        return Some(mut_grid);\n    }\n\n    let mut_k = k % (2 * (rows + cols) - 4);\n    if mut_k == 0 {\n        return Some(mut_grid);\n    }\n\n    let mut_rows = rows;\n    let mut_cols = cols;\n    let indices = {\n        let mut_indices = Vec::with_capacity(2 * (rows + cols) - 4);\n        // top\n        for c in 0..mut_cols {\n            mut_indices.push(c);\n        }\n        // right\n        for r in 1..mut_rows - 1 {\n            mut_indices.push(r * mut_cols + mut_cols - 1);\n        }\n        // bottom\n        for c in (0..mut_cols).rev() {\n            let idx = (mut_rows - 1) * mut_cols + c;\n            mut_indices.push(idx);\n        }\n        // left\n        for r in (1..mut_rows - 1).rev() {\n            mut_indices.push(r * mut_cols);\n        }\n        mut_indices\n    };\n\n    let ring_len = indices.len();\n    for i in 0..ring_len {\n        let src = indices[i];\n        let dst = indices[(i + mut_k) % ring_len];\n        mut_grid[dst] = grid[src];\n    }\n    Some(mut_grid)\n}\n",
+  "fixed": "pub fn rotate_outer_ring(grid: &[u8], rows: usize, cols: usize, k: usize) -> Option<Vec<u8>> {\n    // Check size with overflow check\n    let len = grid.len();\n    if rows == 0 || cols == 0 {\n        if len == 0 {\n            return Some(Vec::new());\n        } else {\n            return None;\n        }\n    }\n    if let Some(total) = rows.checked_mul(cols) {\n        if total != len {\n            return None;\n        }\n    } else {\n        return None;\n    }\n\n    let mut mut_grid: Vec<u8> = grid.to_vec();\n\n    if rows == 1 {\n        let shift = k % cols;\n        if shift == 0 { return Some(mut_grid); }\n        let right: Vec<u8> = mut_grid.split_off(0);\n        let (left, right) = right.split_at(cols - shift);\n        mut_grid.clear();\n        mut_grid.extend_from_slice(right);\n        mut_grid.extend_from_slice(left);\n        return Some(mut_grid);\n    }\n\n    if cols == 1 {\n        let shift = k % rows;\n        if shift == 0 { return Some(mut_grid); }\n        let right: Vec<u8> = mut_grid.split_off(0);\n        let (left, right) = right.split_at(rows - shift);\n        mut_grid.clear();\n        mut_grid.extend_from_slice(right);\n        mut_grid.extend_from_slice(left);\n        return Some(mut_grid);\n    }\n\n    let mut_k = k % (2 * (rows + cols) - 4);\n    if mut_k == 0 {\n        return Some(mut_grid);\n    }\n\n    let mut_rows = rows;\n    let mut_cols = cols;\n    let indices = {\n        let mut mut_indices = Vec::with_capacity(2 * (rows + cols) - 4);\n        // top\n        for c in 0..mut_cols {\n            mut_indices.push(c);\n        }\n        // right\n        for r in 1..mut_rows - 1 {\n            mut_indices.push(r * mut_cols + mut_cols - 1);\n        }\n        // bottom\n        for c in (0..mut_cols).rev() {\n            let idx = (mut_rows - 1) * mut_cols + c;\n            mut_indices.push(idx);\n        }\n        // left\n        for r in (1..mut_rows - 1).rev() {\n            mut_indices.push(r * mut_cols);\n        }\n        mut_indices\n    };\n\n    let ring_len = indices.len();\n    for i in 0..ring_len {\n        let src = indices[i];\n        let dst = indices[(i + mut_k) % ring_len];\n        mut_grid[dst] = grid[src];\n    }\n    Some(mut_grid)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2170,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0596"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 429
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 465
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0596]: cannot borrow `mut_grid` as mutable, as it is not declared as mutable\n  --> src/lib.rs:19:9\n   |\n19 |     let mut_grid: Vec<u8> = grid.to_vec();\n   |         ^^^^^^^^ not mutable\n...\n24 |         let right: Vec<u8> = mut_grid.split_off(0);\n   |                              -------- cannot borrow as mutable\n25 |         let (left, right) = right.split_at(cols - shift);\n26 |         mut_grid.clear();\n   |         -------- cannot borrow as mutable\n27 |         mut_grid.extend_from_slice(right);\n   |         -------- cannot borrow as mutable\n28 |         mut_grid.extend_from_slice(left);\n   |         -------- cannot borrow as mutable\n...\n35 |         let right: Vec<u8> = mut_grid.split_off(0);\n   |                              -------- cannot borrow as mutable\n36 |         let (left, right) = right.split_at(rows - shift);\n37 |         mut_grid.clear();\n   |         -------- cannot borrow as mutable\n38 |         mut_grid.extend_from_slice(right);\n   |         -------- cannot borrow as mutable\n39 |         mut_grid.extend_from_slice(left);\n   |         -------- cannot borrow as mutable\n...\n76 |         mut_grid[dst] = grid[src];\n   |         -------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n19 |     let mut mut_grid: Vec<u8> = grid.to_vec();\n   |         +++\n\nerror[E0596]: cannot borrow `mut_indices` as mutable, as it is not declared as mutable\n  --> src/lib.rs:51:13\n   |\n51 |         let mut_indices = Vec::with_capacity(2 * (rows + cols) - 4);\n   |             ^^^^^^^^^^^ not mutable\n...\n54 |             mut_indices.push(c);\n   |             ----------- cannot borrow as mutable\n...\n58 |             mut_indices.push(r * mut_cols + mut_cols - 1);\n   |             ----------- cannot borrow as mutable\n...\n63 |             mut_indices.push(idx);\n   |             ----------- cannot borrow as mutable\n...\n67 |             mut_indices.push(r * mut_cols);\n   |             ----------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n51 |         let mut mut_indices = Vec::with_capacity(2 * (rows + cols) - 4);\n   |             +++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 465
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1680
+   },
+   "wall_ms": 1756
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "status": "pass",
+   "wall_ms": 825
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2047,
+    "cases_run": 2047,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "pass",
+   "wall_ms": 3109
+  }
+ ],
+ "status": "pass",
+ "task_hash": "4a947c9908a0bd33fd7301acfa1b1fd0b706c6118e42bb56fc25e8c6df137239",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 7512
+ }
+}

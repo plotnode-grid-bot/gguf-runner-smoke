@@ -1,0 +1,210 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "d7c43a59de2829d507266226c95c1112d18504ed20817e1cd705f99f83eb8490",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "08aaac94bd9c56c2570aa9fca2fddcd7ab3011d17fdde80aa12472c7a7d690f6",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:26:26\n   |\n26 |             num_str.push(c.to_string());\n   |                     ---- ^^^^^^^^^^^^^ expected `char`, found `String`\n   |                     |\n   |                     arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/string.rs:1425:11\nhelp: try removing the method call\n   |\n26 -             num_str.push(c.to_string());\n26 +             num_str.push(c);\n   |",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut total_seconds: u64 = 0;\n    let mut seen_units = [false; 3]; // 0: h, 1: m, 2: s\n    let mut current_unit_index = 0;\n\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c.is_ascii_digit() {\n            let start_of_number = chars.clone();\n            let mut num_str = String::new();\n            let mut success = true;\n\n            while let Some(&next_c) = chars.peek() {\n                if next_c.is_ascii_digit() {\n                    num_str.push(next_c);\n                    chars.next();\n                } else {\n                    break;\n                }\n            }\n            num_str.push(c.to_string());\n\n            if num_str.is_empty() {\n                return None; // Should not happen if first char was digit, but for safety\n            }\n\n            if num_str.starts_with('0') && num_str.len() > 1 {\n                return None;\n            }\n\n            match num_str.parse::<u64>() {\n                Ok(value) => {\n                    if chars.peek().map_or(false, |&next_c| next_c.is_ascii_lowercase()) {\n                        let unit_char = chars.next().unwrap();\n                        let unit_index = match unit_char {\n                            'h' => 0,\n                            'm' => 1,\n                            's' => 2,\n                            _ => return None,\n                        };\n\n                        if unit_index != current_unit_index {\n                            return None; // Wrong order\n                        }\n\n                        if seen_units[unit_index] {\n                            return None; // Unit already used\n                        }\n\n                        let seconds_per_unit = match unit_index {\n                            0 => 3600,\n                            1 => 60,\n                            2 => 1,\n                            _ => unreachable!(),\n                        };\n\n                        let product = value.checked_mul(seconds_per_unit)?;\n                        total_seconds = total_seconds.checked_add(product)?;\n                        \n                        seen_units[unit_index] = true;\n                        current_unit_index += 1;\n                    } else {\n                        // Number not followed by a unit character\n                        return None;\n                    }\n                }\n                Err(_) => {\n                    // Should not happen if it was ASCII digits, but overflow check for parsing is implicit\n                    return None;\n                }\n            }\n\n        } else if c.is_ascii_lowercase() {\n            // Character found that is not the start of a valid part (number followed by unit)\n            return None;\n        } else {\n            // Any other character (space, etc.)\n            return None;\n        }\n    }\n\n    if total_seconds == 0 && s != \"0s\" && s != \"0m\" && s != \"0h\" {\n        // This checks if any part was successfully parsed. If s was non-empty but resulted in 0 total,\n        // it implies at least one part must have been present if we passed the initial check.\n        // The rule states: \"must be at least one part.\"\n        if !seen_units[0] && !seen_units[1] && !seen_units[2] {\n             // This handles cases like \"00h\" which are invalid due to leading zeros rule, \n             // but if the parsing logic worked, an empty string would have failed earlier.\n             // We rely on the parsing structure to ensure at least one part.\n        }\n    }\n    \n    if seen_units[0] || seen_units[1] || seen_units[2] {\n        Some(total_seconds)\n    } else {\n        // No parts were successfully parsed\n        None\n    }\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut total_seconds: u64 = 0;\n    let mut seen_units = [false; 3]; // 0: h, 1: m, 2: s\n    let mut current_unit_index = 0;\n\n    let mut chars = s.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        if c.is_ascii_digit() {\n            let start_of_number = chars.clone();\n            let mut num_str = String::new();\n            let mut success = true;\n\n            while let Some(&next_c) = chars.peek() {\n                if next_c.is_ascii_digit() {\n                    num_str.push(next_c);\n                    chars.next();\n                } else {\n                    break;\n                }\n            }\n            num_str.push(c);\n\n            if num_str.is_empty() {\n                return None; // Should not happen if first char was digit, but for safety\n            }\n\n            if num_str.starts_with('0') && num_str.len() > 1 {\n                return None;\n            }\n\n            match num_str.parse::<u64>() {\n                Ok(value) => {\n                    if chars.peek().map_or(false, |&next_c| next_c.is_ascii_lowercase()) {\n                        let unit_char = chars.next().unwrap();\n                        let unit_index = match unit_char {\n                            'h' => 0,\n                            'm' => 1,\n                            's' => 2,\n                            _ => return None,\n                        };\n\n                        if unit_index != current_unit_index {\n                            return None; // Wrong order\n                        }\n\n                        if seen_units[unit_index] {\n                            return None; // Unit already used\n                        }\n\n                        let seconds_per_unit = match unit_index {\n                            0 => 3600,\n                            1 => 60,\n                            2 => 1,\n                            _ => unreachable!(),\n                        };\n\n                        let product = value.checked_mul(seconds_per_unit)?;\n                        total_seconds = total_seconds.checked_add(product)?;\n                        \n                        seen_units[unit_index] = true;\n                        current_unit_index += 1;\n                    } else {\n                        // Number not followed by a unit character\n                        return None;\n                    }\n                }\n                Err(_) => {\n                    // Should not happen if it was ASCII digits, but overflow check for parsing is implicit\n                    return None;\n                }\n            }\n\n        } else if c.is_ascii_lowercase() {\n            // Character found that is not the start of a valid part (number followed by unit)\n            return None;\n        } else {\n            // Any other character (space, etc.)\n            return None;\n        }\n    }\n\n    if total_seconds == 0 && s != \"0s\" && s != \"0m\" && s != \"0h\" {\n        // This checks if any part was successfully parsed. If s was non-empty but resulted in 0 total,\n        // it implies at least one part must have been present if we passed the initial check.\n        // The rule states: \"must be at least one part.\"\n        if !seen_units[0] && !seen_units[1] && !seen_units[2] {\n             // This handles cases like \"00h\" which are invalid due to leading zeros rule, \n             // but if the parsing logic worked, an empty string would have failed earlier.\n             // We rely on the parsing structure to ensure at least one part.\n        }\n    }\n    \n    if seen_units[0] || seen_units[1] || seen_units[2] {\n        Some(total_seconds)\n    } else {\n        // No parts were successfully parsed\n        None\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3799,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 615
+   },
+   "wall_ms": 678
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 675
+   },
+   "wall_ms": 767
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 4
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n  --> src/lib.rs:16:17\n   |\n16 |             let mut success = true;\n   |                 ----^^^^^^^\n   |                 |\n   |                 help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `start_of_number`\n  --> src/lib.rs:14:17\n   |\n14 |             let start_of_number = chars.clone();\n   |                 ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_start_of_number`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `success`\n  --> src/lib.rs:16:17\n   |\n16 |             let mut success = true;\n   |                 ^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_success`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:26:26\n   |\n26 |             num_str.push(c.to_string());\n   |                     ---- ^^^^^^^^^^^^^ expected `char`, found `String`\n   |                     |\n   |                     arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/string.rs:1425:11\nhelp: try removing the method call\n   |\n26 -             num_str.push(c.to_string());\n26 +             num_str.push(c);\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 583
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1624
+   },
+   "wall_ms": 1712
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "parse_duration(\"90m\")",
+     "want": "Some(5400)"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "parse_duration(\"1h30m5s\")",
+     "want": "Some(5405)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 420
+   },
+   "status": "wrong_answer",
+   "wall_ms": 970
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 8
+    },
+    {
+     "index": 9
+    },
+    {
+     "index": 145
+    },
+    {
+     "index": 219
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 779,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3359
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "9d5c7af939f9a808f2d2b6180ef683bcdbfb0d899103951e7a68b9e1fd2fde4a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 8608
+ }
+}

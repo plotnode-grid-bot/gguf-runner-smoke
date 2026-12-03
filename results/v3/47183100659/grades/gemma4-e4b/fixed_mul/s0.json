@@ -1,0 +1,183 @@
+{
+ "behaviour_hash": "5ea0e7b4723fabc4eeef7dbe4c8660893ea29c3eeae2fc679ba8388536756d2a",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "db9c86c2ff03c071325aae1a6d8469a9886746f04388a7c2cb20ab923f9300ac",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "fixed_mul"
+ },
+ "cases": 2000,
+ "detail": "public: 4 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn fixed_mul(a: i64, b: i64, frac: u32) -> Option<i64> {\n    if frac > 31 {\n        return None;\n    }\n\n    let frac_i64 = frac as i64;\n    let shift = 64 - frac;\n\n    let product_high: i128 = a as i128 * b as i128;\n\n    let rounded_product: i128;\n\n    if frac == 0 {\n        rounded_product = product_high;\n    } else {\n        let divisor: i128 = 1i128 << (64 - frac);\n        let half_divisor: i128 = divisor / 2;\n\n        // Rounding to nearest even for .5 cases:\n        // round(x) = floor(x + 0.5) for positive x\n        // round(x) = ceil(x - 0.5) for negative x\n        // A general way for \"round half to even\" (IEEE 754 style) is complex for integer arithmetic.\n        // For a/d, we want round(a/d).\n        // If a/d = N + 0.5, we want N if N is even, N+1 if N is odd.\n\n        // A simpler approach for round-half-to-even for a/d:\n        // If a*2 is divisible by d, result is a*2/d.\n        // If a*2 is not divisible by d, result is floor((a*2)/d) or ceil((a*2)/d) depending on sign.\n\n        // Let's use the standard rounding formula: round(x) = floor(x + 0.5) for positive x,\n        // and adjust for negative numbers to match the specified behavior.\n\n        // The required rounding rule:\n        // 2.5 -> 2 (even)\n        // 3.5 -> 4 (even)\n        // -2.5 -> -2 (even)\n        // -1.5 -> -2 (even)\n        // 0.5 -> 0 (even)\n        // -0.5 -> 0 (even)\n\n        // This is \"round half to even\" (or banker's rounding).\n        // For a/d, the rounded value is floor((a/d) + 0.5) if a/d >= 0, and ceil((a/d) - 0.5) if a/d < 0.\n        // A unified approach for round-half-to-even for a/d:\n        // If (a % d) == d/2, round to nearest even integer.\n        // Otherwise, round normally (away from zero if fractional part > 0.5, towards zero if < 0.5).\n\n        // Since we are dividing by 2^frac, the denominator is a power of 2.\n        // Let N = a * 2^(64-frac) / 2^64. We want round(N).\n        // The exact value is product_high / 2^frac.\n        // We are calculating product_high / (2^frac).\n\n        // Let's use the property that for division by 2^k, rounding to nearest even is equivalent to:\n        // If the LSB of the numerator (after scaling) is 1, and the next bit is 0, round down.\n        // If the LSB is 1, and the next bit is 1, round up. (This is getting too complex for simple integer math).\n\n        // Let's stick to the definition: round(x) = floor(x + 0.5) if x >= 0, and ceil(x - 0.5) if x < 0.\n        // x = product_high / divisor.\n\n        let x = product_high as f64 / divisor as f64;\n        let rounded_f64 = if x >= 0.0 {\n            (x + 0.5).floor()\n        } else {\n            (x - 0.5).ceil()\n        };\n        rounded_product = (rounded_f64 as i128);\n    }\n\n    if rounded_product > i64::MAX as i128 || rounded_product < i64::MIN as i128 {\n        None\n    } else {\n        Some(rounded_product as i64)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2883,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 353
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1016
+   },
+   "wall_ms": 1070
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(0)",
+     "index": 0,
+     "input": "fixed_mul(3, 1, 1)",
+     "want": "Some(2)"
+    },
+    {
+     "got": "Some(0)",
+     "index": 1,
+     "input": "fixed_mul(5, 1, 1)",
+     "want": "Some(2)"
+    },
+    {
+     "got": "Some(0)",
+     "index": 3,
+     "input": "fixed_mul(6, 6, 2)",
+     "want": "Some(9)"
+    },
+    {
+     "got": "Some(0)",
+     "index": 2,
+     "input": "fixed_mul(-3, 1, 1)",
+     "want": "Some(-2)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 4,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "status": "wrong_answer",
+   "wall_ms": 1033
+  },
+  {
+   "failures": [
+    {
+     "index": 20
+    },
+    {
+     "index": 21
+    },
+    {
+     "index": 22
+    },
+    {
+     "index": 23
+    },
+    {
+     "index": 28
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2101,
+    "cases_run": 2101,
+    "mismatches": 1534,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 522
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3548
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02771b01cfcc8433345df68147b7f421153c3f6ac1b0b61e09cd3c8a6d1c40b7",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6485
+ }
+}

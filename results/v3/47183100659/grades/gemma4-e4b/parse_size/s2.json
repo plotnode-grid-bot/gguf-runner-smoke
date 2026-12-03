@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "c7c564514b8c45edb71f2658bad061e99e7e754881da151efb1f3eb8cea6a2a1",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ed8f8981081d6a1be09e12c757689866977c5f9226e889b0c713d8fb94b572d8",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "parse_size"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_size(s: &str) -> Option<u64> {\n    let parts: Vec<&str> = s.split_whitespace().collect();\n\n    let (num_str, unit_str) = if parts.len() == 1 {\n        (parts[0], \"\")\n    } else if parts.len() == 2 {\n        (parts[0], parts[1])\n    } else {\n        return None;\n    };\n\n    // Check for leading/trailing spaces or multiple spaces between components if we split by whitespace\n    // The split_whitespace() handles multiple internal spaces by collapsing them,\n    // but we must check for the specific rules.\n\n    if s.starts_with(' ') || s.ends_with(' ') || s.contains(\"  \") {\n        return None;\n    }\n\n    let multiplier = match unit_str {\n        \"\" => 1,\n        \"B\" => 1,\n        \"KB\" => 1000,\n        \"MB\" => 1000 * 1000,\n        \"GB\" => 1000 * 1000 * 1000,\n        \"TB\" => 1000 * 1000 * 1000 * 1000,\n        \"KiB\" => 1024,\n        \"MiB\" => 1024 * 1024,\n        \"GiB\" => 1024 * 1024 * 1024,\n        \"TiB\" => 1024 * 1024 * 1024 * 1024,\n        _ => return None,\n    };\n\n    let number: u64 = match num_str.parse() {\n        Ok(n) => n,\n        Err(_) => return None,\n    };\n\n    // Check for leading zeros rule: \"0\" is fine, \"00\" or \"007\" is not.\n    if num_str.len() > 1 && num_str.starts_with('0') {\n        if num_str != \"0\" {\n            return None;\n        }\n    }\n\n    // The parsing logic above using split_whitespace() implies that if there is a space,\n    // it's exactly one space between the number and unit if parts.len() == 2.\n    // We must ensure that if parts.len() == 2, the original string contained exactly one space.\n    if parts.len() == 2 {\n        if !s.contains(\" \") || s.chars().filter(|&c| c == ' ').count() != 1 {\n            // This catches cases like \"1  MB\" (handled by split_whitespace if we didn't check for \"  \")\n            // and also ensures the single space structure if parts were derived correctly.\n            // Since we check for \"  \" at the start, we rely on split_whitespace behavior\n            // and ensure the total number of spaces is exactly one if there's a unit.\n            // Re-checking based on the strict rule: \"The single space is allowed only between the number and a unit.\"\n            let chars: Vec<char> = s.chars().collect();\n            if chars.iter().position(|&c| c == ' ').is_none() || chars.iter().filter(|&&c| c == ' ').count() != 1 {\n                 // This case is complex due to how split_whitespace operates vs strict single space requirement.\n                 // Let's simplify: if we have two parts, we must verify the structure was X<space>Y\n                 if !s.starts_with(num_str) || !s.ends_with(unit_str) || s.len() != num_str.len() + 1 + unit_str.len() {\n                     return None;\n                 }\n            }\n        }\n    } else if parts.len() == 1 && unit_str != \"\" {\n        // Should not happen based on how parts is constructed, but for safety:\n        return None;\n    }\n\n    let result = number.checked_mul(multiplier);\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2959,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 570
+   },
+   "wall_ms": 668
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1723
+   },
+   "wall_ms": 1780
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "parse_size(\"10KiB\")",
+     "want": "Some(10240)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 5,
+    "cases_run": 5,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "status": "wrong_answer",
+   "wall_ms": 696
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 8
+    },
+    {
+     "index": 30
+    },
+    {
+     "index": 960
+    },
+    {
+     "index": 1080
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2069,
+    "cases_run": 2069,
+    "mismatches": 565,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3310
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "abb50bdd96e6c2fa45304c872ea5bf85bfa2976395cef8678dbf479bf18ea2e5",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 6918
+ }
+}

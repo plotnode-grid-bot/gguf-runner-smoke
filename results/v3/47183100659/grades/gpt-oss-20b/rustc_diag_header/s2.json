@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "69ed8a2a1bb82c58e86100b0ae07d5a7fb77e7ec1d193c468bc0f0337a375474",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:35:20\n   |\n35 |             if let Some((digits, rest)) = stripped.split_at(4) {\n   |                    ^^^^^^^^^^^^^^^^^^^^   -------------------- this expression has type `(&str, &str)`\n   |                    |\n   |                    expected `(&str, &str)`, found `Option<_>`\n   |\n   = note: expected tuple `(&str, &str)`\n               found enum `Option<_>`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    fn parse_uint32(s: &str) -> Option<u32> {\n        if s.is_empty() { return None }\n        if s.len() > 1 && s.as_bytes()[0] == b'0' { return None }\n        match s.parse::<u32>() {\n            Ok(n) => Some(n),\n            Err(_) => None,\n        }\n    }\n    let mut lines_iter = text.splitn(2, '\\n');\n    let header = lines_iter.next()?;\n    let second = lines_iter.next();\n    // header parsing\n    let header = header.trim_start_matches(|c:char| c.is_whitespace());\n    let mut header = header;\n    let level = if header.starts_with(\"error\") {\n        header = &header[5..];\n        Some(\"error\")\n    } else if header.starts_with(\"warning\") {\n        header = &header[7..];\n        Some(\"warning\")\n    } else if header.starts_with(\"note\") {\n        header = &header[4..];\n        Some(\"note\")\n    } else if header.starts_with(\"help\") {\n        header = &header[4..];\n        Some(\"help\")\n    } else {\n        None\n    }?;\n    // optional code\n    let mut code_opt: Option<u16> = None;\n    if level == \"error\" {\n        if let Some(stripped) = header.strip_prefix(\"[E\") {\n            if let Some((digits, rest)) = stripped.split_at_opt(4) {\n                if rest.starts_with(']') {\n                    if let Ok(num) = digits.parse::<u16>() {\n                        code_opt = Some(num);\n                        header = &rest[1..];\n                    }\n                }\n            }\n        }\n    }\n    // header now must start with \": \"\n    if !header.starts_with(\": \") { return None }\n    let message = &header[2..];\n    if message.is_empty() { return None }\n    if let Some(first) = message.chars().next() {\n        if first.is_whitespace() { return None }\n    }\n    if let Some(last) = message.chars().last() {\n        if last.is_whitespace() { return None }\n    }\n    // second line parsing\n    let location_opt = second.map(|s| {\n        let s = s.trim_start();\n        if !s.starts_with(\"-->\") { return None }\n        let after_arrow = &s[3..];\n        if !after_arrow.starts_with(' ') { return None }\n        let place = after_arrow[1..];\n        let last_colon = place.rfind(':')?;\n        let before_last = &place[..last_colon];\n        let colon_before = before_last.rfind(':');\n        let (path, line_str, col_opt) = if let Some(pre) = colon_before {\n            let after_pre = &place[pre+1..last_colon];\n            if !after_pre.chars().all(|c| c.is_ascii_digit()) { return None }\n            (before_last[..pre].to_string(), after_pre.to_string(), Some(&place[last_colon+1..]))\n        } else {\n            (before_last.to_string(), place[last_colon+1..].to_string(), None)\n        };\n        let line = parse_uint32(&line_str)?;\n        if line == 0 { return None }\n        let col = if let Some(col_str) = col_opt {\n            let c = parse_uint32(col_str)?;\n            Some(c)\n        } else {\n            None\n        };\n        Some((path, line, col))\n    }).flatten();\n    Some((level.to_string(), code_opt, message.to_string(), location_opt))\n}\n",
+  "fixed": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    fn parse_uint32(s: &str) -> Option<u32> {\n        if s.is_empty() { return None }\n        if s.len() > 1 && s.as_bytes()[0] == b'0' { return None }\n        match s.parse::<u32>() {\n            Ok(n) => Some(n),\n            Err(_) => None,\n        }\n    }\n    let mut lines_iter = text.splitn(2, '\\n');\n    let header = lines_iter.next()?;\n    let second = lines_iter.next();\n    // header parsing\n    let header = header.trim_start_matches(|c:char| c.is_whitespace());\n    let mut header = header;\n    let level = if header.starts_with(\"error\") {\n        header = &header[5..];\n        Some(\"error\")\n    } else if header.starts_with(\"warning\") {\n        header = &header[7..];\n        Some(\"warning\")\n    } else if header.starts_with(\"note\") {\n        header = &header[4..];\n        Some(\"note\")\n    } else if header.starts_with(\"help\") {\n        header = &header[4..];\n        Some(\"help\")\n    } else {\n        None\n    }?;\n    // optional code\n    let mut code_opt: Option<u16> = None;\n    if level == \"error\" {\n        if let Some(stripped) = header.strip_prefix(\"[E\") {\n            if let Some((digits, rest)) = stripped.split_at(4) {\n                if rest.starts_with(']') {\n                    if let Ok(num) = digits.parse::<u16>() {\n                        code_opt = Some(num);\n                        header = &rest[1..];\n                    }\n                }\n            }\n        }\n    }\n    // header now must start with \": \"\n    if !header.starts_with(\": \") { return None }\n    let message = &header[2..];\n    if message.is_empty() { return None }\n    if let Some(first) = message.chars().next() {\n        if first.is_whitespace() { return None }\n    }\n    if let Some(last) = message.chars().last() {\n        if last.is_whitespace() { return None }\n    }\n    // second line parsing\n    let location_opt = second.map(|s| {\n        let s = s.trim_start();\n        if !s.starts_with(\"-->\") { return None }\n        let after_arrow = &s[3..];\n        if !after_arrow.starts_with(' ') { return None }\n        let place = &after_arrow[1..];\n        let last_colon = place.rfind(':')?;\n        let before_last = &place[..last_colon];\n        let colon_before = before_last.rfind(':');\n        let (path, line_str, col_opt) = if let Some(pre) = colon_before {\n            let after_pre = &place[pre+1..last_colon];\n            if !after_pre.chars().all(|c| c.is_ascii_digit()) { return None }\n            (before_last[..pre].to_string(), after_pre.to_string(), Some(&place[last_colon+1..]))\n        } else {\n            (before_last.to_string(), place[last_colon+1..].to_string(), None)\n        };\n        let line = parse_uint32(&line_str)?;\n        if line == 0 { return None }\n        let col = if let Some(col_str) = col_opt {\n            let c = parse_uint32(col_str)?;\n            Some(c)\n        } else {\n            None\n        };\n        Some((path, line, col))\n    }).flatten();\n    Some((level.to_string(), code_opt, message.to_string(), location_opt))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3100,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 470
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 619
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:35:20\n   |\n35 |             if let Some((digits, rest)) = stripped.split_at(4) {\n   |                    ^^^^^^^^^^^^^^^^^^^^   -------------------- this expression has type `(&str, &str)`\n   |                    |\n   |                    expected `(&str, &str)`, found `Option<_>`\n   |\n   = note: expected tuple `(&str, &str)`\n               found enum `Option<_>`",
+   "diagnostics_before": "error[E0599]: no method named `split_at_opt` found for reference `&str` in the current scope\n  --> src/lib.rs:35:52\n   |\n35 |             if let Some((digits, rest)) = stripped.split_at_opt(4) {\n   |                                                    ^^^^^^^^^^^^\n   |\nhelp: there is a method `split_at` with a similar name\n   |\n35 -             if let Some((digits, rest)) = stripped.split_at_opt(4) {\n35 +             if let Some((digits, rest)) = stripped.split_at(4) {\n   |\n\nerror[E0277]: the size for values of type `str` cannot be known at compilation time\n  --> src/lib.rs:61:13\n   |\n61 |         let place = after_arrow[1..];\n   |             ^^^^^ doesn't have a size known at compile-time\n   |\n   = help: the trait `Sized` is not implemented for `str`\n   = note: all local variables must have a statically known size\nhelp: consider borrowing here\n   |\n61 |         let place = &after_arrow[1..];\n   |                     +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 483
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1590
+ }
+}

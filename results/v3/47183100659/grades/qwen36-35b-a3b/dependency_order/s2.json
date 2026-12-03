@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "9cacc35624a7bdb353bddb9f680f74478b255e395f4e961da651fa7e312f24fc",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "951e2e31b6d22a75c13413cd49a5eb131d0f40e1f2fa9744a51d461a40a31459",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "dependency_order"
+ },
+ "cases": 2000,
+ "detail": "hidden: 62 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn dependency_order(ids: &[u32], deps: &[(u32, u32)]) -> Option<Vec<u32>> {\n    // Collect distinct task ids\n    let mut task_set: std::collections::HashMap<u32, bool> = std::collections::HashMap::new();\n    for &id in ids {\n        task_set.insert(id, true);\n    }\n\n    // If there are no tasks, return empty vector\n    if task_set.is_empty() {\n        return Some(Vec::new());\n    }\n\n    // Validate deps: all ids in deps must be in task_set\n    for &(a, b) in deps {\n        if !task_set.contains_key(&a) || !task_set.contains_key(&b) {\n            return None;\n        }\n    }\n\n    // Build adjacency list and in-degree count\n    // For each task, we need to know which tasks depend on it (so when b is placed, we can decrement in-degree of a)\n    // And we need to know what a depends on (so we can check if all dependencies are placed)\n    // Actually, for topological sort with Kahn's algorithm:\n    // - in_degree[a] = number of dependencies of a\n    // - adj[b] = list of tasks that depend on b (so when b is processed, we can decrement in_degree of those tasks)\n\n    let mut in_degree: std::collections::HashMap<u32, usize> = std::collections::HashMap::new();\n    let mut adj: std::collections::HashMap<u32, Vec<u32>> = std::collections::HashMap::new();\n\n    // Initialize in_degree for all tasks to 0\n    for &id in task_set.keys() {\n        in_degree.insert(id, 0);\n        adj.insert(id, Vec::new());\n    }\n\n    // Process deps: for each (a, b), a depends on b, so b -> a\n    // We need to add edge b -> a\n    // But we should ignore duplicate edges\n    let mut edge_set: std::collections::HashSet<(u32, u32)> = std::collections::HashSet::new();\n    for &(a, b) in deps {\n        if !edge_set.contains(&(a, b)) {\n            edge_set.insert((a, b));\n            // b -> a\n            adj.entry(b).or_insert_with(Vec::new).push(a);\n            *in_degree.entry(a).or_insert(0) += 1;\n        }\n    }\n\n    // Kahn's algorithm with a priority queue (min-heap) for ready tasks\n    use std::collections::BinaryHeap;\n    // We want smallest id first, so use Reverse for min-heap\n    let mut ready: BinaryHeap<std::cmp::Reverse<u32>> = BinaryHeap::new();\n\n    // Find all tasks with in_degree 0\n    for (&id, &deg) in &in_degree {\n        if deg == 0 {\n            ready.push(std::cmp::Reverse(id));\n        }\n    }\n\n    let mut result = Vec::new();\n    while let Some(std::cmp::Reverse(id)) = ready.pop() {\n        result.push(id);\n\n        // For each task that depends on id, decrement in_degree\n        if let Some(neighbors) = adj.get(&id) {\n            for &next in neighbors {\n                let deg = in_degree.get_mut(&next).unwrap();\n                *deg -= 1;\n                if *deg == 0 {\n                    ready.push(std::cmp::Reverse(next));\n                }\n            }\n        }\n    }\n\n    // Check if all tasks are placed (no cycle)\n    if result.len() != task_set.len() {\n        None\n    } else {\n        Some(result)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2961,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 639
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2328
+   },
+   "wall_ms": 2377
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "status": "pass",
+   "wall_ms": 844
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 45
+    },
+    {
+     "index": 105
+    },
+    {
+     "index": 298
+    },
+    {
+     "index": 301
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2033,
+    "cases_run": 2033,
+    "mismatches": 62,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3192
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "95623abd19920f23c1c58f7081d7cb0760da60ce5e9c29a0bafc1d4eb9671376",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7624
+ }
+}

@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "b01db027d4dd10b5ee230040dca8c0ff57bb2441b6eef77a5541eb08eb5bc062",
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9d11d69ac0a60a1ef4c23e3efd32ffd7a8caf6373b0e4070f52d1c697e3d717f",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "rustc_diag_header"
+ },
+ "cases": 2000,
+ "detail": "hidden: 260 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn rustc_diag_header(text: &str) -> Option<(String, Option<u16>, String, Option<(String, u32, Option<u32>)>)> {\n    let mut lines = text.lines();\n    let header = lines.next()?;\n    \n    let (level, code, message) = {\n        let (level_part, rest) = if header.starts_with(\"error\") {\n            (\"error\", &header[5..])\n        } else if header.starts_with(\"warning\") {\n            (\"warning\", &header[7..])\n        } else if header.starts_with(\"note\") {\n            (\"note\", &header[4..])\n        } else if header.starts_with(\"help\") {\n            (\"help\", &header[4..])\n        } else {\n            return None;\n        };\n\n        let (code_val, after_code) = if level_part == \"error\" && rest.starts_with(\"[E\") && rest.len() >= 7 && rest.chars().nth(6) == Some(']') {\n            let digits = &rest[2..6];\n            let mut nums = 0u16;\n            for c in digits.chars() {\n                if let Some(d) = c.to_digit(10) {\n                    nums = nums * 10 + d as u16;\n                } else {\n                    return None;\n                }\n            }\n            if rest.chars().nth(6) != Some(']') { return None; }\n            (Some(nums), &rest[7..])\n        } else if level_part == \"error\" && rest.starts_with(\"[\") {\n            return None;\n        } else {\n            (None, rest)\n        };\n\n        if !after_code.starts_with(\": \") {\n            return None;\n        }\n        let msg = &after_code[2..];\n        if msg.is_empty() {\n            return None;\n        }\n        let first = msg.chars().next()?;\n        let last = msg.chars().next_back()?;\n        if first.is_whitespace() || last.is_whitespace() {\n            return None;\n        }\n        \n        (level_part.to_string(), code_val, msg.to_string())\n    };\n\n    let location = if let Some(second) = lines.next() {\n        let trimmed = second.trim_start();\n        if trimmed.starts_with(\"--> \") {\n            let place = &trimmed[4..];\n            let last_colon_idx = place.rfind(':')?;\n            let (path, line_part, col_part) = if let Some(prev_colon_idx) = place[..last_colon_idx].rfind(':') {\n                let p = &place[..prev_colon_idx];\n                let l = &place[prev_colon_idx + 1..last_colon_idx];\n                let c = &place[last_colon_idx + 1..];\n                (Some(p), Some(l), Some(c))\n            } else {\n                let p = &place[..last_colon_idx];\n                let l = &place[last_colon_idx + 1..];\n                (Some(p), Some(l), None)\n            };\n\n            let p_str = path?;\n            if p_str.is_empty() || p_str.contains(' ') || p_str.contains('\\t') {\n                return None;\n            }\n\n            let parse_num = |s: &str| -> Option<u32> {\n                if s.is_empty() { return None; }\n                if s.len() > 1 && s.starts_with('0') { return None; }\n                s.parse::<u32>().ok()\n            };\n\n            let line = parse_num(line_part?)?;\n            if line == 0 { return None; }\n\n            let col = match col_part {\n                Some(c) => Some(parse_num(c)?),\n                None => None,\n            };\n\n            Some((p_str.to_string(), line, col))\n        } else {\n            None\n        }\n    } else {\n        None\n    };\n\n    Some((level, code, message, location))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3276,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 5
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 651
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2280
+   },
+   "wall_ms": 2343
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1781
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "pass",
+   "wall_ms": 621
+  },
+  {
+   "failures": [
+    {
+     "index": 1678
+    },
+    {
+     "index": 71
+    },
+    {
+     "index": 72
+    },
+    {
+     "index": 73
+    },
+    {
+     "index": 91
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2096,
+    "cases_run": 2096,
+    "mismatches": 260,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2981
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "cb52c4905fd819a66a1719eac7df0b5d07a0e4814cfd820716a4c784429975d2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 8820
+ }
+}

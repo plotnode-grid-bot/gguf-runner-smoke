@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "674069861042c82804749228813804ce276e5baef133ea67fe92497d90be6ad2",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 272.17
+ },
+ "gguf_sha256": "2be7ef1ed7e1af8b10d3829102cf9a6c2bd5ddb64d675b4ece23a60799403d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen36-35b-a3b",
+ "prompt_sha256": "62f92a9a2097be30b3edea034477ab923a2048e9730b863f9c7c86fe2837e1f2",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn dependency_order(ids: &[u32], deps: &[(u32, u32)]) -> Option<Vec<u32>> {\n    use std::collections::HashSet;\n    use std::collections::HashMap;\n\n    // Collect distinct task ids\n    let mut id_set: HashSet<u32> = HashSet::new();\n    for &id in ids {\n        id_set.insert(id);\n    }\n\n    // Validate deps: all ids in deps must be in ids\n    for &(a, b) in deps {\n        if !id_set.contains(&a) || !id_set.contains(&b) {\n            return None;\n        }\n    }\n\n    // Build adjacency list and in-degree count\n    // deps is (a, b) meaning a depends on b, so b -> a in the graph\n    // in-degree of a increases\n    let mut adj: HashMap<u32, Vec<u32>> = HashMap::new();\n    let mut in_degree: HashMap<u32, usize> = HashMap::new();\n\n    // Initialize all nodes\n    for &id in &id_set {\n        adj.insert(id, Vec::new());\n        in_degree.insert(id, 0);\n    }\n\n    // Process deps: use a HashSet to avoid duplicate edges affecting in-degree\n    // But we need to count each unique dependency edge once\n    let mut seen_edges: HashSet<(u32, u32)> = HashSet::new();\n    for &(a, b) in deps {\n        if seen_edges.insert((a, b)) {\n            // b -> a\n            adj.get_mut(&a).unwrap().push(b); // Wait, adj should store successors\n            // Actually, for topological sort, we want: for each node, what nodes depend on it?\n            // So adj[b] should contain a (b is a prerequisite for a)\n            // Let me fix: adj maps a node to the list of nodes that depend on it (its dependents)\n            // in_degree maps a node to how many prerequisites it has\n        }\n    }\n\n    // Let me rebuild this more carefully\n    adj.clear();\n    in_degree.clear();\n    for &id in &id_set {\n        adj.insert(id, Vec::new());\n        in_degree.insert(id, 0);\n    }\n\n    let mut unique_deps: HashSet<(u32, u32)> = HashSet::new();\n    for &(a, b) in deps {\n        if unique_deps.insert((a, b)) {\n            // b must come before a. So edge from b to a.\n            // adj[b].push(a)\n            // in_degree[a] += 1\n            if let Some(deps_of_b) = adj.get_mut(&b) {\n                deps_of_b.push(a);\n            }\n            if let Some(deg) = in_degree.get_mut(&a) {\n                *deg += 1;\n            }\n        }\n    }\n\n    // Kahn's algorithm with priority (smallest id first)\n    let mut result: Vec<u32> = Vec::new();\n    let mut ready: Vec<u32> = Vec::new();\n    \n    for &id in &id_set {\n        if in_degree[&id] == 0 {\n            ready.push(id);\n        }\n    }\n    \n    // Sort ready to pick smallest first\n    ready.sort();\n    \n    while !ready.is_empty() {\n        // Pick the smallest ready task\n        let task = ready.remove(0); // Since we keep sorted, remove(0) gives smallest\n        result.push(task);\n        \n        // For each dependent of task\n        if let Some(dependents) = adj.get(&task) {\n            for &dep in dependents {\n                let deg = in_degree.get_mut(&dep).unwrap();\n                *deg -= 1;\n                if *deg == 0 {\n                    // Add to ready and keep sorted\n                    ready.push(dep);\n                    ready.sort();\n                }\n            }\n        }\n    }\n\n    // Check if all tasks are placed\n    if result.len() != id_set.len() {\n        return None;\n    }\n\n    Some(result)\n}\n```",
+ "run_id": "47183100659",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "dependency_order",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 551,
+  "predicted_ms": 271316.797,
+  "predicted_n": 924,
+  "predicted_per_second": 3.4019272312137754,
+  "prompt_ms": 591.286,
+  "prompt_n": 4,
+  "prompt_per_second": 6.764915793710658,
+  "wall_s": 272.17
+ },
+ "tokens": {
+  "generated": 924,
+  "prompt": 555
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,111 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cd01cf098e0879fe714fffa48851ef8cc567b27514a5d45261553c9b6f03b8f6",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:11:50\n   |\n11 |         total_width = total_width.saturating_add(width);\n   |                                   -------------- ^^^^^ expected `i32`, found `u32`\n   |                                   |\n   |                                   arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:1959:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u32` to an `i32` and panic if the converted value doesn't fit\n   |\n11 |         total_width = total_width.saturating_add(width.try_into().unwrap());\n   |                                                       ++++++++++++++++++++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0689"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n\n    let mut total_width = 0;\n    for &width in widths {\n        if width == 0 || width > 64 {\n            return None;\n        }\n        total_width = total_width.saturating_add(width);\n        if total_width > 64 {\n            return None;\n        }\n    }\n\n    if widths.is_empty() {\n        return Some(0);\n    }\n\n    let mut packed_value: u64 = 0;\n    let mut current_shift: u32 = 0;\n\n    for i in 0..widths.len() {\n        let width = widths[i];\n        let value = values[i];\n\n        if width < 64 {\n            let mask: u64 = (1u64 << width) - 1;\n            if (value & !mask) != 0 {\n                return None;\n            }\n        } else if width == 64 {\n            // Width of 64 holds any u64, so no overflow check needed based on the requirement.\n        }\n\n        packed_value |= value.checked_shl(current_shift).unwrap_or(0);\n        current_shift += width;\n    }\n\n    Some(packed_value)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n\n    let mut total_width: i32 = 0;\n    for &width in widths {\n        if width == 0 || width > 64 {\n            return None;\n        }\n        total_width = total_width.saturating_add(width);\n        if total_width > 64 {\n            return None;\n        }\n    }\n\n    if widths.is_empty() {\n        return Some(0);\n    }\n\n    let mut packed_value: u64 = 0;\n    let mut current_shift: u32 = 0;\n\n    for i in 0..widths.len() {\n        let width = widths[i];\n        let value = values[i];\n\n        if width < 64 {\n            let mask: u64 = (1u64 << width) - 1;\n            if (value & !mask) != 0 {\n                return None;\n            }\n        } else if width == 64 {\n            // Width of 64 holds any u64, so no overflow check needed based on the requirement.\n        }\n\n        packed_value |= value.checked_shl(current_shift).unwrap_or(0);\n        current_shift += width;\n    }\n\n    Some(packed_value)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1044,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0689"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 459
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 470
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:11:50\n   |\n11 |         total_width = total_width.saturating_add(width);\n   |                                   -------------- ^^^^^ expected `i32`, found `u32`\n   |                                   |\n   |                                   arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/num/int_macros.rs:1959:21\n  --> <toolchain>/library/core/src/num/mod.rs:425:4\n  ::: <toolchain>/library/core/src/num/mod.rs:444:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `int_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\nhelp: you can convert a `u32` to an `i32` and panic if the converted value doesn't fit\n   |\n11 |         total_width = total_width.saturating_add(width.try_into().unwrap());\n   |                                                       ++++++++++++++++++++",
+   "diagnostics_before": "error[E0689]: can't call method `saturating_add` on ambiguous numeric type `{integer}`\n  --> src/lib.rs:11:35\n   |\n11 |         total_width = total_width.saturating_add(width);\n   |                                   ^^^^^^^^^^^^^^\n   |\nhelp: you must specify a type for this binding, like `i32`\n   |\n 6 |     let mut total_width: i32 = 0;\n   |                        +++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 486
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "fce0f31b0bce6ad986632a587cbd8da62044ca4cc41ef063468366dea4719449",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1425
+ }
+}

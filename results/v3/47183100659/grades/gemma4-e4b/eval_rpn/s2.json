@@ -1,0 +1,115 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "dcdc5886ddfbf64c4ac8c42885dcd1906dc5396152873c0e2735568c32ba1f60",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0425, E0433",
+ "diagnostics": "error[E0425]: cannot find type `Solution` in this scope\n  --> src/lib.rs:70:6\n   |\n70 | impl Solution {\n   |      ^^^^^^^^ not found in this scope\n\nerror[E0433]: cannot find `Self` in this scope\n  --> src/lib.rs:13:26\n   |\n13 |         if let Ok(num) = Self::try_parse_i64(token_str) {\n   |                          ^^^^ `Self` is only available in impls, traits, and type definitions",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0425",
+  "E0433"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut tokens = expr.split(|c: char| c.is_whitespace());\n\n    let mut next_token = tokens.next();\n\n    while let Some(token_str) = next_token {\n        if token_str.is_empty() {\n            next_token = tokens.next();\n            continue;\n        }\n\n        if let Ok(num) = Self::try_parse_i64(token_str) {\n            stack.push(num);\n        } else if token_str.len() == 1 && \"+-*\".contains(token_str) {\n            match token_str {\n                \"+\" => {\n                    let right = stack.pop()?;\n                    let left = stack.pop()?;\n                    let result = left.checked_add(right)?;\n                    stack.push(result);\n                }\n                \"-\" => {\n                    let right = stack.pop()?;\n                    let left = stack.pop()?;\n                    let result = left.checked_sub(right)?;\n                    stack.push(result);\n                }\n                \"*\" => {\n                    let right = stack.pop()?;\n                    let left = stack.pop()?;\n                    let result = left.checked_mul(right)?;\n                    stack.push(result);\n                }\n                \"/\" => {\n                    let right = stack.pop()?;\n                    let left = stack.pop()?;\n\n                    if right == 0 {\n                        return None;\n                    }\n                    // Handle i64::MIN / -1 overflow case\n                    if left == i64::MIN && right == -1 {\n                        return None;\n                    }\n\n                    let result = left.checked_div(right);\n                    if result.is_none() {\n                        None\n                    } else {\n                        stack.push(result.unwrap());\n                    }\n                }\n                _ => unreachable!(),\n            }\n        } else {\n            return None;\n        }\n\n        next_token = tokens.next();\n    }\n\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n\nimpl Solution {\n    fn try_parse_i64(s: &str) -> Result<i64, ()> {\n        if s.is_empty() {\n            return Err(());\n        }\n        \n        let is_negative = s.starts_with('-');\n        let digits_part = if is_negative {\n            &s[1..]\n        } else {\n            s\n        };\n\n        if digits_part.is_empty() {\n            return Err(()); // Only '-' is not a valid number\n        }\n\n        // Check for leading zeros constraints\n        if digits_part.len() > 1 && digits_part.starts_with('0') {\n            return Err(());\n        }\n        \n        if s == \"-0\" {\n            return Err(());\n        }\n        if s == \"0\" {\n            return Ok(0);\n        }\n\n\n        match digits_part.chars().all(|c| c.is_ascii_digit()) {\n            false => return Err(()),\n            true => {\n                match s.parse::<i64>() {\n                    Ok(val) => Ok(val),\n                    Err(_) => Err(()), // Overflow check handled by parse, but we check boundary conditions explicitly if needed.\n                }\n            }\n        }\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut tokens = expr.split(|c: char| c.is_whitespace());\n\n    let mut next_token = tokens.next();\n\n    while let Some(token_str) = next_token {\n        if token_str.is_empty() {\n            next_token = tokens.next();\n            continue;\n        }\n\n        if let Ok(num) = Self::try_parse_i64(token_str) {\n            stack.push(num);\n        } else if token_str.len() == 1 && \"+-*\".contains(token_str) {\n            match token_str {\n                \"+\" => {\n                    let right = stack.pop()?;\n                    let left = stack.pop()?;\n                    let result = left.checked_add(right)?;\n                    stack.push(result);\n                }\n                \"-\" => {\n                    let right = stack.pop()?;\n                    let left = stack.pop()?;\n                    let result = left.checked_sub(right)?;\n                    stack.push(result);\n                }\n                \"*\" => {\n                    let right = stack.pop()?;\n                    let left = stack.pop()?;\n                    let result = left.checked_mul(right)?;\n                    stack.push(result);\n                }\n                \"/\" => {\n                    let right = stack.pop()?;\n                    let left = stack.pop()?;\n\n                    if right == 0 {\n                        return None;\n                    }\n                    // Handle i64::MIN / -1 overflow case\n                    if left == i64::MIN && right == -1 {\n                        return None;\n                    }\n\n                    let result = left.checked_div(right);\n                    if result.is_none() {\n                        return None;\n                    } else {\n                        stack.push(result.unwrap());\n                    }\n                }\n                _ => unreachable!(),\n            }\n        } else {\n            return None;\n        }\n\n        next_token = tokens.next();\n    }\n\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n\nimpl Solution {\n    fn try_parse_i64(s: &str) -> Result<i64, ()> {\n        if s.is_empty() {\n            return Err(());\n        }\n        \n        let is_negative = s.starts_with('-');\n        let digits_part = if is_negative {\n            &s[1..]\n        } else {\n            s\n        };\n\n        if digits_part.is_empty() {\n            return Err(()); // Only '-' is not a valid number\n        }\n\n        // Check for leading zeros constraints\n        if digits_part.len() > 1 && digits_part.starts_with('0') {\n            return Err(());\n        }\n        \n        if s == \"-0\" {\n            return Err(());\n        }\n        if s == \"0\" {\n            return Ok(0);\n        }\n\n\n        match digits_part.chars().all(|c| c.is_ascii_digit()) {\n            false => return Err(()),\n            true => {\n                match s.parse::<i64>() {\n                    Ok(val) => Ok(val),\n                    Err(_) => Err(()), // Overflow check handled by parse, but we check boundary conditions explicitly if needed.\n                }\n            }\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3165,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0425",
+    "E0433"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 506
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 628
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0425",
+    "E0433"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `Solution` in this scope\n  --> src/lib.rs:70:6\n   |\n70 | impl Solution {\n   |      ^^^^^^^^ not found in this scope\n\nerror[E0433]: cannot find `Self` in this scope\n  --> src/lib.rs:13:26\n   |\n13 |         if let Ok(num) = Self::try_parse_i64(token_str) {\n   |                          ^^^^ `Self` is only available in impls, traits, and type definitions",
+   "diagnostics_before": "error[E0425]: cannot find type `Solution` in this scope\n  --> src/lib.rs:70:6\n   |\n70 | impl Solution {\n   |      ^^^^^^^^ not found in this scope\n\nerror[E0433]: cannot find `Self` in this scope\n  --> src/lib.rs:13:26\n   |\n13 |         if let Ok(num) = Self::try_parse_i64(token_str) {\n   |                          ^^^^ `Self` is only available in impls, traits, and type definitions\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:49:25\n   |\n48 | /                     if result.is_none() {\n49 | |                         None\n   | |                         ^^^^ expected `()`, found `Option<_>`\n50 | |                     } else {\n51 | |                         stack.push(result.unwrap());\n52 | |                     }\n   | |_____________________- expected this to be `()`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\nhelp: you might have meant to return this value\n   |\n49 |                         return None;\n   |                         ++++++     +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 405
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1554
+ }
+}

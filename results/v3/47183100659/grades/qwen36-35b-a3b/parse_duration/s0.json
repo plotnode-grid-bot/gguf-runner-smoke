@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "338feaefb0ffb5b16d4e9d186d1024fbcd969fd693c31ca3742f791f10363dfe",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f4f5fdf7d9b469133fa6e4fd615bb6a760725840934ac2a63f36ec2d717934cb",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut total: u64 = 0;\n    let mut last_unit: u8 = 0; // 0: none, 1: h, 2: m, 3: s\n\n    loop {\n        // Parse number\n        let num = parse_number(&mut chars)?;\n\n        // Parse unit\n        let unit_char = chars.next()?;\n        let unit_seconds = match unit_char {\n            'h' => {\n                if last_unit > 0 && last_unit != 1 {\n                    return None;\n                }\n                last_unit = 1;\n                3600\n            }\n            'm' => {\n                if last_unit == 3 {\n                    return None;\n                }\n                if last_unit == 0 || last_unit == 1 {\n                    last_unit = 2;\n                } else {\n                    return None;\n                }\n                60\n            }\n            's' => {\n                if last_unit == 2 {\n                    return None;\n                }\n                last_unit = 3;\n                1\n            }\n            _ => return None,\n        };\n\n        // Multiply and check overflow\n        let seconds = num.checked_mul(unit_seconds)?;\n        total = total.checked_add(seconds)?;\n    }\n}\n\nfn parse_number<I: Iterator<Item = char>>(chars: &mut I) -> Option<u64> {\n    let mut num: u64 = 0;\n    let mut has_digits = false;\n\n    loop {\n        match chars.next() {\n            Some(c) if c.is_ascii_digit() => {\n                has_digits = true;\n                // Check for overflow before multiplying\n                num = num.checked_mul(10)?.checked_add(c as u64 - '0' as u64)?;\n            }\n            Some(_) => {\n                // If we have digits and the next char is not a unit, it's invalid\n                // But we need to check if this char is a valid unit start\n                // Actually, the loop structure expects a unit after the number\n                // If we hit a non-digit, non-unit char, it's invalid\n                // But we need to look ahead or handle it\n                // The caller expects a unit immediately after the number\n                // So if we have digits and the next char is not a unit, return None\n                if has_digits {\n                    // We need to check if this char is a valid unit\n                    // But we already consumed it\n                    // Let's restructure: we should only consume digits, then the caller consumes the unit\n                    // But we already consumed the non-digit char\n                    // So we need to handle this differently\n                    return None;\n                } else {\n                    // No digits, but we got a char\n                    // This char should be a unit, but we consumed it\n                    return None;\n                }\n            }\n            None => {\n                if !has_digits {\n                    return None;\n                }\n                // No unit found\n                return None;\n            }\n        }\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3059,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 630
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1673
+   },
+   "wall_ms": 1729
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "parse_duration(\"90m\")",
+     "want": "Some(5400)"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "parse_duration(\"1h30m5s\")",
+     "want": "Some(5405)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "status": "wrong_answer",
+   "wall_ms": 927
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 7
+    },
+    {
+     "index": 8
+    },
+    {
+     "index": 9
+    },
+    {
+     "index": 127
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 770,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3287
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "9d5c7af939f9a808f2d2b6180ef683bcdbfb0d899103951e7a68b9e1fd2fde4a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7034
+ }
+}

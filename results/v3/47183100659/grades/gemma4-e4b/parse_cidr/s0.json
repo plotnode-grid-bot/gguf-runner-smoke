@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "a003804db428ca1b26c55ee9f849efefcfae8812eeac5ddfef3509539d7f41de",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3d20e75dbdf1bcc030d661304215d965ab77dad48667e2f27f4a796f762975d7",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "parse_cidr"
+ },
+ "cases": 2000,
+ "detail": "hidden: 79 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_cidr(s: &str) -> Option<(u32, u8)> {\n    let parts: Vec<&str> = s.split('/').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let address_str = parts[0];\n    let prefix_str = parts[1];\n\n    let address_parts: Vec<&str> = address_str.split('.').collect();\n    if address_parts.len() != 4 {\n        return None;\n    }\n\n    let parse_part = |part: &str, is_prefix: bool| -> Option<u32> {\n        if part.is_empty() {\n            return None;\n        }\n        if part.len() > 3 {\n            return None;\n        }\n        if part.len() > 1 && part.starts_with('0') {\n            return None;\n        }\n        match part.parse::<u32>() {\n            Ok(val) => {\n                if val > 255 {\n                    return None;\n                }\n                if is_prefix {\n                    if val > 32 {\n                        return None;\n                    }\n                }\n                Some(val)\n            }\n            Err(_) => None,\n        }\n    };\n\n    let mut octets = [0u32; 4];\n    for (i, part) in address_parts.iter().enumerate() {\n        match parse_part(part, false) {\n            Some(val) => octets[i] = val,\n            None => return None,\n        }\n    }\n\n    let prefix_len_val = match parse_part(prefix_str, true) {\n        Some(val) => val,\n        None => return None,\n    };\n\n    let prefix_len = prefix_len_val as u8;\n\n    let address_u32 = (octets[0] << 24) | (octets[1] << 16) | (octets[2] << 8) | octets[3];\n\n    if prefix_len == 0 {\n        if address_u32 != 0 {\n            return None;\n        }\n    } else if prefix_len == 32 {\n        // All addresses are valid for /32, host bits are all zero by definition of the address itself\n    } else {\n        let mask: u32 = if prefix_len == 0 {\n            0\n        } else {\n            (0xFFFFFFFF << (32 - prefix_len)) & 0xFFFFFFFF\n        };\n\n        let masked_address = address_u32 & mask;\n\n        if masked_address != address_u32 {\n            // This check is slightly redundant if we trust the input parsing,\n            // but the requirement is that the host bits must all be zero.\n            // If the address is not equal to the masked address, it means some host bits were set.\n            return None;\n        }\n\n        // Explicitly check host bits: bits from (32 - prefix_len) down to 0 must be zero.\n        let host_bits_mask: u32 = !mask;\n        if (address_u32 & host_bits_mask) != 0 {\n            return None;\n        }\n    }\n\n    Some((address_u32, prefix_len))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2516,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 32
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 556
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1933
+   },
+   "wall_ms": 2065
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "pass",
+   "wall_ms": 844
+  },
+  {
+   "failures": [
+    {
+     "index": 89
+    },
+    {
+     "index": 104
+    },
+    {
+     "index": 143
+    },
+    {
+     "index": 184
+    },
+    {
+     "index": 241
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2048,
+    "cases_run": 2048,
+    "mismatches": 79,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3073
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4dafbb1fed2c9b2fd10d307ee2d20bee44eda79c81ed053559c0c6654026bf5b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7071
+ }
+}

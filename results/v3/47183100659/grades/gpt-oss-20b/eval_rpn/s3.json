@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6e4751f9a555cdc8d83603666bd272628c4ffd2bcc275c97d918e6c4dbcae4dc",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0658",
+ "diagnostics": "error[E0658]: use of unstable library feature `str_as_str`\n  --> src/lib.rs:19:25\n   |\n19 |         if neg && token.as_str() == \"-0\" { return None; }\n   |                         ^^^^^^\n   |\n   = note: see issue #130366 <https://github.com/rust-lang/rust/issues/130366> for more information",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0658"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn is_op(token: &str) -> Option<fn(i64, i64)->Option<i64>> {\n        match token {\n            \"+\" => Some(|a, b| a.checked_add(b)),\n            \"-\" => Some(|a, b| a.checked_sub(b)),\n            \"*\" => Some(|a, b| a.checked_mul(b)),\n            \"/\" => Some(|a, b| a.checked_div(b)),\n            _   => None,\n        }\n    }\n    fn parse_int(token: &str) -> Option<i64> {\n        if token.is_empty() { return None; }\n        let bytes = token.as_bytes();\n        let mut idx = 0;\n        let neg = if bytes[idx] == b'-' { idx += 1; true } else { false };\n        if idx >= bytes.len() { return None; } // only '-'\n        // leading zeros\n        if bytes[idx] == b'0' && idx + 1 != bytes.len() { return None; }\n        if neg && token.as_str() == \"-0\" { return None; }\n        // all chars must be digits\n        if !bytes[idx..].iter().all(|&c| (b'0'..=b'9').contains(&c)) {\n            return None;\n        }\n        token.parse::<i64>().ok()\n    }\n    let mut stack = Vec::new();\n    for token in expr.split(|c| c==' '||c=='\\t'||c=='\\n'||c=='\\r') {\n        if token.is_empty() { continue; }\n        if let Some(alg) = is_op(token) {\n            let b = stack.pop()?;\n            let a = stack.pop()?;\n            let res = alg(a, b)?;\n            stack.push(res);\n        } else if let Some(val) = parse_int(token) {\n            stack.push(val);\n        } else {\n            return None;\n        }\n    }\n    if stack.len() == 1 { stack.pop() } else { None }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1512,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0658"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 571
+   },
+   "wall_ms": 673
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 431
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1116
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 324.312
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "b370b7b9bb92b7ddcc67cb2ca6c01d5b212cd21cd5b2ec98a853cc513a326a92",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut byte_index = 0;\n\n    while byte_index < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut more_bytes = true;\n        let mut bytes_read = 0;\n\n        loop {\n            if byte_index >= bytes.len() {\n                return None; // Truncated\n            }\n\n            let byte = bytes[byte_index];\n            byte_index += 1;\n            bytes_read += 1;\n\n            let payload = (byte & 0x7F) as u64;\n            value |= (payload << shift);\n            shift += 7;\n\n            more_bytes = (byte & 0x80) != 0;\n\n            if !more_bytes {\n                break;\n            }\n\n            if bytes_read >= 10 {\n                // Should not happen if the input is well-formed according to the rules,\n                // but we check for safety against infinite loops or exceeding u64 capacity.\n                // The rules state max 10 bytes for u64.\n                return None;\n            }\n        }\n\n        // Check for \"Too big\" condition related to the 10th byte.\n        // If we read 10 bytes, the shift is 70. If the 10th byte was not 0x00 or 0x01,\n        // it might overflow u64, but the loop structure handles this by stopping at 10 bytes.\n        // The specific rule: \"A tenth byte of 0x02 to 0x7f would set bits above bit 63.\"\n        // If bytes_read == 10, the shift is 70. The 10th byte's payload is shifted by 70.\n        // If the 10th byte is > 0x01, it implies bits > 63 are set, which is an overflow for u64.\n        if bytes_read == 10 {\n            // The 10th byte's payload is (byte & 0x7F).\n            // If the 10th byte was read, it means more_bytes was true for the 9th byte.\n            // The 10th byte is the last one, so more_bytes must be false for it.\n            // If the 10th byte's payload is > 1, it's too big.\n            // Since we broke out of the loop, more_bytes is false for the 10th byte.\n            // The value accumulated is correct up to 10 bytes. We just need to check the payload of the 10th byte.\n            // The 10th byte is bytes[byte_index - 1].\n            let tenth_byte = bytes[byte_index - 1];\n            let tenth_payload = (tenth_byte & 0x7F) as u64;\n            if tenth_payload > 1 {\n                return None; // Too big\n            }\n        }\n\n\n        // Check for \"Overlong\" condition: an integer of two or more bytes whose last byte is 0x00.\n        // This means the value could have been represented in fewer bytes.\n        if bytes_read > 1 {\n            let last_byte = bytes[byte_index - 1];\n            if last_byte == 0x00 {\n                // If the last byte is 0x00, the value is 0.\n                // The shortest encoding for 0 is 0x00 (1 byte).\n                // If bytes_read > 1, it means the encoding is [..., 0x00], which is overlong for 0.\n                if value == 0 {\n                    return None;\n                }\n                // For non-zero values, if the last byte is 0x00, it implies the value is 0,\n                // because the payload of the last byte is 0.\n                // If value > 0 and the last byte is 0x00, this is impossible unless the value was constructed incorrectly,\n                // but based on LEB128 rules, if the last byte is 0x00, the value must be 0.\n                // If value > 0, the last byte must have a payload > 0.",
+ "run_id": "47183100659",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "length",
+ "task": "decode_varint",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 56,
+  "predicted_ms": 307595.133,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.32580034678247,
+  "prompt_ms": 16411.365,
+  "prompt_n": 482,
+  "prompt_per_second": 29.369890926196568,
+  "wall_s": 324.312
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 538
+ },
+ "wrapped_completion": null
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "009f8c7a8ef987fd8af2ea245bb3bc9b1e1deb3c7ca3d6a4d6809561a0292885",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "batched_bench_row"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the `?` operator can only be applied to values that implement `Try`\n  --> src/lib.rs:54:16\n   |\n54 |     let prod = (pp.checked_add(tg)?)? .checked_mul(b)?;\n   |                ^^^^^^^^^^^^^^^^^^^^^^ the `?` operator cannot be applied to type `u64`\n   |\n   = help: the nightly-only, unstable trait `Try` is not implemented for `u64`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn batched_bench_row(line: &str) -> Option<Vec<u64>> {\n    if !line.starts_with('|') || !line.ends_with('|') {\n        return None;\n    }\n    // ensure nothing before first | or after last |\n    if line.trim_start_matches(|c| c != '|').len() != line.len() { return None; }\n    if line.trim_end_matches(|c| c != '|').len() != line.len() { return None; }\n\n    let cells: Vec<&str> = line.split('|').collect();\n    // first and last are empty\n    if cells.len() != 12 { return None; } // 0 empty, 1..10 cells, 11 empty\n    let data_cells = &cells[1..11];\n    if data_cells.len() != 10 { return None; }\n\n    fn parse_int(v: &str) -> Option<u64> {\n        if v.is_empty() { return None; }\n        if v.starts_with('0') && v.len() > 1 { return None; }\n        if !v.chars().all(|c| c.is_ascii_digit()) { return None; }\n        v.parse::<u64>().ok()\n    }\n    fn parse_decimal(v: &str, scale: usize) -> Option<u64> {\n        if v.is_empty() { return None; }\n        let parts: Vec<&str> = v.split('.').collect();\n        if parts.len() != 2 { return None; }\n        let int_part = parts[0];\n        let frac_part = parts[1];\n        if int_part.is_empty() || frac_part.is_empty() { return None; }\n        if int_part.starts_with('0') && int_part.len() > 1 { return None; }\n        if !int_part.chars().all(|c| c.is_ascii_digit()) { return None; }\n        if frac_part.len() != scale { return None; }\n        if !frac_part.chars().all(|c| c.is_ascii_digit()) { return None; }\n        let whole = parse_int(int_part)?;\n        let frac: u64 = frac_part.parse().ok()?;\n        whole.checked_mul(10u64.pow(scale as u32))?.checked_add(frac)\n    }\n\n    let pp_raw = data_cells[0].trim();\n    let tg_raw = data_cells[1].trim();\n    let b_raw  = data_cells[2].trim();\n    let n_kv_raw = data_cells[3].trim();\n    let t_pp_raw = data_cells[4].trim();\n    let s_pp_raw = data_cells[5].trim();\n    let t_tg_raw = data_cells[6].trim();\n    let s_tg_raw = data_cells[7].trim();\n    let t_raw    = data_cells[8].trim();\n    let s_raw    = data_cells[9].trim();\n\n    let pp = parse_int(pp_raw)?;\n    let tg = parse_int(tg_raw)?;\n    let b  = parse_int(b_raw)?;\n    let n_kv = parse_int(n_kv_raw)?;\n\n    if b < 1 { return None; }\n    let prod = (pp.checked_add(tg)?)? .checked_mul(b)?;\n    if prod != n_kv { return None; }\n\n    let t_pp = parse_decimal(t_pp_raw, 3)?;\n    let s_pp = parse_decimal(s_pp_raw, 2)?;\n    let t_tg = parse_decimal(t_tg_raw, 3)?;\n    let s_tg = parse_decimal(s_tg_raw, 2)?;\n    let t   = parse_decimal(t_raw, 3)?;\n    let s   = parse_decimal(s_raw, 2)?;\n\n    let sum_tt = t_pp.checked_add(t_tg)?;\n    if t < sum_tt.checked_sub(1u64)? || t > sum_tt.checked_add(1u64)? { return None; }\n\n    let result = vec![\n        pp, tg, b, n_kv,\n        t_pp, s_pp, t_tg, s_tg, t, s\n    ];\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2803,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 669
+   },
+   "wall_ms": 764
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 539
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "97652d9ef2332cc0b1faf91bbff5726a65a1d65b86e3f73bf710a805ab6db5c8",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1316
+ }
+}

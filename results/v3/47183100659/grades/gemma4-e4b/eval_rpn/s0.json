@@ -1,0 +1,108 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6cc2dc78cac096b326f281ea56ad07a2eef065ae765cd780d50fb0789e5dc785",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error: expected `,` following `match` arm\n  --> src/lib.rs:26:19\n   |\n26 |                 }?\n   |                   ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n26 |                 }?,\n   |                   +\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:3:9\n  |\n3 |     let mut tokens = expr.split_whitespace();\n  |         ----^^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut tokens = expr.split_whitespace();\n\n    for token in tokens {\n        if token.len() == 1 && \"+-*/\".contains(token) {\n            let op = token.chars().next().unwrap();\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n\n            let result = match op {\n                '+' => left.checked_add(right)?,\n                '-' => left.checked_sub(right)?,\n                '*' => left.checked_mul(right)?,\n                '/' => {\n                    if right == 0 {\n                        return None;\n                    }\n                    if left == i64::MIN && right == -1 {\n                        return None;\n                    }\n                    Some(left / right)\n                }\n                _ => unreachable!(),\n            };\n            stack.push(result);\n        } else if let Ok(num) = parse_i64(token) {\n            stack.push(num);\n        } else {\n            return None;\n        }\n    }\n\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n\nfn parse_i64(s: &str) -> Result<i64, ()> {\n    if s.is_empty() {\n        return Err(());\n    }\n\n    let mut chars = s.chars();\n    let first_char = chars.next().unwrap();\n\n    if first_char == '-' {\n        let mut digits = String::new();\n        for c in chars {\n            if c.is_ascii_digit() {\n                digits.push(c);\n            } else {\n                break;\n            }\n        }\n\n        if digits.is_empty() {\n            return Err(()); // Token is just \"-\"\n        }\n\n        // Check for leading zero rules\n        if digits.len() > 1 && digits.starts_with('0') {\n            return Err(()); // e.g., -007\n        }\n        if digits == \"0\" {\n            return Ok(-0); // -0 is bad, but we handle it by checking the value later if needed, though the rule says -0 is bad.\n        }\n        if digits == \"0\" && s == \"-0\" {\n            return Err(()); // -0 is bad\n        }\n\n        match digits.parse::<i64>() {\n            Ok(val) => Ok(-val),\n            Err(_) => Err(()),\n        }\n    } else {\n        // Positive number\n        let mut digits = String::new();\n        for c in chars {\n            if c.is_ascii_digit() {\n                digits.push(c);\n            } else {\n                break;\n            }\n        }\n\n        if digits.is_empty() {\n            return Err(()); // Not a valid number format\n        }\n\n        // Check for leading zero rules\n        if digits.len() > 1 && digits.starts_with('0') {\n            return Err(()); // e.g., 007\n        }\n        if digits == \"0\" && s == \"0\" {\n            return Ok(0);\n        }\n        if digits == \"0\" && s != \"0\" {\n            // This case should be covered by the loop structure, but for safety:\n            return Err(());\n        }\n\n        match digits.parse::<i64>() {\n            Ok(val) => Ok(val),\n            Err(_) => Err(()),\n        }\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut tokens = expr.split_whitespace();\n\n    for token in tokens {\n        if token.len() == 1 && \"+-*/\".contains(token) {\n            let op = token.chars().next().unwrap();\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n\n            let result = match op {\n                '+' => left.checked_add(right)?,\n                '-' => left.checked_sub(right)?,\n                '*' => left.checked_mul(right)?,\n                '/' => {\n                    if right == 0 {\n                        return None;\n                    }\n                    if left == i64::MIN && right == -1 {\n                        return None;\n                    }\n                    Some(left / right)\n                }?\n                _ => unreachable!(),\n            };\n            stack.push(result);\n        } else if let Ok(num) = parse_i64(token) {\n            stack.push(num);\n        } else {\n            return None;\n        }\n    }\n\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n\nfn parse_i64(s: &str) -> Result<i64, ()> {\n    if s.is_empty() {\n        return Err(());\n    }\n\n    let mut chars = s.chars();\n    let first_char = chars.next().unwrap();\n\n    if first_char == '-' {\n        let mut digits = String::new();\n        for c in chars {\n            if c.is_ascii_digit() {\n                digits.push(c);\n            } else {\n                break;\n            }\n        }\n\n        if digits.is_empty() {\n            return Err(()); // Token is just \"-\"\n        }\n\n        // Check for leading zero rules\n        if digits.len() > 1 && digits.starts_with('0') {\n            return Err(()); // e.g., -007\n        }\n        if digits == \"0\" {\n            return Ok(-0); // -0 is bad, but we handle it by checking the value later if needed, though the rule says -0 is bad.\n        }\n        if digits == \"0\" && s == \"-0\" {\n            return Err(()); // -0 is bad\n        }\n\n        match digits.parse::<i64>() {\n            Ok(val) => Ok(-val),\n            Err(_) => Err(()),\n        }\n    } else {\n        // Positive number\n        let mut digits = String::new();\n        for c in chars {\n            if c.is_ascii_digit() {\n                digits.push(c);\n            } else {\n                break;\n            }\n        }\n\n        if digits.is_empty() {\n            return Err(()); // Not a valid number format\n        }\n\n        // Check for leading zero rules\n        if digits.len() > 1 && digits.starts_with('0') {\n            return Err(()); // e.g., 007\n        }\n        if digits == \"0\" && s == \"0\" {\n            return Ok(0);\n        }\n        if digits == \"0\" && s != \"0\" {\n            // This case should be covered by the loop structure, but for safety:\n            return Err(());\n        }\n\n        match digits.parse::<i64>() {\n            Ok(val) => Ok(val),\n            Err(_) => Err(()),\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3070,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 524
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 421
+   },
+   "wall_ms": 470
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected `,` following `match` arm\n  --> src/lib.rs:26:19\n   |\n26 |                 }?\n   |                   ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n26 |                 }?,\n   |                   +\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:3:9\n  |\n3 |     let mut tokens = expr.split_whitespace();\n  |         ----^^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:25:21\n   |\n14 |               let result = match op {\n   |  __________________________-\n15 | |                 '+' => left.checked_add(right)?,\n   | |                        ------------------------ this is found to be of type `i64`\n16 | |                 '-' => left.checked_sub(right)?,\n   | |                        ------------------------ this is found to be of type `i64`\n17 | |                 '*' => left.checked_mul(right)?,\n   | |                        ------------------------ this is found to be of type `i64`\n...  |\n25 | |                     Some(left / right)\n   | |                     ^^^^^^^^^^^^^^^^^^ expected `i64`, found `Option<i64>`\n26 | |                 }\n27 | |                 _ => unreachable!(),\n28 | |             };\n   | |_____________- `match` arms have incompatible types\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n26 |                 }?\n   |                  +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 575
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1586
+ }
+}

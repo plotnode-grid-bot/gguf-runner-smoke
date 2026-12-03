@@ -1,0 +1,108 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a09013efac53c5b9bb4e19f580e551275c139475f66fe9422dcc89db1eb42439",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error: expected `,` following `match` arm\n  --> src/lib.rs:22:19\n   |\n22 |                 }?\n   |                   ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n22 |                 }?,\n   |                   +",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let tokens = expr.split(|c| c == ' ' || c == '\\t' || c == '\\n' || c == '\\r');\n\n    for token in tokens {\n        let token = token.trim_matches(|c: char| c == ' ' || c == '\\t' || c == '\\n' || c == '\\r');\n        if token.is_empty() {\n            continue;\n        }\n\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            let b = stack.pop()?;\n            let a = stack.pop()?;\n            let res = match token {\n                \"+\" => a.checked_add(b)?,\n                \"-\" => a.checked_sub(b)?,\n                \"*\" => a.checked_mul(b)?,\n                \"/\" => {\n                    if b == 0 { return None; }\n                    if a == i64::MIN && b == -1 { return None; }\n                    Some(a / b)\n                }\n                _ => unreachable!(),\n            };\n            stack.push(res);\n        } else {\n            let is_negative = token.starts_with('-');\n            let digit_part = if is_negative { &token[1..] } else { token };\n\n            if is_negative && digit_part.is_empty() { return None; }\n            if !digit_part.chars().all(|c| c.is_ascii_digit()) { return None; }\n            \n            if !digit_part.is_empty() {\n                let bytes = digit_part.as_bytes();\n                if bytes.len() > 1 && bytes[0] == b'0' { return None; }\n                if is_negative && digit_part == \"0\" { return None; }\n            }\n\n            let val = if is_negative {\n                // Special handling for i64::MIN to avoid overflow during parsing\n                if token == \"-9223372036854775808\" {\n                    i64::MIN\n                } else {\n                    let abs_val = digit_part.parse::<u64>().ok()?;\n                    -(abs_val as i64)\n                }\n            } else {\n                token.parse::<i64>().ok()?\n            };\n\n            // Double check the \"no leading zero\" and \"no + sign\" logic via parsing constraints\n            // The parse logic above handles the value, but we must ensure the token string is valid.\n            // The requirement: \"An integer: an optional single - sign, then one or more ASCII digits. \n            // No + sign is allowed. No leading zero is allowed (the only zero is the single digit 0).\"\n            // \"The text -0 is bad too.\"\n            \n            // We already checked:\n            // 1. Non-digit chars (other than leading -)\n            // 2. Leading zeros in digit_part (except single 0)\n            // 3. -0 case\n            \n            stack.push(val);\n        }\n    }\n\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let tokens = expr.split(|c| c == ' ' || c == '\\t' || c == '\\n' || c == '\\r');\n\n    for token in tokens {\n        let token = token.trim_matches(|c: char| c == ' ' || c == '\\t' || c == '\\n' || c == '\\r');\n        if token.is_empty() {\n            continue;\n        }\n\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            let b = stack.pop()?;\n            let a = stack.pop()?;\n            let res = match token {\n                \"+\" => a.checked_add(b)?,\n                \"-\" => a.checked_sub(b)?,\n                \"*\" => a.checked_mul(b)?,\n                \"/\" => {\n                    if b == 0 { return None; }\n                    if a == i64::MIN && b == -1 { return None; }\n                    Some(a / b)\n                }?\n                _ => unreachable!(),\n            };\n            stack.push(res);\n        } else {\n            let is_negative = token.starts_with('-');\n            let digit_part = if is_negative { &token[1..] } else { token };\n\n            if is_negative && digit_part.is_empty() { return None; }\n            if !digit_part.chars().all(|c| c.is_ascii_digit()) { return None; }\n            \n            if !digit_part.is_empty() {\n                let bytes = digit_part.as_bytes();\n                if bytes.len() > 1 && bytes[0] == b'0' { return None; }\n                if is_negative && digit_part == \"0\" { return None; }\n            }\n\n            let val = if is_negative {\n                // Special handling for i64::MIN to avoid overflow during parsing\n                if token == \"-9223372036854775808\" {\n                    i64::MIN\n                } else {\n                    let abs_val = digit_part.parse::<u64>().ok()?;\n                    -(abs_val as i64)\n                }\n            } else {\n                token.parse::<i64>().ok()?\n            };\n\n            // Double check the \"no leading zero\" and \"no + sign\" logic via parsing constraints\n            // The parse logic above handles the value, but we must ensure the token string is valid.\n            // The requirement: \"An integer: an optional single - sign, then one or more ASCII digits. \n            // No + sign is allowed. No leading zero is allowed (the only zero is the single digit 0).\"\n            // \"The text -0 is bad too.\"\n            \n            // We already checked:\n            // 1. Non-digit chars (other than leading -)\n            // 2. Leading zeros in digit_part (except single 0)\n            // 3. -0 case\n            \n            stack.push(val);\n        }\n    }\n\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2699,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 373
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 422
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected `,` following `match` arm\n  --> src/lib.rs:22:19\n   |\n22 |                 }?\n   |                   ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n22 |                 }?,\n   |                   +",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:21:21\n   |\n14 |               let res = match token {\n   |  _______________________-\n15 | |                 \"+\" => a.checked_add(b)?,\n   | |                        ----------------- this is found to be of type `i64`\n16 | |                 \"-\" => a.checked_sub(b)?,\n   | |                        ----------------- this is found to be of type `i64`\n17 | |                 \"*\" => a.checked_mul(b)?,\n   | |                        ----------------- this is found to be of type `i64`\n...  |\n21 | |                     Some(a / b)\n   | |                     ^^^^^^^^^^^ expected `i64`, found `Option<i64>`\n22 | |                 }\n23 | |                 _ => unreachable!(),\n24 | |             };\n   | |_____________- `match` arms have incompatible types\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n22 |                 }?\n   |                  +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 371
+   },
+   "wall_ms": 465
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "dde454dfd5f460174efdee6ea555ca4201857c1dfd0b712c7dea0a01c9a3d2bf",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1275
+ }
+}

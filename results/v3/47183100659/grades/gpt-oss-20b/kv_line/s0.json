@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "7484b4abae4ae99c9eb508c52ea8a484f5305a18ad9844a499b823c38b84caa7",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4d0de196559c487628dab46f052b81c36802e578081ec7fc048823a056e1e5f3",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "hidden: 234 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:80:13\n   |\n30 |            let value = if value_part.starts_with('\"') {\n   |  ______________________-\n31 | |              let mut i = 1usize;\n32 | |              let mut buf = String::new();\n33 | |              while i < value_part.len() {\n...  |\n60 | |/             if rest.is_empty() || rest.starts_with('#') {\n61 | ||                 buf\n62 | ||             } else {\n63 | ||                 return None;\n64 | ||             }\n   | ||_____________- expected because of this\n...  |\n80 | |              buf\n   | |              ^^^ expected `String`, found `&str`\n81 | |          };\n   | |__________- `if` and `else` have incompatible types\n   |\nhelp: try using a conversion method\n   |\n80 |             buf.to_string()\n   |                ++++++++++++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "use std::collections::HashMap;\n\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn is_valid_key_char(c: char) -> bool {\n        c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' || c == '.' || c == '-'\n    }\n    fn trim_start_blank(s: &str) -> &str {\n        s.trim_start_matches(|c| c == ' ' || c == '\\t')\n    }\n    fn trim_end_blank(s: &str) -> &str {\n        s.trim_end_matches(|c| c == ' ' || c == '\\t')\n    }\n\n    let mut order: Vec<String> = Vec::new();\n    let mut map: HashMap<String, String> = HashMap::new();\n\n    for line in text.split('\\n') {\n        let mut line = trim_start_blank(line);\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let pos = line.find('=')?;\n        let key_raw = &line[..pos];\n        let key = trim_end_blank(key_raw);\n        if key.is_empty() || !key.chars().all(is_valid_key_char) {\n            return None;\n        }\n        let mut value_part = &line[pos + 1..];\n        value_part = trim_start_blank(value_part);\n        let value = if value_part.starts_with('\"') {\n            let mut i = 1usize;\n            let mut buf = String::new();\n            while i < value_part.len() {\n                let ch = value_part.as_bytes()[i] as char;\n                if ch == '\"' {\n                    i += 1;\n                    break;\n                }\n                if ch == '\\\\' {\n                    i += 1;\n                    if i >= value_part.len() {\n                        return None;\n                    }\n                    let next = value_part.as_bytes()[i] as char;\n                    if next == '\"' || next == '\\\\' {\n                        buf.push(next);\n                    } else {\n                        return None;\n                    }\n                } else {\n                    buf.push(ch);\n                }\n                i += 1;\n            }\n            if i > value_part.len() {\n                return None;\n            }\n            let rest = &value_part[i..];\n            let rest = trim_start_blank(rest);\n            if rest.is_empty() || rest.starts_with('#') {\n                buf\n            } else {\n                return None;\n            }\n        } else {\n            let mut i = 0usize;\n            let mut buf = String::new();\n            while i < value_part.len() {\n                let ch = value_part.as_bytes()[i] as char;\n                if ch == '#' {\n                    break;\n                }\n                if ch == '\"' {\n                    return None;\n                }\n                buf.push(ch);\n                i += 1;\n            }\n            let buf = trim_end_blank(&buf);\n            buf\n        };\n        let key_str = key.to_string();\n        if !map.contains_key(&key_str) {\n            order.push(key_str.clone());\n        }\n        map.insert(key_str, value);\n    }\n    let mut result = Vec::new();\n    for k in order {\n        result.push((k.clone(), map.get(&k).unwrap().clone()));\n    }\n    Some(result)\n}\n",
+  "fixed": "use std::collections::HashMap;\n\npub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    fn is_valid_key_char(c: char) -> bool {\n        c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' || c == '.' || c == '-'\n    }\n    fn trim_start_blank(s: &str) -> &str {\n        s.trim_start_matches(|c| c == ' ' || c == '\\t')\n    }\n    fn trim_end_blank(s: &str) -> &str {\n        s.trim_end_matches(|c| c == ' ' || c == '\\t')\n    }\n\n    let mut order: Vec<String> = Vec::new();\n    let mut map: HashMap<String, String> = HashMap::new();\n\n    for line in text.split('\\n') {\n        let mut line = trim_start_blank(line);\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let pos = line.find('=')?;\n        let key_raw = &line[..pos];\n        let key = trim_end_blank(key_raw);\n        if key.is_empty() || !key.chars().all(is_valid_key_char) {\n            return None;\n        }\n        let mut value_part = &line[pos + 1..];\n        value_part = trim_start_blank(value_part);\n        let value = if value_part.starts_with('\"') {\n            let mut i = 1usize;\n            let mut buf = String::new();\n            while i < value_part.len() {\n                let ch = value_part.as_bytes()[i] as char;\n                if ch == '\"' {\n                    i += 1;\n                    break;\n                }\n                if ch == '\\\\' {\n                    i += 1;\n                    if i >= value_part.len() {\n                        return None;\n                    }\n                    let next = value_part.as_bytes()[i] as char;\n                    if next == '\"' || next == '\\\\' {\n                        buf.push(next);\n                    } else {\n                        return None;\n                    }\n                } else {\n                    buf.push(ch);\n                }\n                i += 1;\n            }\n            if i > value_part.len() {\n                return None;\n            }\n            let rest = &value_part[i..];\n            let rest = trim_start_blank(rest);\n            if rest.is_empty() || rest.starts_with('#') {\n                buf\n            } else {\n                return None;\n            }\n        } else {\n            let mut i = 0usize;\n            let mut buf = String::new();\n            while i < value_part.len() {\n                let ch = value_part.as_bytes()[i] as char;\n                if ch == '#' {\n                    break;\n                }\n                if ch == '\"' {\n                    return None;\n                }\n                buf.push(ch);\n                i += 1;\n            }\n            let buf = trim_end_blank(&buf);\n            buf.to_string()\n        };\n        let key_str = key.to_string();\n        if !map.contains_key(&key_str) {\n            order.push(key_str.clone());\n        }\n        map.insert(key_str, value);\n    }\n    let mut result = Vec::new();\n    for k in order {\n        result.push((k.clone(), map.get(&k).unwrap().clone()));\n    }\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2999,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 466
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 655
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n  --> src/lib.rs:18:13\n   |\n18 |         let mut line = trim_start_blank(line);\n   |             ----^^^^\n   |             |\n   |             help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:80:13\n   |\n30 |            let value = if value_part.starts_with('\"') {\n   |  ______________________-\n31 | |              let mut i = 1usize;\n32 | |              let mut buf = String::new();\n33 | |              while i < value_part.len() {\n...  |\n60 | |/             if rest.is_empty() || rest.starts_with('#') {\n61 | ||                 buf\n62 | ||             } else {\n63 | ||                 return None;\n64 | ||             }\n   | ||_____________- expected because of this\n...  |\n80 | |              buf\n   | |              ^^^ expected `String`, found `&str`\n81 | |          };\n   | |__________- `if` and `else` have incompatible types\n   |\nhelp: try using a conversion method\n   |\n80 |             buf.to_string()\n   |                ++++++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 520
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1928
+   },
+   "wall_ms": 1989
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "status": "pass",
+   "wall_ms": 1039
+  },
+  {
+   "failures": [
+    {
+     "index": 20
+    },
+    {
+     "index": 19
+    },
+    {
+     "index": 22
+    },
+    {
+     "index": 804
+    },
+    {
+     "index": 1340
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 234,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3137
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "02180d2f92a2b8a85d7d86f54e29e8e6f04b9c0d172f7a7921aca9a25e75b28a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 8325
+ }
+}

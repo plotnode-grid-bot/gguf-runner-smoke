@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3deec46e81a3996f7deec9357aeefa26885098de5473b7165811137e621e0ac3",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "llama_timing_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:82:26\n   |\n82 |     if i >= s.len() || s[i] != '.' { return None; }\n   |                          ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    // find last '|'\n    let timing_start = line.rfind('|').map_or(0, |i| i + 1);\n    let timing = &line[timing_start..];\n    // consume leading spaces\n    let timing = timing.trim_start_matches(' ');\n    // parse label\n    let (kind, rest) = if timing.starts_with(\"prompt eval time\") {\n        (\"prompt\".to_string(), &timing[16..])\n    } else if timing.starts_with(\"eval time\") {\n        (\"eval\".to_string(), &timing[9..])\n    } else if timing.starts_with(\"total time\") {\n        (\"total\".to_string(), &timing[10..])\n    } else {\n        return None;\n    };\n    // rest should start with space '='\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with('=') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse milliseconds decimal\n    let (ms_hundredths, rest) = parse_decimal_hundredths(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with(\"ms\") {\n        return None;\n    }\n    let rest = &rest[2..];\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with('/') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse token count whole number\n    let (tokens, rest) = parse_whole(rest)?;\n    if rest.is_empty() {\n        // for total time no more\n        if kind != \"total\" { return None; }\n        return Some((kind, ms_hundredths, tokens, None));\n    }\n    let rest = rest.trim_start_matches(' ');\n    if kind == \"total\" {\n        return None;\n    }\n    if !rest.starts_with('(') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse ms per token decimal but ignore value\n    let (_ms_pt, rest) = parse_decimal_hundredths(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with(\"ms per token,\") {\n        return None;\n    }\n    let rest = &rest[13..];\n    let rest = rest.trim_start_matches(' ');\n    // parse tokens per second decimal\n    let (tps_hundredths, rest) = parse_decimal_hundredths(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with(\"tokens per second)\") {\n        return None;\n    }\n    if !rest.ends_with(')') { return None; }\n    Some((kind, ms_hundredths, tokens, Some(tps_hundredths)))\n}\n\nfn parse_decimal_hundredths(s: &str) -> Option<(u64, &str)> {\n    let mut i = 0;\n    while i < s.len() && s[i..].starts_with(|c: char| c.is_ascii_digit()) {\n        i += 1;\n    }\n    if i == 0 { return None; }\n    if i == 1 && s[i-1..i] == \"0\" {\n        // ok\n    } else if s[i..].starts_with('0') {\n        return None;\n    }\n    if i >= s.len() || s[i] != '.' { return None; }\n    i += 1;\n    if i + 2 > s.len() { return None; }\n    let d1 = s[i..i+1].parse::<u64>().ok()?;\n    let d2 = s[i+1..i+2].parse::<u64>().ok()?;\n    let value = d1 * 10 + d2;\n    let mut int_part = s[..i-1].parse::<u64>().ok()?;\n    int_part = int_part * 100 + value;\n    Some((int_part, &s[i+2..]))\n}\n\nfn parse_whole(s: &str) -> Option<(u64, &str)> {\n    let mut i = 0;\n    while i < s.len() && s[i..].starts_with(|c: char| c.is_ascii_digit()) {\n        i += 1;\n    }\n    if i == 0 { return None; }\n    if i == 1 && s[i-1..i] == \"0\" {\n        // ok\n    } else if s[i..].starts_with('0') {\n        return None;\n    }\n    let value = s[..i].parse::<u64>().ok()?;\n    Some((value, &s[i..]))\n}\n",
+  "fixed": "pub fn llama_timing_line(line: &str) -> Option<(String, u64, u64, Option<u64>)> {\n    // find last '|'\n    let timing_start = line.rfind('|').map_or(0, |i| i + 1);\n    let timing = &line[timing_start..];\n    // consume leading spaces\n    let timing = timing.trim_start_matches(' ');\n    // parse label\n    let (kind, rest) = if timing.starts_with(\"prompt eval time\") {\n        (\"prompt\".to_string(), &timing[16..])\n    } else if timing.starts_with(\"eval time\") {\n        (\"eval\".to_string(), &timing[9..])\n    } else if timing.starts_with(\"total time\") {\n        (\"total\".to_string(), &timing[10..])\n    } else {\n        return None;\n    };\n    // rest should start with space '='\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with('=') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse milliseconds decimal\n    let (ms_hundredths, rest) = parse_decimal_hundredths(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with(\"ms\") {\n        return None;\n    }\n    let rest = &rest[2..];\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with('/') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse token count whole number\n    let (tokens, rest) = parse_whole(rest)?;\n    if rest.is_empty() {\n        // for total time no more\n        if kind != \"total\" { return None; }\n        return Some((kind, ms_hundredths, tokens, None));\n    }\n    let rest = rest.trim_start_matches(' ');\n    if kind == \"total\" {\n        return None;\n    }\n    if !rest.starts_with('(') {\n        return None;\n    }\n    let rest = &rest[1..];\n    let rest = rest.trim_start_matches(' ');\n    // parse ms per token decimal but ignore value\n    let (_ms_pt, rest) = parse_decimal_hundredths(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with(\"ms per token,\") {\n        return None;\n    }\n    let rest = &rest[13..];\n    let rest = rest.trim_start_matches(' ');\n    // parse tokens per second decimal\n    let (tps_hundredths, rest) = parse_decimal_hundredths(rest)?;\n    let rest = rest.trim_start_matches(' ');\n    if !rest.starts_with(\"tokens per second)\") {\n        return None;\n    }\n    if !rest.ends_with(')') { return None; }\n    Some((kind, ms_hundredths, tokens, Some(tps_hundredths)))\n}\n\nfn parse_decimal_hundredths(s: &str) -> Option<(u64, &str)> {\n    let mut i = 0;\n    while i < s.len() && s[i..].starts_with(|c: char| c.is_ascii_digit()) {\n        i += 1;\n    }\n    if i == 0 { return None; }\n    if i == 1 && s[i-1..i] == *\"0\" {\n        // ok\n    } else if s[i..].starts_with('0') {\n        return None;\n    }\n    if i >= s.len() || s[i] != '.' { return None; }\n    i += 1;\n    if i + 2 > s.len() { return None; }\n    let d1 = s[i..i+1].parse::<u64>().ok()?;\n    let d2 = s[i+1..i+2].parse::<u64>().ok()?;\n    let value = d1 * 10 + d2;\n    let mut int_part = s[..i-1].parse::<u64>().ok()?;\n    int_part = int_part * 100 + value;\n    Some((int_part, &s[i+2..]))\n}\n\nfn parse_whole(s: &str) -> Option<(u64, &str)> {\n    let mut i = 0;\n    while i < s.len() && s[i..].starts_with(|c: char| c.is_ascii_digit()) {\n        i += 1;\n    }\n    if i == 0 { return None; }\n    if i == 1 && s[i-1..i] == *\"0\" {\n        // ok\n    } else if s[i..].starts_with('0') {\n        return None;\n    }\n    let value = s[..i].parse::<u64>().ok()?;\n    Some((value, &s[i..]))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3445,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 508
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 514
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:82:26\n   |\n82 |     if i >= s.len() || s[i] != '.' { return None; }\n   |                          ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+   "diagnostics_before": "error[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:77:28\n   |\n77 |     if i == 1 && s[i-1..i] == \"0\" {\n   |                            ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n77 |     if i == 1 && s[i-1..i] == *\"0\" {\n   |                               +\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:82:26\n   |\n82 |     if i >= s.len() || s[i] != '.' { return None; }\n   |                          ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: can't compare `str` with `&str`\n  --> src/lib.rs:99:28\n   |\n99 |     if i == 1 && s[i-1..i] == \"0\" {\n   |                            ^^ no implementation for `str == &str`\n   |\n   = help: the trait `PartialEq<&str>` is not implemented for `str`\nhelp: consider dereferencing here\n   |\n99 |     if i == 1 && s[i-1..i] == *\"0\" {\n   |                               +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 472
+   },
+   "wall_ms": 523
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3151ed4446b6764d59a7f36260ace84ec7ef9feb45517bde99896bf8108c447b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1566
+ }
+}

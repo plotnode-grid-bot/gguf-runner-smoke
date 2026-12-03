@@ -1,0 +1,165 @@
+{
+ "behaviour_hash": "0ca142e705512b0187bacfbc59299fec66dc38e62fe47ea9f1f38af2bf19c713",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4fd0dadd805b73c290518f36e5fe1ad4f379d0c64e4f3e05339ac3b4c31b09e4",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "strip_comments"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn strip_comments(src: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut chars = src.char_indices().peekable();\n    let mut in_string = false;\n    let mut is_escaped = false;\n    let mut in_line_comment = false;\n    let mut in_block_comment = false;\n\n    while let Some((i, c)) = chars.next() {\n        let prev_char = if i > 0 {\n            src.chars().nth(i - 1).unwrap()\n        } else {\n            ' '\n        };\n\n        let current_char_idx = i;\n\n        if in_block_comment {\n            if let Some((_, next_c)) = chars.peek() {\n                if *next_c == '*' && src[i..].starts_with(\"*/\") {\n                    in_block_comment = false;\n                    chars.next(); // Consume '*'\n                    result.push(' ');\n                    continue;\n                }\n            }\n            // Still in block comment, do nothing (comment content is removed/replaced)\n            continue;\n        }\n\n        if in_line_comment {\n            if c == '\\n' {\n                in_line_comment = false;\n                result.push('\\n');\n                continue;\n            }\n            // Still in line comment, do nothing\n            continue;\n        }\n\n        if in_string {\n            result.push(c);\n            if is_escaped {\n                is_escaped = false;\n            } else if c == '\\\\' {\n                is_escaped = true;\n            } else if c == '\"' {\n                in_string = false;\n                is_escaped = false;\n            } else {\n                is_escaped = false;\n            }\n            continue;\n        }\n\n        // Not in string, line comment, or block comment\n\n        if c == '\"' {\n            in_string = true;\n            result.push(c);\n            continue;\n        }\n\n        if c == '/' {\n            if let Some((_, next_c)) = chars.peek() {\n                if *next_c == '/' {\n                    in_line_comment = true;\n                    chars.next(); // Consume '/'\n                    continue;\n                } else if *next_c == '*' {\n                    in_block_comment = true;\n                    chars.next(); // Consume '*'\n                    result.push(' ');\n                    continue;\n                }\n            }\n        }\n\n        // Regular character handling\n        if c == '\\n' {\n            result.push(c);\n            // Handle the case where a line comment ended exactly at a newline\n            if in_line_comment {\n                // This branch should ideally not be hit if logic above is perfect,\n                // but we handle it to keep the newline.\n            }\n        } else {\n            result.push(c);\n        }\n\n        chars.next(); // Move to the next character index\n    }\n\n    if in_string || in_block_comment || in_line_comment {\n        return None;\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2830,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 26
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 618
+   },
+   "wall_ms": 697
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1882
+   },
+   "wall_ms": 2026
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "strip_comments(\"a = 1; // note\\nb = \\\"x//y\\\"; /* c */ d\")",
+     "want": "Some(\"a = 1; \\\\nb = \\\\\"x//y\\\\\";   d\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "status": "wrong_answer",
+   "wall_ms": 867
+  },
+  {
+   "failures": [
+    {
+     "index": 2
+    },
+    {
+     "index": 57
+    },
+    {
+     "index": 129
+    },
+    {
+     "index": 144
+    },
+    {
+     "index": 368
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2052,
+    "cases_run": 2052,
+    "mismatches": 1288,
+    "missing": 0,
+    "panics": 279,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3109
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "e16918af62e6829d42d2ceecb53e8feb3265ea06bd4e1f74393fb4dbe5430651",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7310
+ }
+}

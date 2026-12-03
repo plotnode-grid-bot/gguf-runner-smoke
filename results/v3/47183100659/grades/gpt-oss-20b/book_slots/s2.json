@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "325577c63998fe533a9e4d776c924c27452812646deb3531bb14998a541b40b9",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "book_slots"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:38:27\n   |\n29 |         for &a in &accepted {\n   |                    -------- here the type of `accepted` is inferred to be `Vec<(u32, u32)>`\n...\n38 |             accepted.push(idx); // store index after adding interval to base\n   |                      ---- ^^^ expected `(u32, u32)`, found `usize`\n   |                      |\n   |                      arguments to this method are incorrect\n   |\n   = note: expected tuple `(u32, u32)`\n               found type `usize`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:16\n   |\n46 |         if v < requests.len() as u32 {\n   |            -   ^^^^^^^^^^^^^^^^^^^^^ expected `(u32, u32)`, found `u32`\n   |            |\n   |            expected because this is `(u32, u32)`\n   |\n   = note: expected tuple `(u32, u32)`\n               found type `u32`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    fn valid(interval: &(u32, u32)) -> bool {\n        interval.0 < interval.1\n    }\n    fn overlap(a: &(u32, u32), b: &(u32, u32)) -> bool {\n        a.0 < b.1 && b.0 < a.1\n    }\n    let mut base = Vec::new();\n    for interval in booked {\n        if valid(interval) {\n            base.push(*interval);\n        }\n    }\n    let mut accepted = Vec::new();\n    for (idx, interval) in requests.iter().enumerate() {\n        if !valid(interval) {\n            continue;\n        }\n        let mut bad = false;\n        for &b in &base {\n            if overlap(interval, &b) {\n                bad = true;\n                break;\n            }\n        }\n        if bad {\n            continue;\n        }\n        for &a in &accepted {\n            if overlap(interval, &a) {\n                bad = true;\n                break;\n            }\n        }\n        if !bad {\n            accepted.push(*interval);\n            base.push(*interval);\n            accepted.push(idx); // store index after adding interval to base\n        } else {\n            continue;\n        }\n    }\n    // The above pushes indices in accepted as well, so extract them\n    let mut res = Vec::new();\n    for (i, &v) in accepted.iter().enumerate() {\n        if v < requests.len() as u32 {\n            res.push(i);\n        }\n    }\n    res\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1375,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 565
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 427
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "bbb57bbda1dca8b7b2d31d679540354c48bdf629da3d92a6786d9346e5118cea",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1002
+ }
+}

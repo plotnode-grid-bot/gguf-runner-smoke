@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "31d1ab32c26ebf91d90a18205e57fccf0da00b1361a197a5e3fa3df3a94a3ab9",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e474e8292e1e38d4b263676e79230ad9649fbcd1d89175984dcf15d161528cff",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "hidden: 7 mismatches, 7 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let bytes = src.as_bytes();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        let c = bytes[i];\n\n        // Skip spaces\n        if c == b' ' {\n            i += 1;\n            continue;\n        }\n\n        // Check for other whitespace as error\n        if c == b'\\t' || c == b'\\n' || c == b'\\r' || c > 0x7F {\n            return Err(i);\n        }\n\n        // ASCII digit\n        if c >= b'0' && c <= b'9' {\n            let start = i;\n            // Take longest run of ASCII digits\n            while i < bytes.len() && bytes[i] >= b'0' && bytes[i] <= b'9' {\n                i += 1;\n            }\n            let digits = &src[start..i];\n            let len = digits.len();\n\n            // Check for leading zero with more than one digit\n            if len > 1 && digits.starts_with('0') {\n                return Err(start);\n            }\n\n            // Check value > 65535. Use simple parsing to avoid overflow.\n            // Since we need to check value, we can parse as u32.\n            // But the run can be very long, so we need to be careful.\n            // We can check length: if len > 5, it's definitely > 65535 (since 65535 is 5 digits).\n            // If len == 5, check if > \"65535\".\n            // If len < 5, it's fine.\n            let is_too_large = if len > 5 {\n                true\n            } else if len == 5 {\n                digits > \"65535\"\n            } else {\n                false\n            };\n\n            if is_too_large {\n                return Err(start);\n            }\n\n            // Check if next character is ASCII letter or underscore\n            if i < bytes.len() {\n                let next = bytes[i];\n                if (next >= b'a' && next <= b'z') || (next >= b'A' && next <= b'Z') || next == b'_' {\n                    return Err(start);\n                }\n            }\n\n            tokens.push(format!(\"num:{}\", digits));\n            continue;\n        }\n\n        // ASCII letter or underscore\n        if (c >= b'a' && c <= b'z') || (c >= b'A' && c <= b'Z') || c == b'_' {\n            let start = i;\n            while i < bytes.len() {\n                let ch = bytes[i];\n                if (ch >= b'a' && ch <= b'z') || (ch >= b'A' && ch <= b'Z') || (ch >= b'0' && ch <= b'9') || ch == b'_' {\n                    i += 1;\n                } else {\n                    break;\n                }\n            }\n            let word = &src[start..i];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            continue;\n        }\n\n        // Two-character operators\n        if i + 1 < bytes.len() {\n            let two = &src[i..i+2];\n            if two == \"==\" || two == \"!=\" || two == \"<=\" || two == \">=\" || two == \"->\" {\n                tokens.push(format!(\"op:{}\", two));\n                i += 2;\n                continue;\n            }\n        }\n\n        // Single-character operators\n        if c == b'+' || c == b'-' || c == b'*' || c == b'/' || c == b'<' || c == b'>' || c == b'=' || c == b'(' || c == b')' || c == b'{' || c == b'}' || c == b';' || c == b',' {\n            let op_char = c as char;\n            tokens.push(format!(\"op:{}\", op_char));\n            i += 1;\n            continue;\n        }\n\n        // Any other character is an error\n        return Err(i);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3503,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 518
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1419
+   },
+   "wall_ms": 1540
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "pass",
+   "wall_ms": 747
+  },
+  {
+   "failures": [
+    {
+     "index": 60
+    },
+    {
+     "index": 524
+    },
+    {
+     "index": 1530
+    },
+    {
+     "index": 1897
+    },
+    {
+     "index": 1451
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 7,
+    "missing": 0,
+    "panics": 7,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3454
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 6786
+ }
+}

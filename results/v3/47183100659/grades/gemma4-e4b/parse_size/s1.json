@@ -1,0 +1,204 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "86eeb427ccc6c813250188ee3e2b2655318eff10ead6122301aca2ef52859cf6",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "aaeb432d4a4988c4306997f1dd10614ec54bba37e21f513fa5c41a89def6b09b",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "parse_size"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:37:66\n   |\n37 |                 if result == 0 && c == '0' && s_num.len() > 1 && &s_num[1..].chars().next().unwrap().is_ascii_digit() {\n   |                    ------------------------------------------    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `&bool`\n   |                    |\n   |                    expected because this is `bool`\n   |\nhelp: consider removing the borrow\n   |\n37 -                 if result == 0 && c == '0' && s_num.len() > 1 && &s_num[1..].chars().next().unwrap().is_ascii_digit() {\n37 +                 if result == 0 && c == '0' && s_num.len() > 1 && s_num[1..].chars().next().unwrap().is_ascii_digit() {\n   |\n\nwarning: unnecessary parentheses around method argument\n  --> src/lib.rs:40:67\n   |\n40 |                 result = result.saturating_mul(10).saturating_add((c.to_digit(10).unwrap() as u64));\n   |                                                                   ^                              ^\n   |\n   = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default\nhelp: remove these parentheses\n   |\n40 -                 result = result.saturating_mul(10).saturating_add((c.to_digit(10).unwrap() as u64));\n40 +                 result = result.saturating_mul(10).saturating_add(c.to_digit(10).unwrap() as u64 );\n   |",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn parse_size(s: &str) -> Option<u64> {\n    let trimmed_s = s.trim();\n    if trimmed_s.is_empty() {\n        return None;\n    }\n\n    let parts: Vec<&str> = trimmed_s.splitn(2, ' ').collect();\n    let number_str = parts[0];\n    let unit_str = if parts.len() > 1 { parts[1] } else { \"\" };\n\n    let mut multiplier: u64 = 1;\n    let unit_map: std::collections::HashMap<&str, u64> = {\n        use std::collections::HashMap;\n        let mut map = HashMap::new();\n        map.insert(\"B\", 1);\n        map.insert(\"KB\", 1000);\n        map.insert(\"MB\", 1000 * 1000);\n        map.insert(\"GB\", 1000 * 1000 * 1000);\n        map.insert(\"TB\", 1000 * 1000 * 1000 * 1000);\n        map.insert(\"KiB\", 1024);\n        map.insert(\"MiB\", 1024 * 1024);\n        map.insert(\"GiB\", 1024 * 1024 * 1024);\n        map.insert(\"TiB\", 1024 * 1024 * 1024 * 1024);\n        map\n    };\n\n    let mut number: u64 = 0;\n\n    let parse_number = |s_num: &str| -> Option<u64> {\n        if s_num.is_empty() {\n            return None;\n        }\n        let mut result: u64 = 0;\n        for c in s_num.chars() {\n            if c.is_ascii_digit() {\n                // Check for leading zero rule: 0 is fine, but 00 or 01 is not.\n                if result == 0 && c == '0' && s_num.len() > 1 && &s_num[1..].chars().next().unwrap().is_ascii_digit() {\n                    return None;\n                }\n                result = result.saturating_mul(10).saturating_add((c.to_digit(10).unwrap() as u64));\n            } else {\n                return None;\n            }\n        }\n        Some(result)\n    };\n\n    match parse_number(number_str) {\n        Some(n) => {\n            // Check for invalid space usage\n            if parts.len() == 2 {\n                // Only one space allowed between number and unit\n                if trimmed_s.chars().filter(|&c| c == ' ').count() != 1 {\n                    return None;\n                }\n            } else if parts.len() == 1 && trimmed_s.contains(' ') {\n                // Space present but no unit\n                return None;\n            }\n\n            if unit_str.is_empty() {\n                // No unit provided, treat as bytes (multiplier is 1)\n                Some(n)\n            } else {\n                // Unit provided, check validity and get multiplier\n                if let Some(&m) = unit_map.get(unit_str) {\n                    if let Some(result) = n.checked_mul(m) {\n                        Some(result)\n                    } else {\n                        None\n                    }\n                } else {\n                    // Invalid unit\n                    None\n                }\n            }\n        },\n        None => None,\n    }\n}\n",
+  "fixed": "pub fn parse_size(s: &str) -> Option<u64> {\n    let trimmed_s = s.trim();\n    if trimmed_s.is_empty() {\n        return None;\n    }\n\n    let parts: Vec<&str> = trimmed_s.splitn(2, ' ').collect();\n    let number_str = parts[0];\n    let unit_str = if parts.len() > 1 { parts[1] } else { \"\" };\n\n    let mut multiplier: u64 = 1;\n    let unit_map: std::collections::HashMap<&str, u64> = {\n        use std::collections::HashMap;\n        let mut map = HashMap::new();\n        map.insert(\"B\", 1);\n        map.insert(\"KB\", 1000);\n        map.insert(\"MB\", 1000 * 1000);\n        map.insert(\"GB\", 1000 * 1000 * 1000);\n        map.insert(\"TB\", 1000 * 1000 * 1000 * 1000);\n        map.insert(\"KiB\", 1024);\n        map.insert(\"MiB\", 1024 * 1024);\n        map.insert(\"GiB\", 1024 * 1024 * 1024);\n        map.insert(\"TiB\", 1024 * 1024 * 1024 * 1024);\n        map\n    };\n\n    let mut number: u64 = 0;\n\n    let parse_number = |s_num: &str| -> Option<u64> {\n        if s_num.is_empty() {\n            return None;\n        }\n        let mut result: u64 = 0;\n        for c in s_num.chars() {\n            if c.is_ascii_digit() {\n                // Check for leading zero rule: 0 is fine, but 00 or 01 is not.\n                if result == 0 && c == '0' && s_num.len() > 1 && s_num[1..].chars().next().unwrap().is_ascii_digit() {\n                    return None;\n                }\n                result = result.saturating_mul(10).saturating_add(c.to_digit(10).unwrap() as u64 );\n            } else {\n                return None;\n            }\n        }\n        Some(result)\n    };\n\n    match parse_number(number_str) {\n        Some(n) => {\n            // Check for invalid space usage\n            if parts.len() == 2 {\n                // Only one space allowed between number and unit\n                if trimmed_s.chars().filter(|&c| c == ' ').count() != 1 {\n                    return None;\n                }\n            } else if parts.len() == 1 && trimmed_s.contains(' ') {\n                // Space present but no unit\n                return None;\n            }\n\n            if unit_str.is_empty() {\n                // No unit provided, treat as bytes (multiplier is 1)\n                Some(n)\n            } else {\n                // Unit provided, check validity and get multiplier\n                if let Some(&m) = unit_map.get(unit_str) {\n                    if let Some(result) = n.checked_mul(m) {\n                        Some(result)\n                    } else {\n                        None\n                    }\n                } else {\n                    // Invalid unit\n                    None\n                }\n            }\n        },\n        None => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2659,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 520
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 423
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n  --> src/lib.rs:11:9\n   |\n11 |     let mut multiplier: u64 = 1;\n   |         ----^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:27:9\n   |\n27 |     let mut number: u64 = 0;\n   |         ----^^^^^^\n   |         |\n   |         help: remove this `mut`\n\nwarning: unused variable: `multiplier`\n  --> src/lib.rs:11:9\n   |\n11 |     let mut multiplier: u64 = 1;\n   |         ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_multiplier`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `number`\n  --> src/lib.rs:27:9\n   |\n27 |     let mut number: u64 = 0;\n   |         ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_number`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:37:66\n   |\n37 |                 if result == 0 && c == '0' && s_num.len() > 1 && &s_num[1..].chars().next().unwrap().is_ascii_digit() {\n   |                    ------------------------------------------    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `&bool`\n   |                    |\n   |                    expected because this is `bool`\n   |\nhelp: consider removing the borrow\n   |\n37 -                 if result == 0 && c == '0' && s_num.len() > 1 && &s_num[1..].chars().next().unwrap().is_ascii_digit() {\n37 +                 if result == 0 && c == '0' && s_num.len() > 1 && s_num[1..].chars().next().unwrap().is_ascii_digit() {\n   |\n\nwarning: unnecessary parentheses around method argument\n  --> src/lib.rs:40:67\n   |\n40 |                 result = result.saturating_mul(10).saturating_add((c.to_digit(10).unwrap() as u64));\n   |                                                                   ^                              ^\n   |\n   = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default\nhelp: remove these parentheses\n   |\n40 -                 result = result.saturating_mul(10).saturating_add((c.to_digit(10).unwrap() as u64));\n40 +                 result = result.saturating_mul(10).saturating_add(c.to_digit(10).unwrap() as u64 );\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 474
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1572
+   },
+   "wall_ms": 1628
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "parse_size(\"10KiB\")",
+     "want": "Some(10240)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 5,
+    "cases_run": 5,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "status": "wrong_answer",
+   "wall_ms": 941
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 8
+    },
+    {
+     "index": 22
+    },
+    {
+     "index": 23
+    },
+    {
+     "index": 960
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2069,
+    "cases_run": 2069,
+    "mismatches": 629,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3375
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "abb50bdd96e6c2fa45304c872ea5bf85bfa2976395cef8678dbf479bf18ea2e5",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 7830
+ }
+}

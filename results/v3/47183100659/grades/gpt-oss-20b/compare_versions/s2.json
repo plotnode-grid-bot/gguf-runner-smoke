@@ -1,0 +1,193 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "7dbc1c61629d795f2ce513c987ef19e49605e50dde31052b68e08256b9fcf407",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "952524c605359beb929c65562bf740effae32319891bc031f99bcd1beada9f52",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "hidden: 521 mismatches, 0 panics",
+ "diagnostics": "error: character literal may only contain one codepoint\n  --> src/lib.rs:46:55\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n   |                                                       ^^^^^\n   |\nnote: there are non-printing characters, the full sequence is ` a`\n  --> src/lib.rs:46:57\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n   |                                                         ^^\nhelp: consider removing the non-printing characters\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b'a' <= b && b <= b' z') {\n   |                                                         ~\n\nerror: character literal may only contain one codepoint\n  --> src/lib.rs:46:74\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n   |                                                                          ^^^^^\n   |\nnote: there are non-printing characters, the full sequence is ` z`\n  --> src/lib.rs:46:76\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n   |                                                                            ^^\nhelp: consider removing the non-printing characters\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b'z') {\n   |                                                                            ~",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    #[inline]\n    fn parse(v: &str) -> Option<([u32; 4], Option<&str>)> {\n        // split into numeric part and optional tag\n        let (num_part, tag_opt) = if let Some(idx) = v.find('-') {\n            if idx == 0 || v[idx + 1..].is_empty() {\n                return None;\n            }\n            let (n, t) = v.split_at(idx);\n            (n, Some(&t[1..]))\n        } else {\n            (v, None)\n        };\n        // no other '-' allowed\n        if num_part.find('-').is_some() || tag_opt.is_some() && tag_opt.unwrap().find('-').is_some() {\n            return None;\n        }\n        // split numeric parts\n        let parts: Vec<&str> = num_part.split('.').collect();\n        if parts.is_empty() || parts.len() > 4 {\n            return None;\n        }\n        // leading dot check\n        if num_part.starts_with('.') || num_part.ends_with('.') {\n            return None;\n        }\n        let mut nums = [0u32; 4];\n        for (i, p) in parts.iter().enumerate() {\n            if p.is_empty() {\n                return None;\n            }\n            if !p.bytes().all(|b| b'0' <= b && b <= b'9') {\n                return None;\n            }\n            if p.len() > 1 && p.starts_with('0') {\n                return None;\n            }\n            let val = p.parse::<u32>().ok()?;\n            if val > 65535 {\n                return None;\n            }\n            nums[i] = val;\n        }\n        // tag validation\n        if let Some(tag) = tag_opt {\n            if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n                return None;\n            }\n        }\n        Some((nums, tag_opt))\n    }\n\n    let a_parsed = parse(a)?;\n    let b_parsed = parse(b)?;\n    let (a_nums, a_tag) = a_parsed;\n    let (b_nums, b_tag) = b_parsed;\n\n    for i in 0..4 {\n        if a_nums[i] != b_nums[i] {\n            return Some(if a_nums[i] < b_nums[i] {\n                std::cmp::Ordering::Less\n            } else {\n                std::cmp::Ordering::Greater\n            });\n        }\n    }\n\n    let cmp_tag = match (a_tag, b_tag) {\n        (None, None) => std::cmp::Ordering::Equal,\n        (None, Some(_)) => std::cmp::Ordering::Greater,\n        (Some(_), None) => std::cmp::Ordering::Less,\n        (Some(at), Some(bt)) => at.cmp(bt),\n    };\n    if cmp_tag == std::cmp::Ordering::Equal {\n        None\n    } else {\n        Some(cmp_tag)\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    #[inline]\n    fn parse(v: &str) -> Option<([u32; 4], Option<&str>)> {\n        // split into numeric part and optional tag\n        let (num_part, tag_opt) = if let Some(idx) = v.find('-') {\n            if idx == 0 || v[idx + 1..].is_empty() {\n                return None;\n            }\n            let (n, t) = v.split_at(idx);\n            (n, Some(&t[1..]))\n        } else {\n            (v, None)\n        };\n        // no other '-' allowed\n        if num_part.find('-').is_some() || tag_opt.is_some() && tag_opt.unwrap().find('-').is_some() {\n            return None;\n        }\n        // split numeric parts\n        let parts: Vec<&str> = num_part.split('.').collect();\n        if parts.is_empty() || parts.len() > 4 {\n            return None;\n        }\n        // leading dot check\n        if num_part.starts_with('.') || num_part.ends_with('.') {\n            return None;\n        }\n        let mut nums = [0u32; 4];\n        for (i, p) in parts.iter().enumerate() {\n            if p.is_empty() {\n                return None;\n            }\n            if !p.bytes().all(|b| b'0' <= b && b <= b'9') {\n                return None;\n            }\n            if p.len() > 1 && p.starts_with('0') {\n                return None;\n            }\n            let val = p.parse::<u32>().ok()?;\n            if val > 65535 {\n                return None;\n            }\n            nums[i] = val;\n        }\n        // tag validation\n        if let Some(tag) = tag_opt {\n            if tag.is_empty() || !tag.bytes().all(|b| b'a' <= b && b <= b'z') {\n                return None;\n            }\n        }\n        Some((nums, tag_opt))\n    }\n\n    let a_parsed = parse(a)?;\n    let b_parsed = parse(b)?;\n    let (a_nums, a_tag) = a_parsed;\n    let (b_nums, b_tag) = b_parsed;\n\n    for i in 0..4 {\n        if a_nums[i] != b_nums[i] {\n            return Some(if a_nums[i] < b_nums[i] {\n                std::cmp::Ordering::Less\n            } else {\n                std::cmp::Ordering::Greater\n            });\n        }\n    }\n\n    let cmp_tag = match (a_tag, b_tag) {\n        (None, None) => std::cmp::Ordering::Equal,\n        (None, Some(_)) => std::cmp::Ordering::Greater,\n        (Some(_), None) => std::cmp::Ordering::Less,\n        (Some(at), Some(bt)) => at.cmp(bt),\n    };\n    if cmp_tag == std::cmp::Ordering::Equal {\n        None\n    } else {\n        Some(cmp_tag)\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2439,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 33
+  },
+  {
+   "autofix_applied": true,
+   "codes": [],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 518
+   },
+   "wall_ms": 566
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 426
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error: character literal may only contain one codepoint\n  --> src/lib.rs:46:55\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n   |                                                       ^^^^^\n   |\nnote: there are non-printing characters, the full sequence is ` a`\n  --> src/lib.rs:46:57\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n   |                                                         ^^\nhelp: consider removing the non-printing characters\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b'a' <= b && b <= b' z') {\n   |                                                         ~\n\nerror: character literal may only contain one codepoint\n  --> src/lib.rs:46:74\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n   |                                                                          ^^^^^\n   |\nnote: there are non-printing characters, the full sequence is ` z`\n  --> src/lib.rs:46:76\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b' z') {\n   |                                                                            ^^\nhelp: consider removing the non-printing characters\n   |\n46 |             if tag.is_empty() || !tag.bytes().all(|b| b' a' <= b && b <= b'z') {\n   |                                                                            ~",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 540
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1619
+   },
+   "wall_ms": 1696
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "status": "pass",
+   "wall_ms": 955
+  },
+  {
+   "failures": [
+    {
+     "index": 0
+    },
+    {
+     "index": 148
+    },
+    {
+     "index": 170
+    },
+    {
+     "index": 224
+    },
+    {
+     "index": 288
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 521,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3160
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7828
+ }
+}

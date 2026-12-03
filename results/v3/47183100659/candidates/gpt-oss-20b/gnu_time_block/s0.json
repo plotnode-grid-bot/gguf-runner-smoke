@@ -1,0 +1,48 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "finish_reason": "stop",
+  "id_slot": null,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "chat",
+  "prefill": null,
+  "prefill_echo": false,
+  "prompt_method": "chat-endpoint",
+  "prompt_truncated": null,
+  "stop_type": "eos",
+  "stopping_word": "",
+  "wall_s": 423.938
+ },
+ "gguf_sha256": "c27536640e410032865dc68781d80a08b98f8db5e93575919af8ccc0568aeb4f",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gpt-oss-20b",
+ "prompt_sha256": "7291430a3a0b34ec69b656fa8a959d0dee464c57e873862866086aa94e089f85",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u64> {\n        if s.is_empty() || s.chars().any(|c| !c.is_ascii_digit()) { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(idx) = s.find(':') {\n            let (h, rest) = s.split_at(idx);\n            if rest.len() < 3 { return None; }\n            if rest.starts_with(\"::\") { return None; }\n            if rest[1..].starts_with(':') {\n                // h:mm:ss\n                let parts: Vec<&str> = rest[1..].split(':').collect();\n                if parts.len() != 2 { return None; }\n                let m = parts[0];\n                let s = parts[1];\n                if m.len() != 2 || s.len() != 2 { return None; }\n                let h_val = parse_number(h)?;\n                let m_val = parse_number(m)? as u64;\n                let s_val = parse_number(s)? as u64;\n                if m_val > 59 || s_val > 59 { return None; }\n                let total = h_val.checked_mul(360000)?\n                    .checked_add(m_val.checked_mul(6000)?)?\n                    .checked_add(s_val.checked_mul(100)?)?;\n                Some(total)\n            } else {\n                // m:ss.cc\n                let parts: Vec<&str> = rest.split('.').collect();\n                if parts.len() != 2 { return None; }\n                let sec_part = parts[0];\n                let hundredths = parts[1];\n                if hundredths.len() != 2 { return None; }\n                let m_val = parse_number(h)?;\n                let s_val = parse_number(sec_part)? as u64;\n                let h_val = parse_number(m)? as u64;\n                if s_val > 59 { return None; }\n                let total = h_val.checked_mul(6000)?\n                    .checked_add(s_val.checked_mul(100)?)?;\n                Some(total)\n            }\n        } else {\n            None\n        }\n    }\n    let mut lines = text.split('\\n').peekable();\n    let mut header: Option<(bool, u32)> = None; // (is_signal, number)\n    let mut max_res: Option<u64> = None;\n    let mut elapsed: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n    let mut seen_header = false;\n    while let Some(line) = lines.next() {\n        if line.is_empty() { continue; }\n        if !line.starts_with('\\t') {\n            if seen_header { return None; }\n            seen_header = true;\n            if line.starts_with(\"Command terminated by signal \") {\n                let rest = &line[\"Command terminated by signal \".len()..];\n                let num = parse_number(rest)?;\n                if num > 64 { return None; }\n                header = Some((true, num as u32));\n            } else if line.starts_with(\"Command exited with non-zero status \") {\n                let rest = &line[\"Command exited with non-zero status \".len()..];\n                let num = parse_number(rest)?;\n                if num > 255 { return None; }\n                header = Some((false, num as u32));\n            } else if line == \"Command exited with non-zero status 0\" {\n                header = Some((false, 0));\n            } else {\n                return None;\n            }\n            continue;\n        }\n        let content = &line[1..];\n        if content.starts_with(\"Maximum resident set size (kbytes): \") {\n            let val = &content[\"Maximum resident set size (kbytes): \".len()..];\n            let num = parse_number(val)?;\n            max_res = Some(num);\n        } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n            let val = &content[\"Elapsed (wall clock) time (h:mm:ss or m:ss): \".len()..];\n            let num = parse_elapsed(val)?;\n            elapsed = Some(num);\n        } else if content.starts_with(\"Exit status: \") {\n            let val = &content[\"Exit status: \".len()..];\n            let num = parse_number(val)?;\n            if num > 255 { return None; }\n            exit_status = Some(num as u32);\n        } else {\n            continue;\n        }\n    }\n    let max_res = max_res?;\n    let elapsed = elapsed?;\n    let exit_status = exit_status?;\n    match header {\n        None => {\n            if exit_status != 0 { return None; }\n            Some((max_res, elapsed, exit_status, None))\n        }\n        Some((true, sig)) => {\n            Some((max_res, elapsed, exit_status, Some(sig)))\n        }\n        Some((false, n)) => {\n            if exit_status != n { return None; }\n            Some((max_res, elapsed, exit_status, None))\n        }\n    }\n}\n```",
+ "reasoning_text": "Implement parsing. Use split('\\n'). Keep first line special. Track flags. Use regex? but no crates. Use manual parsing. We'll parse each line. For data lines: check starts_with('\\t'). Then after first tab, check label. Use match. For elapsed parse function. For header parse. Ensure only first line header. Return None on errors.",
+ "run_id": "47183100659",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "gnu_time_block",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 112,
+  "predicted_ms": 374691.701,
+  "predicted_n": 1202,
+  "predicted_per_second": 3.20530184360822,
+  "prompt_ms": 49004.542,
+  "prompt_n": 882,
+  "prompt_per_second": 17.998331664848536,
+  "wall_s": 423.938
+ },
+ "tokens": {
+  "generated": 1202,
+  "prompt": 994
+ },
+ "wrapped_completion": null
+}

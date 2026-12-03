@@ -1,0 +1,117 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4a38700de7065baaabfcde4dba63ad00dc24540293016bd3a57992a113b0f578",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "gnu_time_block"
+ },
+ "cases": 2000,
+ "detail": "E0596, E0716",
+ "diagnostics": "error[E0596]: cannot borrow `mut_lines` as mutable, as it is not declared as mutable\n  --> src/lib.rs:50:18\n   |\n50 |     let mut_it = &mut mut_lines;\n   |                  ^^^^^^^^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n49 |     let mut mut_lines = text.split('\\n').filter(|l| !l.is_empty());\n   |         +++\n\nerror[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:18:37\n   |\n18 |                 let mut mut_parts = [h, rest2].iter();\n   |                                     ^^^^^^^^^^       - temporary value is freed at the end of this statement\n   |                                     |\n   |                                     creates a temporary value which is freed while still in use\n19 |                 let hour = mut_parts.next()?;\n   |                            --------- borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384",
+  "E0507",
+  "E0596",
+  "E0716"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u32> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u32>().ok()\n    }\n    fn parse_resident(s: &str) -> Option<u64> {\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(idx) = s.find(':') {\n            let (pref, rest) = s.split_at(idx);\n            let rest = &rest[1..]; // skip ':'\n            if let Some(col) = rest.find(':') {\n                // h:mm:ss\n                let (h, rest2) = rest.split_at(col);\n                let rest2 = &rest2[1..]; // skip second ':'\n                let mut_parts = [h, rest2].iter();\n                let hour = mut_parts.next()?;\n                let min = mut_parts.next()?;\n                let sec = mut_parts.next()?;\n                let hour_val = parse_number(hour)?;\n                let min_val = parse_number(min)?;\n                let sec_val = parse_number(sec)?;\n                if min_val >= 60 || sec_val >= 60 { return None; }\n                let total = hour_val as u64 * 360_000 + min_val as u64 * 6000 + sec_val as u64 * 100;\n                Some(total)\n            } else {\n                // m:ss.cc\n                let (min, rest3) = rest.split_at(2); // minutes then ':'\n                if rest3.get(0..1)? != \":\" { return None; }\n                let rest3 = &rest3[1..]; // after ':'\n                if let Some(dot) = rest3.find('.') {\n                    let (ss, cc) = rest3.split_at(dot);\n                    let cc = &cc[1..];\n                    let min_val = parse_number(min)?;\n                    let ss_val = parse_number(ss)?;\n                    let cc_val = parse_number(cc)?;\n                    if ss_val >= 60 || cc_val >= 100 { return None; }\n                    Some(min_val as u64 * 6000 + ss_val as u64 * 100 + cc_val as u64)\n                } else {\n                    None\n                }\n            }\n        } else {\n            None\n        }\n    }\n    let mut_lines = text.split('\\n').filter(|l| !l.is_empty());\n    let mut_it = &mut_lines;\n    let first_line_opt = mut_it.next();\n    let mut_rem = mut_it;\n    let mut_rem: Vec<&str> = mut_rem.collect();\n    // header check\n    let header_sig = if let Some(first) = first_line_opt {\n        if first.starts_with('\\t') { None } else { Some(first) }\n    } else { None};\n    let mut_rem = if let Some(sig) = header_sig {\n        let mut_check = if sig.starts_with(\"Command terminated by signal \") {\n            let rest = &sig[28..];\n            parse_number(rest).map(|v| (true, v))\n        } else if sig.starts_with(\"Command exited with non-zero status \") {\n            let rest = &sig[33..];\n            parse_number(rest).map(|v| (false, v))\n        } else { None };\n        if let Some((is_sig, val)) = mut_check {\n            let need_zero = is_sig;\n            let mut_line_vec: Vec<&str> = mut_rem.into_iter().collect();\n            let mut_map = |s: &str| -> Option<(String, String)> {\n                if !s.starts_with('\\t') { return None; }\n                let s = &s[1..];\n                if let Some(cn) = s.find(':') {\n                    let (label, rest) = s.split_at(cn);\n                    let rest = &rest[1..];\n                    if rest.starts_with(' ') {\n                        let val = &rest[1..];\n                        Some((label.to_string(), val.to_string()))\n                    } else { None }\n                } else { None }\n            };\n            let mut_fields: Vec<(String, String)> = mut_line_vec.into_iter().filter_map(mut_map).collect();\n            if mut_fields.len() != 3 { return None; }\n            let mut_res_none = || -> Option<(u64, u64, u32, Option<u32>)> {\n                let mut_res: Option<u64> = None;\n                let mut_elapsed: Option<u64> = None;\n                let mut_exit: Option<u32> = None;\n                for (k, v) in mut_fields {\n                    match k.as_str() {\n                        \"Maximum resident set size (kbytes)\" => { mut_res = parse_resident(&v); }\n                        \"Elapsed (wall clock) time (h:mm:ss or m:ss)\" => { mut_elapsed = parse_elapsed(&v); }\n                        \"Exit status\" => { mut_exit = parse_number(&v); }\n                        _=> {}\n                    }\n                }\n                let res = mut_res?;\n                let elapsed = mut_elapsed?;\n                let exit_status = mut_exit?;\n                if is_sig && !((0..=255).contains(&exit_status)) { return None; }\n                if !is_sig && exit_status != val { return None; }\n                let signal = if is_sig { Some(val) } else { None };\n                Some((res, elapsed, exit_status as u32, signal))\n            };\n            mut_res_none()\n        } else { None }\n    } else { None };\n    header_sig.and_then(|_| mut_rem)\n}\n",
+  "fixed": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    fn parse_number(s: &str) -> Option<u32> {\n        if s.is_empty() { return None; }\n        if s.len() > 1 && s.starts_with('0') { return None; }\n        s.parse::<u32>().ok()\n    }\n    fn parse_resident(s: &str) -> Option<u64> {\n        s.parse::<u64>().ok()\n    }\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(idx) = s.find(':') {\n            let (_pref, rest) = s.split_at(idx);\n            let rest = &rest[1..]; // skip ':'\n            if let Some(col) = rest.find(':') {\n                // h:mm:ss\n                let (h, rest2) = rest.split_at(col);\n                let rest2 = &rest2[1..]; // skip second ':'\n                let mut mut_parts = [h, rest2].iter();\n                let hour = mut_parts.next()?;\n                let min = mut_parts.next()?;\n                let sec = mut_parts.next()?;\n                let hour_val = parse_number(hour)?;\n                let min_val = parse_number(min)?;\n                let sec_val = parse_number(sec)?;\n                if min_val >= 60 || sec_val >= 60 { return None; }\n                let total = hour_val as u64 * 360_000 + min_val as u64 * 6000 + sec_val as u64 * 100;\n                Some(total)\n            } else {\n                // m:ss.cc\n                let (min, rest3) = rest.split_at(2); // minutes then ':'\n                if rest3.get(0..1)? != \":\" { return None; }\n                let rest3 = &rest3[1..]; // after ':'\n                if let Some(dot) = rest3.find('.') {\n                    let (ss, cc) = rest3.split_at(dot);\n                    let cc = &cc[1..];\n                    let min_val = parse_number(min)?;\n                    let ss_val = parse_number(ss)?;\n                    let cc_val = parse_number(cc)?;\n                    if ss_val >= 60 || cc_val >= 100 { return None; }\n                    Some(min_val as u64 * 6000 + ss_val as u64 * 100 + cc_val as u64)\n                } else {\n                    None\n                }\n            }\n        } else {\n            None\n        }\n    }\n    let mut_lines = text.split('\\n').filter(|l| !l.is_empty());\n    let mut_it = &mut mut_lines;\n    let first_line_opt = mut_it.next();\n    let mut_rem = mut_it;\n    let mut_rem: Vec<&str> = mut_rem.clone().collect();\n    // header check\n    let header_sig = if let Some(first) = first_line_opt {\n        if first.starts_with('\\t') { None } else { Some(first) }\n    } else { None};\n    let mut_rem = if let Some(sig) = header_sig {\n        let mut_check = if sig.starts_with(\"Command terminated by signal \") {\n            let rest = &sig[28..];\n            parse_number(rest).map(|v| (true, v))\n        } else if sig.starts_with(\"Command exited with non-zero status \") {\n            let rest = &sig[33..];\n            parse_number(rest).map(|v| (false, v))\n        } else { None };\n        if let Some((is_sig, val)) = mut_check {\n            let _need_zero = is_sig;\n            let mut_line_vec: Vec<&str> = mut_rem.into_iter().collect();\n            let mut_map = |s: &str| -> Option<(String, String)> {\n                if !s.starts_with('\\t') { return None; }\n                let s = &s[1..];\n                if let Some(cn) = s.find(':') {\n                    let (label, rest) = s.split_at(cn);\n                    let rest = &rest[1..];\n                    if rest.starts_with(' ') {\n                        let val = &rest[1..];\n                        Some((label.to_string(), val.to_string()))\n                    } else { None }\n                } else { None }\n            };\n            let mut_fields: Vec<(String, String)> = mut_line_vec.into_iter().filter_map(mut_map).collect();\n            if mut_fields.len() != 3 { return None; }\n            let mut_res_none = || -> Option<(u64, u64, u32, Option<u32>)> {\n                let mut mut_res: Option<u64> = None;\n                let mut mut_elapsed: Option<u64> = None;\n                let mut mut_exit: Option<u32> = None;\n                for (k, v) in mut_fields {\n                    match k.as_str() {\n                        \"Maximum resident set size (kbytes)\" => { mut_res = parse_resident(&v); }\n                        \"Elapsed (wall clock) time (h:mm:ss or m:ss)\" => { mut_elapsed = parse_elapsed(&v); }\n                        \"Exit status\" => { mut_exit = parse_number(&v); }\n                        _=> {}\n                    }\n                }\n                let res = mut_res?;\n                let elapsed = mut_elapsed?;\n                let exit_status = mut_exit?;\n                if is_sig && !((0..=255).contains(&exit_status)) { return None; }\n                if !is_sig && exit_status != val { return None; }\n                let signal = if is_sig { Some(val) } else { None };\n                Some((res, elapsed, exit_status as u32, signal))\n            };\n            mut_res_none()\n        } else { None }\n    } else { None };\n    header_sig.and_then(|_| mut_rem)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4913,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0384",
+    "E0507",
+    "E0596",
+    "E0716"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 666
+   },
+   "wall_ms": 824
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 820
+   },
+   "wall_ms": 942
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0596",
+    "E0716"
+   ],
+   "diagnostics_after": "error[E0596]: cannot borrow `mut_lines` as mutable, as it is not declared as mutable\n  --> src/lib.rs:50:18\n   |\n50 |     let mut_it = &mut mut_lines;\n   |                  ^^^^^^^^^^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n49 |     let mut mut_lines = text.split('\\n').filter(|l| !l.is_empty());\n   |         +++\n\nerror[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:18:37\n   |\n18 |                 let mut mut_parts = [h, rest2].iter();\n   |                                     ^^^^^^^^^^       - temporary value is freed at the end of this statement\n   |                                     |\n   |                                     creates a temporary value which is freed while still in use\n19 |                 let hour = mut_parts.next()?;\n   |                            --------- borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value",
+   "diagnostics_before": "error[E0384]: cannot assign twice to immutable variable `mut_res`\n  --> src/lib.rs:89:67\n   |\n84 |                 let mut_res: Option<u64> = None;\n   |                     ------- first assignment to `mut_res`\n...\n89 |                         \"Maximum resident set size (kbytes)\" => { mut_res = parse_resident(&v); }\n   |                                                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n84 |                 let mut mut_res: Option<u64> = None;\n   |                     +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_elapsed`\n  --> src/lib.rs:90:76\n   |\n85 |                 let mut_elapsed: Option<u64> = None;\n   |                     ----------- first assignment to `mut_elapsed`\n...\n90 |                         \"Elapsed (wall clock) time (h:mm:ss or m:ss)\" => { mut_elapsed = parse_elapsed(&v); }\n   |                                                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n85 |                 let mut mut_elapsed: Option<u64> = None;\n   |                     +++\n\nerror[E0384]: cannot assign twice to immutable variable `mut_exit`\n  --> src/lib.rs:91:44\n   |\n86 |                 let mut_exit: Option<u32> = None;\n   |                     -------- first assignment to `mut_exit`\n...\n91 |                         \"Exit status\" => { mut_exit = parse_number(&v); }\n   |                                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n86 |                 let mut mut_exit: Option<u32> = None;\n   |                     +++\n\nerror[E0596]: cannot borrow `*mut_it` as mutable, as it is behind a `&` reference\n  --> src/lib.rs:51:26\n   |\n51 |     let first_line_opt = mut_it.next();\n   |                          ^^^^^^ `mut_it` is a `&` reference, so it cannot be borrowed as mutable\n   |\nhelp: consider changing this to be a mutable reference\n   |\n50 |     let mut_it = &mut mut_lines;\n   |                   +++\n\nerror[E0507]: cannot move out of `*mut_rem` which is behind a shared reference\n  --> src/lib.rs:53:30\n   |\n53 |     let mut_rem: Vec<&str> = mut_rem.collect();\n   |                              ^^^^^^^ --------- `*mut_rem` moved due to this method call\n   |                              |\n   |                              move occurs because `*mut_rem` has type `Filter<std::str::Split<'_, char>, {closure@src/lib.rs:49:45: 49:48}>`, which does not implement the `Copy` trait\n   |\nnote: `collect` takes ownership of the receiver `self`, which moves `*mut_rem`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:44\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n53 |     let mut_rem: Vec<&str> = mut_rem.clone().collect();\n   |                                     ++++++++\n\nerror[E0596]: cannot borrow `mut_parts` as mutable, as it is not declared as mutable\n  --> src/lib.rs:18:21\n   |\n18 |                 let mut_parts = [h, rest2].iter();\n   |                     ^^^^^^^^^ not mutable\n19 |                 let hour = mut_parts.next()?;\n   |                            --------- cannot borrow as mutable\n20 |                 let min = mut_parts.next()?;\n   |                           --------- cannot borrow as mutable\n21 |                 let sec = mut_parts.next()?;\n   |                           --------- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n18 |                 let mut mut_parts = [h, rest2].iter();\n   |                     +++\n\nerror[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:18:33\n   |\n18 |                 let mut_parts = [h, rest2].iter();\n   |                                 ^^^^^^^^^^       - temporary value is freed at the end of this statement\n   |\n[... diagnostics cut ...]",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 563
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "047e64c40787369637376158f1c311298fafb752761912b66def108f48500ff9",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 2351
+ }
+}

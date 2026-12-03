@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "197d816a29a71659759e8d6dcce215732902b42dcad34fde26055d5284b664f4",
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "64bc87c30268733c85652ff665535bd4bd3c698616182dbbc202f9798ff9ba7f",
+  "run_id": "47183100659",
+  "sample_id": "s0",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    for &item in items {\n        let cents = match parse_amount(item) {\n            Ok(c) => c,\n            Err(_) => return None,\n        };\n\n        match total_cents.checked_add(cents) {\n            Some(new_total) => total_cents = new_total,\n            None => return None,\n        }\n    }\n\n    Some(format_cents(total_cents))\n}\n\nfn parse_amount(item: &str) -> Result<i64, ()> {\n    let s = item.trim();\n    if s.is_empty() {\n        return Err(());\n    }\n\n    let sign = if s.starts_with('-') {\n        Some(true)\n    } else if s.starts_with('+') {\n        return Err(());\n    } else {\n        None\n    };\n\n    let mut s_to_parse = if let Some(sign_val) = sign {\n        &s[1..]\n    } else {\n        s\n    };\n\n    let parts: Vec<&str> = s_to_parse.split('.').collect();\n\n    if parts.len() != 2 {\n        return Err(());\n    }\n\n    let whole_part_str = parts[0];\n    let cents_part_str = parts[1];\n\n    // Validate whole part\n    if whole_part_str.is_empty() {\n        return Err(());\n    }\n    if whole_part_str.starts_with('0') && whole_part_str.len() > 1 {\n        return Err(());\n    }\n    if !whole_part_str.chars().all(|c| c.is_ascii_digit()) {\n        return Err(());\n    }\n\n    // Validate cents part\n    if cents_part_str.len() != 2 || !cents_part_str.chars().all(|c| c.is_ascii_digit()) {\n        return Err(());\n    }\n\n    let whole_part_res = whole_part_str.parse::<i64>();\n    let cents_res = cents_part_str.parse::<i64>();\n\n    let whole_part = match whole_part_res {\n        Ok(w) => w,\n        Err(_) => return Err(()),\n    };\n    let cents = match cents_res {\n        Ok(c) => c,\n        Err(_) => return Err(()),\n    };\n\n    let total_cents = whole_part * 100 + cents;\n\n    // Check for overflow/underflow against i64 limits\n    // Max value: 92233720368547758.07 -> 9223372036854775807\n    // Min value: -92233720368547758.08 -> -9223372036854775808\n    const I64_MAX: i64 = i64::MAX;\n    const I64_MIN: i64 = i64::MIN;\n\n    if total_cents > I64_MAX || total_cents < I64_MIN {\n        return Err(());\n    }\n\n    Ok(total_cents)\n}\n\nfn format_cents(total_cents: i64) -> String {\n    if total_cents == 0 {\n        return \"0.00\".to_string();\n    }\n\n    let is_negative = total_cents < 0;\n    let abs_cents = total_cents.abs();\n\n    let whole_part = abs_cents / 100;\n    let cents_part = (abs_cents % 100) as i32;\n\n    let whole_str = whole_part.to_string();\n    let cents_str = format!(\"{:02}\", cents_part);\n\n    let mut result = format!(\"{}.{}\", whole_str, cents_str);\n\n    if is_negative {\n        result.insert(0, '-');\n    }\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2651,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 519
+   },
+   "wall_ms": 614
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2036
+   },
+   "wall_ms": 2156
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(\"2.25\")",
+     "index": 1,
+     "input": "sum_money(&[\"1.00\", \"-1.25\"])",
+     "want": "Some(\"-0.25\")"
+    },
+    {
+     "got": "Some(\"12.84\")",
+     "index": 0,
+     "input": "sum_money(&[\"12.34\", \"-0.50\"])",
+     "want": "Some(\"11.84\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 427
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "status": "wrong_answer",
+   "wall_ms": 952
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 5
+    },
+    {
+     "index": 16
+    },
+    {
+     "index": 17
+    },
+    {
+     "index": 43
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 1071,
+    "missing": 0,
+    "panics": 181,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3260
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "4991a4f7f90569f8815d8f661d0dff15e2283dac2f989a25b0d2917b9d3cd5cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7539
+ }
+}

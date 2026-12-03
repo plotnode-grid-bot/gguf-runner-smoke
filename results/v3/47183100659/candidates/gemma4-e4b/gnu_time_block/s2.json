@@ -1,0 +1,46 @@
+{
+ "cpu": null,
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "11d727a20755534df79562d1ae01f88ed76762c3e84f1d92f96c93791947f348",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 335.495
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "5e946583e7d813dceebabe794d593f2a041f589114e3d72ebec7ea57ab238f3e",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    let lines: Vec<&str> = text.lines().collect();\n    let mut max_rss: Option<u64> = None;\n    let mut elapsed_time: Option<u64> = None;\n    let mut exit_status: Option<u32> = None;\n    let mut signal_number: Option<u32> = None;\n\n    let mut header_found = false;\n    let mut header_type: Option<HeaderType> = None;\n\n    enum HeaderType {\n        Signal(u32),\n        Exit(u32),\n        None,\n    }\n\n    let mut data_lines_found = 0;\n\n    for (i, line) in lines.iter().enumerate() {\n        let trimmed_line = line.trim();\n        if trimmed_line.is_empty() {\n            continue;\n        }\n\n        if line.starts_with('\\t') {\n            data_lines_found += 1;\n            let content = &line[1..];\n\n            if content.starts_with(\"Maximum resident set size (kbytes): \") {\n                let value_str = &content[\"Maximum resident set size (kbytes): \".len()..];\n                if let Ok(val) = value_str.trim().parse::<u64>() {\n                    max_rss = Some(val);\n                } else {\n                    return None;\n                }\n            } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n                let value_str = &content[\"Elapsed (wall clock) time (h:mm:ss or m:ss): \".len()..];\n                if let Some(time) = parse_elapsed_time(value_str) {\n                    elapsed_time = Some(time);\n                } else {\n                    return None;\n                }\n            } else if content.starts_with(\"Exit status: \") {\n                let value_str = &content[\"Exit status: \".len()..];\n                if let Ok(val) = value_str.trim().parse::<u32>() {\n                    exit_status = Some(val);\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        } else {\n            if i == 0 {\n                if let Some(header) = parse_header(line) {\n                    header_found = true;\n                    header_type = Some(header);\n                } else {\n                    return None;\n                }\n            } else {\n                return None;\n            }\n        }\n    }\n\n    if data_lines_found != 3 {\n        return None;\n    }\n\n    if max_rss.is_none() || elapsed_time.is_none() || exit_status.is_none() {\n        return None;\n    }\n\n    let rss = max_rss.unwrap();\n    let time = elapsed_time.unwrap();\n    let status = exit_status.unwrap();\n    let signal = signal_number.or(header_type.as_ref().and_then(|ht| match ht {\n        HeaderType::Signal(n) => Some(*n),\n        _ => None,\n    }));\n\n    // Check header agreement rules\n    let header = header_type.as_ref().unwrap();\n    match header {\n        HeaderType::Signal(n) => {\n            // With \"Command terminated by signal N\", any exit status is fine, 4th value is Some(N).\n            if signal.is_none() || Some(*n) != signal {\n                // This should not happen if logic above is correct, but for safety.\n                return None;\n            }\n        }\n        HeaderType::Exit(n) => {\n            // With \"Command exited with non-zero status N\", exit status must be N.\n            if status != *n {\n                return None;\n            }\n        }\n        HeaderType::None => {\n            // With no header line, exit status must be 0.\n            if status != 0 {\n                return None;\n            }\n        }\n    }\n\n    Some((rss, time, status, signal))\n}\n\nfn parse_header(line: &str) -> Option<HeaderType> {\n    if line.starts_with(\"Command terminated by signal \")",
+ "run_id": "47183100659",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "gnu_time_block",
+ "temperature": 1.0,
+ "timings": {
+  "cache_n": 53,
+  "predicted_ms": 297738.716,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.435898474150738,
+  "prompt_ms": 37448.751,
+  "prompt_n": 993,
+  "prompt_per_second": 26.51623815170765,
+  "wall_s": 335.495
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 1046
+ },
+ "wrapped_completion": null
+}

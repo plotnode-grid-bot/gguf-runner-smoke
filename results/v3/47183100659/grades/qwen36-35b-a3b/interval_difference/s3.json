@@ -1,0 +1,153 @@
+{
+ "behaviour_hash": "11c02efe09010f268d60fc942dabab430a90e8c6228b49773e2081ccad577856",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5776e48c50e0d8b9ce0193e443878006855814521ef8160d74bab161f99136dc",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut keep_ranges: Vec<(i32, i32)> = keep\n        .iter()\n        .filter(|&&(start, end)| start < end)\n        .copied()\n        .collect();\n    keep_ranges.sort_by(|a, b| a.0.cmp(&b.0));\n\n    let mut remove_ranges: Vec<(i32, i32)> = remove\n        .iter()\n        .filter(|&&(start, end)| start < end)\n        .copied()\n        .collect();\n    remove_ranges.sort_by(|a, b| a.0.cmp(&b.0));\n\n    let mut result: Vec<(i32, i32)> = Vec::new();\n\n    for &(ks, ke) in &keep_ranges {\n        let mut current_start = ks;\n        let mut current_end = ke;\n\n        while current_start < current_end {\n            // Find the first remove range that overlaps with [current_start, current_end)\n            let idx = match remove_ranges.binary_search_by(|r| {\n                if r.0 < current_start {\n                    std::cmp::Ordering::Less\n                } else if r.0 > current_end - 1 {\n                    std::cmp::Ordering::Greater\n                } else {\n                    std::cmp::Ordering::Equal\n                }\n            }) {\n                Ok(_) => continue, // Should not happen with binary_search on this custom comparator\n                Err(idx) => idx,\n            };\n\n            // Process remove ranges that overlap with [current_start, current_end)\n            let mut found_overlap = false;\n            for i in idx..remove_ranges.len() {\n                let (rs, re) = remove_ranges[i];\n                if rs >= current_end {\n                    break;\n                }\n                if re <= current_start {\n                    continue;\n                }\n                // There is an overlap\n                found_overlap = true;\n                // Remove the overlapping part\n                if rs > current_start {\n                    // Add the part before the remove range\n                    result.push((current_start, rs));\n                }\n                // Update current_start to the end of the remove range if it extends further\n                if re > current_start {\n                    current_start = re.max(current_start);\n                }\n                // If the remove range ends at or beyond current_end, we're done with this keep range\n                if re >= current_end {\n                    break;\n                }\n            }\n            if found_overlap {\n                // If we haven't broken out early due to re >= current_end, we need to add the remaining part\n                if current_start < current_end {\n                    // Check if there are more remove ranges that might affect the remaining part\n                    // But we already processed all relevant remove ranges in the loop above\n                    // Actually, the loop above might not have covered all if the binary search index was off\n                    // Let me reconsider the approach.\n                }\n            }\n            // If no overlap was found or we finished processing, add the remaining range\n            if current_start < current_end {\n                result.push((current_start, current_end));\n            }\n            break; // Each keep range is processed once\n        }\n    }\n\n    // Merge adjacent or overlapping ranges in the result\n    if result.is_empty() {\n        return result;\n    }\n\n    let mut merged: Vec<(i32, i32)> = Vec::new();\n    merged.push(result[0]);\n\n    for &(rs, re) in result.iter().skip(1) {\n        let last = merged.last_mut().unwrap();\n        if rs <= last.1 {\n            // Merge\n            last.1 = last.1.max(re);\n        } else {\n            merged.push((rs, re));\n        }\n    }\n\n    merged\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3702,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 406
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1370
+   },
+   "wall_ms": 1414
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "TIMEOUT",
+     "index": 0,
+     "input": "interval_difference([(0, 10)], [(3, 5)])",
+     "want": "[(0, 3), (5, 10)]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 474
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 1,
+    "mismatches": 1,
+    "missing": 1,
+    "panics": 0,
+    "timed_out": true
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2372
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3119
+  },
+  {
+   "failures": [
+    {
+     "index": 6
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2031,
+    "cases_run": 7,
+    "mismatches": 1,
+    "missing": 2024,
+    "panics": 0,
+    "timed_out": true
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2327
+   },
+   "status": "wrong_answer",
+   "wall_ms": 4999
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "d2f5c18bd7b6410ca029cda15df9938baf9381d7e4e2cc036371ee75c4fdfb13",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 10563
+ }
+}

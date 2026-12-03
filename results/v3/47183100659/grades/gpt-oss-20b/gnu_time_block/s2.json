@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "6cc58b985ccc111c87ec84ae9f7d06f239d69e9f428d517306789207b8f874ac",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "81de881c477f397f24b9d1ab498d2dd680b0a559a08b6fcfba580080b055a178",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "gnu_time_block"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn gnu_time_block(text: &str) -> Option<(u64, u64, u32, Option<u32>)> {\n    // helper to parse unsigned integer without leading zeros unless \"0\"\n    fn parse_uint(s: &str) -> Option<u64> {\n        let mut val = 0u64;\n        for b in s.bytes() {\n            if !(b as char).is_ascii_digit() { return None; }\n            let d = (b - b'0') as u64;\n            if val == 0 && s.len() > 1 && s.as_bytes()[0] == b'0' { return None; }\n            val = val * 10 + d;\n        }\n        Some(val)\n    }\n    // helper for elapsed\n    fn parse_elapsed(s: &str) -> Option<u64> {\n        if let Some(idx) = s.find(':') {\n            // check for dot\n            if let Some(dot) = s.find('.') {\n                // m:ss.cc\n                let minutes = &s[..idx];\n                let after = &s[idx+1..];\n                let mut it = after.splitn(2, '.');\n                let sec_part = it.next()?;\n                let hund_part = it.next()?;\n                if it.next().is_some() { return None; }\n                if sec_part.len() != 2 || hund_part.len() != 2 { return None; }\n                let minutes = parse_uint(minutes)? as u64;\n                let seconds = parse_uint(sec_part)? as u64;\n                let hundredths = parse_uint(hund_part)? as u64;\n                if minutes > 59 || seconds > 59 { return None; }\n                Some(minutes * 6000 + seconds * 100 + hundredths)\n            } else {\n                // h:mm:ss\n                let h = &s[..idx];\n                let rem = &s[idx+1..];\n                let mut it = rem.splitn(2, ':');\n                let m_part = it.next()?;\n                let s_part = it.next()?;\n                if it.next().is_some() { return None; }\n                if m_part.len() != 2 || s_part.len() != 2 { return None; }\n                let hours = parse_uint(h)? as u64;\n                let minutes = parse_uint(m_part)? as u64;\n                let seconds = parse_uint(s_part)? as u64;\n                if minutes > 59 || seconds > 59 { return None; }\n                hours.checked_mul(360000)?.checked_mul(1000)?\n                    .checked_add(minutes * 6000)?\n                    .checked_add(seconds * 100)\n            }\n        } else { None }\n    }\n    let mut lines = text.lines();\n    // handle header\n    let mut header_signal: Option<u32> = None;\n    let mut expected_exit: u32 = 0;\n    if let Some(first_line) = lines.clone().next() {\n        if !first_line.is_empty() && !first_line.starts_with('\\t') && !first_line.is_empty() {\n            if first_line.starts_with(\"Command terminated by signal \") {\n                let rest = &first_line[\"Command terminated by signal \".len()..];\n                if let Some(n) = parse_uint(rest) {\n                    let n = n as u32;\n                    if n >= 1 && n <= 64 {\n                        header_signal = Some(n);\n                        expected_exit = 0; // any exit ok\n                    } else { return None; }\n                } else { return None; }\n            } else if first_line.starts_with(\"Command exited with non-zero status \") {\n                let rest = &first_line[\"Command exited with non-zero status \".len()..];\n                if let Some(n) = parse_uint(rest) {\n                    let n = n as u32;\n                    if n >= 1 && n <= 255 {\n                        header_signal = None;\n                        expected_exit = n;\n                    } else { return None; }\n                } else { return None; }\n            } else if !first_line.is_empty() {\n                return None;\n            }\n        }\n    }\n    // after header, no more non-tabs\n    for l in lines {\n        if l.is_empty() { continue; }\n        if !l.starts_with('\\t') {\n            // if header already consumed, any more non-tabs => None\n            return None;\n        }\n    }\n    // Now parse data lines\n    let mut res_resid: Option<u64> = None;\n    let mut res_elapsed: Option<u64> = None;\n    let mut res_exit: Option<u32> = None;\n    for raw in text.lines() {\n        let line = raw.trim_end_matches('\\r');\n        if line.is_empty() { continue; }\n        if !line.starts_with('\\t') { continue; } // skip header handled\n        let content = &line[1..];\n        if content.starts_with(\"Maximum resident set size (kbytes): \") {\n            let val = &content[\"Maximum resident set size (kbytes): \".len()..];\n            let v = parse_uint(val)?;\n            if res_resid.is_some() { return None; }\n            res_resid = Some(v);\n        } else if content.starts_with(\"Elapsed (wall clock) time (h:mm:ss or m:ss): \") {\n            let val = &content[\"Elapsed (wall clock) time (h:mm:ss or m:ss): \".len()..];\n            let v = parse_elapsed(val)?;\n            if res_elapsed.is_some() { return None; }\n            res_elapsed = Some(v);\n        } else if content.starts_with(\"Exit status: \") {\n            let val = &content[\"Exit status: \".len()..];\n            let v = parse_uint(val)? as u32;\n            if v > 255 { return None; }\n            if res_exit.is_some() { return None; }\n            res_exit = Some(v);\n        }\n    }\n    let resid = res_resid?;\n    let elapsed = res_elapsed?;\n    let exit = res_exit?;\n    // header sync\n    if let Some(sig) = header_signal {\n        if exit > 255 { return None; }\n    } else {\n        if exit != expected_exit { return None; }\n    }\n    Some((resid, elapsed, exit, header_signal))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 5364,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 9
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 523
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2043
+   },
+   "wall_ms": 2132
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 191
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "gnu_time_block(\"Command terminated by signal 9\\n\\tElapsed (wall clock) time (h:mm:ss or m:ss): 2:00:01\\n\\tMaximum resident set size (kbytes): 10\\n\\tExit status: 0\")",
+     "want": "Some((10, 720100, 0, Some(9)))"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "gnu_time_block(\"\\tUser time (seconds): 1.50\\n\\tMaximum resident set size (kbytes): 4096\\n\\tElapsed (wall clock) time (h:mm:ss or m:ss): 1:02.50\\n\\tExit status: 0\\n\")",
+     "want": "Some((4096, 6250, 0, None))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 372
+   },
+   "status": "wrong_answer",
+   "wall_ms": 1105
+  },
+  {
+   "failures": [
+    {
+     "index": 63
+    },
+    {
+     "index": 57
+    },
+    {
+     "index": 13
+    },
+    {
+     "index": 29
+    },
+    {
+     "index": 34
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 421
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2064,
+    "cases_run": 2064,
+    "mismatches": 864,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 420
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3229
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "047e64c40787369637376158f1c311298fafb752761912b66def108f48500ff9",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7698
+ }
+}

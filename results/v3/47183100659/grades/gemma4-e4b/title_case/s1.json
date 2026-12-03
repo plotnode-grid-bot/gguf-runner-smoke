@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "bf8c027a6ca039533a871b3a7ccb3a151ec29354aaa46f37275a9294f67b05bb",
+  "run_id": "47183100659",
+  "sample_id": "s1",
+  "task": "title_case"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:36:33\n   |\n36 |         if small_words.contains(&lower_word) && !(first || last) {\n   |                        -------- ^^^^^^^^^^^ expected `&&str`, found `&String`\n   |                        |\n   |                        arguments to this method are incorrect\n   |\n   = note: expected reference `&&str`\n              found reference `&String`\nnote: method defined here\n  --> <toolchain>/library/core/src/slice/mod.rs:2590:11",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn title_case(s: &str) -> String {\n    let words: Vec<&str> = s.split_whitespace().collect();\n    let mut result = String::new();\n    let mut word_iter = s.split_whitespace().peekable();\n    let mut current_word_index = 0;\n\n    let process_word = |word: &str, first: bool, last: bool| -> String {\n        if word.is_empty() {\n            return String::new();\n        }\n\n        // Rule 1: Inner capitals\n        if word.chars().skip(1).any(|c| c.is_ascii_uppercase()) {\n            return word.to_string();\n        }\n\n        // Rule 2: Hyphens\n        if word.contains('-') {\n            let parts: Vec<&str> = word.split('-').collect();\n            let capitalized_parts: Vec<String> = parts.iter().map(|&p| {\n                if p.is_empty() {\n                    String::new()\n                } else {\n                    let mut chars = p.chars();\n                    let first_char = chars.next().unwrap();\n                    let rest = chars.collect::<String>().to_lowercase();\n                    format!(\"{}{}\", first_char.to_ascii_uppercase(), rest)\n                }\n            }).collect();\n            return capitalized_parts.join(\"-\");\n        }\n\n        // Rule 3: Small words\n        let small_words = [\"a\", \"an\", \"as\", \"at\", \"but\", \"by\", \"for\", \"in\", \"of\", \"on\", \"or\", \"the\", \"to\"];\n        let lower_word = word.to_ascii_lowercase();\n        if small_words.contains(&lower_word) && !(first || last) {\n            return lower_word;\n        }\n\n        // Rule 4: Otherwise capitalised\n        let mut chars = word.chars();\n        if let Some(first) = chars.next() {\n            let rest = chars.collect::<String>().to_lowercase();\n            format!(\"{}{}\", first.to_ascii_uppercase(), rest)\n        } else {\n            word.to_string()\n        }\n    };\n\n    let mut current_char_index = 0;\n    let mut output = String::new();\n\n    // Reconstruct the string segment by segment (spaces and words)\n    for (i, &word) in words.iter().enumerate() {\n        // Find the start index of the word in the original string 's'\n        let word_start_index = s.find(word).unwrap_or(0);\n        \n        // Append leading spaces (if any)\n        let leading_space_count = word_start_index - current_char_index;\n        if leading_space_count > 0 {\n            output.push_str(&s[current_char_index..word_start_index]);\n        }\n\n        // Process the word\n        let is_first = i == 0;\n        let is_last = i == words.len() - 1;\n        let processed_word = process_word(word, is_first, is_last);\n        output.push_str(&processed_word);\n\n        current_char_index = word_start_index + word.len();\n    }\n\n    // Append trailing spaces (if any)\n    if current_char_index < s.len() {\n        output.push_str(&s[current_char_index..]);\n    }\n\n    output\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2773,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 725
+   },
+   "wall_ms": 840
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 594
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "30747e7cc304de1b0625567d1a67cfd8984bfaa4239dbdac9430dd64c10c6170",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1447
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f772357e5d59b82428072e46a8fd806059aa29688822b08fdbb6a781a833aeb1",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n   --> src/lib.rs:113:54\n    |\n113 |                         std::cmp::Ordering::Equal => {} // Continue to next part\n    |                                                      ^^ expected `Option<Ordering>`, found `()`\n    |\n    = note:   expected enum `Option<std::cmp::Ordering>`\n            found unit type `()`",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let parts_a = parse_version(a)?;\n    let parts_b = parse_version(b)?;\n    compare(&parts_a, &parts_b)\n}\n\nfn parse_version(s: &str) -> Option<Vec<(u16, Option<&str>)>> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut parts = Vec::new();\n    let mut remaining = s;\n\n    // Parse numeric parts\n    loop {\n        let dot_pos = match remaining.find('.') {\n            Some(pos) => pos,\n            None => break,\n        };\n        let part_str = &remaining[..dot_pos];\n        remaining = &remaining[dot_pos + 1..];\n\n        let num = parse_numeric_part(part_str)?;\n        parts.push((num, None));\n    }\n\n    // Parse the last part (which may have a tag)\n    let last_part = remaining;\n    if last_part.is_empty() {\n        return None;\n    }\n\n    if let Some(dash_pos) = last_part.find('-') {\n        let num_str = &last_part[..dash_pos];\n        let tag_str = &last_part[dash_pos + 1..];\n\n        // Validate tag: must be one or more lowercase a-z\n        if tag_str.is_empty() {\n            return None;\n        }\n        if !tag_str.chars().all(|c| c >= 'a' && c <= 'z') {\n            return None;\n        }\n\n        let num = parse_numeric_part(num_str)?;\n        parts.push((num, Some(tag_str)));\n    } else {\n        let num = parse_numeric_part(last_part)?;\n        parts.push((num, None));\n    }\n\n    Some(parts)\n}\n\nfn parse_numeric_part(s: &str) -> Option<u16> {\n    if s.is_empty() {\n        return None;\n    }\n\n    // Check for leading zero\n    if s.len() > 1 && s.starts_with('0') {\n        return None;\n    }\n\n    // Must be all digits\n    if !s.chars().all(|c| c.is_ascii_digit()) {\n        return None;\n    }\n\n    let num: u16 = s.parse().ok()?;\n    if num > 65535 {\n        return None;\n    }\n\n    Some(num)\n}\n\nfn compare(parts_a: &[(u16, Option<&str>)], parts_b: &[(u16, Option<&str>)]) -> Option<std::cmp::Ordering> {\n    let max_len = parts_a.len().max(parts_b.len());\n\n    for i in 0..max_len {\n        let num_a = if i < parts_a.len() { parts_a[i].0 } else { 0 };\n        let num_b = if i < parts_b.len() { parts_b[i].0 } else { 0 };\n\n        if num_a < num_b {\n            return Some(std::cmp::Ordering::Less);\n        }\n        if num_a > num_b {\n            return Some(std::cmp::Ordering::Greater);\n        }\n\n        // If numeric parts are equal, compare tags if both have them\n        if i < parts_a.len() && i < parts_b.len() {\n            let tag_a = parts_a[i].1;\n            let tag_b = parts_b[i].1;\n\n            match (tag_a, tag_b) {\n                (None, None) => {} // Both no tag, continue\n                (None, Some(_)) => {\n                    // No tag is newer than having a tag\n                    return Some(std::cmp::Ordering::Greater);\n                }\n                (Some(_), None) => {\n                    // Having a tag is older than no tag\n                    return Some(std::cmp::Ordering::Less);\n                }\n                (Some(tag_a_str), Some(tag_b_str)) => {\n                    // Compare tags as strings\n                    return match tag_a_str.cmp(tag_b_str) {\n                        std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                        std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                        std::cmp::Ordering::Equal => {} // Continue to next part\n                    };\n                }\n            }\n        }\n    }\n\n    Some(std::cmp::Ordering::Equal)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3495,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 617
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 521
+   },
+   "wall_ms": 609
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b21e8999bac374c5910eaf1e3099798f5abdf0ca060afe41a0fd74b2c678ed26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1246
+ }
+}

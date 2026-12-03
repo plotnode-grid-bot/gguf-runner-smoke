@@ -1,0 +1,181 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "6a1b15f5199616d9e6eda44e31ac49dfe9615b11b9c36343842dccf577763b4f",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "91acf4e447b2217feb0b834bc088da71b70254696b45747647ad790cd8b6f6bd",
+  "run_id": "47183100659",
+  "sample_id": "s3",
+  "task": "top_k_stable"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0596]: cannot borrow `top_k` as mutable, as it is not declared as mutable\n  --> src/lib.rs:44:5\n   |\n44 |     top_k.sort_by(|a, b| a.0.cmp(&b.0));\n   |     ^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n41 |     let mut top_k: Vec<(usize, i64)> = indexed_values.into_iter().take(k).collect();\n   |         +++",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return Vec::new();\n    }\n\n    let n = values.len();\n    let k = k.min(n);\n\n    // We need to find the k largest elements with stability.\n    // A stable ranking means: for equal values, smaller index is \"larger\" (ranks higher).\n    // We can assign a rank to each element: (value, -index) and pick the top k.\n    // But we don't need to sort everything. We can use select_if or partial_sort.\n    // However, std doesn't have a stable select. We can use a min-heap of size k\n    // or simply sort with a custom comparator that is stable and take the top k.\n    // Since n can be large, O(n log k) is better than O(n log n).\n    // But std doesn't have a binary heap that supports \"keep largest k\" directly in a simple way\n    // without a custom comparator. Actually, we can use a min-heap of size k to track the k largest.\n    // But we need to be careful with the comparison: we want the k elements that are highest ranked.\n    // Highest ranked: larger value, then smaller index.\n    // So if we have a candidate set of k elements, and a new element comes, we compare.\n    // The \"worst\" among the k largest should be the one with the lowest rank among them.\n    // Let's think: we want to keep the k elements with the highest rank.\n    // Rank(a) > Rank(b) if a.value > b.value or (a.value == b.value and a.index < b.index).\n    // We can use a min-heap (priority queue) that orders by rank ascending.\n    // The root of the min-heap will be the element with the lowest rank among the k.\n    // When we have k+1 elements, we remove the one with the lowest rank.\n    // But std::collections::BinaryHeap is a max-heap. We can use it with a reverse comparator.\n    // Or we can just use Vec::sort_by and take the last k, then sort by index.\n    // Given that k can be up to n, worst case O(n log n) is acceptable for most practical purposes.\n    // Let's do that for simplicity and correctness.\n\n    let mut indexed_values: Vec<(usize, i64)> = values.iter().enumerate().map(|(i, &v)| (i, v)).collect();\n\n    // Sort by value descending, then by index ascending.\n    // This gives us the ranking order.\n    indexed_values.sort_by(|a, b| {\n        b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))\n    });\n\n    // Take the top k\n    let top_k: Vec<(usize, i64)> = indexed_values.into_iter().take(k).collect();\n\n    // Sort by index ascending\n    top_k.sort_by(|a, b| a.0.cmp(&b.0));\n\n    top_k\n}\n",
+  "fixed": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return Vec::new();\n    }\n\n    let n = values.len();\n    let k = k.min(n);\n\n    // We need to find the k largest elements with stability.\n    // A stable ranking means: for equal values, smaller index is \"larger\" (ranks higher).\n    // We can assign a rank to each element: (value, -index) and pick the top k.\n    // But we don't need to sort everything. We can use select_if or partial_sort.\n    // However, std doesn't have a stable select. We can use a min-heap of size k\n    // or simply sort with a custom comparator that is stable and take the top k.\n    // Since n can be large, O(n log k) is better than O(n log n).\n    // But std doesn't have a binary heap that supports \"keep largest k\" directly in a simple way\n    // without a custom comparator. Actually, we can use a min-heap of size k to track the k largest.\n    // But we need to be careful with the comparison: we want the k elements that are highest ranked.\n    // Highest ranked: larger value, then smaller index.\n    // So if we have a candidate set of k elements, and a new element comes, we compare.\n    // The \"worst\" among the k largest should be the one with the lowest rank among them.\n    // Let's think: we want to keep the k elements with the highest rank.\n    // Rank(a) > Rank(b) if a.value > b.value or (a.value == b.value and a.index < b.index).\n    // We can use a min-heap (priority queue) that orders by rank ascending.\n    // The root of the min-heap will be the element with the lowest rank among the k.\n    // When we have k+1 elements, we remove the one with the lowest rank.\n    // But std::collections::BinaryHeap is a max-heap. We can use it with a reverse comparator.\n    // Or we can just use Vec::sort_by and take the last k, then sort by index.\n    // Given that k can be up to n, worst case O(n log n) is acceptable for most practical purposes.\n    // Let's do that for simplicity and correctness.\n\n    let mut indexed_values: Vec<(usize, i64)> = values.iter().enumerate().map(|(i, &v)| (i, v)).collect();\n\n    // Sort by value descending, then by index ascending.\n    // This gives us the ranking order.\n    indexed_values.sort_by(|a, b| {\n        b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0))\n    });\n\n    // Take the top k\n    let mut top_k: Vec<(usize, i64)> = indexed_values.into_iter().take(k).collect();\n\n    // Sort by index ascending\n    top_k.sort_by(|a, b| a.0.cmp(&b.0));\n\n    top_k\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2500,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0596"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 460
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 458
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0596]: cannot borrow `top_k` as mutable, as it is not declared as mutable\n  --> src/lib.rs:44:5\n   |\n44 |     top_k.sort_by(|a, b| a.0.cmp(&b.0));\n   |     ^^^^^ cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n41 |     let mut top_k: Vec<(usize, i64)> = indexed_values.into_iter().take(k).collect();\n   |         +++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 412
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1620
+   },
+   "wall_ms": 1662
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "status": "pass",
+   "wall_ms": 1117
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2023,
+    "cases_run": 2023,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "status": "pass",
+   "wall_ms": 3333
+  }
+ ],
+ "status": "pass",
+ "task_hash": "2c7344c0f15230ecbbf2447fb393d34723b48df8afcde3e80ee90eb76b7c9ab2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7791
+ }
+}

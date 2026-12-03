@@ -1,0 +1,171 @@
+{
+ "behaviour_hash": "c8d06170e769b068fcd5ddbf99b79e4f85c642a5a988476b57555d6facd2223a",
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1d7dc4930f8736f64080dba03192a25888b376e76c088c4ef8a2623f57ff322e",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "decode_base32"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn decode_base32(s: &str) -> Option<Vec<u8>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    // Check for invalid characters and determine case\n    let mut all_upper = true;\n    let mut all_lower = false;\n    \n    for &c in s.as_bytes() {\n        if c == b'=' {\n            continue;\n        }\n        let is_upper = c >= b'A' && c <= b'Z';\n        let is_lower = c >= b'a' && c <= b'z';\n        let is_digit = c >= b'2' && c <= b'7';\n        \n        if !is_upper && !is_lower && !is_digit {\n            return None;\n        }\n        \n        if is_upper {\n            all_lower = false;\n        } else if is_lower {\n            all_upper = false;\n        }\n    }\n    \n    // Check mixed case: if we have both upper and lower letters, it's invalid.\n    // We can track this more simply: if we see an upper letter and later a lower letter (or vice versa), invalid.\n    // But the loop above just sets flags. Let's do a proper check.\n    let mut has_upper = false;\n    let mut has_lower = false;\n    for &c in s.as_bytes() {\n        if c >= b'A' && c <= b'Z' {\n            has_upper = true;\n        } else if c >= b'a' && c <= b'z' {\n            has_lower = true;\n        }\n    }\n    if has_upper && has_lower {\n        return None;\n    }\n\n    // Check padding rules\n    // Count padding characters at the end\n    let len = s.len();\n    let mut pad_count = 0;\n    for i in (0..len).rev() {\n        if s.as_bytes()[i] == b'=' {\n            pad_count += 1;\n        } else {\n            break;\n        }\n    }\n    \n    // '=' should only appear at the end\n    if pad_count > 0 && pad_count < len {\n        // There is an '=' before the last data character\n        return None;\n    }\n    \n    // Valid padding counts: 0, 1, 3, 4, 6\n    match pad_count {\n        0 | 1 | 3 | 4 | 6 => {}\n        _ => return None,\n    }\n    \n    // Total length must be multiple of 8\n    if len % 8 != 0 {\n        return None;\n    }\n    \n    // Decode\n    let mut result = Vec::new();\n    let mut bit_buffer: u32 = 0;\n    let mut bits_in_buffer: u32 = 0;\n    \n    for &c in s.as_bytes() {\n        if c == b'=' {\n            break;\n        }\n        \n        let val = match c {\n            b'A'..=b'Z' => (c - b'A') as u32,\n            b'a'..=b'z' => (c - b'a') as u32,\n            b'2'..=b'7' => (c - b'2' + 26) as u32,\n            _ => return None,\n        };\n        \n        // Append 5 bits to buffer\n        bit_buffer = (bit_buffer << 5) | val;\n        bits_in_buffer += 5;\n        \n        // Extract bytes\n        while bits_in_buffer >= 8 {\n            bits_in_buffer -= 8;\n            let byte = (bit_buffer >> bits_in_buffer) as u8;\n            result.push(byte);\n            bit_buffer &= (1u32 << bits_in_buffer) - 1;\n        }\n    }\n    \n    // Check remaining bits\n    if bits_in_buffer > 0 {\n        // All remaining bits must be zero\n        if bit_buffer != 0 {\n            return None;\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2947,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 519
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1421
+   },
+   "wall_ms": 1510
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "decode_base32(\"MZXW6===\")",
+     "want": "Some([102, 111, 111])"
+    },
+    {
+     "got": "None",
+     "index": 1,
+     "input": "decode_base32(\"mzxw6===\")",
+     "want": "Some([102, 111, 111])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "status": "wrong_answer",
+   "wall_ms": 1178
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 5
+    },
+    {
+     "index": 6
+    },
+    {
+     "index": 7
+    },
+    {
+     "index": 11
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2066,
+    "cases_run": 2066,
+    "mismatches": 822,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 474
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3530
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "9750625c8c9ef18e1e1e5a6e336d365beef75f0087e6e870c3dc6c5b3cbe96ae",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7143
+ }
+}

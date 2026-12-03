@@ -1,0 +1,181 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "c90c9525979fa3610a6cd1f52b44513d564e5568abbc8b6b4efefef89450a5e5",
+ "candidate": {
+  "model": "gemma4-26b-a4b-iq3",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0aa93ce3d7a60ceea0fbc1a654d4ffefcce791df6042ab4ecb2a6eaabc670eb8",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "expand_ranges"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0606]: casting `&u32` as `u64` is invalid\n  --> src/lib.rs:59:21\n   |\n59 |         let count = (end as u64).saturating_sub(start as u64) + 1;\n   |                     ^^^^^^^^^^^^\n   |\nhelp: dereference the expression\n   |\n59 |         let count = (*end as u64).saturating_sub(start as u64) + 1;\n   |                      +\n\nerror[E0606]: casting `&u32` as `u64` is invalid\n  --> src/lib.rs:59:49\n   |\n59 |         let count = (end as u64).saturating_sub(start as u64) + 1;\n   |                                                 ^^^^^^^^^^^^\n   |\nhelp: dereference the expression\n   |\n59 |         let count = (end as u64).saturating_sub(*start as u64) + 1;\n   |                                                 +",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0606"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn expand_ranges(s: &str, max_len: usize) -> Option<Vec<u32>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut ranges: Vec<(u32, u32)> = Vec::new();\n\n    for item in s.split(',') {\n        let trimmed = item.trim_start_matches(' ').trim_end_matches(' ');\n        if trimmed.is_empty() {\n            return None;\n        }\n        if trimmed.contains(' ') {\n            return None;\n        }\n\n        if let Some(dash_pos) = trimmed.find('-') {\n            let (part1, part2) = trimmed.split_at(dash_pos);\n            let part2 = &part2[1..];\n\n            if part1.is_empty() || part2.is_empty() || part1.contains('-') || part2.contains('-') {\n                return None;\n            }\n\n            let n = parse_u32(part1)?;\n            let m = parse_u32(part2)?;\n            \n            let (start, end) = if n <= m { (n, m) } else { (m, n) };\n            \n            if (end as u64 - start as u64) > u64::MAX {\n                return None;\n            }\n\n            ranges.push((start, end));\n        } else {\n            let n = parse_u32(trimmed)?;\n            ranges.push((n, n));\n        }\n    }\n\n    let mut all_numbers: Vec<u32> = Vec::new();\n    let mut sorted_ranges = ranges;\n    sorted_ranges.sort_by_key(|r| r.0);\n\n    let mut merged: Vec<(u32, u32)> = Vec::new();\n    for (start, end) in sorted_ranges {\n        if let Some(last) = merged.last_mut() {\n            if start <= last.1.saturating_add(1) && last.1 >= start.saturating_sub(1) {\n                let new_end = if end > last.1 { end } else { last.1 };\n                last.1 = new_end;\n                continue;\n            }\n        }\n        merged.push((start, end));\n    }\n\n    let mut total_count: usize = 0;\n    for (start, end) in &merged {\n        let count = (end as u64).saturating_sub(start as u64) + 1;\n        total_count = total_count.saturating_add(count as usize);\n        if total_count > max_len {\n            return None;\n        }\n    }\n\n    for (start, end) in merged {\n        for i in start..=end {\n            all_numbers.push(i);\n            if all_numbers.len() > max_len {\n                return None;\n            }\n        }\n    }\n\n    Some(all_numbers)\n}\n\nfn parse_u32(s: &str) -> Option<u32> {\n    if s.is_empty() {\n        return None;\n    }\n    let mut val: u64 = 0;\n    for c in s.chars() {\n        if let Some(digit) = c.to_digit(10) {\n            val = val.saturating_mul(10).saturating_add(digit as u64);\n            if val > 4294967295 {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n    Some(val as u32)\n}\n",
+  "fixed": "pub fn expand_ranges(s: &str, max_len: usize) -> Option<Vec<u32>> {\n    if s.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut ranges: Vec<(u32, u32)> = Vec::new();\n\n    for item in s.split(',') {\n        let trimmed = item.trim_start_matches(' ').trim_end_matches(' ');\n        if trimmed.is_empty() {\n            return None;\n        }\n        if trimmed.contains(' ') {\n            return None;\n        }\n\n        if let Some(dash_pos) = trimmed.find('-') {\n            let (part1, part2) = trimmed.split_at(dash_pos);\n            let part2 = &part2[1..];\n\n            if part1.is_empty() || part2.is_empty() || part1.contains('-') || part2.contains('-') {\n                return None;\n            }\n\n            let n = parse_u32(part1)?;\n            let m = parse_u32(part2)?;\n            \n            let (start, end) = if n <= m { (n, m) } else { (m, n) };\n            \n            if (end as u64 - start as u64) > u64::MAX {\n                return None;\n            }\n\n            ranges.push((start, end));\n        } else {\n            let n = parse_u32(trimmed)?;\n            ranges.push((n, n));\n        }\n    }\n\n    let mut all_numbers: Vec<u32> = Vec::new();\n    let mut sorted_ranges = ranges;\n    sorted_ranges.sort_by_key(|r| r.0);\n\n    let mut merged: Vec<(u32, u32)> = Vec::new();\n    for (start, end) in sorted_ranges {\n        if let Some(last) = merged.last_mut() {\n            if start <= last.1.saturating_add(1) && last.1 >= start.saturating_sub(1) {\n                let new_end = if end > last.1 { end } else { last.1 };\n                last.1 = new_end;\n                continue;\n            }\n        }\n        merged.push((start, end));\n    }\n\n    let mut total_count: usize = 0;\n    for (start, end) in &merged {\n        let count = (*end as u64).saturating_sub(*start as u64) + 1;\n        total_count = total_count.saturating_add(count as usize);\n        if total_count > max_len {\n            return None;\n        }\n    }\n\n    for (start, end) in merged {\n        for i in start..=end {\n            all_numbers.push(i);\n            if all_numbers.len() > max_len {\n                return None;\n            }\n        }\n    }\n\n    Some(all_numbers)\n}\n\nfn parse_u32(s: &str) -> Option<u32> {\n    if s.is_empty() {\n        return None;\n    }\n    let mut val: u64 = 0;\n    for c in s.chars() {\n        if let Some(digit) = c.to_digit(10) {\n            val = val.saturating_mul(10).saturating_add(digit as u64);\n            if val > 4294967295 {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n    Some(val as u32)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2608,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0606"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "wall_ms": 488
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 535
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0606]: casting `&u32` as `u64` is invalid\n  --> src/lib.rs:59:21\n   |\n59 |         let count = (end as u64).saturating_sub(start as u64) + 1;\n   |                     ^^^^^^^^^^^^\n   |\nhelp: dereference the expression\n   |\n59 |         let count = (*end as u64).saturating_sub(start as u64) + 1;\n   |                      +\n\nerror[E0606]: casting `&u32` as `u64` is invalid\n  --> src/lib.rs:59:49\n   |\n59 |         let count = (end as u64).saturating_sub(start as u64) + 1;\n   |                                                 ^^^^^^^^^^^^\n   |\nhelp: dereference the expression\n   |\n59 |         let count = (end as u64).saturating_sub(*start as u64) + 1;\n   |                                                 +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "wall_ms": 516
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2132
+   },
+   "wall_ms": 2184
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 416
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "pass",
+   "wall_ms": 768
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2053,
+    "cases_run": 2053,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "pass",
+   "wall_ms": 3153
+  }
+ ],
+ "status": "pass",
+ "task_hash": "e0c1d02c8fee0309a7ce52fcf267315a0ca4b46d39008705f0d583096909bf73",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 8464
+ }
+}

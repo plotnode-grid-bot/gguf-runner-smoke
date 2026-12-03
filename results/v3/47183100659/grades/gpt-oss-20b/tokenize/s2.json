@@ -1,0 +1,158 @@
+{
+ "behaviour_hash": "5215d6a24f0f8525b96d02c938972fde5444ae4e58ee388b243ec5253bf316d3",
+ "candidate": {
+  "model": "gpt-oss-20b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a19f89d9ea6803d054724d8a4d201e22202bd0b69a3314721e4a0e0832b8a655",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "hidden: 73 mismatches, 73 panics",
+ "diagnostics": null,
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut res = Vec::new();\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    while i < bytes.len() {\n        let b = bytes[i];\n        // skip space\n        if b == b' ' {\n            i += 1;\n            continue;\n        }\n        // error on other whitespace\n        if b == b'\\t' || b == b'\\n' || b == b'\\r' {\n            return Err(i);\n        }\n        // number\n        if b.is_ascii_digit() {\n            let start = i;\n            while i < bytes.len() && bytes[i].is_ascii_digit() {\n                i += 1;\n            }\n            // check for leading zero with >1 digit\n            if i - start > 1 && bytes[start] == b'0' {\n                return Err(start);\n            }\n            // check overflow\n            let slice = &bytes[start..i];\n            let mut val: u64 = 0;\n            for &c in slice {\n                val = val * 10 + (c - b'0') as u64;\n            }\n            if val > 65535 {\n                return Err(start);\n            }\n            // check following char\n            if i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i] == b'_') {\n                return Err(start);\n            }\n            let num = std::str::from_utf8(slice).unwrap().to_string();\n            res.push(format!(\"num:{}\", num));\n            continue;\n        }\n        // word\n        if b.is_ascii_alphabetic() || b == b'_' {\n            let start = i;\n            while i < bytes.len() && (bytes[i].is_ascii_alphabetic() || bytes[i].is_ascii_digit() || bytes[i] == b'_') {\n                i += 1;\n            }\n            let slice = &bytes[start..i];\n            let word = std::str::from_utf8(slice).unwrap();\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                res.push(format!(\"key:{}\", word));\n            } else {\n                res.push(format!(\"name:{}\", word));\n            }\n            continue;\n        }\n        // two-char operators\n        let two_ok = if i + 1 < bytes.len() {\n            let c1 = bytes[i] as char;\n            let c2 = bytes[i + 1] as char;\n            matches!(\n                (c1, c2),\n                ('=', '=') | ('!', '=') | ('<', '=') | ('>', '=') | ('-', '>' )\n            )\n        } else {\n            false\n        };\n        if two_ok {\n            let op = std::str::from_utf8(&bytes[i..i + 2]).unwrap();\n            res.push(format!(\"op:{}\", op));\n            i += 2;\n            continue;\n        }\n        // single char ops\n        let single = match bytes[i] as char {\n            '+' | '-' | '*' | '/' | '<' | '>' | '=' | '(' | ')' | '{' | '}' | ';' | ',' => true,\n            _ => false,\n        };\n        if single {\n            let op = std::str::from_utf8(&bytes[i..i + 1]).unwrap();\n            res.push(format!(\"op:{}\", op));\n            i += 1;\n            continue;\n        }\n        // error on any other character\n        return Err(i);\n    }\n    Ok(res)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2951,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 467
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1317
+   },
+   "wall_ms": 1384
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "status": "pass",
+   "wall_ms": 1141
+  },
+  {
+   "failures": [
+    {
+     "index": 10
+    },
+    {
+     "index": 111
+    },
+    {
+     "index": 315
+    },
+    {
+     "index": 539
+    },
+    {
+     "index": 1741
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 587
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 73,
+    "missing": 0,
+    "panics": 73,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3655
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bd5da8962df9bf66aea263bc4a6710688b178cb351f9566b6996bab36c9e1b26",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7162
+ }
+}

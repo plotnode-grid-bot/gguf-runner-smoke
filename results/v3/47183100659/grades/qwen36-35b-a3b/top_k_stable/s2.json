@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "qwen36-35b-a3b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1d27ad35a3a22d60e4c7e12d4478ea7c7bc4c273e4d1af010fb44aeb46b8fd75",
+  "run_id": "47183100659",
+  "sample_id": "s2",
+  "task": "top_k_stable"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `partial_sort` found for struct `Vec<(usize, i64)>` in the current scope\n  --> src/lib.rs:32:11\n   |\n32 |     items.partial_sort(k, k, |a, b| {\n   |     ------^^^^^^^^^^^^\n   |\nhelp: there is a method `partial_cmp` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/cmp.rs:1395:4",
+ "evaluator_hash": "a881d15d405cfd89089de2fe0208869c7b9e2ec44b3361d70ecca8f3dc980b09",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 3369872201081485443,
+ "sources": {
+  "extracted": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return Vec::new();\n    }\n\n    let n = values.len();\n    let k = k.min(n);\n\n    // Create a list of (index, value) pairs\n    let mut items: Vec<(usize, i64)> = Vec::with_capacity(n);\n    for (i, &val) in values.iter().enumerate() {\n        items.push((i, val));\n    }\n\n    // We need to find the top k elements based on value (descending) then index (ascending).\n    // We can use select_nth_unstable_by or sort by the criteria and take first k.\n    // Since we need stable ranking for equal values (smaller index wins), we can sort by:\n    // primary: value descending, secondary: index ascending.\n    // But sort is O(n log n). For large n and small k, partial_sort is better.\n    // However, we need to return them sorted by index at the end.\n\n    // Let's use partial_sort to get the top k in rank order, then sort by index.\n    // Or: use select_nth_unstable_by to partition, then sort the top k by index.\n\n    // We want the \"best\" k elements. \n    // Criteria for comparison: a is \"better\" than b if:\n    // a.value > b.value, or (a.value == b.value && a.index < b.index)\n    \n    // We'll use partial_sort to get the top k elements in rank order (best first).\n    // Then we extract them and sort by index.\n    \n    items.partial_sort(k, k, |a, b| {\n        // We want descending value, ascending index.\n        // If a.value > b.value, a should come first (a < b in sort order? No, partial_sort puts smallest first)\n        // So we need to define \"less than\" such that the \"best\" elements are \"smallest\".\n        // Best element = highest value, then smallest index.\n        // So \"less than\" means \"should come before\" in ascending sort.\n        // If a is better than b, a should be \"less than\" b.\n        \n        match a.1.cmp(&b.1) {\n            std::cmp::Ordering::Greater => std::cmp::Ordering::Greater, // a.value > b.value => a is better => a < b => Greater? No.\n            // Let's think: sort ascending puts \"smaller\" elements first.\n            // We want the best elements to be at the beginning.\n            // So the \"best\" element should be considered \"smallest\".\n            // If a.value > b.value, a is better, so a is \"smaller\". So a < b => Ordering::Less.\n            // If a.value < b.value, b is better, so b is \"smaller\". So b < a => a > b => Ordering::Greater.\n            // If values equal, smaller index is better.\n            // If a.index < b.index, a is better, so a is \"smaller\". a < b => Ordering::Less.\n            \n            std::cmp::Ordering::Less => std::cmp::Ordering::Greater,\n            std::cmp::Ordering::Equal => a.0.cmp(&b.0), // smaller index is better => smaller => Less\n        }\n    });\n\n    // Take the first k elements\n    let mut top_k: Vec<(usize, i64)> = items.into_iter().take(k).collect();\n    \n    // Sort by index ascending\n    top_k.sort_by(|a, b| a.0.cmp(&b.0));\n    \n    top_k\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2967,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 563
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 519
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "2c7344c0f15230ecbbf2447fb393d34723b48df8afcde3e80ee90eb76b7c9ab2",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1091
+ }
+}
