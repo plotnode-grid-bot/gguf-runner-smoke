@@ -12,6 +12,8 @@ Newest first. Dates are UTC days.
 
 ## 2026-12-03
 
+- New: `saw-probe.yml` and `v3/jobs/saw/probe_runner.sh`, one hand-started job that records what a hosted runner offers for watching a test user (audit, fanotify, KVM, BTF, per-user network drop, the systemd device filter). Input to the S.A.W. agent-boundary tests.
+
 - Mutant evaluator: the suite sandbox gives the build's scratch folder (`<tree>/target/tmp`, cargo's `CARGO_TARGET_TMPDIR`) its own small writable tmpfs. The rest of the tree stays read-only; no network, capability or host access is added. Integration tests that write there (the target project's privacy-gate CLI tests) now run instead of being excluded.
 - The 13 tasks no model solved on the first suite-2 board were checked one by one (`docs/notes/unsolved-13.md`). No prose defect: a solution written from each prompt alone passed all 13 on the first run, and every failure breaks a stated rule. `gnu_time_block` and `metrics_record` are too big for the 1,024-token reply cap (20 of 24 replies cut off each); that needs a decision, not a prose fix. No task changed.
 - First board on suite version 2 (run 47036852701, 6 models, 83 tasks, 4 samples, generation split across runners): complete for every model. See FINDINGS section 11c.
