@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5717e663e301d7f82b82a7cc7ea4619d56a0ee60a99a944559305989e748fcc0",
+  "run_id": "47006430693",
+  "sample_id": "s2",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find value `groups` in this scope\n  --> src/lib.rs:68:19\n   |\n68 |         for g in &groups {\n   |                   ^^^^^^ not found in this scope",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Check allowed characters: only digits, space, hyphen\n    for ch in s.chars() {\n        if !ch.is_ascii_digit() && ch != ' ' && ch != '-' {\n            return false;\n        }\n    }\n\n    // Determine separator type if any\n    let mut has_space = false;\n    let mut has_hyphen = false;\n    for ch in s.chars() {\n        if ch == ' ' {\n            has_space = true;\n        } else if ch == '-' {\n            has_hyphen = true;\n        }\n    }\n    if has_space && has_hyphen {\n        return false; // mixed separators\n    }\n\n    // Split into groups by separator\n    let separator = if has_space && !has_hyphen { ' ' } else if has_hyphen && !has_space { '-' } else { return false }; // no separator case handled separately\n    // Actually if no separator, separator is None; handle uniformly\n    if separator == ' ' || separator == '-' {\n        let mut groups: Vec<String> = Vec::new();\n        let mut current = String::new();\n        for ch in s.chars() {\n            if ch == separator {\n                if current.is_empty() || groups.last().map_or(false, |g| g.is_empty()) {\n                    return false; // leading or trailing or consecutive separator\n                }\n                groups.push(current);\n                current.clear();\n            } else {\n                current.push(ch);\n            }\n        }\n        if current.is_empty() {\n            return false; // trailing separator\n        }\n        groups.push(current);\n\n        // Check group sizes: all but last exactly 4, last 1-4\n        for g in &groups[..groups.len()-1] {\n            if g.len() != 4 {\n                return false;\n            }\n        }\n        let last_len = groups.last().unwrap().len();\n        if last_len < 1 || last_len > 4 {\n            return false;\n        }\n        // No empty groups already checked\n    } else {\n        // no separator: single plain run of digits\n        // just collect digits directly\n    }\n\n    // Collect all digits in order (removing separator)\n    let mut digits: Vec<u8> = Vec::new();\n    if separator == ' ' || separator == '-' {\n        for g in &groups {\n            for ch in g.chars() {\n                if ch.is_ascii_digit() {\n                    let d = ch.to_digit(10).unwrap();\n                    digits.push(d);\n                }\n            }\n        }\n    } else {\n        for ch in s.chars() {\n            if ch.is_ascii_digit() {\n                let d = ch.to_digit(10).unwrap();\n                digits.push(d);\n            }\n        }\n    }\n\n    // Check digit count 13..19 inclusive\n    if digits.len() < 13 || digits.len() > 19 {\n        return false;\n    }\n\n    // Check all zeros\n    if digits.iter().all(|&d| d == 0) {\n        return false;\n    }\n\n    // Luhn check on digits in order\n    let mut total = 0;\n    // iterate from rightmost (position 0), so we need to go backwards\n    for (i, d) in digits.iter().enumerate().rev() {\n        let pos = i as usize; // 0 for rightmost\n        if pos % 2 == 0 { // even position (0-indexed from right)\n            total += d;\n        } else { // odd position\n            let doubled = d * 2;\n            if doubled > 9 {\n                total += doubled - 9;\n            } else {\n                total += doubled;\n            }\n        }\n    }\n\n    total % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Check allowed characters: only digits, space, hyphen\n    for ch in s.chars() {\n        if !ch.is_ascii_digit() && ch != ' ' && ch != '-' {\n            return false;\n        }\n    }\n\n    // Determine separator type if any\n    let mut has_space = false;\n    let mut has_hyphen = false;\n    for ch in s.chars() {\n        if ch == ' ' {\n            has_space = true;\n        } else if ch == '-' {\n            has_hyphen = true;\n        }\n    }\n    if has_space && has_hyphen {\n        return false; // mixed separators\n    }\n\n    // Split into groups by separator\n    let separator = if has_space && !has_hyphen { ' ' } else if has_hyphen && !has_space { '-' } else { return false }; // no separator case handled separately\n    // Actually if no separator, separator is None; handle uniformly\n    if separator == ' ' || separator == '-' {\n        let mut groups: Vec<String> = Vec::new();\n        let mut current = String::new();\n        for ch in s.chars() {\n            if ch == separator {\n                if current.is_empty() || groups.last().map_or(false, |g| g.is_empty()) {\n                    return false; // leading or trailing or consecutive separator\n                }\n                groups.push(current);\n                current.clear();\n            } else {\n                current.push(ch);\n            }\n        }\n        if current.is_empty() {\n            return false; // trailing separator\n        }\n        groups.push(current);\n\n        // Check group sizes: all but last exactly 4, last 1-4\n        for g in &groups[..groups.len()-1] {\n            if g.len() != 4 {\n                return false;\n            }\n        }\n        let last_len = groups.last().unwrap().len();\n        if last_len < 1 || last_len > 4 {\n            return false;\n        }\n        // No empty groups already checked\n    } else {\n        // no separator: single plain run of digits\n        // just collect digits directly\n    }\n\n    // Collect all digits in order (removing separator)\n    let mut digits: Vec<u8> = Vec::new();\n    if separator == ' ' || separator == '-' {\n        for g in &groups {\n            for ch in g.chars() {\n                if ch.is_ascii_digit() {\n                    let d = ch.to_digit(10).unwrap();\n                    digits.push(d);\n                }\n            }\n        }\n    } else {\n        for ch in s.chars() {\n            if ch.is_ascii_digit() {\n                let d = ch.to_digit(10).unwrap();\n                digits.push(d.try_into().unwrap());\n            }\n        }\n    }\n\n    // Check digit count 13..19 inclusive\n    if digits.len() < 13 || digits.len() > 19 {\n        return false;\n    }\n\n    // Check all zeros\n    if digits.iter().all(|&d| d == 0) {\n        return false;\n    }\n\n    // Luhn check on digits in order\n    let mut total = 0;\n    // iterate from rightmost (position 0), so we need to go backwards\n    for (i, d) in digits.iter().enumerate().rev() {\n        let pos = i as usize; // 0 for rightmost\n        if pos % 2 == 0 { // even position (0-indexed from right)\n            total += d;\n        } else { // odd position\n            let doubled = d * 2;\n            if doubled > 9 {\n                total += doubled - 9;\n            } else {\n                total += doubled;\n            }\n        }\n    }\n\n    total % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3367,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 8
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 4
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0425"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "wall_ms": 535
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 620
+   },
+   "wall_ms": 705
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find value `groups` in this scope\n  --> src/lib.rs:68:19\n   |\n68 |         for g in &groups {\n   |                   ^^^^^^ not found in this scope",
+   "diagnostics_before": "error[E0425]: cannot find value `groups` in this scope\n  --> src/lib.rs:68:19\n   |\n68 |         for g in &groups {\n   |                   ^^^^^^ not found in this scope\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:80:29\n   |\n80 |                 digits.push(d);\n   |                        ---- ^ expected `u8`, found `u32`\n   |                        |\n   |                        arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: you can convert a `u32` to a `u8` and panic if the converted value doesn't fit\n   |\n80 |                 digits.push(d.try_into().unwrap());\n   |                              ++++++++++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 481
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1746
+ }
+}

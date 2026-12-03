@@ -1,0 +1,115 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8d685f4ce356a19bd03710a7dfef90075902272ad2bd8ea817c2dc1292ce8aad",
+  "run_id": "47006430693",
+  "sample_id": "s3",
+  "task": "apply_ledger"
+ },
+ "cases": 2000,
+ "detail": "E0282, E0308, E0599",
+ "diagnostics": "error[E0282]: type annotations needed\n --> src/lib.rs:2:69\n  |\n2 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c| c.is_whitespace())).collect();\n  |                                                                     ^  - type must be known at this point\n  |\nhelp: consider giving this closure parameter an explicit type\n  |\n2 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c: /* Type */| c.is_whitespace())).collect();\n  |                                                                      ++++++++++++\n\nerror[E0599]: no method named `split_max` found for reference `&str` in the current scope\n --> src/lib.rs:8:41\n  |\n8 |         let mut parts: Vec<&str> = line.split_max(|s| s.is_whitespace()).collect();\n  |                                         ^^^^^^^^^\n  |\nhelp: there is a method `split` with a similar name\n  |\n8 -         let mut parts: Vec<&str> = line.split_max(|s| s.is_whitespace()).collect();\n8 +         let mut parts: Vec<&str> = line.split(|s| s.is_whitespace()).collect();\n  |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:20\n   |\n53 |         if base != current {\n   |            ----    ^^^^^^^ expected `Option<u64>`, found `u64`\n   |            |\n   |            expected because this is `Option<u64>`\n   |\n   = note: expected enum `Option<u64>`\n              found type `u64`\nhelp: try wrapping the expression in `Some`\n   |\n53 |         if base != Some(current) {\n   |                    +++++       +",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn apply_ledger(start: u64, text: &str) -> Option<u64> {\n    let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_match(|c| c.is_whitespace())).collect();\n    let mut current = start;\n    for line in lines {\n        if line.is_empty() {\n            continue;\n        }\n        let mut parts: Vec<&str> = line.split_max(|s| s.is_whitespace()).collect();\n        if parts.len() != 3 {\n            return None;\n        }\n        if parts[1] != \"add\" {\n            return None;\n        }\n        let base_str = parts[0];\n        let amount_str = parts[2];\n        if base_str.is_empty() || amount_str.is_empty() {\n            return None;\n        }\n        if base_str.starts_with('0') && base_str.len() > 1 || amount_str.starts_with('0') && amount_str.len() > 1 {\n            return None;\n        }\n        if base_str == \"0\" && base_str.len() == 1 && amount_str == \"0\" && amount_str.len() == 1 {\n            // \"0\" is allowed as single zero, no leading zero check needed for zero itself\n            // but we already checked starts_with('0') for len>1, so zero as single char passes\n        }\n        // parse base\n        if !base_str.is_ascii_digit_only() { // need proper check\n            // better: use from_str\n        }\n        // proper parsing with validation\n        let base = match u64::from_str_radix(base_str, 10) {\n            Ok(b) if b == u64::MAX + 1 => None, // not needed, from_str will parse\n            Ok(b) => b,\n            Err(_) => return None,\n        };\n        // check leading zero: \"0x...\" not allowed, \"01\" not allowed, but \"0\" alone is ok\n        if base_str.len() > 1 && base_str.starts_with('0') {\n            return None;\n        }\n        // same for amount\n        if amount_str.len() > 1 && amount_str.starts_with('0') {\n            return None;\n        }\n        if amount_str == \"0\" && amount_str.len() == 1 && base_str == \"0\" && base_str.len() == 1 {\n            // allowed\n        }\n        let amount = match u64::from_str_radix(amount_str, 10) {\n            Ok(a) => a,\n            Err(_) => return None,\n        };\n        // check amount zero is allowed\n        if base != current {\n            return None;\n        }\n        // check overflow: current + amount > u64::MAX\n        if amount == 0 || current <= u64::MAX - amount {\n            current = current + amount;\n        } else {\n            return None; // overflow would occur\n        }\n    }\n    Some(current)\n}\n",
+  "fixed": "pub fn apply_ledger(start: u64, text: &str) -> Option<u64> {\n    let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c| c.is_whitespace())).collect();\n    let mut current = start;\n    for line in lines {\n        if line.is_empty() {\n            continue;\n        }\n        let mut parts: Vec<&str> = line.split_max(|s| s.is_whitespace()).collect();\n        if parts.len() != 3 {\n            return None;\n        }\n        if parts[1] != \"add\" {\n            return None;\n        }\n        let base_str = parts[0];\n        let amount_str = parts[2];\n        if base_str.is_empty() || amount_str.is_empty() {\n            return None;\n        }\n        if base_str.starts_with('0') && base_str.len() > 1 || amount_str.starts_with('0') && amount_str.len() > 1 {\n            return None;\n        }\n        if base_str == \"0\" && base_str.len() == 1 && amount_str == \"0\" && amount_str.len() == 1 {\n            // \"0\" is allowed as single zero, no leading zero check needed for zero itself\n            // but we already checked starts_with('0') for len>1, so zero as single char passes\n        }\n        // parse base\n        if !base_str.is_ascii_digit_only() { // need proper check\n            // better: use from_str\n        }\n        // proper parsing with validation\n        let base = match u64::from_str_radix(base_str, 10) {\n            Ok(b) if b == u64::MAX + 1 => None, // not needed, from_str will parse\n            Ok(b) => Some(b),\n            Err(_) => return None,\n        };\n        // check leading zero: \"0x...\" not allowed, \"01\" not allowed, but \"0\" alone is ok\n        if base_str.len() > 1 && base_str.starts_with('0') {\n            return None;\n        }\n        // same for amount\n        if amount_str.len() > 1 && amount_str.starts_with('0') {\n            return None;\n        }\n        if amount_str == \"0\" && amount_str.len() == 1 && base_str == \"0\" && base_str.len() == 1 {\n            // allowed\n        }\n        let amount = match u64::from_str_radix(amount_str, 10) {\n            Ok(a) => a,\n            Err(_) => return None,\n        };\n        // check amount zero is allowed\n        if base != current {\n            return None;\n        }\n        // check overflow: current + amount > u64::MAX\n        if amount == 0 || current <= u64::MAX - amount {\n            current = current + amount;\n        } else {\n            return None; // overflow would occur\n        }\n    }\n    Some(current)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2424,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 7
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 524
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 526
+   },
+   "wall_ms": 600
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282",
+    "E0308",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0282]: type annotations needed\n --> src/lib.rs:2:69\n  |\n2 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c| c.is_whitespace())).collect();\n  |                                                                     ^  - type must be known at this point\n  |\nhelp: consider giving this closure parameter an explicit type\n  |\n2 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c: /* Type */| c.is_whitespace())).collect();\n  |                                                                      ++++++++++++\n\nerror[E0599]: no method named `split_max` found for reference `&str` in the current scope\n --> src/lib.rs:8:41\n  |\n8 |         let mut parts: Vec<&str> = line.split_max(|s| s.is_whitespace()).collect();\n  |                                         ^^^^^^^^^\n  |\nhelp: there is a method `split` with a similar name\n  |\n8 -         let mut parts: Vec<&str> = line.split_max(|s| s.is_whitespace()).collect();\n8 +         let mut parts: Vec<&str> = line.split(|s| s.is_whitespace()).collect();\n  |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:20\n   |\n53 |         if base != current {\n   |            ----    ^^^^^^^ expected `Option<u64>`, found `u64`\n   |            |\n   |            expected because this is `Option<u64>`\n   |\n   = note: expected enum `Option<u64>`\n              found type `u64`\nhelp: try wrapping the expression in `Some`\n   |\n53 |         if base != Some(current) {\n   |                    +++++       +",
+   "diagnostics_before": "error[E0599]: no method named `trim_match` found for reference `&str` in the current scope\n --> src/lib.rs:2:55\n  |\n2 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_match(|c| c.is_whitespace())).collect();\n  |                                                       ^^^^^^^^^^\n  |\nhelp: there is a method `trim_matches` with a similar name\n  |\n2 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c| c.is_whitespace())).collect();\n  |                                                                 ++\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:34:22\n   |\n32 |           let base = match u64::from_str_radix(base_str, 10) {\n   |  ____________________-\n33 | |             Ok(b) if b == u64::MAX + 1 => None, // not needed, from_str will parse\n   | |                                           ---- this is found to be of type `Option<_>`\n34 | |             Ok(b) => b,\n   | |                      ^ expected `Option<_>`, found `u64`\n35 | |             Err(_) => return None,\n36 | |         };\n   | |_________- `match` arms have incompatible types\n   |\n   = note: expected enum `Option<_>`\n              found type `u64`\nhelp: try wrapping the expression in `Some`\n   |\n34 |             Ok(b) => Some(b),\n   |                      +++++ +",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 575
+   },
+   "wall_ms": 683
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "be481be57b7ff96a84f3c0e5e4e12add6d98839f3780cd7fd758385a475bc634",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1828
+ }
+}

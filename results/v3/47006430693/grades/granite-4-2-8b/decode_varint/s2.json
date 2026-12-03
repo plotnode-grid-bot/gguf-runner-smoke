@@ -1,0 +1,197 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "b7bdf960dd6ae4379b0b8ad90e6f45a0956b6b5efcce47a11e1dfd3dde295b91",
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "82b68cbdeed75f3df480e7c567767c6baea1fa252842c7493b95d0928cbaa114",
+  "run_id": "47006430693",
+  "sample_id": "s2",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": "hidden: 1376 mismatches, 1272 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:49:20\n   |\n49 |         if value > u64::MAX {\n   |            -----   ^^^^^^^^ expected `u8`, found `u64`\n   |            |\n   |            expected because this is `u8`\n   |\nhelp: you can convert `value` from `u8` to `u64`, matching the type of `u64::MAX`\n   |\n49 |         if u64::from(value) > u64::MAX {\n   |            ++++++++++     +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:10\n   |\n53 |         vals.push(value);\n   |         ----      ----- this argument has type `u8`...\n   |         |\n   |         ... which causes `vals` to have type `Vec<u8>`\n54 |     }\n55 |     Some(vals)\n   |     ---- ^^^^ expected `Vec<u64>`, found `Vec<u8>`\n   |     |\n   |     arguments to this enum variant are incorrect\n   |\n   = note: expected struct `Vec<u64>`\n              found struct `Vec<u8>`\nhelp: the type constructed contains `Vec<u8>` due to the type of the argument passed\n  --> src/lib.rs:55:5\n   |\n55 |     Some(vals)\n   |     ^^^^^----^\n   |          |\n   |          this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: you can convert a `u8` to a `u64`\n   |\n53 |         vals.push(value.into());\n   |                        +++++++",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut vals = Vec::new();\n    let mut i = 0;\n    while i < bytes.len() {\n        let mut value = 0;\n        let mut bits_set = 0;\n        let mut first = true;\n        while i < bytes.len() && bytes[i] & 0x80 != 0 {\n            if first && bits_set > 0 && bytes[i] == 0 {\n                return None; // overlong: first byte zero not allowed except single 0\n            }\n            value |= (bytes[i] & 0x7f) << bits_set;\n            bits_set += 7;\n            i += 1;\n        }\n        if i >= bytes.len() {\n            return None; // truncated\n        }\n        let last_byte = bytes[i] & 0x7f;\n        if first && last_byte == 0 {\n            // single byte zero is valid only if it's the only byte\n            if i == 0 {\n                // bytes[0] == 0x00 -> valid single zero\n            } else {\n                return None; // overlong: [0x80, 0x00] style\n            }\n        }\n        value |= last_byte << bits_set;\n        bits_set += 7;\n        i += 1;\n\n        // check size\n        if bits_set > 64 {\n            return None;\n        }\n        if bits_set == 64 && last_byte > 1 {\n            // exactly 64 bits set, and last byte has bit 1 would push bit 64?\n            // simpler: if we used 10 bytes and last byte != 0x00, 0x01?\n            // per spec: tenth byte must be 0x00 or 0x01, else too big\n            if bits_set == 64 && last_byte > 1 {\n                return None;\n            }\n        }\n        // check overlong for multi-byte zero end\n        if bits_set > 7 && last_byte == 0 {\n            return None;\n        }\n\n        if value > u64::MAX {\n            return None;\n        }\n\n        vals.push(value);\n    }\n    Some(vals)\n}\n",
+  "fixed": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut vals = Vec::new();\n    let mut i = 0;\n    while i < bytes.len() {\n        let mut value = 0;\n        let mut bits_set = 0;\n        let mut first = true;\n        while i < bytes.len() && bytes[i] & 0x80 != 0 {\n            if first && bits_set > 0 && bytes[i] == 0 {\n                return None; // overlong: first byte zero not allowed except single 0\n            }\n            value |= (bytes[i] & 0x7f) << bits_set;\n            bits_set += 7;\n            i += 1;\n        }\n        if i >= bytes.len() {\n            return None; // truncated\n        }\n        let last_byte = bytes[i] & 0x7f;\n        if first && last_byte == 0 {\n            // single byte zero is valid only if it's the only byte\n            if i == 0 {\n                // bytes[0] == 0x00 -> valid single zero\n            } else {\n                return None; // overlong: [0x80, 0x00] style\n            }\n        }\n        value |= last_byte << bits_set;\n        bits_set += 7;\n        i += 1;\n\n        // check size\n        if bits_set > 64 {\n            return None;\n        }\n        if bits_set == 64 && last_byte > 1 {\n            // exactly 64 bits set, and last byte has bit 1 would push bit 64?\n            // simpler: if we used 10 bytes and last byte != 0x00, 0x01?\n            // per spec: tenth byte must be 0x00 or 0x01, else too big\n            if bits_set == 64 && last_byte > 1 {\n                return None;\n            }\n        }\n        // check overlong for multi-byte zero end\n        if bits_set > 7 && last_byte == 0 {\n            return None;\n        }\n\n        if u64::from(value) > u64::MAX {\n            return None;\n        }\n\n        vals.push(value.into());\n    }\n    Some(vals)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1733,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 518
+   },
+   "wall_ms": 579
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 519
+   },
+   "wall_ms": 601
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n --> src/lib.rs:7:13\n  |\n7 |         let mut first = true;\n  |             ----^^^^^\n  |             |\n  |             help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:49:20\n   |\n49 |         if value > u64::MAX {\n   |            -----   ^^^^^^^^ expected `u8`, found `u64`\n   |            |\n   |            expected because this is `u8`\n   |\nhelp: you can convert `value` from `u8` to `u64`, matching the type of `u64::MAX`\n   |\n49 |         if u64::from(value) > u64::MAX {\n   |            ++++++++++     +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:10\n   |\n53 |         vals.push(value);\n   |         ----      ----- this argument has type `u8`...\n   |         |\n   |         ... which causes `vals` to have type `Vec<u8>`\n54 |     }\n55 |     Some(vals)\n   |     ---- ^^^^ expected `Vec<u64>`, found `Vec<u8>`\n   |     |\n   |     arguments to this enum variant are incorrect\n   |\n   = note: expected struct `Vec<u64>`\n              found struct `Vec<u8>`\nhelp: the type constructed contains `Vec<u8>` due to the type of the argument passed\n  --> src/lib.rs:55:5\n   |\n55 |     Some(vals)\n   |     ^^^^^----^\n   |          |\n   |          this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\nhelp: you can convert a `u8` to a `u64`\n   |\n53 |         vals.push(value.into());\n   |                        +++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 572
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1978
+   },
+   "wall_ms": 2065
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 269
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "status": "pass",
+   "wall_ms": 754
+  },
+  {
+   "failures": [
+    {
+     "index": 212
+    },
+    {
+     "index": 725
+    },
+    {
+     "index": 1155
+    },
+    {
+     "index": 1652
+    },
+    {
+     "index": 334
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 1376,
+    "missing": 0,
+    "panics": 1272,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2916
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "c99e852e8e841e04c65243e9b30581a8f09a58b7de38fa51220a693128cd8190",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 8248
+ }
+}

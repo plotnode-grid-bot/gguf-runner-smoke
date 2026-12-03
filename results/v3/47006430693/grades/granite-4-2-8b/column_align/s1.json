@@ -1,0 +1,116 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a4e35421581d50c1b1efb3a95ebc8ee943fee002bbb142b108dee4c8240b34fd",
+  "run_id": "47006430693",
+  "sample_id": "s1",
+  "task": "column_align"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:34:30\n   |\n25 |             let mut padded = cell;\n   |                              ---- expected due to this value\n...\n34 |                     padded = cell.to_owned() + &\" \".repeat(width - cell_len);\n   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&String`, found `String`\n   |\nhelp: consider borrowing here\n   |\n34 |                     padded = &(cell.to_owned() + &\" \".repeat(width - cell_len));\n   |                              ++                                               +",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0369",
+  "E0615",
+  "E0616"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return Vec::new();\n    }\n    \n    let max_cols = rows.iter().map(|row| row.len).max().unwrap_or(0);\n    let mut col_widths = vec![0usize; max_cols];\n    \n    for row in rows {\n        for (col_idx, cell) in row.iter().enumerate() {\n            let width = cell.chars().count();\n            col_widths[col_idx] = col_widths[col_idx].max(width);\n        }\n    }\n    \n    let mut result = Vec::with_capacity(rows.len);\n    \n    for row in rows {\n        let mut line_parts = Vec::new();\n        \n        for (col_idx, cell) in row.iter().enumerate() {\n            let width = col_widths[col_idx];\n            let cell_len = cell.chars().count();\n            \n            let mut padded = cell;\n            if right {\n                // pad left\n                if cell_len < width {\n                    padded = \" \".repeat(width - cell_len) + &cell;\n                }\n            } else {\n                // pad right, but only if not the last cell of this row\n                if col_idx < row.len - 1 && cell_len < width {\n                    padded = cell + \" \".repeat(width - cell_len);\n                } else {\n                    // last cell of row gets no padding\n                    padded = cell;\n                }\n            }\n            line_parts.push(padded);\n        }\n        \n        // join with exactly two spaces\n        let mut line = String::new();\n        for i in 0..line_parts.len() {\n            if i > 0 {\n                line.push_str(\"  \"); // two spaces separator\n            }\n            line.push_str(&line_parts[i]);\n        }\n        result.push(line);\n    }\n    \n    result\n}\n",
+  "fixed": "pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return Vec::new();\n    }\n    \n    let max_cols = rows.iter().map(|row| row.len()).max().unwrap_or(0);\n    let mut col_widths = vec![0usize; max_cols];\n    \n    for row in rows {\n        for (col_idx, cell) in row.iter().enumerate() {\n            let width = cell.chars().count();\n            col_widths[col_idx] = col_widths[col_idx].max(width);\n        }\n    }\n    \n    let mut result = Vec::with_capacity(rows.len());\n    \n    for row in rows {\n        let mut line_parts = Vec::new();\n        \n        for (col_idx, cell) in row.iter().enumerate() {\n            let width = col_widths[col_idx];\n            let cell_len = cell.chars().count();\n            \n            let mut padded = cell;\n            if right {\n                // pad left\n                if cell_len < width {\n                    padded = &(\" \".repeat(width - cell_len) + &cell);\n                }\n            } else {\n                // pad right, but only if not the last cell of this row\n                if col_idx < row.len() - 1 && cell_len < width {\n                    padded = cell.to_owned() + &\" \".repeat(width - cell_len);\n                } else {\n                    // last cell of row gets no padding\n                    padded = cell;\n                }\n            }\n            line_parts.push(padded);\n        }\n        \n        // join with exactly two spaces\n        let mut line = String::new();\n        for i in 0..line_parts.len() {\n            if i > 0 {\n                line.push_str(\"  \"); // two spaces separator\n            }\n            line.push_str(&line_parts[i]);\n        }\n        result.push(line);\n    }\n    \n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1715,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0369",
+    "E0615",
+    "E0616"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 532
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 535
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:34:30\n   |\n25 |             let mut padded = cell;\n   |                              ---- expected due to this value\n...\n34 |                     padded = cell.to_owned() + &\" \".repeat(width - cell_len);\n   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&String`, found `String`\n   |\nhelp: consider borrowing here\n   |\n34 |                     padded = &(cell.to_owned() + &\" \".repeat(width - cell_len));\n   |                              ++                                               +",
+   "diagnostics_before": "error[E0616]: field `len` of struct `Vec` is private\n --> src/lib.rs:6:46\n  |\n6 |     let max_cols = rows.iter().map(|row| row.len).max().unwrap_or(0);\n  |                                              ^^^ private field\n  |\nhelp: a method `len` also exists, call it with parentheses\n  |\n6 |     let max_cols = rows.iter().map(|row| row.len()).max().unwrap_or(0);\n  |                                                 ++\n\nerror[E0615]: attempted to take value of method `len` on type `&[Vec<String>]`\n  --> src/lib.rs:16:46\n   |\n16 |     let mut result = Vec::with_capacity(rows.len);\n   |                                              ^^^ method, not a field\n   |\nhelp: use parentheses to call the method\n   |\n16 |     let mut result = Vec::with_capacity(rows.len());\n   |                                                 ++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:29:30\n   |\n25 |             let mut padded = cell;\n   |                              ---- expected due to this value\n...\n29 |                     padded = \" \".repeat(width - cell_len) + &cell;\n   |                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&String`, found `String`\n   |\nhelp: consider borrowing here\n   |\n29 |                     padded = &(\" \".repeat(width - cell_len) + &cell);\n   |                              ++                                    +\n\nerror[E0616]: field `len` of struct `Vec` is private\n  --> src/lib.rs:33:34\n   |\n33 |                 if col_idx < row.len - 1 && cell_len < width {\n   |                                  ^^^ private field\n   |\nhelp: a method `len` also exists, call it with parentheses\n   |\n33 |                 if col_idx < row.len() - 1 && cell_len < width {\n   |                                     ++\n\nerror[E0369]: cannot add `String` to `&String`\n  --> src/lib.rs:34:35\n   |\n34 |                     padded = cell + \" \".repeat(width - cell_len);\n   |                              ---- ^ ---------------------------- String\n   |                              |    |\n   |                              |    `+` cannot be used to concatenate a `&str` with a `String`\n   |                              &String\n   |\nhelp: create an owned `String` on the left and add a borrow on the right\n   |\n34 |                     padded = cell.to_owned() + &\" \".repeat(width - cell_len);\n   |                                  +++++++++++   +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 425
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c003eac0531f2fe80b2764f0f900b7ec86775526de9a0f71b3eaeebae0b26344",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1506
+ }
+}

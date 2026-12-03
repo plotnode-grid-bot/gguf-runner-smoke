@@ -1,0 +1,110 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "87113b42414ff195daf59b2189bdc53d989bb9f83d77446fa5941a2ec9850f48",
+  "run_id": "47006430693",
+  "sample_id": "s3",
+  "task": "top_k_stable"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:26:24\n   |\n26 |                 return v2 < v1;\n   |                        ^^^^^^^ expected `Ordering`, found `bool`\n   |\nnote: return type inferred to be `std::cmp::Ordering` here\n  --> src/lib.rs:26:24\n   |\n26 |                 return v2 < v1;\n   |                        ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:5\n   |\n 1 | pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n   |                                                  ----------------- expected `Vec<(usize, i64)>` because of return type\n...\n46 |     result\n   |     ^^^^^^ expected `Vec<(usize, i64)>`, found `Vec<(usize, &i64)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(_, &_)>`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return vec![];\n    }\n    let k = k.min(values.len());\n    let mut ranked = values.iter().enumerate().map(|(i, v)| (i, v)).collect::<Vec<_>>();\n    \n    // Stable sort by rank: higher value first, then smaller index first\n    ranked.sort_unstable_by(|a, b| {\n        let (i1, v1) = a;\n        let (i2, v2) = b;\n        if v1 != v2 {\n            // Larger value ranks higher -> reverse order for sort_unstable_by\n            // We want v1 > v2 to come before v2 < v1, so return v2 < v1?\n            // sort_unstable_by returns true if a should go before b.\n            // We want higher value first, so if v1 > v2, a should come before b.\n            if v1 > v2 {\n                false // a (v1) is greater, so a should come before b? Let's think:\n                // sort_unstable_by(cmp) where cmp(a,b) returns true if a < b in the sorted order?\n                // Actually: sort_unstable_by takes a comparator that returns true if a should go before b.\n                // So we want: if v1 > v2, then (i1,v1) should come before (i2,v2) -> return true for a before b.\n                // But careful: if v1 > v2, we want a before b, so cmp(a,b) should return true when v1 > v2? Let's define:\n                // We want descending by value, but ascending by index for ties.\n                // So comparator: if v1 != v2, return v2 < v1 (i.e., if v1 > v2, then a should come before b, so cmp(a,b) = v2 < v1).\n                // Because if v1 > v2, then v2 < v1 is true, so cmp(a,b) returns true, meaning a comes before b. Good.\n                return v2 < v1;\n            } else if v1 < v2 {\n                return false; // v1 < v2, so b should come before a -> cmp(a,b) false\n            } else {\n                // equal values: smaller index ranks higher -> smaller index should come first\n                // so if i1 < i2, a should come before b -> return true if i1 < i2\n                return i1 < i2;\n            }\n        } else {\n            // equal values: smaller index ranks higher\n            return i1 < i2;\n        }\n    });\n    \n    // Take first k elements (highest ranked)\n    let mut result = ranked[..k].to_vec();\n    \n    // Sort result by index (ascending)\n    result.sort_unstable_by(|a, b| a.0.cmp(&b.0));\n    \n    result\n}\n",
+  "fixed": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if k == 0 || values.is_empty() {\n        return vec![];\n    }\n    let k = k.min(values.len());\n    let mut ranked = values.iter().enumerate().map(|(i, v)| (i, v)).collect::<Vec<_>>();\n    \n    // Stable sort by rank: higher value first, then smaller index first\n    ranked.sort_unstable_by(|a, b| {\n        let (i1, v1) = a;\n        let (i2, v2) = b;\n        if v1 != v2 {\n            // Larger value ranks higher -> reverse order for sort_unstable_by\n            // We want v1 > v2 to come before v2 < v1, so return v2 < v1?\n            // sort_unstable_by returns true if a should go before b.\n            // We want higher value first, so if v1 > v2, a should come before b.\n            if v1 > v2 {\n                false; // a (v1) is greater, so a should come before b? Let's think:\n                // sort_unstable_by(cmp) where cmp(a,b) returns true if a < b in the sorted order?\n                // Actually: sort_unstable_by takes a comparator that returns true if a should go before b.\n                // So we want: if v1 > v2, then (i1,v1) should come before (i2,v2) -> return true for a before b.\n                // But careful: if v1 > v2, we want a before b, so cmp(a,b) should return true when v1 > v2? Let's define:\n                // We want descending by value, but ascending by index for ties.\n                // So comparator: if v1 != v2, return v2 < v1 (i.e., if v1 > v2, then a should come before b, so cmp(a,b) = v2 < v1).\n                // Because if v1 > v2, then v2 < v1 is true, so cmp(a,b) returns true, meaning a comes before b. Good.\n                return v2 < v1;\n            } else if v1 < v2 {\n                return false; // v1 < v2, so b should come before a -> cmp(a,b) false\n            } else {\n                // equal values: smaller index ranks higher -> smaller index should come first\n                // so if i1 < i2, a should come before b -> return true if i1 < i2\n                return i1 < i2;\n            }\n        } else {\n            // equal values: smaller index ranks higher\n            return i1 < i2;\n        }\n    });\n    \n    // Take first k elements (highest ranked)\n    let mut result = ranked[..k].to_vec();\n    \n    // Sort result by index (ascending)\n    result.sort_unstable_by(|a, b| a.0.cmp(&b.0));\n    \n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2360,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 418
+   },
+   "wall_ms": 483
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 548
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:26:24\n   |\n26 |                 return v2 < v1;\n   |                        ^^^^^^^ expected `Ordering`, found `bool`\n   |\nnote: return type inferred to be `std::cmp::Ordering` here\n  --> src/lib.rs:26:24\n   |\n26 |                 return v2 < v1;\n   |                        ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:5\n   |\n 1 | pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n   |                                                  ----------------- expected `Vec<(usize, i64)>` because of return type\n...\n46 |     result\n   |     ^^^^^^ expected `Vec<(usize, i64)>`, found `Vec<(usize, &i64)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(_, &_)>`",
+   "diagnostics_before": "error: expected `;`, found keyword `return`\n  --> src/lib.rs:18:22\n   |\n18 |                 false // a (v1) is greater, so a should come before b? Let's think:\n   |                      ^ help: add `;` here\n...\n26 |                 return v2 < v1;\n   |                 ------ unexpected token\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:26:24\n   |\n26 |                 return v2 < v1;\n   |                        ^^^^^^^ expected `Ordering`, found `bool`\n   |\nnote: return type inferred to be `std::cmp::Ordering` here\n  --> src/lib.rs:26:24\n   |\n26 |                 return v2 < v1;\n   |                        ^^^^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:5\n   |\n 1 | pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n   |                                                  ----------------- expected `Vec<(usize, i64)>` because of return type\n...\n46 |     result\n   |     ^^^^^^ expected `Vec<(usize, i64)>`, found `Vec<(usize, &i64)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(_, &_)>`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 517
+   },
+   "wall_ms": 603
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "432294bbe60bfa55ef1f15301f1d5cf44e3c4505e1951e282069a3fc76c1473a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1644
+ }
+}

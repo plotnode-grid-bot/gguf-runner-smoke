@@ -1,0 +1,46 @@
+{
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "33cb0a5657a3b9e9a74d479e676a6d1036a0ff672153793f31401e94d3bf8c25",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 381.605
+ },
+ "gguf_sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "granite-4-2-8b",
+ "prompt_sha256": "6cfd0a4c6085e3cdba1e8f3ba5ab29fac1ffbe4454d70d5106e71224fe0a8ba9",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn eval_rpn(expr: &str) -> Option<i64> {\n    fn parse_token(s: &str) -> Option<i64> {\n        if s.is_empty() {\n            return None;\n        }\n        let mut i = 0;\n        let n = s.len();\n        let mut has_minus = false;\n        if s[i] == '-' {\n            if n == 1 {\n                return None;\n            }\n            has_minus = true;\n            i += 1;\n        }\n        if i < n && s[i] == '0' {\n            if n - i > 1 {\n                return None;\n            }\n            // only single zero allowed, so if we have more chars after zero it's bad\n            // but we already checked leading zero: if first digit after optional minus is '0' and there are more digits, it's invalid\n            // handle zero correctly\n            if n - i == 1 {\n                // single zero\n                return Some(0);\n            } else {\n                return None;\n            }\n        }\n        if i < n && !s[i].is_ascii_digit() {\n            return None;\n        }\n        let mut num = 0;\n        for j in i..n {\n            let ch = s[j];\n            if !ch.is_ascii_digit() {\n                return None;\n            }\n            let digit = ch.to_ascii_lowercase().as_full_digit();\n            if digit < 0 || digit > 9 {\n                return None;\n            }\n            // check overflow before multiplication/addition\n            if has_minus {\n                if num == i64::MIN / 10 && digit > 7 { // rough check, better to use safe method\n                    return None;\n                }\n            }\n            num = num * 10 + digit as i64;\n            // simple overflow check for positive numbers; for negative we need to be careful\n            // we'll do overflow check after parsing using safe bounds\n        }\n        if has_minus {\n            num = -num;\n            if num == i64::MIN {\n                // fine\n            } else if num < i64::MIN {\n                return None;\n            }\n        }\n        // final overflow check: num must be in [-i64::MAX-1, i64::MAX] actually i64 range is [-i64::MAX-1, i64::MAX]\n        // but we already did some checks; simpler: try to convert and check bounds\n        if num < i64::MIN || num > i64::MAX {\n            return None;\n        }\n        Some(num)\n    }\n\n    // Better approach: tokenize and validate strictly\n    let mut stack = Vec::new();\n\n    let mut chars = expr.chars();\n    let mut token_start = None;\n    for (i, ch) in chars.enumerate() {\n        if ch.is_ascii_whitespace() {\n            if let Some(start) = token_start {\n                let token = expr[start..i].trim_start_matches(|c| c.is_ascii_whitespace()).trim_end_matches(|c| c.is_ascii_whitespace());\n                // token should not contain whitespace inside; but we trimmed anyway\n                // actually token may have leading/trailing whitespace due to multiple separators; trim\n                let token_clean = token.trim_start_matches(|c| c.is_ascii_whitespace()).trim_end_matches(|c| c.is_ascii_whitespace());\n                // if token_clean is empty after trim, skip\n                if token_clean.is_empty() {\n                    continue;\n                }\n                match token_clean {\n                    \"+\" | \"-\" | \"*\" | \"/\" => {\n                        token_start = None;\n                        // operator\n                        if stack.len() < 2 {\n                            return None;\n                        }\n                        let right = stack.pop().ok_or(())?;\n                        let left = stack.pop().ok_or(())?;\n                        match ch {\n                            '+' => {\n                                if left > i64::MAX - right {\n                                    return None;\n                                }\n                                stack.push(left + right);\n                            }\n                            '-' => {\n                                if left < i64::MIN + right {\n                                    // better: left - right < i64::MIN or > i64::MAX?\n                                    // check overflow: if left < i64::MIN +",
+ "run_id": "47006430693",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "eval_rpn",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 58,
+  "predicted_ms": 368653.39,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.7749643099714882,
+  "prompt_ms": 12537.77,
+  "prompt_n": 455,
+  "prompt_per_second": 36.29034509326618,
+  "wall_s": 381.605
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 513
+ },
+ "wrapped_completion": null
+}

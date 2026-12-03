@@ -1,0 +1,183 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "d1278fa87b8c78635774a502f9d0b52222cd77467540195e86ce9168ac0bddca",
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2c111bc152fcdcfff3c6891f6346d25c498cbc6c3a7f19c4b702a544b734ba9f",
+  "run_id": "47006430693",
+  "sample_id": "s1",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error[E0433]: cannot find type `HashMap` in this scope\n --> src/lib.rs:7:60\n  |\n7 |     let mut usage: std::collections::HashMap<u16, usize> = HashMap::new();\n  |                                                            ^^^^^^^ use of undeclared type `HashMap`\n  |\nhelp: consider importing this struct\n  |\n1 + use std::collections::HashMap;\n  |\n\nerror[E0277]: can't compare `&u16` with `u16`\n  --> src/lib.rs:16:60\n   |\n16 |             if let Some(pos) = order.iter().position(|k| k == key) {\n   |                                                            ^^ no implementation for `&u16 == u16`\n   |\n   = help: the trait `PartialEq<u16>` is not implemented for `&u16`\nhelp: consider dereferencing here\n   |\n16 |             if let Some(pos) = order.iter().position(|k| *k == key) {\n   |                                                          +",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0433"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    // Map key -> last usage index (position in accesses)\n    let mut usage: std::collections::HashMap<u16, usize> = HashMap::new();\n    // List of keys in order from most recent to least recent\n    let mut order: Vec<u16> = Vec::new();\n    let mut eviction_count = 0u32;\n\n    for (idx, &key) in accesses.iter().enumerate() {\n        if usage.contains_key(&key) {\n            // Hit: update usage and move key to front (most recent)\n            // Remove from current position and push to front\n            if let Some(pos) = order.iter().position(|k| k == key) {\n                order.remove(pos);\n            }\n            order.insert(0, key);\n            usage.insert(key, idx);\n        } else {\n            // Miss\n            if order.len() == capacity {\n                // Evict least recently used (last in order)\n                let evicted_key = order.pop().unwrap();\n                usage.remove(&evicted_key);\n                eviction_count += 1;\n            }\n            // Add new key as most recently used\n            order.insert(0, key);\n            usage.insert(key, idx);\n        }\n    }\n\n    (order, eviction_count)\n}\n",
+  "fixed": "use std::collections::HashMap;\n\npub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    // Map key -> last usage index (position in accesses)\n    let mut usage: std::collections::HashMap<u16, usize> = HashMap::new();\n    // List of keys in order from most recent to least recent\n    let mut order: Vec<u16> = Vec::new();\n    let mut eviction_count = 0u32;\n\n    for (idx, &key) in accesses.iter().enumerate() {\n        if usage.contains_key(&key) {\n            // Hit: update usage and move key to front (most recent)\n            // Remove from current position and push to front\n            if let Some(pos) = order.iter().position(|k| *k == key) {\n                order.remove(pos);\n            }\n            order.insert(0, key);\n            usage.insert(key, idx);\n        } else {\n            // Miss\n            if order.len() == capacity {\n                // Evict least recently used (last in order)\n                let evicted_key = order.pop().unwrap();\n                usage.remove(&evicted_key);\n                eviction_count += 1;\n            }\n            // Add new key as most recently used\n            order.insert(0, key);\n            usage.insert(key, idx);\n        }\n    }\n\n    (order, eviction_count)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1274,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0277",
+    "E0433"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 577
+   },
+   "wall_ms": 638
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 565
+   },
+   "wall_ms": 669
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0433]: cannot find type `HashMap` in this scope\n --> src/lib.rs:7:60\n  |\n7 |     let mut usage: std::collections::HashMap<u16, usize> = HashMap::new();\n  |                                                            ^^^^^^^ use of undeclared type `HashMap`\n  |\nhelp: consider importing this struct\n  |\n1 + use std::collections::HashMap;\n  |\n\nerror[E0277]: can't compare `&u16` with `u16`\n  --> src/lib.rs:16:60\n   |\n16 |             if let Some(pos) = order.iter().position(|k| k == key) {\n   |                                                            ^^ no implementation for `&u16 == u16`\n   |\n   = help: the trait `PartialEq<u16>` is not implemented for `&u16`\nhelp: consider dereferencing here\n   |\n16 |             if let Some(pos) = order.iter().position(|k| *k == key) {\n   |                                                          +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 424
+   },
+   "wall_ms": 491
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1729
+   },
+   "wall_ms": 1779
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1330
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "status": "pass",
+   "wall_ms": 600
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2020,
+    "cases_run": 2020,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "status": "pass",
+   "wall_ms": 3159
+  }
+ ],
+ "status": "pass",
+ "task_hash": "72f14855ba0f8099c607b94f60ed3bfa2b68573c753933fce36034eaa549e420",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 9079
+ }
+}

@@ -1,0 +1,206 @@
+{
+ "autofix_applied": true,
+ "behaviour_hash": "c26c62fb69a60ef2428561d56fd0df297880b3eab9336c0a444e1dc4d3c88a54",
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f56496d52e9f285515157171f2202ab75f441c588f374f8a42636929953efa7b",
+  "run_id": "47006430693",
+  "sample_id": "s0",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0425]: cannot find function, tuple struct or tuple variant `Literal` in this scope\n  --> src/lib.rs:16:25\n   |\n16 |             tokens.push(Literal(pattern.as_bytes()[i + 1]));\n   |                         ^^^^^^^ not found in this scope\n   |\nhelp: consider importing this tuple variant\n   |\n 1 + use crate::Token::Literal;\n   |\n\nerror[E0425]: cannot find value `Star` in this scope\n  --> src/lib.rs:19:25\n   |\n19 |             tokens.push(Star);\n   |                         ^^^^ not found in this scope\n   |\nhelp: consider importing this unit variant\n   |\n 1 + use crate::Token::Star;\n   |\n\nerror[E0425]: cannot find value `Single` in this scope\n  --> src/lib.rs:22:25\n   |\n22 |             tokens.push(Single);\n   |                         ^^^^^^ not found in this scope\n   |\nhelp: consider importing this unit variant\n   |\n 1 + use crate::Token::Single;\n   |\n\nerror[E0425]: cannot find function, tuple struct or tuple variant `Literal` in this scope\n  --> src/lib.rs:26:25\n   |\n26 |             tokens.push(Literal(pattern.as_bytes()[i]));\n   |                         ^^^^^^^ not found in this scope\n   |\nhelp: consider importing this tuple variant\n   |\n 1 + use crate::Token::Literal;\n   |\n\nerror[E0531]: cannot find tuple struct or tuple variant `Literal` in this scope\n  --> src/lib.rs:44:17\n   |\n44 |                 Literal(c) => {\n   |                 ^^^^^^^ not found in this scope\n   |\nhelp: consider importing this tuple variant\n   |\n 1 + use crate::Token::Literal;\n   |",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425",
+  "E0531"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    // Check for dangling backslash: pattern ends with '\\' and not preceded by another '\\'\n    if pattern.ends_with('\\\\') && pattern.len() > 1 && !(pattern.len() > 2 && pattern.chars().nth(pattern.len() - 2).map_or(false, |c| c == '\\\\')) {\n        return None;\n    }\n\n    // Parse pattern into a list of tokens: either Literal (exact char), Single (any char), Star (any run)\n    // Handle escapes: \\x where x is any char (including \\) -> literal x\n    let mut tokens = Vec::new();\n    let mut i = 0;\n    while i < pattern.len() {\n        if pattern.as_bytes()[i] == b'\\\\' && i + 1 < pattern.len() {\n            // Escape: take the next character literally\n            let c = pattern.as_bytes()[i + 1];\n            // If the escaped char is also a backslash, it's fine; otherwise literal\n            tokens.push(Literal(pattern.as_bytes()[i + 1]));\n            i += 2;\n        } else if pattern.as_bytes()[i] == b'*' {\n            tokens.push(Star);\n            i += 1;\n        } else if pattern.as_bytes()[i] == b'?' {\n            tokens.push(Single);\n            i += 1;\n        } else {\n            // Ordinary character\n            tokens.push(Literal(pattern.as_bytes()[i]));\n            i += 1;\n        }\n    }\n\n    // Match whole text against tokens\n    // Use DP: dp[i][j] = whether pattern tokens[0..i] matches text[0..j]\n    // i: pattern index, j: text index\n    let text_bytes = text.as_bytes();\n    let mut dp = vec![vec![false; text_bytes.len() + 1]; tokens.len() + 1];\n    dp[0][0] = true; // empty pattern matches empty text\n\n    for i in 0..tokens.len() {\n        for j in 0..text_bytes.len() + 1 {\n            if !dp[i][j] {\n                continue;\n            }\n            match tokens[i] {\n                Literal(c) => {\n                    if j < text_bytes.len() && text_bytes[j] == c {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n                Single => {\n                    if j < text_bytes.len() {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n                Star => {\n                    // Star can match zero or more\n                    dp[i + 1][j] = true; // match zero\n                    if j < text_bytes.len() {\n                        dp[i + 1][j + 1] = true; // match one\n                    }\n                }\n            }\n        }\n    }\n\n    if dp[tokens.len()][text_bytes.len()] {\n        Some(true)\n    } else {\n        Some(false)\n    }\n}\n\n// Private helper types\nenum Token {\n    Literal(u8),\n    Single,\n    Star,\n}\n",
+  "fixed": "use crate::Token::Star;\nuse crate::Token::Single;\nuse crate::Token::Literal;\n\npub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    // Check for dangling backslash: pattern ends with '\\' and not preceded by another '\\'\n    if pattern.ends_with('\\\\') && pattern.len() > 1 && !(pattern.len() > 2 && pattern.chars().nth(pattern.len() - 2).map_or(false, |c| c == '\\\\')) {\n        return None;\n    }\n\n    // Parse pattern into a list of tokens: either Literal (exact char), Single (any char), Star (any run)\n    // Handle escapes: \\x where x is any char (including \\) -> literal x\n    let mut tokens = Vec::new();\n    let mut i = 0;\n    while i < pattern.len() {\n        if pattern.as_bytes()[i] == b'\\\\' && i + 1 < pattern.len() {\n            // Escape: take the next character literally\n            let c = pattern.as_bytes()[i + 1];\n            // If the escaped char is also a backslash, it's fine; otherwise literal\n            tokens.push(Literal(pattern.as_bytes()[i + 1]));\n            i += 2;\n        } else if pattern.as_bytes()[i] == b'*' {\n            tokens.push(Star);\n            i += 1;\n        } else if pattern.as_bytes()[i] == b'?' {\n            tokens.push(Single);\n            i += 1;\n        } else {\n            // Ordinary character\n            tokens.push(Literal(pattern.as_bytes()[i]));\n            i += 1;\n        }\n    }\n\n    // Match whole text against tokens\n    // Use DP: dp[i][j] = whether pattern tokens[0..i] matches text[0..j]\n    // i: pattern index, j: text index\n    let text_bytes = text.as_bytes();\n    let mut dp = vec![vec![false; text_bytes.len() + 1]; tokens.len() + 1];\n    dp[0][0] = true; // empty pattern matches empty text\n\n    for i in 0..tokens.len() {\n        for j in 0..text_bytes.len() + 1 {\n            if !dp[i][j] {\n                continue;\n            }\n            match tokens[i] {\n                Literal(c) => {\n                    if j < text_bytes.len() && text_bytes[j] == c {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n                Single => {\n                    if j < text_bytes.len() {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n                Star => {\n                    // Star can match zero or more\n                    dp[i + 1][j] = true; // match zero\n                    if j < text_bytes.len() {\n                        dp[i + 1][j + 1] = true; // match one\n                    }\n                }\n            }\n        }\n    }\n\n    if dp[tokens.len()][text_bytes.len()] {\n        Some(true)\n    } else {\n        Some(false)\n    }\n}\n\n// Private helper types\nenum Token {\n    Literal(u8),\n    Single,\n    Star,\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2622,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0425",
+    "E0531"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 528
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 568
+   },
+   "wall_ms": 626
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: unused variable: `c`\n  --> src/lib.rs:18:17\n   |\n18 |             let c = pattern.as_bytes()[i + 1];\n   |                 ^ help: if this is intentional, prefix it with an underscore: `_c`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0425]: cannot find function, tuple struct or tuple variant `Literal` in this scope\n  --> src/lib.rs:16:25\n   |\n16 |             tokens.push(Literal(pattern.as_bytes()[i + 1]));\n   |                         ^^^^^^^ not found in this scope\n   |\nhelp: consider importing this tuple variant\n   |\n 1 + use crate::Token::Literal;\n   |\n\nerror[E0425]: cannot find value `Star` in this scope\n  --> src/lib.rs:19:25\n   |\n19 |             tokens.push(Star);\n   |                         ^^^^ not found in this scope\n   |\nhelp: consider importing this unit variant\n   |\n 1 + use crate::Token::Star;\n   |\n\nerror[E0425]: cannot find value `Single` in this scope\n  --> src/lib.rs:22:25\n   |\n22 |             tokens.push(Single);\n   |                         ^^^^^^ not found in this scope\n   |\nhelp: consider importing this unit variant\n   |\n 1 + use crate::Token::Single;\n   |\n\nerror[E0425]: cannot find function, tuple struct or tuple variant `Literal` in this scope\n  --> src/lib.rs:26:25\n   |\n26 |             tokens.push(Literal(pattern.as_bytes()[i]));\n   |                         ^^^^^^^ not found in this scope\n   |\nhelp: consider importing this tuple variant\n   |\n 1 + use crate::Token::Literal;\n   |\n\nerror[E0531]: cannot find tuple struct or tuple variant `Literal` in this scope\n  --> src/lib.rs:44:17\n   |\n44 |                 Literal(c) => {\n   |                 ^^^^^^^ not found in this scope\n   |\nhelp: consider importing this tuple variant\n   |\n 1 + use crate::Token::Literal;\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "wall_ms": 369
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1523
+   },
+   "wall_ms": 1606
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1602
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(false)",
+     "index": 0,
+     "input": "glob_match(\"a*c\", \"abbc\")",
+     "want": "Some(true)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "status": "wrong_answer",
+   "wall_ms": 848
+  },
+  {
+   "failures": [
+    {
+     "index": 26
+    },
+    {
+     "index": 239
+    },
+    {
+     "index": 567
+    },
+    {
+     "index": 601
+    },
+    {
+     "index": 624
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2056,
+    "cases_run": 2056,
+    "mismatches": 377,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 431
+   },
+   "status": "wrong_answer",
+   "wall_ms": 3186
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 9185
+ }
+}

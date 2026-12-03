@@ -1,0 +1,57 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "764fb16ed9e52d646cd6b901229faf0689671ed0eec7175e4f62706124a8fe46",
+  "run_id": "47006430693",
+  "sample_id": "s3",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "line 23: unsafe is not allowed",
+ "diagnostics": null,
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    struct Node {\n        key: u16,\n        next: Option<*mut Node>,\n        prev: Option<*mut Node>,\n    }\n\n    let mut head = Box::new(Node {\n        key: 0,\n        next: None,\n        prev: None,\n    });\n    let mut tail = head.clone();\n    let mut head_ptr: *mut Node = &mut *head;\n    let mut tail_ptr: *mut Node = &mut *tail;\n    let mut map = std::collections::HashMap::new();\n    let mut eviction_count = 0u32;\n\n    unsafe {\n        (*head_ptr).next = None;\n        (*head_ptr).prev = None;\n        (*tail_ptr).next = Some(head_ptr);\n        (*tail_ptr).prev = None;\n    }\n\n    for &key in accesses {\n        if let Some(node_ptr) = map.get(&key) {\n            // Hit: move to most recently used\n            unsafe { move_to_front(node_ptr) };\n        } else {\n            // Miss\n            if map.len() == capacity {\n                // Evict least recently used (tail->prev)\n                let tail_prev = unsafe { (*tail_ptr).prev };\n                if let Some(evict_ptr) = tail_prev {\n                    map.remove(evict_ptr);\n                    unsafe { remove_node(evict_ptr) };\n                    eviction_count += 1;\n                }\n            }\n            // Add new node\n            let node = Box::new(Node { key, next: None, prev: None });\n            let node_ptr = &mut *node;\n            map.insert(key, node);\n            unsafe { insert_at_front(node_ptr) };\n        }\n    }\n\n    // Collect keys from most recent to least recent (head -> tail->prev)\n    let mut result = Vec::new();\n    let mut cur = unsafe { &mut *head_ptr };\n    // Skip dummy head\n    let mut cur_real = unsafe { (*head_ptr).next };\n    while let Some(ptr) = cur_real {\n        unsafe {\n            let node = &mut *ptr;\n            result.push((*node).key);\n            cur_real = (*node).next;\n        }\n    }\n\n    (result, eviction_count)\n}\n\nunsafe fn move_to_front(node_ptr: &mut *mut Node) {\n    if node_ptr == &mut *head_ptr {\n        return; // already at front\n    }\n    let node = &mut *node_ptr;\n    remove_node(node_ptr);\n    insert_at_front(node_ptr);\n}\n\nunsafe fn remove_node(node_ptr: &mut *mut Node) {\n    let node = &mut *node_ptr;\n    if let Some(prev) = node.prev {\n        if let Some(prev_node) = &mut *prev {\n            (*prev_node).next = node.next;\n        }\n    } else {\n        // node is head\n        if let Some(next) = node.next {\n            unsafe { (*next).prev = None };\n        }\n    }\n    if let Some(next) = node.next {\n        if let Some(next_node) = &mut *next {\n            (*next_node).prev = node.prev;\n        }\n    } else {\n        // node is tail\n        (*tail_ptr).prev = node.prev;\n    }\n}\n\nunsafe fn insert_at_front(node_ptr: &mut *mut Node) {\n    let node = &mut *node_ptr;\n    node.next = Some(head_ptr);\n    node.prev = None;\n    let head_node = &mut *head_ptr;\n    (*head_node).prev = node_ptr;\n    (*head_node).next = node_ptr;\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3025,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": {
+    "detail": "unsafe is not allowed",
+    "line": 23,
+    "rule": "keyword"
+   },
+   "name": "scan",
+   "ok": false,
+   "wall_ms": 1
+  }
+ ],
+ "status": "banned_construct",
+ "task_hash": "72f14855ba0f8099c607b94f60ed3bfa2b68573c753933fce36034eaa549e420",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 7
+ }
+}

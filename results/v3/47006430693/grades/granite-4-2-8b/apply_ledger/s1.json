@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e37b44a31a75688d4a9b7c9aa8e3a559a50ca75fbb4942f5e1799f7aa7ca8ded",
+  "run_id": "47006430693",
+  "sample_id": "s1",
+  "task": "apply_ledger"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `is_digits_only` found for reference `&str` in the current scope\n  --> src/lib.rs:23:22\n   |\n23 |         if !base_str.is_digits_only() || !amount_str.is_digits_only() {\n   |                      ^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_digits_only` found for reference `&str` in the current scope\n  --> src/lib.rs:23:54\n   |\n23 |         if !base_str.is_digits_only() || !amount_str.is_digits_only() {\n   |                                                      ^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_digits_only` found for reference `&str` in the current scope\n  --> src/lib.rs:51:22\n   |\n51 |         if !base_str.is_digits_only() {\n   |                      ^^^^^^^^^^^^^^ method not found in `&str`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn apply_ledger(start: u64, text: &str) -> Option<u64> {\n    let mut current = start;\n    let mut lines = text.lines();\n\n    for line in lines {\n        let trimmed = line.trim_start_matches(|c| c == ' ' || c == '\\t' || c == '\\r');\n        if trimmed.is_empty() {\n            continue;\n        }\n\n        let parts: Vec<&str> = trimmed.split_whitespace().collect();\n        if parts.len() != 3 {\n            return None;\n        }\n\n        if parts[1] != \"add\" {\n            return None;\n        }\n\n        let base_str = parts[0];\n        let amount_str = parts[2];\n\n        if !base_str.is_digits_only() || !amount_str.is_digits_only() {\n            return None;\n        }\n\n        if base_str == \"0\" && base_str.len() > 1 {\n            return None;\n        }\n        if amount_str == \"0\" && amount_str.len() > 1 {\n            return None;\n        }\n\n        if base_str.len() == 0 || amount_str.len() == 0 {\n            return None;\n        }\n\n        if !base_str.starts_with('0') || base_str.len() > 1 {\n            // \"0\" is allowed, but \"01\" is not\n            if base_str != \"0\" && base_str.starts_with('0') {\n                return None;\n            }\n        }\n        if !amount_str.starts_with('0') || amount_str.len() > 1 {\n            if amount_str != \"0\" && amount_str.starts_with('0') {\n                return None;\n            }\n        }\n\n        // parse base\n        if !base_str.is_digits_only() {\n            return None;\n        }\n        let base = match base_str.parse::<u64>() {\n            Ok(b) => b,\n            Err(_) => return None,\n        };\n        // parse amount\n        let amount = match amount_str.parse::<u64>() {\n            Ok(a) => a,\n            Err(_) => return None,\n        };\n\n        if base != current {\n            return None;\n        }\n\n        // check overflow: current + amount > u64::MAX\n        if amount > 0 && current > u64::MAX - amount {\n            return None;\n        }\n\n        current = current + amount;\n    }\n\n    Some(current)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2003,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 304
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 304
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "be481be57b7ff96a84f3c0e5e4e12add6d98839f3780cd7fd758385a475bc634",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 618
+ }
+}

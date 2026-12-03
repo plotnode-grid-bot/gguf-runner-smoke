@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "25b0aaa8d8633681bbd6a4181dc65d047b3f7100f4838fd6f5bea33bf606407e",
+  "run_id": "47006430693",
+  "sample_id": "s3",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0765",
+ "diagnostics": "error[E0765]: unterminated double quote string\n  --> src/lib.rs:78:49\n   |\n78 |               tokens.push(format!(\"op:{}{}\", ch, \"\"));\n   |  _________________________________________________^\n79 | |             i += 1;\n80 | |             continue;\n...  |\n87 | |     Ok(tokens)\n88 | | }\n   | |__^",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0765"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut i = 0;\n    let len = src.len();\n\n    while i < len {\n        if src[i..].starts_with(' ') {\n            i += 1;\n            continue;\n        }\n\n        if src[i].is_ascii_digit() {\n            let mut j = i;\n            while j < len && src[j..].is_ascii_digit() {\n                j += 1;\n            }\n            let num_str = src[i..j];\n            if !num_str.starts_with('0') || num_str.len() > 1 {\n                let num_len = num_str.len();\n                if num_len > 1 && num_str.starts_with('0') {\n                    return Err(i);\n                }\n                // check value > 65535 without overflow\n                if num_len > 5 {\n                    return Err(i);\n                } else if num_len == 5 {\n                    if !(src[i..i+5].parse::<u16>().is_ok() && src[i..i+5].parse::<u16>().unwrap() > 65535) {\n                        // parse safely: if length > 5, already error; else parse\n                        if num_len == 5 {\n                            let val = src[i..i+5].parse::<u16>();\n                            if val.is_ok() && val.unwrap() > 65535 {\n                                return Err(i);\n                            }\n                        }\n                    }\n                }\n                // check next char if exists and is letter or underscore\n                if j < len {\n                    let next = src[j..].chars().next().map_or('\\0', |c| c.to_ascii_lowercase());\n                    if next == Some('a')..=Some('z') || next == Some('_') {\n                        return Err(i);\n                    }\n                }\n            }\n            tokens.push(format!(\"num:{}{}\", num_str, num_str));\n            i = j;\n            continue;\n        }\n\n        if src[i].is_ascii_letter() || src[i] == '_' {\n            let mut j = i;\n            while j < len && (src[j..].is_ascii_letter() || src[j..].is_ascii_digit() || src[j] == '_') {\n                j += 1;\n            }\n            let word = src[i..j];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}{}\", word, \"\"));\n            } else {\n                tokens.push(format!(\"name:{}{}\", word, \"\"));\n            }\n            i = j;\n            continue;\n        }\n\n        // try two-character operators\n        if i + 1 < len {\n            let two = src[i..i+2];\n            if two == \"== || two == \"!=\" || two == \"<=\" || two == \">=\" || two == \"->\" {\n                tokens.push(format!(\"op:{}{}\", two, \"\"));\n                i += 2;\n                continue;\n            }\n        }\n\n        // single character operators\n        let ch = src[i];\n        if ch == '+' || ch == '-' || ch == '*' || ch == '/' || ch == '<' || ch == '>' || ch == '=' || ch == '(' || ch == ')' || ch == '{' || ch == '}' || ch == ';' || ch == ',' {\n            tokens.push(format!(\"op:{}{}\", ch, \"\"));\n            i += 1;\n            continue;\n        }\n\n        // any other character is error\n        return Err(i);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3119,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0765"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 444
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 424
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 882
+ }
+}

@@ -1,0 +1,87 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "08437e40dc88a9ea8094ac74e51a9483765bab390b7daf6874b726cc92b7e36e",
+  "run_id": "47006430693",
+  "sample_id": "s1",
+  "task": "ring_ops"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: a value of type `Vec<u8>` cannot be built from an iterator over elements of type `&[u8]`\n  --> src/lib.rs:64:62\n   |\n64 |     Ok((output.into_iter().map(|v| v.to_string().as_bytes()).collect(), buffer))\n   |                                                              ^^^^^^^ value of type `Vec<u8>` cannot be built from `std::iter::Iterator<Item=&[u8]>`\n   |\nhelp: the trait `FromIterator<&[u8]>` is not implemented for `Vec<u8>`\n      but trait `FromIterator<u8>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `u8`, found `&[u8]`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:64:28\n   |\n15 |     let mut output = Vec::new();\n   |                      ---------- this expression has type `Vec<u8>`\n...\n64 |     Ok((output.into_iter().map(|v| v.to_string().as_bytes()).collect(), buffer))\n   |                ----------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ `Iterator::Item` changed to `&[u8]` here\n   |                |\n   |                `Iterator::Item` is `u8` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn ring_ops(capacity: usize, ops: &str) -> Result<(Vec<u8>, Vec<u8>), usize> {\n    if capacity == 0 {\n        // any push (digit or *) is an error on first such operation\n        for (i, ch) in ops.chars().enumerate() {\n            if ch.is_ascii_digit() || ch == '*' {\n                return Err(i);\n            }\n        }\n        // only < and > and spaces/dots allowed when capacity==0?\n        // < requires non-empty, so if ops contains '<' and buffer empty -> error at that pos\n        // handle generically in loop below\n    }\n\n    let mut buffer = Vec::new(); // oldest -> newest\n    let mut output = Vec::new();\n\n    for (i, ch) in ops.chars().enumerate() {\n        match ch {\n            c if c.is_ascii_digit() => {\n                if capacity == 0 {\n                    return Err(i);\n                }\n                let val = ch.to_digit(10).unwrap() as u8;\n                if buffer.len() == capacity {\n                    buffer.remove(0); // drop oldest\n                }\n                buffer.push(val);\n            }\n            '*' => {\n                if capacity == 0 {\n                    return Err(i);\n                }\n                if buffer.is_empty() {\n                    return Err(i);\n                }\n                let val = buffer.last().unwrap().clone();\n                if buffer.len() == capacity {\n                    buffer.remove(0);\n                }\n                buffer.push(val);\n            }\n            '<' => {\n                if buffer.is_empty() {\n                    return Err(i);\n                }\n                let val = buffer.remove(0); // oldest\n                output.push(val);\n            }\n            '>' => {\n                if buffer.is_empty() {\n                    return Err(i);\n                }\n                buffer.pop().unwrap_or_else(|| { /* should not happen */ 0 });\n            }\n            ' ' | '\\u{00b7}' => {\n                // do nothing\n            }\n            _ => {\n                return Err(i);\n            }\n        }\n    }\n\n    Ok((output.into_iter().map(|v| v.to_string().as_bytes()).collect(), buffer))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2115,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 371
+   },
+   "wall_ms": 412
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 478
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "787a7e9b60d084db7ed28d34631f6d049605f332c117ef6e69076b7c6a8436f4",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 900
+ }
+}

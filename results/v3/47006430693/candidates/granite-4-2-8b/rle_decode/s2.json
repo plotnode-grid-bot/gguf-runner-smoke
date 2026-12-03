@@ -1,0 +1,46 @@
+{
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "334987ecfa83c9e060288bfaba4c89789c12a083532271e7332413aae195913c",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 374.802
+ },
+ "gguf_sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "granite-4-2-8b",
+ "prompt_sha256": "7c7c634d952c7629c994927a5314db2065bb3bd31ad675bed355ebd6674ef93e",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut pos = 0;\n    let mut decoded_len = 0usize;\n    let mut result = String::new();\n\n    while pos < src.len() {\n        // Skip any leading non-digit? No: groups start with optional count (digits) then a non-digit.\n        // But the input is well-formed per spec? We must detect invalid start like if first char is non-digit then count=1.\n        // We'll parse count if digits present.\n        let mut count_start = pos;\n        while pos < src.len() && src.as_bytes()[pos] >= 48 && src.as_bytes()[pos] <= 57 {\n            if src.as_bytes()[pos] == 48 { // '0'\n                return None; // count starts with 0\n            }\n            pos += 1;\n        }\n        let count_str = src.as_bytes()[count_start..pos].iter().map(|&b| b - 48).collect::<Vec<u8>>;\n        // compute count without overflow; if count exceeds max_chars (or would exceed), we can early return None if count > max_chars? But count could be huge, we must not compute full integer if exceeds max_chars.\n        // We'll parse count safely up to max_chars+1.\n        let count = count_str.iter().fold(1usize, |acc, &d| {\n            // acc * 10 + d, but if acc > max_chars then we can cap and later check.\n            // Actually we need exact count if <= max_chars? But if count > max_chars, then decoded length would exceed max_chars because at least count repetitions of one char. So we can return None if count > max_chars.\n            // However count may be huge (more digits than usize), but we can stop parsing when acc > max_chars.\n            if acc > max_chars {\n                // already exceeds max_chars for this group alone, so overall will exceed.\n                return None as Option<String>; // but we need to propagate None. We'll handle by returning None from function.\n            }\n            acc * 10 + d\n        });\n        // But the fold approach with early exit is tricky because we need to detect overflow beyond max_chars.\n        // Simpler: attempt to parse count into a u64? But count may be > u64 max. However max_chars <= 1e6, so if count > 1e6 we can return None early.\n        // So we can parse count with a limit: if at any point the tentative count exceeds max_chars, we can return None.\n        // Because if count > max_chars, then even one character repeated count times would exceed max_chars (since max_chars is total allowed length). So return None.\n        // But careful: if we have multiple groups, total could still exceed even if individual count <= max_chars. We'll accumulate decoded length and check after each group.\n        // So we can parse count safely with overflow detection up to max_chars+1.\n        // Let's implement a small parser:\n        let mut cnt = 1usize;\n        let mut overflow = false;\n        for &b in &count_str {\n            let d = b - 48;\n            if d == 0 {\n                return None; // count starts with 0 already caught earlier, but double-check.\n            }\n            // if cnt > max_chars, then even if we multiply, it will exceed; we can break and return None.\n            if cnt > max_chars {\n                return None;\n            }\n            cnt = cnt * 10 + d;\n            if cnt > max_chars {\n                // count alone exceeds max_chars, so overall decoded will exceed (since at least cnt repetitions of one char)\n                return None;\n            }\n        }\n        // Now we must have a character after digits (if any digits were read). If no digits were read (i.e., pos == count_start), then count = 1 (default).\n        // But our loop above advanced pos over digits; if no digits, pos == count_start and we need to treat count=1.\n        // Actually the while loop for digits may have read zero digits if first char is not digit. So we need to handle that case separately.\n        // Let's restructure: first check if current char is digit.\n        // We'll do a simpler state machine:\n    }\n}\n",
+ "run_id": "47006430693",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "rle_decode",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 58,
+  "predicted_ms": 363237.457,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.816339505427162,
+  "prompt_ms": 11060.832,
+  "prompt_n": 396,
+  "prompt_per_second": 35.802008384179416,
+  "wall_s": 374.802
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 454
+ },
+ "wrapped_completion": null
+}

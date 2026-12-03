@@ -1,0 +1,114 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "31ee50a55a6383efba08e5665f3e9e80d128373b51c3879419e75b5f984b304f",
+  "run_id": "47006430693",
+  "sample_id": "s3",
+  "task": "column_align"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `join` found for struct `std::slice::Iter<'a, T>` in the current scope\n  --> src/lib.rs:34:38\n   |\n34 |         let line = line_parts.iter().join(\"  \");\n   |                    ----------        ^^^^ method not found in `std::slice::Iter<'_, String>`\n   |                    |\n   |                    method `join` is available on `&[String]`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0369",
+  "E0599",
+  "E0616"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return vec![];\n    }\n\n    let max_cols = rows.iter().map(|row| row.len).max().unwrap();\n    let mut widths = vec![0usize; max_cols];\n\n    for row in rows {\n        for (col, cell) in row.iter().enumerate() {\n            let width = cell.chars().count();\n            widths[col] = widths[col].max(width);\n        }\n    }\n\n    let mut result = Vec::new();\n    for row in rows {\n        let mut line_parts = Vec::new();\n        let mut last_cell_index = row.len - 1;\n\n        for (col, cell) in row.iter().enumerate() {\n            let width = widths[col];\n            let cell_len = cell.chars().count();\n            let padding_needed = width - cell_len;\n            let mut padded = cell.clone();\n            if right {\n                padded = \" \".repeat(padding_needed) + &cell;\n            } else if col < last_cell_index {\n                padded = &cell.to_string() + \" \".repeat(padding_needed);\n            } // else (col == last_cell_index) no padding for last cell of row\n            line_parts.push(padded);\n        }\n\n        let line = line_parts.iter().join(\"  \");\n        result.push(line);\n    }\n\n    result\n}\n",
+  "fixed": "pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return vec![];\n    }\n\n    let max_cols = rows.iter().map(|row| row.len()).max().unwrap();\n    let mut widths = vec![0usize; max_cols];\n\n    for row in rows {\n        for (col, cell) in row.iter().enumerate() {\n            let width = cell.chars().count();\n            widths[col] = widths[col].max(width);\n        }\n    }\n\n    let mut result = Vec::new();\n    for row in rows {\n        let mut line_parts = Vec::new();\n        let mut last_cell_index = row.len() - 1;\n\n        for (col, cell) in row.iter().enumerate() {\n            let width = widths[col];\n            let cell_len = cell.chars().count();\n            let padding_needed = width - cell_len;\n            let mut padded = cell.clone();\n            if right {\n                padded = \" \".repeat(padding_needed) + &cell;\n            } else if col < last_cell_index {\n                padded = cell.to_string() + &\" \".repeat(padding_needed);\n            } // else (col == last_cell_index) no padding for last cell of row\n            line_parts.push(padded);\n        }\n\n        let line = line_parts.iter().join(\"  \");\n        result.push(line);\n    }\n\n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1228,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0369",
+    "E0599",
+    "E0616"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 466
+   },
+   "wall_ms": 526
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 567
+   },
+   "wall_ms": 621
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `join` found for struct `std::slice::Iter<'a, T>` in the current scope\n  --> src/lib.rs:34:38\n   |\n34 |         let line = line_parts.iter().join(\"  \");\n   |                    ----------        ^^^^ method not found in `std::slice::Iter<'_, String>`\n   |                    |\n   |                    method `join` is available on `&[String]`",
+   "diagnostics_before": "error[E0616]: field `len` of struct `Vec` is private\n --> src/lib.rs:6:46\n  |\n6 |     let max_cols = rows.iter().map(|row| row.len).max().unwrap();\n  |                                              ^^^ private field\n  |\nhelp: a method `len` also exists, call it with parentheses\n  |\n6 |     let max_cols = rows.iter().map(|row| row.len()).max().unwrap();\n  |                                                 ++\n\nerror[E0616]: field `len` of struct `Vec` is private\n  --> src/lib.rs:19:39\n   |\n19 |         let mut last_cell_index = row.len - 1;\n   |                                       ^^^ private field\n   |\nhelp: a method `len` also exists, call it with parentheses\n   |\n19 |         let mut last_cell_index = row.len() - 1;\n   |                                          ++\n\nerror[E0369]: cannot add `String` to `&String`\n  --> src/lib.rs:29:44\n   |\n29 |                 padded = &cell.to_string() + \" \".repeat(padding_needed);\n   |                          ----------------- ^ -------------------------- String\n   |                          |                 |\n   |                          |                 `+` cannot be used to concatenate a `&str` with a `String`\n   |                          &String\n   |\nhelp: remove the borrow on the left and add one on the right\n   |\n29 -                 padded = &cell.to_string() + \" \".repeat(padding_needed);\n29 +                 padded = cell.to_string() + &\" \".repeat(padding_needed);\n   |\n\nerror[E0599]: no method named `join` found for struct `std::slice::Iter<'a, T>` in the current scope\n  --> src/lib.rs:34:38\n   |\n34 |         let line = line_parts.iter().join(\"  \");\n   |                    ----------        ^^^^ method not found in `std::slice::Iter<'_, String>`\n   |                    |\n   |                    method `join` is available on `&[String]`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 416
+   },
+   "wall_ms": 477
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c003eac0531f2fe80b2764f0f900b7ec86775526de9a0f71b3eaeebae0b26344",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1638
+ }
+}

@@ -1,0 +1,46 @@
+{
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "334987ecfa83c9e060288bfaba4c89789c12a083532271e7332413aae195913c",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 387.055
+ },
+ "gguf_sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "granite-4-2-8b",
+ "prompt_sha256": "7cc876348e38c4e8bb1657ce211571daad0ae37677d147756a551591a5f1c819",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut result = String::new();\n    let mut i = 0;\n    let len = src.len();\n\n    while i < len {\n        // Skip any leading non-digit? No: groups start with optional count digits, then a non-digit char.\n        // But we must parse count if present.\n        // Look for digits at start of group.\n        let mut count_start = i;\n        while i < len && src[i].is_ascii_digit() {\n            if src[i] == '0' && count_start == i {\n                // count starts with '0'\n                return None;\n            }\n            i += 1;\n        }\n        let count_str = src[count_start..i];\n        // If no digits found (i == count_start), then count = 1\n        if count_start == i {\n            // No count digits, so count = 1\n            // Need a character after\n            if i >= len {\n                return None; // ends with count? actually no count, but no char\n            }\n            let ch = src[i];\n            if !ch.is_ascii_digit() {\n                // valid char\n                if result.len() < max_chars {\n                    result.push(ch);\n                } else {\n                    // already at max, but we added? we check before adding\n                    // if result already reached max_chars, we can return None? but we must check total decoded length <= max_chars\n                    // We'll compute remaining capacity\n                    let remaining = max_chars - result.len();\n                    if remaining == 0 {\n                        // cannot add even one char\n                        return None;\n                    }\n                }\n                i += 1;\n                continue;\n            } else {\n                // unexpected digit after no count? Actually if first char is digit, that would be part of count. But we are in branch count_start==i, meaning no digits at start. So ch cannot be digit because we would have consumed it in digit loop. So safe.\n                return None;\n            }\n        } else {\n            // We have count digits\n            let count_str = src[count_start..i];\n            // Check if count_str starts with '0'\n            if count_str[0] == '0' {\n                return None;\n            }\n            // Parse count up to max_chars+1? We need to avoid overflow. Since max_chars < 1e6, we can parse with limit.\n            // We'll parse count as usize but stop if exceeds max_chars (since repeating count times a char, if count > max_chars - current_len, we can return None).\n            let mut count = 0;\n            let mut overflow = false;\n            for ch in count_str.chars() {\n                if ch.is_ascii_digit() {\n                    let digit = ch.to_digit(10).unwrap();\n                    if overflow {\n                        // already overflowed beyond max_chars? we can just return None\n                        return None;\n                    }\n                    if count > max_chars / 10 { // rough check to avoid overflow\n                        overflow = true;\n                    }\n                    count = count * 10 + digit;\n                    if count > max_chars {\n                        // even one char repeated count times would exceed max_chars if current result empty? but we need to check total.\n                        // We'll handle after getting char\n                    }\n                } else {\n                    // shouldn't happen because count_str only digits\n                    overflow = true;\n                    break;\n                }\n            }\n            if overflow || count > max_chars {\n                // count alone exceeds max_chars? but we have at least one char to repeat, so if count > max_chars, definitely exceed\n                return None;\n            }\n            // Need a character after count digits\n            if i >= len {\n                return None; // count without character\n            }\n            let ch = src[i];\n            if ch.is_ascii_digit() {\n                // invalid: character must not be ASCII digit\n                return None;\n            }\n            // Check if repeating ch count times would fit\n            let remaining = max_chars - result.len();\n            if count > remaining {\n                return None;\n            }\n            // Add count copies of ch\n            result.extend(std::iter::repeat(ch).take(count));\n            i += 1; // skip",
+ "run_id": "47006430693",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "rle_decode",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 58,
+  "predicted_ms": 375342.027,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.725514134871979,
+  "prompt_ms": 11305.199,
+  "prompt_n": 396,
+  "prompt_per_second": 35.02813174717225,
+  "wall_s": 387.055
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 454
+ },
+ "wrapped_completion": null
+}

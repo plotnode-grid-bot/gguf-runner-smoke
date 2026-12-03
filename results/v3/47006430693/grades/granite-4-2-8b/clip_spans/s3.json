@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a941bdf49be7804571f8a43421d203c1ca1f923e3963d87f852c97b85c55d9b6",
+  "run_id": "47006430693",
+  "sample_id": "s3",
+  "task": "clip_spans"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:29:38\n   |\n29 |             let new_hi = last_hi.max(hi);\n   |                                  --- ^^ expected `&&u32`, found `&u32`\n   |                                  |\n   |                                  arguments to this method are incorrect\n   |\n   = note: expected reference `&&_`\n              found reference `&_`\nhelp: the return type of this call is `&u32` due to the type of the argument passed\n  --> src/lib.rs:29:26\n   |\n29 |             let new_hi = last_hi.max(hi);\n   |                          ^^^^^^^^^^^^--^\n   |                                      |\n   |                                      this argument influences the return type of `max`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1034:7\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:37:5\n   |\n 1 | pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n   |                                                        --------------- expected `Vec<(u32, u32)>` because of return type\n...\n23 |             merged.push((lo, hi));\n   |             ------      -------- this argument has type `(&u32, &u32)`...\n   |             |\n   |             ... which causes `merged` to have type `Vec<(&u32, &u32)>`\n...\n37 |     merged\n   |     ^^^^^^ expected `Vec<(u32, u32)>`, found `Vec<(&u32, &u32)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(&_, &_)>`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0061",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut filtered = Vec::new();\n\n    for (lo, hi) in spans {\n        if lo > hi {\n            continue;\n        }\n        if lo > limit {\n            continue;\n        }\n        if hi > limit {\n            hi = limit;\n        }\n        filtered.push((lo, hi));\n    }\n\n    filtered.sort_unstable(|a, b| {\n        if a.0 != b.0 {\n            a.0.cmp(&b.0)\n        } else {\n            a.1.cmp(&b.1)\n        }\n    });\n\n    let mut merged = Vec::new();\n    for span in filtered {\n        let (lo, hi) = span;\n        if merged.is_empty() {\n            merged.push((lo, hi));\n            continue;\n        }\n        let last = &merged.last().unwrap();\n        let (last_lo, last_hi) = *last;\n        if lo <= last_hi { // overlap including touching at endpoint\n            let new_hi = last_hi.max(hi);\n            merged.pop();\n            merged.push((last_lo, new_hi));\n        } else {\n            merged.push((lo, hi));\n        }\n    }\n\n    merged\n}\n",
+  "fixed": "pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut filtered = Vec::new();\n\n    for (lo, hi) in spans {\n        if lo > hi {\n            continue;\n        }\n        if *lo > limit {\n            continue;\n        }\n        if *hi > limit {\n            hi = &limit;\n        }\n        filtered.push((lo, hi));\n    }\n\n    filtered.sort_unstable();\n\n    let mut merged = Vec::new();\n    for span in filtered {\n        let (lo, hi) = span;\n        if merged.is_empty() {\n            merged.push((lo, hi));\n            continue;\n        }\n        let last = &merged.last().unwrap();\n        let (last_lo, last_hi) = *last;\n        if lo <= last_hi { // overlap including touching at endpoint\n            let new_hi = last_hi.max(hi);\n            merged.pop();\n            merged.push((last_lo, new_hi));\n        } else {\n            merged.push((lo, hi));\n        }\n    }\n\n    merged\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1026,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0061",
+    "E0308"
+   ],
+   "errors": 6,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 352
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 351
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:29:38\n   |\n29 |             let new_hi = last_hi.max(hi);\n   |                                  --- ^^ expected `&&u32`, found `&u32`\n   |                                  |\n   |                                  arguments to this method are incorrect\n   |\n   = note: expected reference `&&_`\n              found reference `&_`\nhelp: the return type of this call is `&u32` due to the type of the argument passed\n  --> src/lib.rs:29:26\n   |\n29 |             let new_hi = last_hi.max(hi);\n   |                          ^^^^^^^^^^^^--^\n   |                                      |\n   |                                      this argument influences the return type of `max`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1034:7\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:37:5\n   |\n 1 | pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n   |                                                        --------------- expected `Vec<(u32, u32)>` because of return type\n...\n23 |             merged.push((lo, hi));\n   |             ------      -------- this argument has type `(&u32, &u32)`...\n   |             |\n   |             ... which causes `merged` to have type `Vec<(&u32, &u32)>`\n...\n37 |     merged\n   |     ^^^^^^ expected `Vec<(u32, u32)>`, found `Vec<(&u32, &u32)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(&_, &_)>`",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:8:17\n  |\n8 |         if lo > limit {\n  |                 ^^^^^ expected `&u32`, found `u32`\n  |\nhelp: consider dereferencing the borrow\n  |\n8 |         if *lo > limit {\n  |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:11:17\n   |\n11 |         if hi > limit {\n   |                 ^^^^^ expected `&u32`, found `u32`\n   |\nhelp: consider dereferencing the borrow\n   |\n11 |         if *hi > limit {\n   |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:12:18\n   |\n 4 |     for (lo, hi) in spans {\n   |              -- expected due to the type of this binding\n...\n12 |             hi = limit;\n   |                  ^^^^^ expected `&u32`, found `u32`\n   |\nhelp: consider borrowing here\n   |\n12 |             hi = &limit;\n   |                  +\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:17:14\n   |\n17 |       filtered.sort_unstable(|a, b| {\n   |  ______________^^^^^^^^^^^^^_-\n18 | |         if a.0 != b.0 {\n19 | |             a.0.cmp(&b.0)\n20 | |         } else {\n...  |\n23 | |     });\n   | |_____- unexpected argument\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/slice/mod.rs:3134:11\nhelp: remove the extra argument\n   |\n17 -     filtered.sort_unstable(|a, b| {\n18 -         if a.0 != b.0 {\n19 -             a.0.cmp(&b.0)\n20 -         } else {\n21 -             a.1.cmp(&b.1)\n22 -         }\n23 -     });\n17 +     filtered.sort_unstable();\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:35:38\n   |\n35 |             let new_hi = last_hi.max(hi);\n   |                                  --- ^^ expected `&&u32`, found `&u32`\n   |                                  |\n   |                                  arguments to this method are incorrect\n   |\n   = note: expected reference `&&_`\n              found reference `&_`\nhelp: the return type of this call is `&u32` due to the type of the argument passed\n  --> src/lib.rs:35:26\n   |\n35 |             let new_hi = last_hi.max(hi);\n   |                          ^^^^^^^^^^^^--^\n   |                                      |\n   |                                      this argument influences the return type of `max`\nnote: method defined here\n  --> <toolchain>/library/core/src/cmp.rs:1034:7\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:43:5\n   |\n 1 | pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n   |                                                        --------------- expected `Vec<(u32, u32)>` because of return type\n...\n29 |             merged.push((lo, hi));\n   |             ------      -------- this argument has type `(&u32, &u32)`...\n   |             |\n   |             ... which causes `merged` to have type `Vec<(&u32, &u32)>`\n...\n43 |     merged\n   |     ^^^^^^ expected `Vec<(u32, u32)>`, found `Vec<(&u32, &u32)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(&_, &_)>`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 332
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "0a0e090ddbaea61dfb277faff34f98d6da4f3ca4f9b09d742326d991d7c7576d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1043
+ }
+}

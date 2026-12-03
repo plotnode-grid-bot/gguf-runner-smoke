@@ -1,0 +1,114 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6a750f004d58d3d0feb259b17545749b68a2d2ca648eb479e7ab8145c0e4e1f8",
+  "run_id": "47006430693",
+  "sample_id": "s3",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `to_u64` found for type `u64` in the current scope\n  --> src/lib.rs:40:25\n   |\n40 |         packed |= value.to_u64() << (total_width - width);\n   |                         ^^^^^^ method not found in `u64`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() && values.is_empty() {\n        return Some(0);\n    }\n\n    let mut total_width = 0;\n    for w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        if total_width > 64 - w {\n            return None;\n        }\n        total_width += w;\n    }\n\n    if total_width > 64 {\n        return None;\n    }\n\n    for (&width, &value) in widths.iter().zip(values.iter()) {\n        if width == 0 || width > 64 {\n            return None;\n        }\n        let max_val = if width == 64 {\n            u64::MAX\n        } else {\n            (1u64 << width) - 1\n        };\n        if value > max_val {\n            return None;\n        }\n    }\n\n    let mut packed = 0u64;\n    for (&width, &value) in widths.iter().zip(values.iter()) {\n        packed |= value.to_u64() << (total_width - width);\n        total_width -= width;\n    }\n\n    Some(packed)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() && values.is_empty() {\n        return Some(0);\n    }\n\n    let mut total_width = 0;\n    for w in widths {\n        if *w == 0 || *w > 64 {\n            return None;\n        }\n        if total_width > 64 - w {\n            return None;\n        }\n        total_width += w;\n    }\n\n    if total_width > 64 {\n        return None;\n    }\n\n    for (&width, &value) in widths.iter().zip(values.iter()) {\n        if width == 0 || width > 64 {\n            return None;\n        }\n        let max_val = if width == 64 {\n            u64::MAX\n        } else {\n            (1u64 << width) - 1\n        };\n        if value > max_val {\n            return None;\n        }\n    }\n\n    let mut packed = 0u64;\n    for (&width, &value) in widths.iter().zip(values.iter()) {\n        packed |= value.to_u64() << (total_width - width);\n        total_width -= width;\n    }\n\n    Some(packed)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1016,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 464
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 465
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `to_u64` found for type `u64` in the current scope\n  --> src/lib.rs:40:25\n   |\n40 |         packed |= value.to_u64() << (total_width - width);\n   |                         ^^^^^^ method not found in `u64`",
+   "diagnostics_before": "error[E0277]: can't compare `&u32` with `{integer}`\n  --> src/lib.rs:11:14\n   |\n11 |         if w == 0 || w > 64 {\n   |              ^^ no implementation for `&u32 == {integer}`\n   |\n   = help: the trait `PartialEq<{integer}>` is not implemented for `&u32`\nhelp: consider dereferencing here\n   |\n11 |         if *w == 0 || w > 64 {\n   |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:11:26\n   |\n11 |         if w == 0 || w > 64 {\n   |                          ^^ expected `&u32`, found integer\n   |\nhelp: consider dereferencing the borrow\n   |\n11 |         if w == 0 || *w > 64 {\n   |                      +\n\nerror[E0599]: no method named `to_u64` found for type `u64` in the current scope\n  --> src/lib.rs:40:25\n   |\n40 |         packed |= value.to_u64() << (total_width - width);\n   |                         ^^^^^^ method not found in `u64`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 441
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1383
+ }
+}

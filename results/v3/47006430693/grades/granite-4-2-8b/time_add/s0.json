@@ -1,0 +1,115 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b2e8b5f7b0a5b066f852a38d78033927eba3cbffe4762b77d3c82024b2388b8a",
+  "run_id": "47006430693",
+  "sample_id": "s0",
+  "task": "time_add"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0599",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n --> src/lib.rs:2:32\n  |\n2 |     if time.len() != 5 || time[2] != ':' {\n  |                                ^ string indices are ranges of `usize`\n  |\n  = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n  = note: you can use `.chars().nth()` or `.bytes().nth()`\n          for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n --> <toolchain>/library/core/src/slice/index.rs:214:0\n  |\n  = note: `SliceIndex<[T]>`\n --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n  |\n  = note: `SliceIndex<ByteStr>`\n  = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:10:18\n   |\n10 |     if !hour_str.is_ascii_digit_only() || !min_str.is_ascii_digit_only() {\n   |                  ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:10:52\n   |\n10 |     if !hour_str.is_ascii_digit_only() || !min_str.is_ascii_digit_only() {\n   |                                                    ^^^^^^^^^^^^^^^^^^^ method not found in `&str`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn time_add(time: &str, minutes: i64) -> Option<(String, i64)> {\n    if time.len() != 5 || time[2] != ':' {\n        return None;\n    }\n    if !time.chars().all(|c| c.is_ascii_digit() || c == ':') {\n        return None;\n    }\n    let hour_str = &time[0..2];\n    let min_str = &time[3..5];\n    if !hour_str.is_ascii_digit_only() || !min_str.is_ascii_digit_only() {\n        return None;\n    }\n    let hour = hour_str.parse::<u8>().ok()? as u8;\n    let minute = min_str.parse::<u8>().ok()? as u8;\n    if hour >= 24 || minute >= 60 {\n        return None;\n    }\n    let total_minutes = (hour as i64) * 60 + minute as i64;\n    let new_total = total_minutes + minutes;\n    let day_offset = new_total / 1440; // 1440 minutes per day\n    let rem = new_total % 1440;\n    if rem < 0 {\n        // handle negative remainder correctly\n        let rem_mod = rem % 1440;\n        if rem_mod < 0 {\n            rem_mod += 1440;\n        }\n        let hour = rem_mod / 60;\n        let minute = rem_mod % 60;\n        let day_offset_adj = day_offset + (rem < 0) as i64;\n        let hour_str = format!(\"{:02}\", hour as u8);\n        let minute_str = format!(\"{:02}\", minute as u8);\n        Some((hour_str.clone() + \":\" + minute_str.clone(), day_offset_adj))\n    } else {\n        let hour = rem / 60;\n        let minute = rem % 60;\n        let hour_str = format!(\"{:02}\", hour as u8);\n        let minute_str = format!(\"{:02}\", minute as u8);\n        Some((hour_str + \":\" + minute_str, day_offset))\n    }\n}\n",
+  "fixed": "pub fn time_add(time: &str, minutes: i64) -> Option<(String, i64)> {\n    if time.len() != 5 || time[2] != ':' {\n        return None;\n    }\n    if !time.chars().all(|c| c.is_ascii_digit() || c == ':') {\n        return None;\n    }\n    let hour_str = &time[0..2];\n    let min_str = &time[3..5];\n    if !hour_str.is_ascii_digit_only() || !min_str.is_ascii_digit_only() {\n        return None;\n    }\n    let hour = hour_str.parse::<u8>().ok()? as u8;\n    let minute = min_str.parse::<u8>().ok()? as u8;\n    if hour >= 24 || minute >= 60 {\n        return None;\n    }\n    let total_minutes = (hour as i64) * 60 + minute as i64;\n    let new_total = total_minutes + minutes;\n    let day_offset = new_total / 1440; // 1440 minutes per day\n    let rem = new_total % 1440;\n    if rem < 0 {\n        // handle negative remainder correctly\n        let rem_mod = rem % 1440;\n        if rem_mod < 0 {\n            rem_mod += 1440;\n        }\n        let hour = rem_mod / 60;\n        let minute = rem_mod % 60;\n        let day_offset_adj = day_offset + (rem < 0) as i64;\n        let hour_str = format!(\"{:02}\", hour as u8);\n        let minute_str = format!(\"{:02}\", minute as u8);\n        Some((hour_str.clone() + \":\" + &minute_str.clone(), day_offset_adj))\n    } else {\n        let hour = rem / 60;\n        let minute = rem % 60;\n        let hour_str = format!(\"{:02}\", hour as u8);\n        let minute_str = format!(\"{:02}\", minute as u8);\n        Some((hour_str + \":\" + &minute_str, day_offset))\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1483,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 469
+   },
+   "wall_ms": 534
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 465
+   },
+   "wall_ms": 521
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n --> src/lib.rs:2:32\n  |\n2 |     if time.len() != 5 || time[2] != ':' {\n  |                                ^ string indices are ranges of `usize`\n  |\n  = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n  = note: you can use `.chars().nth()` or `.bytes().nth()`\n          for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n --> <toolchain>/library/core/src/slice/index.rs:214:0\n  |\n  = note: `SliceIndex<[T]>`\n --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n  |\n  = note: `SliceIndex<ByteStr>`\n  = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:10:18\n   |\n10 |     if !hour_str.is_ascii_digit_only() || !min_str.is_ascii_digit_only() {\n   |                  ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:10:52\n   |\n10 |     if !hour_str.is_ascii_digit_only() || !min_str.is_ascii_digit_only() {\n   |                                                    ^^^^^^^^^^^^^^^^^^^ method not found in `&str`",
+   "diagnostics_before": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n --> src/lib.rs:2:32\n  |\n2 |     if time.len() != 5 || time[2] != ':' {\n  |                                ^ string indices are ranges of `usize`\n  |\n  = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n  = note: you can use `.chars().nth()` or `.bytes().nth()`\n          for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n --> <toolchain>/library/core/src/slice/index.rs:214:0\n  |\n  = note: `SliceIndex<[T]>`\n --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n  |\n  = note: `SliceIndex<ByteStr>`\n  = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:10:18\n   |\n10 |     if !hour_str.is_ascii_digit_only() || !min_str.is_ascii_digit_only() {\n   |                  ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:10:52\n   |\n10 |     if !hour_str.is_ascii_digit_only() || !min_str.is_ascii_digit_only() {\n   |                                                    ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:40\n   |\n33 |         Some((hour_str.clone() + \":\" + minute_str.clone(), day_offset_adj))\n   |                                        ^^^^^^^^^^^^^^^^^^ expected `&str`, found `String`\n   |\nhelp: consider borrowing here\n   |\n33 |         Some((hour_str.clone() + \":\" + &minute_str.clone(), day_offset_adj))\n   |                                        +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:39:32\n   |\n39 |         Some((hour_str + \":\" + minute_str, day_offset))\n   |                                ^^^^^^^^^^ expected `&str`, found `String`\n   |\nhelp: consider borrowing here\n   |\n39 |         Some((hour_str + \":\" + &minute_str, day_offset))\n   |                                +",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "wall_ms": 426
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "930fbab758edafe0243b82b6877150cbde9c5827d4eea0edbc1836bf23fb9aac",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1494
+ }
+}

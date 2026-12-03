@@ -1,0 +1,46 @@
+{
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "d2537270cd55f3b66f4f3703e022e388f4aa24b819fb97014457ef3e9ac8aa48",
+  "notes": [],
+  "path": "prefill",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 325.679
+ },
+ "gguf_sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "granite-4-2-8b",
+ "prompt_sha256": "cd16a1a0c281c77f0b3ebb157e99443ef848be69d1531517a74110cd71d2b5f8",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    struct Node {\n        key: u16,\n        next: Option<*mut Node>,\n        prev: Option<*mut Node>,\n    }\n\n    let mut head = Box::new(Node {\n        key: 0,\n        next: None,\n        prev: None,\n    });\n    let mut tail = head.clone();\n    let mut head_ptr: *mut Node = &mut *head;\n    let mut tail_ptr: *mut Node = &mut *tail;\n    let mut map = std::collections::HashMap::new();\n    let mut eviction_count = 0u32;\n\n    unsafe {\n        (*head_ptr).next = None;\n        (*head_ptr).prev = None;\n        (*tail_ptr).next = Some(head_ptr);\n        (*tail_ptr).prev = None;\n    }\n\n    for &key in accesses {\n        if let Some(node_ptr) = map.get(&key) {\n            // Hit: move to most recently used\n            unsafe { move_to_front(node_ptr) };\n        } else {\n            // Miss\n            if map.len() == capacity {\n                // Evict least recently used (tail->prev)\n                let tail_prev = unsafe { (*tail_ptr).prev };\n                if let Some(evict_ptr) = tail_prev {\n                    map.remove(evict_ptr);\n                    unsafe { remove_node(evict_ptr) };\n                    eviction_count += 1;\n                }\n            }\n            // Add new node\n            let node = Box::new(Node { key, next: None, prev: None });\n            let node_ptr = &mut *node;\n            map.insert(key, node);\n            unsafe { insert_at_front(node_ptr) };\n        }\n    }\n\n    // Collect keys from most recent to least recent (head -> tail->prev)\n    let mut result = Vec::new();\n    let mut cur = unsafe { &mut *head_ptr };\n    // Skip dummy head\n    let mut cur_real = unsafe { (*head_ptr).next };\n    while let Some(ptr) = cur_real {\n        unsafe {\n            let node = &mut *ptr;\n            result.push((*node).key);\n            cur_real = (*node).next;\n        }\n    }\n\n    (result, eviction_count)\n}\n\nunsafe fn move_to_front(node_ptr: &mut *mut Node) {\n    if node_ptr == &mut *head_ptr {\n        return; // already at front\n    }\n    let node = &mut *node_ptr;\n    remove_node(node_ptr);\n    insert_at_front(node_ptr);\n}\n\nunsafe fn remove_node(node_ptr: &mut *mut Node) {\n    let node = &mut *node_ptr;\n    if let Some(prev) = node.prev {\n        if let Some(prev_node) = &mut *prev {\n            (*prev_node).next = node.next;\n        }\n    } else {\n        // node is head\n        if let Some(next) = node.next {\n            unsafe { (*next).prev = None };\n        }\n    }\n    if let Some(next) = node.next {\n        if let Some(next_node) = &mut *next {\n            (*next_node).prev = node.prev;\n        }\n    } else {\n        // node is tail\n        (*tail_ptr).prev = node.prev;\n    }\n}\n\nunsafe fn insert_at_front(node_ptr: &mut *mut Node) {\n    let node = &mut *node_ptr;\n    node.next = Some(head_ptr);\n    node.prev = None;\n    let head_node = &mut *head_ptr;\n    (*head_node).prev = node_ptr;\n    (*head_node).next = node_ptr;\n}\n```",
+ "run_id": "47006430693",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "stop",
+ "task": "lru_trace",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 422,
+  "predicted_ms": 324782.764,
+  "predicted_n": 969,
+  "predicted_per_second": 2.9804537287576007,
+  "prompt_ms": 444.596,
+  "prompt_n": 1,
+  "prompt_per_second": 2.2492330115430637,
+  "wall_s": 325.679
+ },
+ "tokens": {
+  "generated": 969,
+  "prompt": 423
+ },
+ "wrapped_completion": null
+}

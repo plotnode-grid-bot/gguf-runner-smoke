@@ -1,0 +1,112 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "394de9edf9e4d8075afa7657cd0a342e6c4014248916733b5ebd25d3b0e9cef5",
+  "run_id": "47006430693",
+  "sample_id": "s2",
+  "task": "wrap_words"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `push_str` found for unit type `()` in the current scope\n  --> src/lib.rs:37:34\n   |\n34 |   ...                   cur = Some(prev.trim_start_matches(' ').trim_end_matches(' ')\n   |  __________________________________-\n35 | | ...                       .to_string()\n   | |                            ----------- method `push_str` is available on `&mut String`\n36 | | ...                       .push_str(\" \")\n37 | | ...                       .push_str(slice));\n   | |                           -^^^^^^^^ method not found in `()`\n   | |___________________________|\n   |\n   |\nnote: method `push_str` modifies its receiver in-place, it is not meant to be used in method chains.\n  --> src/lib.rs:36:34\n   |\n36 | ...                   .push_str(\" \")\n   |                        ^^^^^^^^ this call modifies its receiver in-place",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let mut paragraphs: Vec<&str> = Vec::new();\n    let mut start = 0;\n    for i in 0..text.len() {\n        if text.as_bytes()[i] == b'\\n' {\n            paragraphs.push(&text[start..i]);\n            start = i + 1;\n        }\n    }\n    paragraphs.push(&text[start..]);\n\n    let mut all_lines: Vec<String> = Vec::new();\n\n    for paragraph in paragraphs {\n        let words: Vec<&str> = {\n            let mut words = Vec::new();\n            let mut cur = None;\n            for (i, ch) in paragraph.chars().enumerate() {\n                if ch == ' ' {\n                    if let Some(w) = cur {\n                        words.push(w);\n                        cur = None;\n                    }\n                } else {\n                    if cur.is_none() {\n                        cur = Some(&paragraph[i..]);\n                    } else {\n                        let slice = &paragraph[i..];\n                        if let Some(prev) = cur {\n                            cur = Some(prev.trim_start_matches(' ').trim_end_matches(' ')\n                                .to_string()\n                                .push_str(\" \")\n                                .push_str(slice));\n                        }\n                    }\n                }\n            }\n            if let Some(w) = cur {\n                words.push(w);\n            }\n            words\n        };\n\n        // Check word length\n        if words.iter().any(|w| w.len() > width) {\n            return None;\n        }\n\n        if words.is_empty() {\n            all_lines.push(\"\");\n            continue;\n        }\n\n        let mut lines = Vec::new();\n        let mut current_line = words[0].to_string();\n        for w in words[1..].iter() {\n            let candidate = format!(\"{} {}\", current_line, w);\n            if candidate.len() <= width {\n                current_line = candidate;\n            } else {\n                lines.push(current_line);\n                current_line = w.to_string();\n            }\n        }\n        lines.push(current_line);\n\n        all_lines.extend(lines);\n    }\n\n    Some(all_lines)\n}\n",
+  "fixed": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let mut paragraphs: Vec<&str> = Vec::new();\n    let mut start = 0;\n    for i in 0..text.len() {\n        if text.as_bytes()[i] == b'\\n' {\n            paragraphs.push(&text[start..i]);\n            start = i + 1;\n        }\n    }\n    paragraphs.push(&text[start..]);\n\n    let mut all_lines: Vec<String> = Vec::new();\n\n    for paragraph in paragraphs {\n        let words: Vec<&str> = {\n            let mut words = Vec::new();\n            let mut cur = None;\n            for (i, ch) in paragraph.chars().enumerate() {\n                if ch == ' ' {\n                    if let Some(w) = cur {\n                        words.push(w);\n                        cur = None;\n                    }\n                } else {\n                    if cur.is_none() {\n                        cur = Some(&paragraph[i..]);\n                    } else {\n                        let slice = &paragraph[i..];\n                        if let Some(prev) = cur {\n                            cur = Some(prev.trim_start_matches(' ').trim_end_matches(' ')\n                                .to_string()\n                                .push_str(\" \")\n                                .push_str(slice));\n                        }\n                    }\n                }\n            }\n            if let Some(w) = cur {\n                words.push(w);\n            }\n            words\n        };\n\n        // Check word length\n        if words.iter().any(|w| w.len() > width) {\n            return None;\n        }\n\n        if words.is_empty() {\n            all_lines.push(\"\".to_string());\n            continue;\n        }\n\n        let mut lines = Vec::new();\n        let mut current_line = words[0].to_string();\n        for w in words[1..].iter() {\n            let candidate = format!(\"{} {}\", current_line, w);\n            if candidate.len() <= width {\n                current_line = candidate;\n            } else {\n                lines.push(current_line);\n                current_line = w.to_string();\n            }\n        }\n        lines.push(current_line);\n\n        all_lines.extend(lines);\n    }\n\n    Some(all_lines)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2190,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 572
+   },
+   "wall_ms": 633
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 587
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `push_str` found for unit type `()` in the current scope\n  --> src/lib.rs:37:34\n   |\n34 |   ...                   cur = Some(prev.trim_start_matches(' ').trim_end_matches(' ')\n   |  __________________________________-\n35 | | ...                       .to_string()\n   | |                            ----------- method `push_str` is available on `&mut String`\n36 | | ...                       .push_str(\" \")\n37 | | ...                       .push_str(slice));\n   | |                           -^^^^^^^^ method not found in `()`\n   | |___________________________|\n   |\n   |\nnote: method `push_str` modifies its receiver in-place, it is not meant to be used in method chains.\n  --> src/lib.rs:36:34\n   |\n36 | ...                   .push_str(\" \")\n   |                        ^^^^^^^^ this call modifies its receiver in-place",
+   "diagnostics_before": "error[E0599]: no method named `push_str` found for unit type `()` in the current scope\n  --> src/lib.rs:37:34\n   |\n34 |   ...                   cur = Some(prev.trim_start_matches(' ').trim_end_matches(' ')\n   |  __________________________________-\n35 | | ...                       .to_string()\n   | |                            ----------- method `push_str` is available on `&mut String`\n36 | | ...                       .push_str(\" \")\n37 | | ...                       .push_str(slice));\n   | |                           -^^^^^^^^ method not found in `()`\n   | |___________________________|\n   |\n   |\nnote: method `push_str` modifies its receiver in-place, it is not meant to be used in method chains.\n  --> src/lib.rs:36:34\n   |\n36 | ...                   .push_str(\" \")\n   |                        ^^^^^^^^ this call modifies its receiver in-place\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:28\n   |\n54 |             all_lines.push(\"\");\n   |                       ---- ^^ expected `String`, found `&str`\n   |                       |\n   |                       arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: try using a conversion method\n   |\n54 |             all_lines.push(\"\".to_string());\n   |                              ++++++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 468
+   },
+   "wall_ms": 529
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "eefaff0aa3f500181aa3c116f83406c40694d0d3b4e6b5de736a0572f175e2f6",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1764
+ }
+}

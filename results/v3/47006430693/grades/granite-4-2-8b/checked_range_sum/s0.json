@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "50a423cc9081c965d5292345353713028365fc19f29aa3edbedc5520d17db5de",
+  "run_id": "47006430693",
+  "sample_id": "s0",
+  "task": "checked_range_sum"
+ },
+ "cases": 2000,
+ "detail": "E0599, E0658",
+ "diagnostics": "error[E0658]: use of unstable library feature `int_roundings`\n  --> src/lib.rs:17:35\n   |\n17 |         let max_k = (end - start).div_floor(step);\n   |                                   ^^^^^^^^^\n   |\n   = note: see issue #88581 <https://github.com/rust-lang/rust/issues/88581> for more information\n\nerror[E0658]: use of unstable library feature `int_roundings`\n  --> src/lib.rs:29:35\n   |\n29 |         let max_k = (end - start).div_floor(step); // step < 0, div_floor works correctly\n   |                                   ^^^^^^^^^\n   |\n   = note: see issue #88581 <https://github.com/rust-lang/rust/issues/88581> for more information\n\nerror[E0599]: no method named `is_even` found for type `i64` in the current scope\n  --> src/lib.rs:58:21\n   |\n58 |             if prod.is_even() {\n   |                     ^^^^^^^ method not found in `i64`",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599",
+  "E0658"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn checked_range_sum(start: i64, end: i64, step: i64) -> Option<i64> {\n    if step == 0 {\n        return None;\n    }\n\n    let mut first = start;\n    let mut last = start;\n    let mut count = 0;\n\n    // Determine if the sequence is valid and compute count, first, last\n    if step > 0 {\n        if start > end {\n            return Some(0);\n        }\n        // Find the largest term <= end\n        // term = start + k*step <= end  => k <= (end - start) / step\n        let max_k = (end - start).div_floor(step);\n        if max_k < 0 {\n            return Some(0);\n        }\n        count = max_k + 1;\n        last = start + max_k * step;\n    } else { // step < 0\n        if start < end {\n            return Some(0);\n        }\n        // Find the largest k >= 0 such that start + k*step >= end\n        // step is negative, so inequality flips when dividing\n        let max_k = (end - start).div_floor(step); // step < 0, div_floor works correctly\n        if max_k < 0 {\n            return Some(0);\n        }\n        count = max_k + 1;\n        last = start + max_k * step;\n    }\n\n    // Now count >= 0, first = start, last computed\n    if count == 0 {\n        return Some(0);\n    }\n\n    // Sum = count * (first + last) / 2\n    // Must check that (first + last) * count is even or that division doesn't overflow\n    // Use checked arithmetic: check that (first + last) * count fits in i64 and is even if needed\n    // Better: compute numerator = first + last, then total = count * numerator / 2\n    // Check that numerator * count doesn't overflow and that division is exact\n\n    let numerator = first + last;\n    // Check that numerator * count fits in i64 and that numerator * count is even\n    // We can check using checked_mul and checked_div\n\n    // Use safe checked multiplication and division\n    match (numerator.checked_mul(count)) {\n        None => None, // overflow in multiplication\n        Some(prod) => {\n            // prod = numerator * count\n            // We need prod / 2 to be integer\n            if prod.is_even() {\n                match prod.checked_div(2) {\n                    None => None, // overflow in division (shouldn't happen if prod fits and is even)\n                    Some(sum) => Some(sum),\n                }\n            } else {\n                // prod is odd, division would truncate; but mathematically sum = count*(first+last)/2\n                // must be integer since it's sum of integers\n                // Actually, count*(first+last) is always even because:\n                // - if count is even, count/2 is integer, so count*(first+last)/2 = (count/2)*(first+last) integer\n                // - if count is odd, then (first+last) must be even because first and last have same parity\n                //   since they differ by (count-1)*step, and step is integer\n                // But to avoid reasoning, just check evenness\n                None\n            }\n        }\n    }\n}\n",
+  "fixed": "pub fn checked_range_sum(start: i64, end: i64, step: i64) -> Option<i64> {\n    if step == 0 {\n        return None;\n    }\n\n    let mut first = start;\n    let mut last = start;\n    let mut count = 0;\n\n    // Determine if the sequence is valid and compute count, first, last\n    if step > 0 {\n        if start > end {\n            return Some(0);\n        }\n        // Find the largest term <= end\n        // term = start + k*step <= end  => k <= (end - start) / step\n        let max_k = (end - start).div_floor(step);\n        if max_k < 0 {\n            return Some(0);\n        }\n        count = max_k + 1;\n        last = start + max_k * step;\n    } else { // step < 0\n        if start < end {\n            return Some(0);\n        }\n        // Find the largest k >= 0 such that start + k*step >= end\n        // step is negative, so inequality flips when dividing\n        let max_k = (end - start).div_floor(step); // step < 0, div_floor works correctly\n        if max_k < 0 {\n            return Some(0);\n        }\n        count = max_k + 1;\n        last = start + max_k * step;\n    }\n\n    // Now count >= 0, first = start, last computed\n    if count == 0 {\n        return Some(0);\n    }\n\n    // Sum = count * (first + last) / 2\n    // Must check that (first + last) * count is even or that division doesn't overflow\n    // Use checked arithmetic: check that (first + last) * count fits in i64 and is even if needed\n    // Better: compute numerator = first + last, then total = count * numerator / 2\n    // Check that numerator * count doesn't overflow and that division is exact\n\n    let numerator = first + last;\n    // Check that numerator * count fits in i64 and that numerator * count is even\n    // We can check using checked_mul and checked_div\n\n    // Use safe checked multiplication and division\n    match numerator.checked_mul(count)  {\n        None => None, // overflow in multiplication\n        Some(prod) => {\n            // prod = numerator * count\n            // We need prod / 2 to be integer\n            if prod.is_even() {\n                match prod.checked_div(2) {\n                    None => None, // overflow in division (shouldn't happen if prod fits and is even)\n                    Some(sum) => Some(sum),\n                }\n            } else {\n                // prod is odd, division would truncate; but mathematically sum = count*(first+last)/2\n                // must be integer since it's sum of integers\n                // Actually, count*(first+last) is always even because:\n                // - if count is even, count/2 is integer, so count*(first+last)/2 = (count/2)*(first+last) integer\n                // - if count is odd, then (first+last) must be even because first and last have same parity\n                //   since they differ by (count-1)*step, and step is integer\n                // But to avoid reasoning, just check evenness\n                None\n            }\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2920,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 5
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0599",
+    "E0658"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "wall_ms": 556
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 671
+   },
+   "wall_ms": 757
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599",
+    "E0658"
+   ],
+   "diagnostics_after": "error[E0658]: use of unstable library feature `int_roundings`\n  --> src/lib.rs:17:35\n   |\n17 |         let max_k = (end - start).div_floor(step);\n   |                                   ^^^^^^^^^\n   |\n   = note: see issue #88581 <https://github.com/rust-lang/rust/issues/88581> for more information\n\nerror[E0658]: use of unstable library feature `int_roundings`\n  --> src/lib.rs:29:35\n   |\n29 |         let max_k = (end - start).div_floor(step); // step < 0, div_floor works correctly\n   |                                   ^^^^^^^^^\n   |\n   = note: see issue #88581 <https://github.com/rust-lang/rust/issues/88581> for more information\n\nerror[E0599]: no method named `is_even` found for type `i64` in the current scope\n  --> src/lib.rs:58:21\n   |\n58 |             if prod.is_even() {\n   |                     ^^^^^^^ method not found in `i64`",
+   "diagnostics_before": "error[E0658]: use of unstable library feature `int_roundings`\n  --> src/lib.rs:17:35\n   |\n17 |         let max_k = (end - start).div_floor(step);\n   |                                   ^^^^^^^^^\n   |\n   = note: see issue #88581 <https://github.com/rust-lang/rust/issues/88581> for more information\n\nerror[E0658]: use of unstable library feature `int_roundings`\n  --> src/lib.rs:29:35\n   |\n29 |         let max_k = (end - start).div_floor(step); // step < 0, div_floor works correctly\n   |                                   ^^^^^^^^^\n   |\n   = note: see issue #88581 <https://github.com/rust-lang/rust/issues/88581> for more information\n\nerror[E0599]: no method named `is_even` found for type `i64` in the current scope\n  --> src/lib.rs:58:21\n   |\n58 |             if prod.is_even() {\n   |                     ^^^^^^^ method not found in `i64`\n\nwarning: unnecessary parentheses around `match` scrutinee expression\n  --> src/lib.rs:53:11\n   |\n53 |     match (numerator.checked_mul(count)) {\n   |           ^                            ^\n   |\n   = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default\nhelp: remove these parentheses\n   |\n53 -     match (numerator.checked_mul(count)) {\n53 +     match numerator.checked_mul(count)  {\n   |",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 522
+   },
+   "wall_ms": 577
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "89a6252b6c99c655f624db4c487f5ccbe745ee23fd3c672061cb2de6cb634771",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1908
+ }
+}

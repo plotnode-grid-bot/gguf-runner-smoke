@@ -1,0 +1,113 @@
+{
+ "behaviour_hash": null,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1216160994972b3b02f18e5b465e0303200779167e20189b0609f3c2ff5d2770",
+  "run_id": "47006430693",
+  "sample_id": "s0",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0004",
+ "diagnostics": "error[E0004]: non-exhaustive patterns: `Some(_)` not covered\n  --> src/lib.rs:14:15\n   |\n14 |         match chars.next() {\n   |               ^^^^^^^^^^^^ pattern `Some(_)` not covered\n   |\nnote: `Option<char>` defined here\n  --> <toolchain>/library/core/src/option.rs:597:0\n  ::: <toolchain>/library/core/src/option.rs:605:4\n   |\n   = note: not covered\n   = note: the matched value is of type `Option<char>`\n   = note: match arms with guards don't count towards exhaustivity\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n   |\n43 ~             },\n44 +             Some(_) => todo!()\n   |",
+ "evaluator_hash": "0cba07402be4d9135c1d61db721bb2196145b9b3c92ade7623ded96889c111d4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0004",
+  "E0308",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 58339801374042974,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let mut chars = s.chars();\n    let mut first_sep = None;\n    let mut sep_seen = false;\n    let mut sep_consistent = true;\n    let mut groups = Vec::new();\n    let mut current_group = String::new();\n\n    loop {\n        match chars.next() {\n            Some(ch) if ch.is_ascii_digit() => {\n                current_group.push(ch);\n            }\n            Some(ch) if ch == ' ' || ch == '-' => {\n                if first_sep.is_none() {\n                    first_sep = Some(ch);\n                } else if Some(other) = first_sep {\n                    if ch != other {\n                        sep_consistent = false;\n                    }\n                }\n                sep_seen = true;\n                if !current_group.is_empty() {\n                    groups.push(current_group.clone());\n                    current_group.clear();\n                } else {\n                    // empty group (leading or consecutive separator)\n                    return false;\n                }\n            }\n            Some(ch) if !(ch.is_ascii_digit() || ch == ' ' || ch == '-') => {\n                return false;\n            }\n            None => {\n                if !current_group.is_empty() {\n                    groups.push(current_group.clone());\n                }\n                break;\n            }\n        }\n    }\n\n    if sep_consistent == false {\n        return false;\n    }\n\n    if sep_seen {\n        // check group pattern: all but last must be exactly 4 digits, last 1-4\n        for i in 0..groups.len() - 1 {\n            if groups[i].len() != 4 {\n                return false;\n            }\n        }\n        let last_len = groups.last().unwrap().len();\n        if last_len < 1 || last_len > 4 {\n            return false;\n        }\n        // no leading/trailing separator already handled by empty group check\n    }\n\n    // collect all digits\n    let mut digits = Vec::new();\n    for group in &groups {\n        for ch in group.chars() {\n            if ch.is_ascii_digit() {\n                digits.push(ch.to_digit(10).unwrap());\n            }\n        }\n    }\n\n    if digits.is_empty() {\n        return false;\n    }\n\n    let total_digits = digits.len();\n    if total_digits < 13 || total_digits > 19 {\n        return false;\n    }\n\n    // check all zeros\n    if digits.iter().all(|&d| d == 0) {\n        return false;\n    }\n\n    // Luhn check\n    let mut total = 0;\n    for (i, d) in digits.iter().enumerate().rev() {\n        let pos_from_right = i; // 0 for rightmost\n        let digit = *d;\n        if pos_from_right % 2 == 0 { // even position (0-based from right)\n            total += digit;\n        } else { // odd position from right\n            let doubled = digit * 2;\n            if doubled > 9 {\n                total += doubled - 9;\n            } else {\n                total += doubled;\n            }\n        }\n    }\n\n    total % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let mut chars = s.chars();\n    let mut first_sep = None;\n    let mut sep_seen = false;\n    let mut sep_consistent = true;\n    let mut groups = Vec::new();\n    let mut current_group = String::new();\n\n    loop {\n        match chars.next() {\n            Some(ch) if ch.is_ascii_digit() => {\n                current_group.push(ch);\n            }\n            Some(ch) if ch == ' ' || ch == '-' => {\n                if first_sep.is_none() {\n                    first_sep = Some(ch);\n                } else if let Some(other) = first_sep {\n                    if ch != other {\n                        sep_consistent = false;\n                    }\n                }\n                sep_seen = true;\n                if !current_group.is_empty() {\n                    groups.push(current_group.clone());\n                    current_group.clear();\n                } else {\n                    // empty group (leading or consecutive separator)\n                    return false;\n                }\n            }\n            Some(ch) if !(ch.is_ascii_digit() || ch == ' ' || ch == '-') => {\n                return false;\n            }\n            None => {\n                if !current_group.is_empty() {\n                    groups.push(current_group.clone());\n                }\n                break;\n            }\n        }\n    }\n\n    if sep_consistent == false {\n        return false;\n    }\n\n    if sep_seen {\n        // check group pattern: all but last must be exactly 4 digits, last 1-4\n        for i in 0..groups.len() - 1 {\n            if groups[i].len() != 4 {\n                return false;\n            }\n        }\n        let last_len = groups.last().unwrap().len();\n        if last_len < 1 || last_len > 4 {\n            return false;\n        }\n        // no leading/trailing separator already handled by empty group check\n    }\n\n    // collect all digits\n    let mut digits = Vec::new();\n    for group in &groups {\n        for ch in group.chars() {\n            if ch.is_ascii_digit() {\n                digits.push(ch.to_digit(10).unwrap());\n            }\n        }\n    }\n\n    if digits.is_empty() {\n        return false;\n    }\n\n    let total_digits = digits.len();\n    if total_digits < 13 || total_digits > 19 {\n        return false;\n    }\n\n    // check all zeros\n    if digits.iter().all(|&d| d == 0) {\n        return false;\n    }\n\n    // Luhn check\n    let mut total = 0;\n    for (i, d) in digits.iter().enumerate().rev() {\n        let pos_from_right = i; // 0 for rightmost\n        let digit = *d;\n        if pos_from_right % 2 == 0 { // even position (0-based from right)\n            total += digit;\n        } else { // odd position from right\n            let doubled = digit * 2;\n            if doubled > 9 {\n                total += doubled - 9;\n            } else {\n                total += doubled;\n            }\n        }\n    }\n\n    total % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2944,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0425"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 566
+   },
+   "wall_ms": 673
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 569
+   },
+   "wall_ms": 660
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0004"
+   ],
+   "diagnostics_after": "error[E0004]: non-exhaustive patterns: `Some(_)` not covered\n  --> src/lib.rs:14:15\n   |\n14 |         match chars.next() {\n   |               ^^^^^^^^^^^^ pattern `Some(_)` not covered\n   |\nnote: `Option<char>` defined here\n  --> <toolchain>/library/core/src/option.rs:597:0\n  ::: <toolchain>/library/core/src/option.rs:605:4\n   |\n   = note: not covered\n   = note: the matched value is of type `Option<char>`\n   = note: match arms with guards don't count towards exhaustivity\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern or an explicit pattern as shown\n   |\n43 ~             },\n44 +             Some(_) => todo!()\n   |",
+   "diagnostics_before": "error[E0425]: cannot find value `other` in this scope\n  --> src/lib.rs:21:32\n   |\n21 |                 } else if Some(other) = first_sep {\n   |                                ^^^^^ not found in this scope\n   |\nhelp: you might have meant to use pattern matching\n   |\n21 |                 } else if let Some(other) = first_sep {\n   |                           +++\n\nerror[E0425]: cannot find value `other` in this scope\n  --> src/lib.rs:22:30\n   |\n22 |                     if ch != other {\n   |                              ^^^^^ not found in this scope\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:21:27\n   |\n21 |                 } else if Some(other) = first_sep {\n   |                           ^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `()`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 523
+   },
+   "wall_ms": 610
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1963
+ }
+}
