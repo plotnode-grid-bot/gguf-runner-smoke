@@ -21,11 +21,13 @@ deterministic check with no model in it decides whether the proposal is good. No
 model is a judge, a voter, or trusted. Nothing a model writes is executed without a
 sandbox.
 
-The system is the owner's (`rafe-walker/gguf-runner-smoke`, public). It will soon
-move to the owner's second GitHub account, which has the full 20 concurrent
-runners, and from there it will test all of the owner's repos with these methods.
-Until that move, it runs at **at most 10 concurrent jobs**, because other teams
-share this account's 20-job limit.
+The system is the owner's. It began on `rafe-walker/gguf-runner-smoke` (public) and
+on 2026-12-03 moved to the owner's second account,
+`plotnode-grid-bot/gguf-runner-smoke` (public), which is dedicated to these runs
+and has the full 20 concurrent runners. **This copy is the one that runs**, at up
+to **20 concurrent jobs**; `v3-run.yml`'s generate matrix is capped at 20 to match.
+The first account keeps its history and any run still in flight there, but new runs
+start here. From here the methods go on to test all of the owner's repos.
 
 ## 2. Overall status: phase 4 of 6
 
@@ -37,7 +39,7 @@ share this account's 20-job limit.
 | 3. Engine | one server per job, multiple samples, stop at the fence, stop reason recorded | **Done** |
 | 4. Factory | generate/evaluate/publish as jobs; shards; rounds; attempt log; set builder | **In progress** |
 | 5. Bigger brains | largest model on one runner; cheap-first escalation; a trained add-on | Not started (load tests done) |
-| 6. Move and plug in | move to the 2nd account; run mutant killers there for real | Not started (waiting on the owner) |
+| 6. Move and plug in | move to the 2nd account; run mutant killers there for real | **In progress** (moved 2026-12-03; mutant killers not yet run here) |
 
 The factory works end to end: a run generates across several runners, grades in a
 sandbox, publishes a board, and the board feeds an attempt log from which model
@@ -258,9 +260,11 @@ existing clone.
 
 ## 10. Open items / next steps, in order
 
-**Runs are paused by the owner (2026-12-03).** After the run in flight finishes, no
-further runs start without an explicit go-ahead. The items below are the backlog,
-not a queue to kick off automatically.
+**Runs are GO on this account (owner's go-ahead, 2026-12-03).** That is what the
+second account exists for. The pause recorded earlier applied to the shared first
+account, where other teams compete for the 20-job limit; it does not apply here.
+Runs are still **hand-started one at a time** and reported back: no self-chaining,
+no schedules. The items below are the backlog, in order.
 
 1. Finish the second run per model (stability); then the reply-length (n_predict 2048)
    experiment; then rebuild the sets. (phase 4)
@@ -269,12 +273,14 @@ not a queue to kick off automatically.
    corpus before recommending adoption. (FlynnOS)
 4. S.A.W. boundary: wire the runner body when SAW's files land; owner's `age` key.
 5. Later: full cargo-mutants survey of FlynnOS; controlled quant / thinking / sampling
-   arms; the IsoKron follow-ups; phases 5 and 6 (the move to the 2nd account).
+   arms; the IsoKron follow-ups; phase 5, and the rest of phase 6 (plugging the
+   methods into the owner's other repos from here).
 Parked by the owner: D-085 (training a small attacker model on caught cheats).
 
 ## 11. Constraints that stay in force
 
-- At most 10 concurrent jobs until the move to the 2nd account.
+- At most 20 concurrent jobs on this account (the whole account limit; a push that
+  triggers `ci` or `v3-admit` queues behind a saturated round).
 - No model is ever a judge or a voter; nothing a model writes is trusted or run
   outside a sandbox; hidden test material is never shown to a model.
 - Public repo: nothing personal or private, no names of people. Private findings about

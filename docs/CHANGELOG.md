@@ -2,6 +2,12 @@
 
 Newest first. Dates are UTC days.
 
+## Moved to the second account
+
+- The repo now runs on the owner's second account (`plotnode-grid-bot`), which is dedicated to these runs and has the full 20 concurrent runners. `v3-run.yml`'s generate matrix goes from `max-parallel: 10` to `20`. The first account keeps its history and any run still in flight there.
+- `seconds_per_attempt` in `v3/models.json` was measured on the 42-task suite and runs 7 to 80 percent low for suite 2, which under-shards every model (gemma4-e4b was the worst: 26.251 against 47.715 measured). The ten models with suite-2 data are refreshed from runs 47036852701 and 47154739110, by the same method as before: generation `wall_s` over requests. The other six keep their 42-task hints, noted as low in the registry.
+- gemma4-26b-a4b had no hint at all, so `auto` gave it one shard for about 389 minutes of work against a 280 minute deadline: it would have come back incomplete on any suite-2 run. It is now 70.262 s per attempt, three shards.
+
 ## Mutant evaluator: baseline exclusions
 
 - The mutant evaluator no longer calls a whole package `infra` when one of its test targets fails on the unmodified code. Such a target is excluded from every later suite run of that package, listed in the evaluation record, in each grade (`suite_excluded`) and on the board; a repository check that fails at baseline is still `infra`. If no passing target covers the mutated file, the grade is `not_checkable`. Cause in run 47047548090: the privacy-gate `test:cli` tests write scratch dirs under the read-only tree of the suite sandbox.
