@@ -6,7 +6,7 @@ The idea is "propose, then prove". A small model proposes code. A compiler and a
 
 ## The v3 pipeline
 
-Workflow: `.github/workflows/v3-run.yml`. It starts by hand. It has a plan job, one generate job per model, one evaluate job, and an optional publish job.
+Workflow: `.github/workflows/v3-run.yml`. It starts by hand. It has a plan job, one generate job per model (or per shard of a model's tasks, see the `shards` input in [RUNBOOK.md](RUNBOOK.md#shards)), one evaluate job, and an optional publish job.
 
 ```
                   +------------------------------+
@@ -16,11 +16,12 @@ Workflow: `.github/workflows/v3-run.yml`. It starts by hand. It has a plan job, 
                         v            | seed (only to evaluate)
    +----------------------------+    |
    | generate, one job per      |    |
-   | model (arm64 by default)   |    |
+   | model or model shard       |    |
+   | (arm64 by default)         |    |
    |  llama-server, 4 slots     |    |
    |  writes RAW REPLIES only   |    |
    +----------------------------+    |
-        | artifacts cand-<model>     |
+        | cand-<model>[-s<i>of<n>]   |
         v                            v
    +-------------------------------------------+
    | evaluate (x64, no token, no secrets)      |
@@ -42,7 +43,7 @@ Workflow: `.github/workflows/v3-run.yml`. It starts by hand. It has a plan job, 
 | --- | --- | --- | --- |
 | plan | x64 | Checks the inputs. Picks the hidden seed from the run id, the run attempt and 16 random bytes | Reads model output |
 | generate | arm64 (default) or x64 | Downloads llama.cpp and one model, starts one `llama-server` with four slots, asks for every task and sample, uploads raw replies and metadata | Compile or run model code. Grade. Write to the repo |
-| evaluate | x64 | Grades every reply. Checks that no model is missing a grade. Builds the board | Hold a token or a secret |
+| evaluate | x64 | Joins a model's shards into one model. Grades every reply. Checks that no model is missing a grade. Builds the board | Hold a token or a secret |
 | publish | x64 | Copies fixed files to `results/v3/<run id>/` and commits | Run model code |
 
 Why arm64 for generation: the free arm64 runners have four real cores and are always the same chip. A 9B model generates 14.95 tokens a second with four slots there, against 7.00 on x64 (runs 46946023586 and 46936054118). Evaluate stays on x64 because the sandbox images are x64. More detail is in [FINDINGS.md](FINDINGS.md) and [../v3/README.md](../v3/README.md).

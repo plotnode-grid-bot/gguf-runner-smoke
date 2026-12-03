@@ -2,6 +2,10 @@
 
 Newest first. Dates are UTC days.
 
+## Generation shards
+
+- `v3-run.yml` has a `shards` input (`auto` or 1 to 8) that splits a model's tasks over several generate jobs, sorted and dealt round robin. `auto` sizes it from a new optional `seconds_per_attempt` hint in `v3/models.json`. Shards are joined by `v3/gen/shards.py fold` before grading; a missing shard makes the model incomplete. One shard is unchanged.
+
 ## Suite version 2 (2026-12-03)
 
 - Task suite version 2: 83 tasks, all admitted. Families: text 32, numeric 22, state 29. Every task has a non-empty `subfamily`, and `build_catalog.py` enforces the three families.

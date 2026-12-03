@@ -26,6 +26,7 @@ Workflow `v3-run.yml`. Inputs:
 | `protocol` | `v3-whole-fn-1` or `v3-body-only-1` | `v3-whole-fn-1` |
 | `n_predict` | A number, or `model` to use each model's registry value | `model` |
 | `runner` | `arm64` or `x64` for the generate jobs | `arm64` |
+| `shards` | Generate jobs per model: `auto`, or 1 to 8. See [Shards](#shards) | `auto` |
 | `n_cmpl` | `true` runs the n_cmpl experiment | `false` |
 | `publish` | `true` commits `results/v3/<run id>/` to the branch | `false` |
 
@@ -57,10 +58,20 @@ Look at afterwards:
 1. The `plan` job log, if it fails: it lists every problem with the inputs.
 2. The generate job summary for each model: configuration, memory guard decision, wall time, requests, errors, stop reasons, tokens, cache use.
 3. The `evaluate` job summary: it holds the board. See [Read a board](#read-a-board).
-4. Artifacts: `cand-<model>` (raw replies and generation records) and `v3-results` (grades, board, evaluation manifest). They are kept for 30 days.
+4. Artifacts: `cand-<model>`, or `cand-<model>-s<i>of<n>` per shard (raw replies and generation records), and `v3-results` (grades, board, evaluation manifest). They are kept for 30 days.
 5. With `publish=true`, `results/v3/<run id>/`.
 
 Run one publishing board at a time. The publish job uses the concurrency group `v3-run-push`, so two will queue, not race.
+
+### Shards
+
+A slow model may not get through every task before the generate deadline (280 minutes). `shards` splits one model's tasks over several generate jobs. The task ids are sorted and dealt round robin, so shard `i` of `n` does tasks `i`, `i+n`, ... and every sample of a task stays in one shard.
+
+- `auto`: `ceil(seconds_per_attempt x tasks x samples / 8400)`, capped at 8 and at the number of tasks. 8400 s is half the deadline. `seconds_per_attempt` is an optional measured hint in `v3/models.json`; a model without it gets 1 shard. At 83 tasks and 4 samples this gives 5 for gemma4-12b, granite-4-2-8b and lfm25-24b-a2b, 3 for gemma4-26b-a4b-iq3, ornith-1-5-9b and both qwen3-coder models, 1 for gemma4-e2b and 2 for the other measured models. The hints were measured on arm64.
+- A number: that many shards for every model.
+- One shard is the old behaviour: same command, same artifact name, same files.
+
+The evaluate and publish jobs run `python3 -m v3.gen.shards fold` after the download. It joins `gen/<model>/shards/s<i>/generation.json` into one `gen/<model>/generation.json` (wall time is summed, so it is runner-seconds) and lists any shard it did not find under `shards_missing`. A missing shard is never filled in: its tasks have no grades, so the model is incomplete and the board says which shard is missing.
 
 ## Run a lab experiment
 
