@@ -1,0 +1,113 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "6e553adeca5ae0554bb2ae335c644054bb72bb345f5b15d26020c07d89f11a91",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0061, E0277",
+ "diagnostics": "error[E0277]: a value of type `Vec<u16>` cannot be built from an iterator over elements of type `Option<u16>`\n  --> src/lib.rs:28:14\n   |\n28 |             .collect();\n   |              ^^^^^^^ value of type `Vec<u16>` cannot be built from `std::iter::Iterator<Item=Option<u16>>`\n   |\nhelp: the trait `FromIterator<Option<u16>>` is not implemented for `Vec<u16>`\n      but trait `FromIterator<u16>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `u16`, found `Option<u16>`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:15:14\n   |\n12 |           let num_parts: Vec<u16> = num_part\n   |                                     -------- this expression has type `&str`\n13 |               .split('.')\n   |                ---------- `Iterator::Item` is `&str` here\n14 |               .filter(|p| !p.is_empty())\n   |                ------------------------- `Iterator::Item` remains `&str` here\n15 |               .map(|p| {\n   |  ______________^\n16 | |                 if p.starts_with(\"0\") && p.len() > 1 {\n17 | |                     None\n18 | |                 } else if let Ok(n) = p.parse::<u16>() {\n...  |\n27 | |             })\n   | |______________^ `Iterator::Item` changed to `Option<u16>` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4\n\nerror[E0061]: this function takes 1 argument but 0 arguments were supplied\n  --> src/lib.rs:29:46\n   |\n29 |         if num_parts.iter().any(|arg0: &u16| Option::is_none(/* &Option<_> */)) {\n   |                                              ^^^^^^^^^^^^^^^------------------ argument #1 of type `&Option<_>` is missing\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/option.rs:681:17\nhelp: provide the argument\n   |\n29 -         if num_parts.iter().any(|arg0: &u16| Option::is_none(/* &Option<_> */)) {\n29 +         if num_parts.iter().any(|arg0: &u16| Option::is_none(/* value */)) {\n   |\n\nwarning: unreachable pattern\n  --> src/lib.rs:80:9\n   |\n80 |         _ => None,\n   |         ^ no value can reach this\n   |\nnote: multiple earlier patterns match some of the same values\n  --> src/lib.rs:80:9\n   |\n50 |         (Some((a_num, a_tag)), Some((b_num, b_tag))) => {\n   |         -------------------------------------------- matches some of the same values\n...\n77 |         (Some((_a_num, _a_tag)), None) => Some(std::cmp::Ordering::Greater),\n   |         ------------------------------ matches some of the same values\n78 |         (None, Some((_b_num, _b_tag))) => Some(std::cmp::Ordering::Less),\n   |         ------------------------------ matches some of the same values\n79 |         (None, None) => None,\n   |         ------------ matches some of the same values\n80 |         _ => None,\n   |         ^ collectively making this unreachable\n   = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0061",
+  "E0277",
+  "E0631"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n        let parts: Vec<&str> = s.split('-').collect();\n        if parts.len() > 2 {\n            return None;\n        }\n        let (num_part, tag_part) = if parts.len() == 2 {\n            (parts[0], Some(parts[1]))\n        } else {\n            (parts[0], None)\n        };\n        let num_parts: Vec<u16> = num_part\n            .split('.')\n            .filter(|p| !p.is_empty())\n            .map(|p| {\n                if p.starts_with(\"0\") && p.len() > 1 {\n                    None\n                } else if let Ok(n) = p.parse::<u16>() {\n                    if n > 65535 {\n                        None\n                    } else {\n                        Some(n)\n                    }\n                } else {\n                    None\n                }\n            })\n            .collect();\n        if num_parts.iter().any(Option::is_none) {\n            return None;\n        }\n        let tag = tag_part.map(|s| {\n            if s.chars().any(|c| !('a' <= c && c <= 'z')) {\n                None\n            } else {\n                Some(s.to_string())\n            }\n        });\n        match tag {\n            Some(None) => None,\n            Some(Some(t)) => Some((num_parts, Some(t))),\n            _ => Some((num_parts, None)),\n        }\n    }\n\n    let a_version = parse_version(a);\n    let b_version = parse_version(b);\n\n    match (a_version, b_version) {\n        (Some((a_num, a_tag)), Some((b_num, b_tag))) => {\n            let min_len = a_num.len().min(b_num.len());\n            for i in 0..min_len {\n                let a_val = a_num[i];\n                let b_val = b_num[i];\n                match a_val.cmp(&b_val) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => {}\n                }\n            }\n            let a_rest = &a_num[min_len..];\n            let b_rest = &b_num[min_len..];\n            if a_rest.is_empty() && b_rest.is_empty() {\n                match a_tag.cmp(&b_tag) {\n                    std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n                }\n            } else if a_rest.is_empty() {\n                Some(std::cmp::Ordering::Less)\n            } else if b_rest.is_empty() {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n        (Some((a_num, a_tag)), None) => Some(std::cmp::Ordering::Greater),\n        (None, Some((b_num, b_tag))) => Some(std::cmp::Ordering::Less),\n        (None, None) => None,\n        _ => None,\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(Vec<u16>, Option<String>)> {\n        let parts: Vec<&str> = s.split('-').collect();\n        if parts.len() > 2 {\n            return None;\n        }\n        let (num_part, tag_part) = if parts.len() == 2 {\n            (parts[0], Some(parts[1]))\n        } else {\n            (parts[0], None)\n        };\n        let num_parts: Vec<u16> = num_part\n            .split('.')\n            .filter(|p| !p.is_empty())\n            .map(|p| {\n                if p.starts_with(\"0\") && p.len() > 1 {\n                    None\n                } else if let Ok(n) = p.parse::<u16>() {\n                    if n > 65535 {\n                        None\n                    } else {\n                        Some(n)\n                    }\n                } else {\n                    None\n                }\n            })\n            .collect();\n        if num_parts.iter().any(|arg0: &u16| Option::is_none(/* &Option<_> */)) {\n            return None;\n        }\n        let tag = tag_part.map(|s| {\n            if s.chars().any(|c| !('a' <= c && c <= 'z')) {\n                None\n            } else {\n                Some(s.to_string())\n            }\n        });\n        match tag {\n            Some(None) => None,\n            Some(Some(t)) => Some((num_parts, Some(t))),\n            _ => Some((num_parts, None)),\n        }\n    }\n\n    let a_version = parse_version(a);\n    let b_version = parse_version(b);\n\n    match (a_version, b_version) {\n        (Some((a_num, a_tag)), Some((b_num, b_tag))) => {\n            let min_len = a_num.len().min(b_num.len());\n            for i in 0..min_len {\n                let a_val = a_num[i];\n                let b_val = b_num[i];\n                match a_val.cmp(&b_val) {\n                    std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => {}\n                }\n            }\n            let a_rest = &a_num[min_len..];\n            let b_rest = &b_num[min_len..];\n            if a_rest.is_empty() && b_rest.is_empty() {\n                match a_tag.cmp(&b_tag) {\n                    std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                    std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                    std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n                }\n            } else if a_rest.is_empty() {\n                Some(std::cmp::Ordering::Less)\n            } else if b_rest.is_empty() {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n        (Some((_a_num, _a_tag)), None) => Some(std::cmp::Ordering::Greater),\n        (None, Some((_b_num, _b_tag))) => Some(std::cmp::Ordering::Less),\n        (None, None) => None,\n        _ => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2963,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0631"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 361
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 359
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0061",
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: a value of type `Vec<u16>` cannot be built from an iterator over elements of type `Option<u16>`\n  --> src/lib.rs:28:14\n   |\n28 |             .collect();\n   |              ^^^^^^^ value of type `Vec<u16>` cannot be built from `std::iter::Iterator<Item=Option<u16>>`\n   |\nhelp: the trait `FromIterator<Option<u16>>` is not implemented for `Vec<u16>`\n      but trait `FromIterator<u16>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `u16`, found `Option<u16>`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:15:14\n   |\n12 |           let num_parts: Vec<u16> = num_part\n   |                                     -------- this expression has type `&str`\n13 |               .split('.')\n   |                ---------- `Iterator::Item` is `&str` here\n14 |               .filter(|p| !p.is_empty())\n   |                ------------------------- `Iterator::Item` remains `&str` here\n15 |               .map(|p| {\n   |  ______________^\n16 | |                 if p.starts_with(\"0\") && p.len() > 1 {\n17 | |                     None\n18 | |                 } else if let Ok(n) = p.parse::<u16>() {\n...  |\n27 | |             })\n   | |______________^ `Iterator::Item` changed to `Option<u16>` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4\n\nerror[E0061]: this function takes 1 argument but 0 arguments were supplied\n  --> src/lib.rs:29:46\n   |\n29 |         if num_parts.iter().any(|arg0: &u16| Option::is_none(/* &Option<_> */)) {\n   |                                              ^^^^^^^^^^^^^^^------------------ argument #1 of type `&Option<_>` is missing\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/option.rs:681:17\nhelp: provide the argument\n   |\n29 -         if num_parts.iter().any(|arg0: &u16| Option::is_none(/* &Option<_> */)) {\n29 +         if num_parts.iter().any(|arg0: &u16| Option::is_none(/* value */)) {\n   |\n\nwarning: unreachable pattern\n  --> src/lib.rs:80:9\n   |\n80 |         _ => None,\n   |         ^ no value can reach this\n   |\nnote: multiple earlier patterns match some of the same values\n  --> src/lib.rs:80:9\n   |\n50 |         (Some((a_num, a_tag)), Some((b_num, b_tag))) => {\n   |         -------------------------------------------- matches some of the same values\n...\n77 |         (Some((_a_num, _a_tag)), None) => Some(std::cmp::Ordering::Greater),\n   |         ------------------------------ matches some of the same values\n78 |         (None, Some((_b_num, _b_tag))) => Some(std::cmp::Ordering::Less),\n   |         ------------------------------ matches some of the same values\n79 |         (None, None) => None,\n   |         ------------ matches some of the same values\n80 |         _ => None,\n   |         ^ collectively making this unreachable\n   = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0277]: a value of type `Vec<u16>` cannot be built from an iterator over elements of type `Option<u16>`\n  --> src/lib.rs:28:14\n   |\n28 |             .collect();\n   |              ^^^^^^^ value of type `Vec<u16>` cannot be built from `std::iter::Iterator<Item=Option<u16>>`\n   |\nhelp: the trait `FromIterator<Option<u16>>` is not implemented for `Vec<u16>`\n      but trait `FromIterator<u16>` is implemented for it\n  --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n   = help: for that trait implementation, expected `u16`, found `Option<u16>`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:15:14\n   |\n12 |           let num_parts: Vec<u16> = num_part\n   |                                     -------- this expression has type `&str`\n13 |               .split('.')\n   |                ---------- `Iterator::Item` is `&str` here\n14 |               .filter(|p| !p.is_empty())\n   |                ------------------------- `Iterator::Item` remains `&str` here\n15 |               .map(|p| {\n   |  ______________^\n16 | |                 if p.starts_with(\"0\") && p.len() > 1 {\n17 | |                     None\n18 | |                 } else if let Ok(n) = p.parse::<u16>() {\n...  |\n27 | |             })\n   | |______________^ `Iterator::Item` changed to `Option<u16>` here\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4\n\nerror[E0631]: type mismatch in function arguments\n  --> src/lib.rs:29:33\n   |\n29 |         if num_parts.iter().any(Option::is_none) {\n   |                             --- ^^^^^^^^^^^^^^^\n   |                             |   |\n   |                             |   expected due to this\n   |                             |   found signature defined here\n   |                             required by a bound introduced by this call\n   |\n   = note: expected function signature `fn(&u16) -> _`\n              found function signature `fn(&Option<_>) -> _`\nnote: required by a bound in `any`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2885:4\nhelp: consider wrapping the function in a closure\n   |\n29 |         if num_parts.iter().any(|arg0: &u16| Option::is_none(/* &Option<_> */)) {\n   |                                 ++++++++++++                ++++++++++++++++++\n\nwarning: unreachable pattern\n  --> src/lib.rs:80:9\n   |\n80 |         _ => None,\n   |         ^ no value can reach this\n   |\nnote: multiple earlier patterns match some of the same values\n  --> src/lib.rs:80:9\n   |\n50 |         (Some((a_num, a_tag)), Some((b_num, b_tag))) => {\n   |         -------------------------------------------- matches some of the same values\n...\n77 |         (Some((a_num, a_tag)), None) => Some(std::cmp::Ordering::Greater),\n   |         ---------------------------- matches some of the same values\n78 |         (None, Some((b_num, b_tag))) => Some(std::cmp::Ordering::Less),\n   |         ---------------------------- matches some of the same values\n79 |         (None, None) => None,\n   |         ------------ matches some of the same values\n80 |         _ => None,\n   |         ^ collectively making this unreachable\n   = note: `#[warn(unreachable_patterns)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `a_num`\n  --> src/lib.rs:77:16\n   |\n77 |         (Some((a_num, a_tag)), None) => Some(std::cmp::Ordering::Greater),\n   |                ^^^^^ help: if this is intentional, prefix it with an underscore: `_a_num`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `a_tag`\n  --> src/lib.rs:77:23\n   |\n77 |         (Some((a_num, a_tag)), None) => Some(std::cmp::Ordering::Greater),\n   |                       ^^^^^ help: if this is intentional, prefix it with an underscore: `_a_tag`\n\nwarning: unused variable: `b_num`\n  --> src/lib.rs:78:22\n   |\n78 |         (None, Some((b_num, b_tag))) => Some(std::cmp::Ordering::Less),\n   |                      ^^^^^ help: if this is intentional\n[... diagnostics cut ...]",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 314
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1043
+ }
+}

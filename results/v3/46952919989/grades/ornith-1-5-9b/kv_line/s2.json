@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "de7a53d024fd9cefc29f477dbb07e8dbb3e856369454b7c7d5b1e3769ed7cd7b",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n --> src/lib.rs:7:13\n  |\n6 |         let value = match parse(line)? {\n  |                           ------------ this expression has type `(String, String)`\n7 |             Some(v) => v,\n  |             ^^^^^^^ expected `(String, String)`, found `Option<_>`\n  |\n  = note: expected tuple `(String, String)`\n              found enum `Option<_>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut positions: std::collections::HashMap<String, usize> =\n        std::collections::HashMap::new();\n    for line in text.split('\\n') {\n        let value = match parse(line)? {\n            Some(v) => v,\n            None => continue,\n        };\n        let key = value.0;\n        let val = value.1;\n        match positions.get(&key) {\n            Some(&i) => result[i] = (key, val),\n            None => {\n                positions.insert(key.clone(), result.len());\n                result.push((key, val));\n            }\n        }\n    }\n    Some(result)\n}\n\nfn parse(line: &str) -> Option<(String, String)> {\n    let bytes = line.as_bytes();\n    let mut i = 0;\n    while i < bytes.len() && (bytes[i] == b' ' || bytes[i] == b'\\t') {\n        i += 1;\n    }\n    if i >= bytes.len() {\n        return None;\n    }\n    if bytes[i] == b'#' {\n        return None;\n    }\n    let mut key_end = i;\n    while key_end < bytes.len() && bytes[key_end] != b'=' {\n        if !(bytes[key_end].is_ascii_alphanumeric()\n            || bytes[key_end] == b'_'\n            || bytes[key_end] == b'.'\n            || bytes[key_end] == b'-')\n        {\n            return None;\n        }\n        key_end += 1;\n    }\n    let key_end = key_end;\n    while key_end > i && (bytes[key_end - 1] == b' ' || bytes[key_end - 1] == b'\\t') {\n        key_end -= 1;\n    }\n    if key_end <= i {\n        return None;\n    }\n    let key = &line[i..key_end];\n    if key_end >= bytes.len() {\n        return None;\n    }\n    if bytes[key_end] != b'=' {\n        return None;\n    }\n    let mut j = key_end + 1;\n    while j < bytes.len() && (bytes[j] == b' ' || bytes[j] == b'\\t') {\n        j += 1;\n    }\n    if j >= bytes.len() {\n        return None;\n    }\n    if bytes[j] == b'\"' {\n        let mut value = String::new();\n        let mut k = j + 1;\n        while k < bytes.len() {\n            let c = bytes[k];\n            if c == b'\\\\' {\n                if k + 1 >= bytes.len() {\n                    return None;\n                }\n                let n = bytes[k + 1];\n                match n {\n                    b'\"' | b'\\\\' => {\n                        value.push(n as char);\n                        k += 2;\n                        continue;\n                    }\n                    _ => return None,\n                }\n            }\n            if c == b'\"' {\n                break;\n            }\n            value.push(c as char);\n            k += 1;\n        }\n        if k >= bytes.len() {\n            return None;\n        }\n        if bytes[k] != b'\"' {\n            return None;\n        }\n        let k = k + 1;\n        while k < bytes.len() && (bytes[k] == b' ' || bytes[k] == b'\\t') {\n            k += 1;\n        }\n        if k < bytes.len() && bytes[k] == b'#' {\n            k = bytes.len();\n        }\n        if k != bytes.len() {\n            return None;\n        }\n        return Some((key.to_string(), value));\n    }\n    let mut value = String::new();\n    let mut m = j;\n    while m < bytes.len() && bytes[m] != b'#' {\n        if bytes[m] == b'\"' {\n            return None;\n        }\n        value.push(bytes[m] as char);\n        m += 1;\n    }\n    Some((key.to_string(), value))\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut positions: std::collections::HashMap<String, usize> =\n        std::collections::HashMap::new();\n    for line in text.split('\\n') {\n        let value = match parse(line)? {\n            Some(v) => v,\n            other_none => continue,\n        };\n        let key = value.0;\n        let val = value.1;\n        match positions.get(&key) {\n            Some(&i) => result[i] = (key, val),\n            None => {\n                positions.insert(key.clone(), result.len());\n                result.push((key, val));\n            }\n        }\n    }\n    Some(result)\n}\n\nfn parse(line: &str) -> Option<(String, String)> {\n    let bytes = line.as_bytes();\n    let mut i = 0;\n    while i < bytes.len() && (bytes[i] == b' ' || bytes[i] == b'\\t') {\n        i += 1;\n    }\n    if i >= bytes.len() {\n        return None;\n    }\n    if bytes[i] == b'#' {\n        return None;\n    }\n    let mut key_end = i;\n    while key_end < bytes.len() && bytes[key_end] != b'=' {\n        if !(bytes[key_end].is_ascii_alphanumeric()\n            || bytes[key_end] == b'_'\n            || bytes[key_end] == b'.'\n            || bytes[key_end] == b'-')\n        {\n            return None;\n        }\n        key_end += 1;\n    }\n    let mut key_end = key_end;\n    while key_end > i && (bytes[key_end - 1] == b' ' || bytes[key_end - 1] == b'\\t') {\n        key_end -= 1;\n    }\n    if key_end <= i {\n        return None;\n    }\n    let key = &line[i..key_end];\n    if key_end >= bytes.len() {\n        return None;\n    }\n    if bytes[key_end] != b'=' {\n        return None;\n    }\n    let mut j = key_end + 1;\n    while j < bytes.len() && (bytes[j] == b' ' || bytes[j] == b'\\t') {\n        j += 1;\n    }\n    if j >= bytes.len() {\n        return None;\n    }\n    if bytes[j] == b'\"' {\n        let mut value = String::new();\n        let mut k = j + 1;\n        while k < bytes.len() {\n            let c = bytes[k];\n            if c == b'\\\\' {\n                if k + 1 >= bytes.len() {\n                    return None;\n                }\n                let n = bytes[k + 1];\n                match n {\n                    b'\"' | b'\\\\' => {\n                        value.push(n as char);\n                        k += 2;\n                        continue;\n                    }\n                    _ => return None,\n                }\n            }\n            if c == b'\"' {\n                break;\n            }\n            value.push(c as char);\n            k += 1;\n        }\n        if k >= bytes.len() {\n            return None;\n        }\n        if bytes[k] != b'\"' {\n            return None;\n        }\n        let mut k = k + 1;\n        while k < bytes.len() && (bytes[k] == b' ' || bytes[k] == b'\\t') {\n            k += 1;\n        }\n        if k < bytes.len() && bytes[k] == b'#' {\n            k = bytes.len();\n        }\n        if k != bytes.len() {\n            return None;\n        }\n        return Some((key.to_string(), value));\n    }\n    let mut value = String::new();\n    let mut m = j;\n    while m < bytes.len() && bytes[m] != b'#' {\n        if bytes[m] == b'\"' {\n            return None;\n        }\n        value.push(bytes[m] as char);\n        m += 1;\n    }\n    Some((key.to_string(), value))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3264,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 5
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0384"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 401
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 358
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n --> src/lib.rs:7:13\n  |\n6 |         let value = match parse(line)? {\n  |                           ------------ this expression has type `(String, String)`\n7 |             Some(v) => v,\n  |             ^^^^^^^ expected `(String, String)`, found `Option<_>`\n  |\n  = note: expected tuple `(String, String)`\n              found enum `Option<_>`",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:7:13\n  |\n6 |         let value = match parse(line)? {\n  |                           ------------ this expression has type `(String, String)`\n7 |             Some(v) => v,\n  |             ^^^^^^^ expected `(String, String)`, found `Option<_>`\n  |\n  = note: expected tuple `(String, String)`\n              found enum `Option<_>`\n\nerror[E0308]: mismatched types\n --> src/lib.rs:8:13\n  |\n6 |         let value = match parse(line)? {\n  |                           ------------ this expression has type `(String, String)`\n7 |             Some(v) => v,\n8 |             None => continue,\n  |             ^^^^\n  |             |\n  |             expected `(String, String)`, found `Option<_>`\n  |             `None` is interpreted as a unit variant, not a new binding\n  |\n --> <toolchain>/library/core/src/option.rs:601:4\n  |\n  = note: unit variant defined here\n  |\n  = note: expected tuple `(String, String)`\n              found enum `Option<_>`\nhelp: introduce a new binding instead\n  |\n8 -             None => continue,\n8 +             other_none => continue,\n  |\n\nerror[E0384]: cannot assign twice to immutable variable `key_end`\n  --> src/lib.rs:48:9\n   |\n46 |     let key_end = key_end;\n   |         ------- first assignment to `key_end`\n47 |     while key_end > i && (bytes[key_end - 1] == b' ' || bytes[key_end - 1] == b'\\t') {\n48 |         key_end -= 1;\n   |         ^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n46 |     let mut key_end = key_end;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `k`\n   --> src/lib.rs:100:13\n    |\n 98 |         let k = k + 1;\n    |             - first assignment to `k`\n 99 |         while k < bytes.len() && (bytes[k] == b' ' || bytes[k] == b'\\t') {\n100 |             k += 1;\n    |             ^^^^^^ cannot assign twice to immutable variable\n    |\nhelp: consider making this binding mutable\n    |\n 98 |         let mut k = k + 1;\n    |             +++\n\nerror[E0384]: cannot assign twice to immutable variable `k`\n   --> src/lib.rs:103:13\n    |\n 98 |         let k = k + 1;\n    |             - first assignment to `k`\n...\n103 |             k = bytes.len();\n    |             ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n    |\nhelp: consider making this binding mutable\n    |\n 98 |         let mut k = k + 1;\n    |             +++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 299
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1073
+ }
+}

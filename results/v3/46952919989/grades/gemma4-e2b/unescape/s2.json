@@ -1,0 +1,56 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3d71e916939a1563d730b57d8dfd1a0078f9d426478ebe09b968a3c3c45e4887",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "unescape"
+ },
+ "cases": 2000,
+ "detail": "line 40: unsafe is not allowed",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn unescape(s: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut i = 0;\n\n    while i < s.len() {\n        if s.as_bytes()[i] == b'\\\\' {\n            if i + 1 >= s.len() {\n                return None; // Backslash at the end\n            }\n\n            let next_char = s.as_bytes()[i + 1];\n\n            if next_char == b'n' {\n                if i + 2 > s.len() {\n                    return None; // Should be caught by i+1 >= s.len(), but defensive check\n                }\n                result.push('\\n');\n                i += 2;\n            } else if next_char == b't' {\n                if i + 2 > s.len() {\n                    return None;\n                }\n                result.push('\\t');\n                i += 2;\n            } else if next_char == b'\\\\' {\n                result.push('\\\\');\n                i += 2;\n            } else if next_char == b'\"' {\n                result.push('\"');\n                i += 2;\n            } else if next_char == b'x' {\n                if i + 3 > s.len() {\n                    return None; // \\x needs two hex digits, total length is 3 for \\xXX\n                }\n\n                let hex1 = s.as_bytes()[i + 2];\n                let hex2 = s.as_bytes()[i + 3];\n\n                if hex1.is_ascii_hexdigit() && hex2.is_ascii_hexdigit() {\n                    let code_str = unsafe {\n                        std::str::from_utf8_unchecked(&format!(\"{}{}\", hex1, hex2))\n                    };\n                    if let (Ok(code), _) = u8::from_str_radix(code_str, 16) {\n                        if code <= 127 {\n                            result.push(code as char);\n                            i += 4;\n                            continue;\n                        }\n                    }\n                }\n                // If parsing fails or code > 127\n                return None;\n            } else {\n                // Backslash followed by any other character\n                return None;\n            }\n        } else {\n            // Not a backslash, copy the character\n            result.push(s.as_bytes()[i] as char);\n            i += 1;\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2147,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": {
+    "detail": "unsafe is not allowed",
+    "line": 40,
+    "rule": "keyword"
+   },
+   "name": "scan",
+   "ok": false,
+   "wall_ms": 0
+  }
+ ],
+ "status": "banned_construct",
+ "task_hash": "17494413123414cbfa1e1c640f845eb4d65b53eb43e4ccf4a2563ca1043a8104",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e9762aca24916b68ddaa2c7e33c50ec21d608702c0ae3a018c7e672b1e87e0be",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "clip_spans"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `(u32, u32)` cannot be dereferenced\n  --> src/lib.rs:46:34\n   |\n46 |                 current_merged = *next;\n   |                                  ^^^^^ can't be dereferenced",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut processed_spans: Vec<(u32, u32)> = Vec::new();\n\n    for &(lo, hi) in spans {\n        if lo > hi {\n            continue;\n        }\n        if lo > limit {\n            continue;\n        }\n\n        let mut new_lo = lo;\n        let mut new_hi = hi;\n\n        if hi > limit {\n            new_hi = limit;\n        }\n\n        processed_spans.push((new_lo, new_hi));\n    }\n\n    if processed_spans.is_empty() {\n        return Vec::new();\n    }\n\n    processed_spans.sort_by(|a, b| {\n        a.0.cmp(&b.0).then(a.1.cmp(&b.1))\n    });\n\n    let mut merged_spans: Vec<(u32, u32)> = Vec::new();\n    if let Some(first) = processed_spans.get(0) {\n        let mut current_merged = *first;\n\n        for i in 1..processed_spans.len() {\n            let next = processed_spans[i];\n\n            // Overlap condition: the next lo is less than or equal to the hi of the range built so far.\n            if next.0 <= current_merged.1 {\n                // Merge: keep the larger hi\n                if next.1 > current_merged.1 {\n                    current_merged.1 = next.1;\n                }\n            } else {\n                // No overlap, finalize the current merged range and start a new one\n                merged_spans.push(current_merged);\n                current_merged = *next;\n            }\n        }\n        // Push the last merged range\n        merged_spans.push(current_merged);\n    }\n\n    merged_spans\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1477,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 331
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 337
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "0a0e090ddbaea61dfb277faff34f98d6da4f3ca4f9b09d742326d991d7c7576d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 674
+ }
+}

@@ -1,0 +1,115 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "36902ea820f6d0b7777c4ac3bba93623a935570651e296d4652e0a4b3a9a713d",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "column_align"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:22:31\n   |\n19 |         let mut last_cell_index = -1isize;\n   |                                   ------- expected due to this value\n...\n22 |             last_cell_index = col;\n   |                               ^^^ expected `isize`, found `usize`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:25\n   |\n42 |             result.push(\"\".to_string());\n   |             ------      -------------- this argument has type `String`...\n   |             |\n   |             ... which causes `result` to have type `Vec<String>`\n...\n46 |             result.push(&line_parts[0].clone());\n   |                    ---- ^^^^^^^^^^^^^^^^^^^^^^ expected `String`, found `&String`\n   |                    |\n   |                    arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider removing the borrow\n   |\n46 -             result.push(&line_parts[0].clone());\n46 +             result.push(line_parts[0].clone());\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:21\n   |\n42 |             result.push(\"\".to_string());\n   |             ------      -------------- this argument has type `String`...\n   |             |\n   |             ... which causes `result` to have type `Vec<String>`\n...\n54 |         result.push(&joined);\n   |                ---- ^^^^^^^ expected `String`, found `&String`\n   |                |\n   |                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider removing the borrow\n   |\n54 -         result.push(&joined);\n54 +         result.push(joined);\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0615",
+  "E0616"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return Vec::new();\n    }\n    \n    let max_cols = rows.iter().map(|row| row.len).max().unwrap_or(0);\n    let mut col_widths = vec![0usize; max_cols];\n    \n    for row in rows {\n        for (col, cell) in row.iter().enumerate() {\n            let width = cell.chars().count();\n            col_widths[col] = col_widths[col].max(width);\n        }\n    }\n    \n    let mut result = Vec::with_capacity(rows.len);\n    for row in rows {\n        let mut line_parts = Vec::new();\n        let mut last_cell_index = -1;\n        \n        for (col, cell) in row.iter().enumerate() {\n            last_cell_index = col;\n            let width = col_widths[col];\n            let cell_len = cell.chars().count();\n            let padding_needed = width - cell_len;\n            let mut padded_cell = String::new();\n            \n            if right {\n                padded_cell.push_str(&\" \".repeat(padding_needed));\n                padded_cell.push_str(cell);\n            } else {\n                padded_cell.push_str(cell);\n                if col < row.len - 1 { // not last cell of this row\n                    padded_cell.push_str(&\" \".repeat(padding_needed));\n                }\n            }\n            line_parts.push(padded_cell);\n        }\n        \n        // Join with exactly two spaces between neighbours\n        if line_parts.len() == 0 {\n            result.push(\"\");\n            continue;\n        }\n        if line_parts.len() == 1 {\n            result.push(line_parts[0].clone());\n            continue;\n        }\n        let mut joined = line_parts[0].clone();\n        for i in 1..line_parts.len() {\n            joined.push_str(\"  \");\n            joined.push_str(&line_parts[i]);\n        }\n        result.push(joined);\n    }\n    \n    result\n}\n",
+  "fixed": "pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n    if rows.is_empty() {\n        return Vec::new();\n    }\n    \n    let max_cols = rows.iter().map(|row| row.len()).max().unwrap_or(0);\n    let mut col_widths = vec![0usize; max_cols];\n    \n    for row in rows {\n        for (col, cell) in row.iter().enumerate() {\n            let width = cell.chars().count();\n            col_widths[col] = col_widths[col].max(width);\n        }\n    }\n    \n    let mut result = Vec::with_capacity(rows.len());\n    for row in rows {\n        let mut line_parts = Vec::new();\n        let mut last_cell_index = -1isize;\n        \n        for (col, cell) in row.iter().enumerate() {\n            last_cell_index = col;\n            let width = col_widths[col];\n            let cell_len = cell.chars().count();\n            let padding_needed = width - cell_len;\n            let mut padded_cell = String::new();\n            \n            if right {\n                padded_cell.push_str(&\" \".repeat(padding_needed));\n                padded_cell.push_str(cell);\n            } else {\n                padded_cell.push_str(cell);\n                if col < row.len() - 1 { // not last cell of this row\n                    padded_cell.push_str(&\" \".repeat(padding_needed));\n                }\n            }\n            line_parts.push(padded_cell);\n        }\n        \n        // Join with exactly two spaces between neighbours\n        if line_parts.len() == 0 {\n            result.push(\"\".to_string());\n            continue;\n        }\n        if line_parts.len() == 1 {\n            result.push(&line_parts[0].clone());\n            continue;\n        }\n        let mut joined = line_parts[0].clone();\n        for i in 1..line_parts.len() {\n            joined.push_str(\"  \");\n            joined.push_str(&line_parts[i]);\n        }\n        result.push(&joined);\n    }\n    \n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1840,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0615",
+    "E0616"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 359
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 364
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:22:31\n   |\n19 |         let mut last_cell_index = -1isize;\n   |                                   ------- expected due to this value\n...\n22 |             last_cell_index = col;\n   |                               ^^^ expected `isize`, found `usize`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:25\n   |\n42 |             result.push(\"\".to_string());\n   |             ------      -------------- this argument has type `String`...\n   |             |\n   |             ... which causes `result` to have type `Vec<String>`\n...\n46 |             result.push(&line_parts[0].clone());\n   |                    ---- ^^^^^^^^^^^^^^^^^^^^^^ expected `String`, found `&String`\n   |                    |\n   |                    arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider removing the borrow\n   |\n46 -             result.push(&line_parts[0].clone());\n46 +             result.push(line_parts[0].clone());\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:21\n   |\n42 |             result.push(\"\".to_string());\n   |             ------      -------------- this argument has type `String`...\n   |             |\n   |             ... which causes `result` to have type `Vec<String>`\n...\n54 |         result.push(&joined);\n   |                ---- ^^^^^^^ expected `String`, found `&String`\n   |                |\n   |                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider removing the borrow\n   |\n54 -         result.push(&joined);\n54 +         result.push(joined);\n   |",
+   "diagnostics_before": "error[E0616]: field `len` of struct `Vec` is private\n --> src/lib.rs:6:46\n  |\n6 |     let max_cols = rows.iter().map(|row| row.len).max().unwrap_or(0);\n  |                                              ^^^ private field\n  |\nhelp: a method `len` also exists, call it with parentheses\n  |\n6 |     let max_cols = rows.iter().map(|row| row.len()).max().unwrap_or(0);\n  |                                                 ++\n\nerror[E0615]: attempted to take value of method `len` on type `&[Vec<String>]`\n  --> src/lib.rs:16:46\n   |\n16 |     let mut result = Vec::with_capacity(rows.len);\n   |                                              ^^^ method, not a field\n   |\nhelp: use parentheses to call the method\n   |\n16 |     let mut result = Vec::with_capacity(rows.len());\n   |                                                 ++\n\nerror[E0277]: the trait bound `usize: Neg` is not satisfied\n  --> src/lib.rs:19:35\n   |\n19 |         let mut last_cell_index = -1;\n   |                                   ^^ the trait `Neg` is not implemented for `usize`\n   |\nhelp: consider specifying an integer type that can be negative\n   |\n19 |         let mut last_cell_index = -1isize;\n   |                                     +++++\n\nerror[E0616]: field `len` of struct `Vec` is private\n  --> src/lib.rs:33:30\n   |\n33 |                 if col < row.len - 1 { // not last cell of this row\n   |                              ^^^ private field\n   |\nhelp: a method `len` also exists, call it with parentheses\n   |\n33 |                 if col < row.len() - 1 { // not last cell of this row\n   |                                 ++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:25\n   |\n42 |             result.push(\"\");\n   |             ------      -- this argument has type `&str`...\n   |             |\n   |             ... which causes `result` to have type `Vec<&str>`\n...\n46 |             result.push(line_parts[0].clone());\n   |                    ---- ^^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `String`\n   |                    |\n   |                    arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider borrowing here\n   |\n46 |             result.push(&line_parts[0].clone());\n   |                         +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:54:21\n   |\n42 |             result.push(\"\");\n   |             ------      -- this argument has type `&str`...\n   |             |\n   |             ... which causes `result` to have type `Vec<&str>`\n...\n54 |         result.push(joined);\n   |                ---- ^^^^^^ expected `&str`, found `String`\n   |                |\n   |                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider borrowing here\n   |\n54 |         result.push(&joined);\n   |                     +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:57:5\n   |\n 1 | pub fn column_align(rows: &[Vec<String>], right: bool) -> Vec<String> {\n   |                                                           ----------- expected `Vec<String>` because of return type\n...\n42 |             result.push(\"\");\n   |             ------      -- this argument has type `&str`...\n   |             |\n   |             ... which causes `result` to have type `Vec<&str>`\n...\n57 |     result\n   |     ^^^^^^ expected `Vec<String>`, found `Vec<&str>`\n   |\n   = note: expected struct `Vec<String>`\n              found struct `Vec<&str>`\nhelp: try using a conversion method\n   |\n42 |             result.push(\"\".to_string());\n   |                           ++++++++++++",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 273
+   },
+   "wall_ms": 329
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c003eac0531f2fe80b2764f0f900b7ec86775526de9a0f71b3eaeebae0b26344",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1061
+ }
+}

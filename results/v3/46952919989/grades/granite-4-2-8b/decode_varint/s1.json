@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "905cf44fe51f14ad6ffef06c0c787fd4e5e4b75de906b3685117a4754a828a25",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:30:36\n   |\n30 |                 val = (val << 7) | (byte & 0x7F);\n   |                                    ^^^^^^^^^^^^^ expected `u64`, found `u8`\n\nerror[E0277]: no implementation for `u64 | u8`\n  --> src/lib.rs:30:34\n   |\n30 |                 val = (val << 7) | (byte & 0x7F);\n   |                                  ^ no implementation for `u64 | u8`\n   |\n   = help: the trait `BitOr<u8>` is not implemented for `u64`\nhelp: the following other types implement trait `BitOr<Rhs>`\n  --> <toolchain>/library/core/src/ops/bit.rs:278:8\n   |\n   = note: `u64` implements `BitOr`\n  ::: <toolchain>/library/core/src/ops/bit.rs:291:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&u64` implements `BitOr<u64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `u64` implements `BitOr<&u64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&u64` implements `BitOr`\n   = note: this error originates in the macro `bitor_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:36:36\n   |\n36 |                 val = (val << 7) | (byte & 0x7F);\n   |                                    ^^^^^^^^^^^^^ expected `u64`, found `u8`\n\nerror[E0277]: no implementation for `u64 | u8`\n  --> src/lib.rs:36:34\n   |\n36 |                 val = (val << 7) | (byte & 0x7F);\n   |                                  ^ no implementation for `u64 | u8`\n   |\n   = help: the trait `BitOr<u8>` is not implemented for `u64`\nhelp: the following other types implement trait `BitOr<Rhs>`\n  --> <toolchain>/library/core/src/ops/bit.rs:278:8\n   |\n   = note: `u64` implements `BitOr`\n  ::: <toolchain>/library/core/src/ops/bit.rs:291:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&u64` implements `BitOr<u64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `u64` implements `BitOr<&u64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&u64` implements `BitOr`\n   = note: this error originates in the macro `bitor_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut values = Vec::new();\n    let mut i = 0;\n    while i < bytes.len() {\n        let mut val = 0u64;\n        let mut bits = 0;\n        let mut first = true;\n        while i < bytes.len() {\n            if i >= bytes.len() {\n                return None;\n            }\n            let byte = bytes[i];\n            if byte & 0x80 != 0 {\n                // continuation bit set\n                if first && i == bytes.len() - 1 {\n                    // truncated at last byte\n                    return None;\n                }\n                if byte & 0x7F == 0 && bits >= 1 {\n                    // overlong: zero after first byte unless it's the only byte\n                    if first && byte == 0 {\n                        // single byte 0 is valid\n                        i += 1;\n                        val = 0;\n                        break;\n                    }\n                    // overlong because zero byte after first byte of multi-byte integer\n                    return None;\n                }\n                val = (val << 7) | (byte & 0x7F);\n                bits += 1;\n                i += 1;\n                first = false;\n            } else {\n                // continuation bit clear; this is the last byte of the integer\n                val = (val << 7) | (byte & 0x7F);\n                bits += 1;\n                if byte == 0 && bits > 1 {\n                    // overlong: zero byte after first byte\n                    return None;\n                }\n                i += 1;\n                break;\n            }\n        }\n        if bits > 10 {\n            return None;\n        }\n        if val > u64::MAX {\n            return None;\n        }\n        values.push(val);\n    }\n    Some(values)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1776,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 371
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 314
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c99e852e8e841e04c65243e9b30581a8f09a58b7de38fa51220a693128cd8190",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 693
+ }
+}

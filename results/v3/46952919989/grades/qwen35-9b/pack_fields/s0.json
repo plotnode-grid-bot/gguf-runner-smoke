@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "eeb64c3c43cf896dbd0116f191018f23e497141f03b75d1070788758da4244a4",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:34:19\n   |\n34 |         offset += w;\n   |                   ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:34:16\n   |\n34 |         offset += w;\n   |                ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    let mut total_bits: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        total_bits = total_bits.saturating_add(w as u64);\n        if total_bits > 64 {\n            return None;\n        }\n    }\n    let mut result: u64 = 0;\n    let mut offset: u64 = 0;\n    for (i, &w) in widths.iter().enumerate() {\n        let v = values[i];\n        if w == 64 {\n            if v > 0 {\n                return None;\n            }\n            return Some(v);\n        }\n        let limit = 1u64.wrapping_shl(w - 1);\n        if v >= limit {\n            return None;\n        }\n        let shifted = v << offset;\n        result |= shifted;\n        offset += w;\n    }\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 909,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 312
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 320
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 639
+ }
+}

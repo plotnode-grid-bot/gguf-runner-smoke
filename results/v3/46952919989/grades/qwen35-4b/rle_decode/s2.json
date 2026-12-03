@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "81a9d747fdbdf32dbc8dc0388db86b05d45f58e7d1ef217e22912cf462b6a8f2",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:28:49\n   |\n28 |             if count_str.len() > 1 && count_str[0] == '0' {\n   |                                                 ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `String` to implement `Index<{integer}>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    if src.is_empty() {\n        return Some(String::new());\n    }\n\n    let mut result = String::with_capacity(max_chars);\n    let mut remaining = max_chars;\n\n    let mut chars: Vec<char> = src.chars().collect();\n    let len = chars.len();\n\n    let mut i = 0;\n    while i < len {\n        let c = chars[i];\n\n        // Check if current char is an ASCII digit\n        if c.is_ascii_digit() {\n            // Parse the count\n            let mut count_str = String::new();\n            count_str.push(c);\n            i += 1;\n            while i < len && chars[i].is_ascii_digit() {\n                count_str.push(chars[i]);\n                i += 1;\n            }\n\n            // Check if count starts with 0\n            if count_str.len() > 1 && count_str[0] == '0' {\n                return None;\n            }\n\n            // Check if we ran out of characters after parsing count (no group char)\n            if i >= len {\n                return None;\n            }\n\n            let count = parse_count(&count_str);\n            if count == 0 {\n                return None;\n            }\n\n            // Check if adding this count would exceed max_chars\n            if count > remaining {\n                return None;\n            }\n\n            // Append the character 'count' times\n            let mut j = 0;\n            let char_count = chars[i];\n            while j < count && remaining > 0 {\n                result.push(char_count);\n                remaining -= 1;\n                j += 1;\n            }\n            if remaining == 0 {\n                return Some(result);\n            }\n        } else {\n            // No count, count is 1\n            if remaining == 0 {\n                return None;\n            }\n            result.push(c);\n            remaining -= 1;\n            i += 1;\n        }\n    }\n\n    if remaining == 0 {\n        Some(result)\n    } else {\n        Some(result)\n    }\n}\n\nfn parse_count(s: &str) -> usize {\n    // Safely parse the string as a usize.\n    // If it's too large to fit in usize, return usize::MAX (or handle logic to avoid overflow).\n    // The requirement says: \"Counts can be far larger than max_chars ... Return None for them without overflowing\".\n    // If the count is larger than max_chars, we can just cap it at max_chars + 1 to trigger the \"too large\" check.\n    // However, we must not overflow the integer type itself during parsing.\n    // Since max_chars < 1000000, if s represents a number > 1000000, we can detect it.\n    // We'll parse up to a limit or check for overflow.\n    \n    // Actually, we only need to know if count > remaining.\n    // If the string is very long, it definitely exceeds any reasonable remaining.\n    // Let's try to parse. If it overflows, return usize::MAX.\n    // But we need to be careful not to construct a huge string if not needed, but here we already have the string slice.\n    \n    // To avoid parsing huge numbers into usize (which might panic or wrap), we can check length.\n    // If length > 10, it's definitely > max_chars (since max_chars < 10^6, fits in 6 digits usually, but max_chars can be up to 10^6).\n    // 10^6 is 7 digits (1,000,000). So if string length > 7, it's definitely > max_chars.\n    // If length <= 7, we can parse safely.\n    \n    if s.len() > 8 {\n        // Definitely larger than max_chars (which is < 1,000,000).\n        usize::MAX\n    } else {\n        match s.parse::<usize>() {\n            Ok(v) => v,\n            Err(_) => usize::MAX, // Should not happen for len <= 8\n        }\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3564,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 434
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 359
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 805
+ }
+}

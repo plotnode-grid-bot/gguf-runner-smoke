@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "76926785597fe1346f0d16e7fbbe0547650392c0432d37379b606d90a52ebd2c",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "book_slots"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:52:35\n   |\n52 |     let mut accepted_indices: Vec<T> = Vec::new();\n   |                                   ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn book_slots<T>(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n   |                  +++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    let mut accepted_bookings: Vec<(u32, u32)> = Vec::new();\n\n    let is_valid = |start: u32, end: u32| start < end;\n\n    let overlaps = |interval1: (u32, u32), interval2: (u32, u32)| -> bool {\n        // Two half-open intervals [s1, e1) and [s2, e2) overlap if max(s1, s2) < min(e1, e2)\n        // Touching is not overlap.\n        let (s1, e1) = interval1;\n        let (s2, e2) = interval2;\n        s1 < e2 && s2 < e1\n    };\n\n    let valid_booked: Vec<(u32, u32)> = booked.iter()\n        .filter(|&&(start, end)| is_valid(start, end))\n        .map(|&(start, end)| (start, end))\n        .collect();\n\n    for (i, &(req_start, req_end)) in requests.iter().enumerate() {\n        if !is_valid(req_start, req_end) {\n            continue;\n        }\n\n        let mut overlaps_existing = false;\n\n        // Check overlap with existing bookings\n        for &booked_slot in &valid_booked {\n            if overlaps((req_start, req_end), booked_slot) {\n                overlaps_existing = true;\n                break;\n            }\n        }\n\n        if overlaps_existing {\n            continue;\n        }\n\n        // Check overlap with already accepted requests\n        for &accepted_slot in &accepted_bookings {\n            if overlaps((req_start, req_end), accepted_slot) {\n                overlaps_existing = true;\n                break;\n            }\n        }\n\n        if !overlaps_existing {\n            // Accept the request\n            accepted_bookings.push((req_start, req_end));\n        }\n    }\n\n    let mut accepted_indices = Vec::new();\n    for (i, &(req_start, req_end)) in requests.iter().enumerate() {\n        if accepted_bookings.iter().any(|&(s, e)| {\n            // This check is flawed because accepted_bookings is not ordered by request index.\n            // We need to re-evaluate the acceptance logic based on the original request order.\n            // Since we only added to accepted_bookings if it passed all checks *at that time*,\n            // we must reconstruct the accepted list based on the loop structure.\n            // The current structure is fine if we just collect the indices when accepting.\n            false // Placeholder, the logic above already determined acceptance.\n        }) {\n            // This path is unreachable if we rely on the loop above.\n        }\n    }\n\n    // Re-implementing to collect indices directly during the loop\n    let mut accepted_indices_final: Vec<usize> = Vec::new();\n    let mut current_accepted_bookings: Vec<(u32, u32)> = Vec::new();\n\n    for (i, &(req_start, req_end)) in requests.iter().enumerate() {\n        if !is_valid(req_start, req_end) {\n            continue;\n        }\n\n        let mut overlaps_existing = false;\n\n        // Check overlap with existing bookings\n        for &booked_slot in &valid_booked {\n            if overlaps((req_start, req_end), booked_slot) {\n                overlaps_existing = true;\n                break;\n            }\n        }\n\n        if overlaps_existing {\n            continue;\n        }\n\n        // Check overlap with already accepted requests\n        for &accepted_slot in &current_accepted_bookings {\n            if overlaps((req_start, req_end), accepted_slot) {\n                overlaps_existing = true;\n                break;\n            }\n        }\n\n        if !overlaps_existing {\n            // Accept the request\n            current_accepted_bookings.push((req_start, req_end));\n            accepted_indices_final.push(i);\n        }\n    }\n\n    accepted_indices_final\n}\n",
+  "fixed": "pub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    let mut accepted_bookings: Vec<(u32, u32)> = Vec::new();\n\n    let is_valid = |start: u32, end: u32| start < end;\n\n    let overlaps = |interval1: (u32, u32), interval2: (u32, u32)| -> bool {\n        // Two half-open intervals [s1, e1) and [s2, e2) overlap if max(s1, s2) < min(e1, e2)\n        // Touching is not overlap.\n        let (s1, e1) = interval1;\n        let (s2, e2) = interval2;\n        s1 < e2 && s2 < e1\n    };\n\n    let valid_booked: Vec<(u32, u32)> = booked.iter()\n        .filter(|&&(start, end)| is_valid(start, end))\n        .map(|&(start, end)| (start, end))\n        .collect();\n\n    for (i, &(req_start, req_end)) in requests.iter().enumerate() {\n        if !is_valid(req_start, req_end) {\n            continue;\n        }\n\n        let mut overlaps_existing = false;\n\n        // Check overlap with existing bookings\n        for &booked_slot in &valid_booked {\n            if overlaps((req_start, req_end), booked_slot) {\n                overlaps_existing = true;\n                break;\n            }\n        }\n\n        if overlaps_existing {\n            continue;\n        }\n\n        // Check overlap with already accepted requests\n        for &accepted_slot in &accepted_bookings {\n            if overlaps((req_start, req_end), accepted_slot) {\n                overlaps_existing = true;\n                break;\n            }\n        }\n\n        if !overlaps_existing {\n            // Accept the request\n            accepted_bookings.push((req_start, req_end));\n        }\n    }\n\n    let mut accepted_indices: Vec<T> = Vec::new();\n    for (i, &(req_start, req_end)) in requests.iter().enumerate() {\n        if accepted_bookings.iter().any(|&(s, e)| {\n            // This check is flawed because accepted_bookings is not ordered by request index.\n            // We need to re-evaluate the acceptance logic based on the original request order.\n            // Since we only added to accepted_bookings if it passed all checks *at that time*,\n            // we must reconstruct the accepted list based on the loop structure.\n            // The current structure is fine if we just collect the indices when accepting.\n            false // Placeholder, the logic above already determined acceptance.\n        }) {\n            // This path is unreachable if we rely on the loop above.\n        }\n    }\n\n    // Re-implementing to collect indices directly during the loop\n    let mut accepted_indices_final: Vec<usize> = Vec::new();\n    let mut current_accepted_bookings: Vec<(u32, u32)> = Vec::new();\n\n    for (i, &(req_start, req_end)) in requests.iter().enumerate() {\n        if !is_valid(req_start, req_end) {\n            continue;\n        }\n\n        let mut overlaps_existing = false;\n\n        // Check overlap with existing bookings\n        for &booked_slot in &valid_booked {\n            if overlaps((req_start, req_end), booked_slot) {\n                overlaps_existing = true;\n                break;\n            }\n        }\n\n        if overlaps_existing {\n            continue;\n        }\n\n        // Check overlap with already accepted requests\n        for &accepted_slot in &current_accepted_bookings {\n            if overlaps((req_start, req_end), accepted_slot) {\n                overlaps_existing = true;\n                break;\n            }\n        }\n\n        if !overlaps_existing {\n            // Accept the request\n            current_accepted_bookings.push((req_start, req_end));\n            accepted_indices_final.push(i);\n        }\n    }\n\n    accepted_indices_final\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3566,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 371
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 414
+   },
+   "wall_ms": 488
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:52:35\n   |\n52 |     let mut accepted_indices: Vec<T> = Vec::new();\n   |                                   ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn book_slots<T>(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n   |                  +++",
+   "diagnostics_before": "error[E0282]: type annotations needed for `Vec<_>`\n  --> src/lib.rs:52:9\n   |\n52 |     let mut accepted_indices = Vec::new();\n   |         ^^^^^^^^^^^^^^^^^^^^   ---------- type must be known at this point\n   |\nhelp: consider giving `accepted_indices` an explicit type, where the type for type parameter `T` is specified\n   |\n52 |     let mut accepted_indices: Vec<T> = Vec::new();\n   |                             ++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 492
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3ada01dd606fff2d458f1a54e357f8951c540980b1f11670522470efb140e72a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1365
+ }
+}

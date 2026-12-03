@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "552b914ecac59d4876f2ed67a056619d79402fbf550fb245f487955f437a636e",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "unescape"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:12:32\n   |\n12 |                         if let Some(newline) = result.push('\\n') {\n   |                                ^^^^^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:19:32\n   |\n19 |                         if let Some(tab) = result.push('\\t') {\n   |                                ^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:24:32\n   |\n24 |                         if let Some(quote) = result.push('\"') {\n   |                                ^^^^^^^^^^^   ---------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:29:32\n   |\n29 |                         if let Some(backslash) = result.push('\\\\') {\n   |                                ^^^^^^^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:52\n   |\n41 | ...                   if let Some(char_result) = result.push(decoded_char) {\n   |                              ^^^^^^^^^^^^^^^^^   ------------------------- this expression has type `()`\n   |                              |\n   |                              expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn unescape(s: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut chars = s.chars().peekable();\n    let mut i = 0;\n\n    while let Some(c) = chars.next() {\n        if c == '\\\\' {\n            if let Some(next_char) = chars.peek() {\n                let next_char = chars.next().unwrap();\n                match next_char {\n                    'n' => {\n                        if let Some(newline) = result.push('\\n') {\n                            // Continue processing from the next character in the original string\n                            // We need to manually adjust the index logic here because chars.next() consumed it.\n                            // The loop structure handles this by just continuing.\n                        }\n                    }\n                    't' => {\n                        if let Some(tab) = result.push('\\t') {\n                            // Continue processing\n                        }\n                    }\n                    '\"' => {\n                        if let Some(quote) = result.push('\"') {\n                            // Continue processing\n                        }\n                    }\n                    '\\\\' => {\n                        if let Some(backslash) = result.push('\\\\') {\n                            // Continue processing\n                        }\n                    }\n                    'x' => {\n                        if let Some(h1) = chars.peek() {\n                            if let Some(h2) = chars.peek().and_then(|&c| c.is_ascii_hexdigit()) {\n                                let h2_char = chars.next().unwrap();\n                                let hex_val = format!(\"{}{}\", h1, h2_char);\n                                if let Ok(code) = u8::from_str_radix(&hex_val, 16) {\n                                    if code <= 127 {\n                                        if let Some(decoded_char) = char::from_u32(code as u32).map(|c| c as char) {\n                                            if let Some(char_result) = result.push(decoded_char) {\n                                                // Successfully decoded \\xHH\n                                            }\n                                        } else {\n                                            // Should not happen for 0-127, but as a safeguard\n                                            return None;\n                                        }\n                                    } else {\n                                        // Code > 127\n                                        return None;\n                                    }\n                                } else {\n                                    // Failed to parse hex\n                                    return None;\n                                }\n                            } else {\n                                // \\x followed by something that is not a hex digit\n                                return None;\n                            }\n                        } else {\n                            // \\x at the end of the string\n                            return None;\n                        }\n                    }\n                    _ => {\n                        // Any other character following a backslash is an error\n                        return None;\n                    }\n                }\n            } else {\n                // Backslash at the very end of the string\n                return None;\n            }\n        } else {\n            // Not a backslash, copy the character\n            result.push(c);\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn unescape(s: &str) -> Option<String> {\n    let mut result = String::new();\n    let mut chars = s.chars().peekable();\n    let mut i = 0;\n\n    while let Some(c) = chars.next() {\n        if c == '\\\\' {\n            if let Some(next_char) = chars.peek() {\n                let next_char = chars.next().unwrap();\n                match next_char {\n                    'n' => {\n                        if let Some(newline) = result.push('\\n') {\n                            // Continue processing from the next character in the original string\n                            // We need to manually adjust the index logic here because chars.next() consumed it.\n                            // The loop structure handles this by just continuing.\n                        }\n                    }\n                    't' => {\n                        if let Some(tab) = result.push('\\t') {\n                            // Continue processing\n                        }\n                    }\n                    '\"' => {\n                        if let Some(quote) = result.push('\"') {\n                            // Continue processing\n                        }\n                    }\n                    '\\\\' => {\n                        if let Some(backslash) = result.push('\\\\') {\n                            // Continue processing\n                        }\n                    }\n                    'x' => {\n                        if let Some(h1) = chars.peek() {\n                            if let Some(h2) = chars.peek().and_then(|&c| Some(c.is_ascii_hexdigit())) {\n                                let h2_char = chars.next().unwrap();\n                                let hex_val = format!(\"{}{}\", h1, h2_char);\n                                if let Ok(code) = u8::from_str_radix(&hex_val, 16) {\n                                    if code <= 127 {\n                                        if let Some(decoded_char) = char::from_u32(code as u32).map(|c| c as char) {\n                                            if let Some(char_result) = result.push(decoded_char) {\n                                                // Successfully decoded \\xHH\n                                            }\n                                        } else {\n                                            // Should not happen for 0-127, but as a safeguard\n                                            return None;\n                                        }\n                                    } else {\n                                        // Code > 127\n                                        return None;\n                                    }\n                                } else {\n                                    // Failed to parse hex\n                                    return None;\n                                }\n                            } else {\n                                // \\x followed by something that is not a hex digit\n                                return None;\n                            }\n                        } else {\n                            // \\x at the end of the string\n                            return None;\n                        }\n                    }\n                    _ => {\n                        // Any other character following a backslash is an error\n                        return None;\n                    }\n                }\n            } else {\n                // Backslash at the very end of the string\n                return None;\n            }\n        } else {\n            // Not a backslash, copy the character\n            result.push(c);\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3604,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 6,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 296
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 367
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:12:32\n   |\n12 |                         if let Some(newline) = result.push('\\n') {\n   |                                ^^^^^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:19:32\n   |\n19 |                         if let Some(tab) = result.push('\\t') {\n   |                                ^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:24:32\n   |\n24 |                         if let Some(quote) = result.push('\"') {\n   |                                ^^^^^^^^^^^   ---------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:29:32\n   |\n29 |                         if let Some(backslash) = result.push('\\\\') {\n   |                                ^^^^^^^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:52\n   |\n41 | ...                   if let Some(char_result) = result.push(decoded_char) {\n   |                              ^^^^^^^^^^^^^^^^^   ------------------------- this expression has type `()`\n   |                              |\n   |                              expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:12:32\n   |\n12 |                         if let Some(newline) = result.push('\\n') {\n   |                                ^^^^^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:19:32\n   |\n19 |                         if let Some(tab) = result.push('\\t') {\n   |                                ^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:24:32\n   |\n24 |                         if let Some(quote) = result.push('\"') {\n   |                                ^^^^^^^^^^^   ---------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:29:32\n   |\n29 |                         if let Some(backslash) = result.push('\\\\') {\n   |                                ^^^^^^^^^^^^^^^   ----------------- this expression has type `()`\n   |                                |\n   |                                expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:35:74\n   |\n35 | ...                   if let Some(h2) = chars.peek().and_then(|&c| c.is_ascii_hexdigit()) {\n   |                                                                    ^^^^^^^^^^^^^^^^^^^^^ expected `Option<_>`, found `bool`\n   |\n   = note: expected enum `Option<_>`\n              found type `bool`\nhelp: try wrapping the expression in `Some`\n   |\n35 |                             if let Some(h2) = chars.peek().and_then(|&c| Some(c.is_ascii_hexdigit())) {\n   |                                                                          +++++                     +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:52\n   |\n41 | ...                   if let Some(char_result) = result.push(decoded_char) {\n   |                              ^^^^^^^^^^^^^^^^^   ------------------------- this expression has type `()`\n   |                              |\n   |                              expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`",
+   "errors": 5,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 458
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "17494413123414cbfa1e1c640f845eb4d65b53eb43e4ccf4a2563ca1043a8104",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1136
+ }
+}

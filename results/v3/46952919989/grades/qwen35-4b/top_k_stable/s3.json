@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "529a973e115f6f930977a7bb7670ffb48e3cc3d03becc3d945416e54983160c5",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "top_k_stable"
+ },
+ "cases": 2000,
+ "detail": "E0609",
+ "diagnostics": "error[E0609]: no field `1` on type `&usize`\n  --> src/lib.rs:17:92\n   |\n17 |     let mut result: Vec<(usize, i64)> = indices.iter().take(limit).map(|(i, _, _)| (*i, *i.1)).collect();\n   |                                                                                            ^ unknown field",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0609"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if values.is_empty() || k == 0 {\n        return vec![];\n    }\n\n    let n = values.len();\n    let mut indices: Vec<(usize, i64, usize)> = values.iter().enumerate().map(|(i, &v)| (i, v, i)).collect();\n\n    indices.sort_by(|a, b| {\n        match a.1.partial_cmp(&b.1) {\n            Some(std::cmp::Ordering::Equal) => a.2.cmp(&b.2),\n            other => other,\n        }\n    });\n\n    let limit = n.min(k);\n    let mut result: Vec<(usize, i64)> = indices.iter().take(limit).map(|(i, _, _)| (*i, *i.1)).collect();\n\n    result.sort_by_key(|x| x.0);\n\n    result\n}\n",
+  "fixed": "pub fn top_k_stable(values: &[i64], k: usize) -> Vec<(usize, i64)> {\n    if values.is_empty() || k == 0 {\n        return vec![];\n    }\n\n    let n = values.len();\n    let mut indices: Vec<(usize, i64, usize)> = values.iter().enumerate().map(|(i, &v)| (i, v, i)).collect();\n\n    indices.sort_by(|a, b| {\n        match a.1.partial_cmp(&b.1) {\n            Some(std::cmp::Ordering::Equal) => a.2.cmp(&b.2),\n            other => other.expect(\"REASON\"),\n        }\n    });\n\n    let limit = n.min(k);\n    let mut result: Vec<(usize, i64)> = indices.iter().take(limit).map(|(i, _, _)| (*i, *i.1)).collect();\n\n    result.sort_by_key(|x| x.0);\n\n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 629,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 0
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0609"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 320
+   },
+   "wall_ms": 409
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 418
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0609"
+   ],
+   "diagnostics_after": "error[E0609]: no field `1` on type `&usize`\n  --> src/lib.rs:17:92\n   |\n17 |     let mut result: Vec<(usize, i64)> = indices.iter().take(limit).map(|(i, _, _)| (*i, *i.1)).collect();\n   |                                                                                            ^ unknown field",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:12:22\n   |\n10 | /         match a.1.partial_cmp(&b.1) {\n11 | |             Some(std::cmp::Ordering::Equal) => a.2.cmp(&b.2),\n   | |                                                ------------- this is found to be of type `std::cmp::Ordering`\n12 | |             other => other,\n   | |                      ^^^^^ expected `Ordering`, found `Option<Ordering>`\n13 | |         }\n   | |_________- `match` arms have incompatible types\n   |\n   = note: expected enum `std::cmp::Ordering`\n              found enum `Option<std::cmp::Ordering>`\nhelp: consider using `Option::expect` to unwrap the `Option<std::cmp::Ordering>` value, panicking if the value is an `Option::None`\n   |\n12 |             other => other.expect(\"REASON\"),\n   |                           +++++++++++++++++\n\nerror[E0609]: no field `1` on type `&usize`\n  --> src/lib.rs:17:92\n   |\n17 |     let mut result: Vec<(usize, i64)> = indices.iter().take(limit).map(|(i, _, _)| (*i, *i.1)).collect();\n   |                                                                                            ^ unknown field",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 256
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "432294bbe60bfa55ef1f15301f1d5cf44e3c4505e1951e282069a3fc76c1473a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1094
+ }
+}

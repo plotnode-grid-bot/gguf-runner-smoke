@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5ae6d78a4e7644c72efa6e24f75c016a1672dab9f7cfeb94bd7c0e2a0300b8d3",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "time_add"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0384]: cannot assign twice to immutable variable `new_minute`\n  --> src/lib.rs:47:9\n   |\n45 |     let new_minute = (remaining_minutes % 60) + 24;\n   |         ---------- first assignment to `new_minute`\n46 |     if new_minute >= 60 {\n47 |         new_minute -= 60;\n   |         ^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n45 |     let mut new_minute = (remaining_minutes % 60) + 24;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `new_hour`\n  --> src/lib.rs:48:9\n   |\n44 |     let new_hour = ((remaining_minutes / 60) + 24) % 24;\n   |         -------- first assignment to `new_hour`\n...\n48 |         new_hour += 1;\n   |         ^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n44 |     let mut new_hour = ((remaining_minutes / 60) + 24) % 24;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `new_hour`\n  --> src/lib.rs:53:9\n   |\n44 |     let new_hour = ((remaining_minutes / 60) + 24) % 24;\n   |         -------- first assignment to `new_hour`\n...\n53 |         new_hour -= 24;\n   |         ^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n44 |     let mut new_hour = ((remaining_minutes / 60) + 24) % 24;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `day_offset`\n  --> src/lib.rs:54:9\n   |\n41 |     let day_offset = total_minutes / (24 * 60);\n   |         ---------- first assignment to `day_offset`\n...\n54 |         day_offset += 1;\n   |         ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n41 |     let mut day_offset = total_minutes / (24 * 60);\n   |         +++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn time_add(time: &str, minutes: i64) -> Option<(String, i64)> {\n    fn parse_time(s: &str) -> Option<(i32, i32)> {\n        if s.len() != 5 {\n            return None;\n        }\n        if s.as_bytes()[2] != b':' {\n            return None;\n        }\n        let h_char = s.as_bytes()[0];\n        let m_char = s.as_bytes()[1];\n        let h_char2 = s.as_bytes()[3];\n        let m_char2 = s.as_bytes()[4];\n        if !h_char.is_ascii_digit() || !m_char.is_ascii_digit() || !h_char2.is_ascii_digit() || !m_char2.is_ascii_digit() {\n            return None;\n        }\n        let h = (h_char as i32) - ('0' as i32);\n        let h2 = (h_char2 as i32) - ('0' as i32);\n        let m = (m_char as i32) - ('0' as i32);\n        let m2 = (m_char2 as i32) - ('0' as i32);\n        if h > 2 || h2 > 9 {\n            return None;\n        }\n        let hour = h * 10 + h2;\n        if hour > 23 {\n            return None;\n        }\n        if m > 5 || m2 > 9 {\n            return None;\n        }\n        let minute = m * 10 + m2;\n        if minute > 59 {\n            return None;\n        }\n        Some((hour, minute))\n    }\n\n    let (hour, minute) = parse_time(time)?;\n\n    let total_minutes = (hour as i64) * 60 + (minute as i64) + minutes;\n\n    let day_offset = total_minutes / (24 * 60);\n    let remaining_minutes = total_minutes - (day_offset * 24 * 60);\n\n    let new_hour = ((remaining_minutes / 60) + 24) % 24;\n    let new_minute = (remaining_minutes % 60) + 24;\n    if new_minute >= 60 {\n        new_minute -= 60;\n        new_hour += 1;\n    }\n\n    // Re-adjust day_offset if we crossed a day boundary in the normalization\n    if new_hour >= 24 {\n        new_hour -= 24;\n        day_offset += 1;\n    }\n\n    let hour_str = format!(\"{:02}\", new_hour);\n    let minute_str = format!(\"{:02}\", new_minute);\n\n    Some((format!(\"{}:{}\", hour_str, minute_str), day_offset))\n}\n",
+  "fixed": "pub fn time_add(time: &str, minutes: i64) -> Option<(String, i64)> {\n    fn parse_time(s: &str) -> Option<(i32, i32)> {\n        if s.len() != 5 {\n            return None;\n        }\n        if s.as_bytes()[2] != b':' {\n            return None;\n        }\n        let h_char = s.as_bytes()[0];\n        let m_char = s.as_bytes()[1];\n        let h_char2 = s.as_bytes()[3];\n        let m_char2 = s.as_bytes()[4];\n        if !h_char.is_ascii_digit() || !m_char.is_ascii_digit() || !h_char2.is_ascii_digit() || !m_char2.is_ascii_digit() {\n            return None;\n        }\n        let h = (h_char as i32) - ('0' as i32);\n        let h2 = (h_char2 as i32) - ('0' as i32);\n        let m = (m_char as i32) - ('0' as i32);\n        let m2 = (m_char2 as i32) - ('0' as i32);\n        if h > 2 || h2 > 9 {\n            return None;\n        }\n        let hour = h * 10 + h2;\n        if hour > 23 {\n            return None;\n        }\n        if m > 5 || m2 > 9 {\n            return None;\n        }\n        let minute = m * 10 + m2;\n        if minute > 59 {\n            return None;\n        }\n        Some((hour, minute))\n    }\n\n    let (hour, minute) = parse_time(time)?;\n\n    let total_minutes = (hour as i64) * 60 + (minute as i64) + minutes;\n\n    let mut day_offset = total_minutes / (24 * 60);\n    let remaining_minutes = total_minutes - (day_offset * 24 * 60);\n\n    let mut new_hour = ((remaining_minutes / 60) + 24) % 24;\n    let mut new_minute = (remaining_minutes % 60) + 24;\n    if new_minute >= 60 {\n        new_minute -= 60;\n        new_hour += 1;\n    }\n\n    // Re-adjust day_offset if we crossed a day boundary in the normalization\n    if new_hour >= 24 {\n        new_hour -= 24;\n        day_offset += 1;\n    }\n\n    let hour_str = format!(\"{:02}\", new_hour);\n    let minute_str = format!(\"{:02}\", new_minute);\n\n    Some((format!(\"{}:{}\", hour_str, minute_str), day_offset))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1858,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0384"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 366
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 359
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0384]: cannot assign twice to immutable variable `new_minute`\n  --> src/lib.rs:47:9\n   |\n45 |     let new_minute = (remaining_minutes % 60) + 24;\n   |         ---------- first assignment to `new_minute`\n46 |     if new_minute >= 60 {\n47 |         new_minute -= 60;\n   |         ^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n45 |     let mut new_minute = (remaining_minutes % 60) + 24;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `new_hour`\n  --> src/lib.rs:48:9\n   |\n44 |     let new_hour = ((remaining_minutes / 60) + 24) % 24;\n   |         -------- first assignment to `new_hour`\n...\n48 |         new_hour += 1;\n   |         ^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n44 |     let mut new_hour = ((remaining_minutes / 60) + 24) % 24;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `new_hour`\n  --> src/lib.rs:53:9\n   |\n44 |     let new_hour = ((remaining_minutes / 60) + 24) % 24;\n   |         -------- first assignment to `new_hour`\n...\n53 |         new_hour -= 24;\n   |         ^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n44 |     let mut new_hour = ((remaining_minutes / 60) + 24) % 24;\n   |         +++\n\nerror[E0384]: cannot assign twice to immutable variable `day_offset`\n  --> src/lib.rs:54:9\n   |\n41 |     let day_offset = total_minutes / (24 * 60);\n   |         ---------- first assignment to `day_offset`\n...\n54 |         day_offset += 1;\n   |         ^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n41 |     let mut day_offset = total_minutes / (24 * 60);\n   |         +++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 308
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 924
+   },
+   "wall_ms": 966
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some((\"00:39\", 1))",
+     "index": 0,
+     "input": "time_add(\"23:30\", 45)",
+     "want": "Some((\"00:15\", 1))"
+    },
+    {
+     "got": "Some((\"01:04\", 0))",
+     "index": 1,
+     "input": "time_add(\"00:10\", -20)",
+     "want": "Some((\"23:50\", -1))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 219
+   },
+   "status": "wrong_answer",
+   "wall_ms": 520
+  },
+  {
+   "failures": [
+    {
+     "index": 0
+    },
+    {
+     "index": 1
+    },
+    {
+     "index": 2
+    },
+    {
+     "index": 3
+    },
+    {
+     "index": 4
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2055,
+    "cases_run": 2055,
+    "mismatches": 1814,
+    "missing": 0,
+    "panics": 43,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "status": "wrong_answer",
+   "wall_ms": 698
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "930fbab758edafe0243b82b6877150cbde9c5827d4eea0edbc1836bf23fb9aac",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3526
+ }
+}

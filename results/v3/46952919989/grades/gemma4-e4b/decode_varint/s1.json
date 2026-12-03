@@ -1,0 +1,157 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cab235f16bef72b3aeb68e273afbafa74060e4f9947703083b2b813647ac2086",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": "hidden: 331 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut cursor = 0;\n\n    while cursor < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut more_bytes = true;\n        let mut bytes_read = 0;\n\n        loop {\n            if bytes_read >= 10 {\n                return None; // Too many bytes for a u64\n            }\n\n            if cursor >= bytes.len() {\n                return None; // Truncated\n            }\n\n            let byte = bytes[cursor];\n            cursor += 1;\n            bytes_read += 1;\n\n            let payload = (byte & 0x7F) as u64;\n            value |= payload << shift;\n            shift += 7;\n\n            if (byte & 0x80) == 0 {\n                more_bytes = false;\n            }\n\n            if !more_bytes {\n                break;\n            }\n        }\n\n        // Check for overlong encoding\n        // The shortest encoding must be used.\n        // If the value requires N bytes, the first byte must not be 0x80 if N=1.\n        // For N > 1, the first byte must not represent a value that could fit in N-1 bytes.\n\n        // A simpler check for overlong: if the value is small enough to fit in fewer bytes,\n        // but was encoded in more bytes.\n        // The minimum number of bytes required for `value` is ceil((value.bit_length() + 1) / 7).\n        // However, the specific overlong rule mentioned: \"0 is only the single byte 0x00, and [0x80, 0x00] is bad.\"\n        // This implies that if the value is small, the leading bytes must be minimal.\n\n        // Check for the specific overlong condition mentioned in the example: [0x05, 0x80, 0x00] -> None\n        // This is equivalent to checking if the value can be represented with fewer bytes.\n        // If the value fits in 7 bits (i.e., value < 128), it must be encoded as a single byte (0x00 to 0x7F).\n        if value < 128 && bytes_read > 1 {\n            return None;\n        }\n        // More robust overlong check (checking if the highest set bit is unnecessarily shifted):\n        // If the most significant bit of the *first* byte is 1, it implies more than 1 byte.\n        // If the value is less than 128, it should only take 1 byte.\n        if value < 128 && (bytes[0] & 0x80) != 0 {\n            return None;\n        }\n\n        // Check for too big (value > u64::MAX, which is implicitly handled by u64 arithmetic,\n        // but we must ensure the encoding didn't exceed 10 bytes when it shouldn't have).\n        // The 10-byte limit check (`bytes_read >= 10`) handles the practical limit.\n        // The specific \"too big\" check: \"A tenth byte of 0x02 to 0x7f would set bits above bit 63.\"\n        // This means if we read 10 bytes, the value must be such that the 10th byte was 0x00 or 0x01.\n        // If bytes_read is 10, the shift is 7 * 9 = 63. The 10th byte contributes to bits 63-69.\n        // If the 10th byte is >= 0x02, it sets bits > 63.\n        if bytes_read == 10 {\n            // If we reach 10 bytes, the 10th byte was bytes[cursor - 1].\n            // The 10th byte contributed to the value at shift 63.\n            let tenth_byte = bytes[cursor - 1];\n            if (tenth_byte & 0x7F) > 1 {\n                return None; // Value exceeds u64\n            }\n        }\n\n\n        result.push(value);\n    }\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3326,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 312
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1120
+   },
+   "wall_ms": 1166
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "pass",
+   "wall_ms": 526
+  },
+  {
+   "failures": [
+    {
+     "index": 387
+    },
+    {
+     "index": 852
+    },
+    {
+     "index": 1282
+    },
+    {
+     "index": 1363
+    },
+    {
+     "index": 1388
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 331,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 510
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "c99e852e8e841e04c65243e9b30581a8f09a58b7de38fa51220a693128cd8190",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 2750
+ }
+}

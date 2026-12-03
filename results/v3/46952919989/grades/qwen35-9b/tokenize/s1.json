@@ -1,0 +1,56 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "99a334508ebb7df83d076a9bb0f74e6a688c846b67927f2c3a6d56f474b76a65",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "line 23: unsafe is not allowed",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut pos = 0;\n    let mut tokens = Vec::new();\n\n    while pos < bytes.len() {\n        let b = bytes[pos];\n\n        if b == b' ' {\n            pos += 1;\n            continue;\n        }\n\n        if b.is_ascii_whitespace() {\n            return Err(pos);\n        }\n\n        if b.is_ascii_digit() {\n            let mut start = pos;\n            while pos < bytes.len() && bytes[pos].is_ascii_digit() {\n                pos += 1;\n            }\n            let num_str = unsafe { std::str::from_utf8_unchecked(&bytes[start..pos]) };\n            if num_str.len() > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if num_str.len() > 5 {\n                return Err(start);\n            }\n            let value: u32 = match num_str.parse() {\n                Ok(v) => v,\n                Err(_) => return Err(start),\n            };\n            if value > 65535 {\n                return Err(start);\n            }\n            if pos < bytes.len() && (bytes[pos].is_ascii_alphabetic() || bytes[pos] == b'_') {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", num_str));\n            continue;\n        }\n\n        if b.is_ascii_alphabetic() || b == b'_' {\n            let mut start = pos;\n            while pos < bytes.len() && (bytes[pos].is_ascii_alphabetic() || bytes[pos].is_ascii_digit() || bytes[pos] == b'_') {\n                pos += 1;\n            }\n            let word_str = unsafe { std::str::from_utf8_unchecked(&bytes[start..pos]) };\n            if word_str == \"let\" || word_str == \"fn\" || word_str == \"return\" {\n                tokens.push(format!(\"key:{}\", word_str));\n            } else {\n                tokens.push(format!(\"name:{}\", word_str));\n            }\n            continue;\n        }\n\n        if pos + 1 < bytes.len() {\n            let c1 = bytes[pos];\n            let c2 = bytes[pos + 1];\n            let two_chars = unsafe { std::str::from_utf8_unchecked(&bytes[pos..pos + 2]) };\n            if two_chars == \"==\" || two_chars == \"!=\" || two_chars == \"<=\" || two_chars == \">=\" || two_chars == \"->\" {\n                tokens.push(format!(\"op:{}\", two_chars));\n                pos += 2;\n                continue;\n            }\n        }\n\n        let ops = ['+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ','];\n        if ops.contains(&b) {\n            tokens.push(format!(\"op:{}\", b as char));\n            pos += 1;\n            continue;\n        }\n\n        return Err(pos);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2598,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": {
+    "detail": "unsafe is not allowed",
+    "line": 23,
+    "rule": "keyword"
+   },
+   "name": "scan",
+   "ok": false,
+   "wall_ms": 0
+  }
+ ],
+ "status": "banned_construct",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3
+ }
+}

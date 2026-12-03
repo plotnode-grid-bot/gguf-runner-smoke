@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "032d6bc45c3b3797920f82f6ed4a5aed698affc90593a54b20b73b13798dfa6a",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0600",
+ "diagnostics": "error[E0600]: cannot apply unary operator `-` to type `u64`\n  --> src/lib.rs:37:29\n   |\n37 | ...                   -((left.unsigned_abs() / right.unsigned_abs()))\n   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:33:21\n   |\n28 |               let result = match token {\n   |                            ----------- `match` arms have incompatible types\n29 |                   \"+\" => left.checked_add(right),\n   |                          ----------------------- this is found to be of type `Option<i64>`\n30 |                   \"-\" => left.checked_sub(right),\n   |                          ----------------------- this is found to be of type `Option<i64>`\n31 |                   \"*\" => left.checked_mul(right),\n   |                          ----------------------- this is found to be of type `Option<i64>`\n32 |                   \"/\" => {\n33 | /                     if right == 0 {\n34 | |                         None\n35 | |                     } else {\n36 | |                         let res = if left < 0 && right > 0 || left > 0 && right < 0 {\n...  |\n41 | |                         Some(res)\n42 | |                     }\n   | |_____________________^ expected `Option<i64>`, found `Option<u64>`\n   |\n   = note: expected enum `Option<i64>`\n              found enum `Option<u64>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0600"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let tokens: Vec<&str> = expr.split(|c: char| matches!(c, ' ' | '\\t' | '\\n' | '\\r')).collect();\n    let mut stack = Vec::new();\n    let mut i = 0;\n\n    while i < tokens.len() {\n        let token = tokens[i];\n        i += 1;\n\n        if token.chars().all(|c| c.is_ascii_digit()) {\n            if token.starts_with('-') {\n                return None;\n            }\n            if token == \"0\" {\n                stack.push(0);\n            } else if token.len() > 1 && token.starts_with('0') {\n                return None;\n            } else {\n                let val = token.parse::<i64>().ok()?;\n                stack.push(val);\n            }\n        } else if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n            let result = match token {\n                \"+\" => left.checked_add(right),\n                \"-\" => left.checked_sub(right),\n                \"*\" => left.checked_mul(right),\n                \"/\" => {\n                    if right == 0 {\n                        None\n                    } else {\n                        let res = if left < 0 && right > 0 || left > 0 && right < 0 {\n                            -((left.unsigned_abs() / right.unsigned_abs()))\n                        } else {\n                            left / right\n                        };\n                        Some(res)\n                    }\n                }\n                _ => None,\n            };\n            if let Some(res) = result {\n                stack.push(res);\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n\n    if stack.len() != 1 {\n        return None;\n    }\n\n    Some(*stack.last().unwrap())\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let tokens: Vec<&str> = expr.split(|c: char| matches!(c, ' ' | '\\t' | '\\n' | '\\r')).collect();\n    let mut stack = Vec::new();\n    let mut i = 0;\n\n    while i < tokens.len() {\n        let token = tokens[i];\n        i += 1;\n\n        if token.chars().all(|c| c.is_ascii_digit()) {\n            if token.starts_with('-') {\n                return None;\n            }\n            if token == \"0\" {\n                stack.push(0);\n            } else if token.len() > 1 && token.starts_with('0') {\n                return None;\n            } else {\n                let val = token.parse::<i64>().ok()?;\n                stack.push(val);\n            }\n        } else if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n            let result = match token {\n                \"+\" => left.checked_add(right),\n                \"-\" => left.checked_sub(right),\n                \"*\" => left.checked_mul(right),\n                \"/\" => {\n                    if right == 0 {\n                        None\n                    } else {\n                        let res = if left < 0 && right > 0 || left > 0 && right < 0 {\n                            -((left.unsigned_abs() / right.unsigned_abs()))\n                        } else {\n                            (left / right).try_into().unwrap()\n                        };\n                        Some(res)\n                    }\n                }\n                _ => None,\n            };\n            if let Some(res) = result {\n                stack.push(res);\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n\n    if stack.len() != 1 {\n        return None;\n    }\n\n    Some(*stack.last().unwrap())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1903,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0600"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 360
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 470
+   },
+   "wall_ms": 526
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0600"
+   ],
+   "diagnostics_after": "error[E0600]: cannot apply unary operator `-` to type `u64`\n  --> src/lib.rs:37:29\n   |\n37 | ...                   -((left.unsigned_abs() / right.unsigned_abs()))\n   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:33:21\n   |\n28 |               let result = match token {\n   |                            ----------- `match` arms have incompatible types\n29 |                   \"+\" => left.checked_add(right),\n   |                          ----------------------- this is found to be of type `Option<i64>`\n30 |                   \"-\" => left.checked_sub(right),\n   |                          ----------------------- this is found to be of type `Option<i64>`\n31 |                   \"*\" => left.checked_mul(right),\n   |                          ----------------------- this is found to be of type `Option<i64>`\n32 |                   \"/\" => {\n33 | /                     if right == 0 {\n34 | |                         None\n35 | |                     } else {\n36 | |                         let res = if left < 0 && right > 0 || left > 0 && right < 0 {\n...  |\n41 | |                         Some(res)\n42 | |                     }\n   | |_____________________^ expected `Option<i64>`, found `Option<u64>`\n   |\n   = note: expected enum `Option<i64>`\n              found enum `Option<u64>`",
+   "diagnostics_before": "error[E0600]: cannot apply unary operator `-` to type `u64`\n  --> src/lib.rs:37:29\n   |\n37 | ...                   -((left.unsigned_abs() / right.unsigned_abs()))\n   |                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot apply unary operator `-`\n   |\n   = note: unsigned values cannot be negated\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:39:29\n   |\n36 |                           let res = if left < 0 && right > 0 || left > 0 && right < 0 {\n   |  ___________________________________-\n37 | |                             -((left.unsigned_abs() / right.unsigned_abs()))\n   | |                             ----------------------------------------------- expected because of this\n38 | |                         } else {\n39 | |                             left / right\n   | |                             ^^^^^^^^^^^^ expected `u64`, found `i64`\n40 | |                         };\n   | |_________________________- `if` and `else` have incompatible types\n   |\nhelp: you can convert an `i64` to a `u64` and panic if the converted value doesn't fit\n   |\n39 |                             (left / right).try_into().unwrap()\n   |                             +            +++++++++++++++++++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 466
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1364
+ }
+}

@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "bd5a075af4454c7ffe9538556920547c87b06f3bf7337d890db5d233ec97eee2",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:60:45\n   |\n60 |             let after_quote = value_raw.get(value_raw.len() - (value_raw.chars().count() - value_str.len())).unwrap_or(\"\");\n   |                                         --- ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ string indices are ranges of `usize`\n   |                                         |\n   |                                         required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut lines = text.lines();\n    let mut parsed_data: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut key_order: Vec<String> = Vec::new();\n\n    for line in lines {\n        let trimmed_line = line.trim_start();\n\n        if trimmed_line.is_empty() || trimmed_line.starts_with('#') {\n            continue;\n        }\n\n        let parts: Vec<&str> = trimmed_line.splitn(2, '=').collect();\n        if parts.len() != 2 {\n            return None;\n        }\n\n        let key_raw = parts[0].trim_end();\n        let key = key_raw.trim_end().to_string();\n\n        if key.is_empty() {\n            return None;\n        }\n\n        if !key.chars().all(|c| c.is_ascii_alphabetic() || c.is_ascii_digit() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_raw = parts[1];\n        let mut value: String = String::new();\n\n        let value = if value_raw.trim_start().starts_with('\"') {\n            // Quoted value\n            let mut content = String::new();\n            let mut chars = value_raw[1..].chars().peekable();\n            let mut in_quote = true;\n            let mut value_str = String::new();\n\n            loop {\n                match chars.next() {\n                    Some('\"') => {\n                        in_quote = false;\n                        break;\n                    }\n                    Some('\\\\') => {\n                        match chars.next() {\n                            Some('\"') => value_str.push('\"'),\n                            Some('\\\\') => value_str.push('\\\\'),\n                            Some(c) => return None, // Error: \\ followed by something other than \" or \\\n                            None => return None, // Error: \\ at end of line\n                        }\n                    }\n                    Some(c) => {\n                        value_str.push(c);\n                    }\n                    None => return None, // Error: line ends before closing quote\n                }\n            }\n\n            let after_quote = value_raw.get(value_raw.len() - (value_raw.chars().count() - value_str.len())).unwrap_or(\"\");\n            let after_quote_trimmed = after_quote.trim_start();\n\n            if after_quote_trimmed.starts_with('#') {\n                // Valid, comment follows\n            } else if after_quote_trimmed.is_empty() {\n                // Valid, nothing follows\n            } else {\n                return None; // Error: text after closing quote is not blank or #\n            }\n            value_str\n        } else {\n            // Plain value\n            let mut content = value_raw.trim_start();\n            let mut comment_start = content.find('#');\n            let value_part = if let Some(idx) = comment_start {\n                &content[..idx]\n            } else {\n                content\n            };\n\n            let mut plain_value = value_part.trim_end().to_string();\n\n            if plain_value.contains('\"') {\n                return None; // Error: double quote in plain value\n            }\n            plain_value\n        };\n\n        parsed_data.insert(key.clone(), value);\n        if !key_order.contains(&key) {\n            key_order.push(key.clone());\n        }\n    }\n\n    let result: Vec<(String, String)> = key_order\n        .into_iter()\n        .map(|key| (key, parsed_data.get(&key).unwrap().clone()))\n        .collect();\n\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3455,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 358
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 311
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 681
+ }
+}

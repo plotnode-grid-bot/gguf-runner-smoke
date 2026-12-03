@@ -1,0 +1,44 @@
+{
+ "cpu": "Intel(R) Xeon(R) 6975P-C",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 508.424
+ },
+ "gguf_sha256": "d784ce9eda1a5a7b51e8f705a9e6310844bf4f173654d115823c775fdea56d43",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen35-9b",
+ "prompt_sha256": "3ab808c4faac96b13d60be092aa9221d13991396d0ed876e467281cc76e78b58",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n    while i < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift = 0;\n        let mut byte_count = 0;\n\n        loop {\n            if i >= bytes.len() {\n                return None;\n            }\n            let b = bytes[i];\n            i += 1;\n            byte_count += 1;\n\n            if byte_count > 10 {\n                return None;\n            }\n\n            if b & 0x80 == 0 {\n                value |= (b as u64) << shift;\n                if byte_count == 10 {\n                    if value & 0x01 != 0 {\n                        return None;\n                    }\n                    if value > 0x01 {\n                        return None;\n                    }\n                }\n                break;\n            }\n\n            value |= ((b & 0x7F) as u64) << shift;\n            shift += 7;\n\n            if shift >= 63 {\n                return None;\n            }\n        }\n\n        if byte_count == 1 && value == 0 && (i > 0) {\n            if i > 0 {\n                // Check if this was a standalone 0 or part of a sequence.\n                // The rule says: overlong if last byte is 0x00 and it's not the single byte 0x00.\n                // But we just decoded a value. If byte_count is 1 and value is 0, that's fine (0x00).\n                // However, if we had multiple bytes and the last was 0x00, that's overlong.\n                // Our logic above handles the multi-byte case by checking `value > 0x01` for the 10th byte,\n                // but we need to explicitly check for overlong 0.\n                // Actually, the condition \"last byte is 0x00\" for multi-byte is the overlong case.\n                // If we finished a multi-byte integer (byte_count > 1) and the last byte contributed 0 to the value?\n                // No, the overlong check is specifically: \"an integer of two or more bytes whose last byte is 0x00\".\n                // This means if we consumed >1 bytes, and the final byte was 0x00, it's invalid.\n                // But our loop breaks when b & 0x80 == 0. So if the last byte was 0x00, b is 0x00, so it breaks.\n                // We need to check if byte_count > 1 and the last byte (bytes[i-1]) was 0x00.\n                // Wait, if the last byte was 0x00, then b=0x00, so b & 0x80 == 0, loop breaks.\n                // We need to store the last byte value to check if it was 0x00.\n            }\n        }\n        // Re-evaluating the overlong logic inside the loop is tricky.\n        // Let's refactor slightly to check overlong condition immediately after decoding a byte if it's the last one.\n        // Actually, simpler: if byte_count > 1 and the last byte (b) is 0x00, return None.\n        // But b is 0x00 implies value contribution 0.\n        // Let's adjust the loop to track the last byte.\n    }\n    // The logic above was flawed in the single pass. Let's rewrite cleanly.\n\n    let mut res = Vec::new();\n    let mut idx = 0;\n    while idx < bytes.len() {\n        let mut val: u64 = 0;\n        let mut shift = 0;\n        let mut len = 0;\n\n        loop {\n            let b = bytes[idx];\n            idx += 1;\n            len += 1;\n\n            if len > 10 {\n                return None;\n            }\n\n            if b & 0x80 == 0 {\n                val |= (b as u64) << shift;\n                // Check for overlong: if len > 1 and b == 0, it's overlong (since 0 is 0x00)\n                if len > 1 && b == 0 {\n                    return None;\n                }\n                // Check for too big on ",
+ "run_id": "46952919989",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "decode_varint",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 529,
+  "predicted_ms": 507109.62,
+  "predicted_n": 1024,
+  "predicted_per_second": 2.0173153094591263,
+  "prompt_ms": 860.731,
+  "prompt_n": 4,
+  "prompt_per_second": 4.647212659936728,
+  "wall_s": 508.424
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 533
+ },
+ "wrapped_completion": null
+}

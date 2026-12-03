@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "644e6e88da0d3c14efb09fb68d2d8d176dcf176d41c76d17d33da613cf1f336b",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: the trait bound `i32: TryFrom<Result<u32, ParseIntError>>` is not satisfied\n  --> src/lib.rs:20:29\n   |\n20 |                 let value = i32::try_from(u32::from_str_radix(\n   |                             ^^^ the trait `From<Result<u32, ParseIntError>>` is not implemented for `i32`\n   |\n   = help: `i32` implements trait `From<T>`:\n             From<bool>\n             From<i16>\n             From<i8>\n             From<u16>\n             From<u8>\n   = note: required for `Result<u32, ParseIntError>` to implement `Into<i32>`\n   = note: required for `i32` to implement `TryFrom<Result<u32, ParseIntError>>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:96\n   |\n38 |                 while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'0'..=b'9' || bytes[j] == b'_') {\n   |                                                                                                ^^^^ expected `bool`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:42\n   |\n38 |                 while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'0'..=b'9' || bytes[j] == b'_') {\n   |                       ---------------    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `RangeInclusive<bool>`\n   |                       |\n   |                       expected because this is `bool`\n   |\n   = note: expected type `bool`\n            found struct `std::ops::RangeInclusive<bool>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:57:21\n   |\n56 |                 let token = match two.as_str() {\n   |                                   ------------ this expression has type `&str`\n57 |                     (\"==\" | \"!=\", \"<=\", \">=\", \"->\") => two,\n   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `str`, found `(_, _, _, _)`\n   |\n   = note: expected type `str`\n             found tuple `(_, _, _, _)`\n\nerror[E0277]: the trait bound `i32: From<Result<u32, ParseIntError>>` is not satisfied\n  --> src/lib.rs:20:29\n   |\n20 |                   let value = i32::try_from(u32::from_str_radix(\n   |  _____________________________^\n21 | |                     &src[i..j],\n22 | |                     10,\n23 | |                 ))\n   | |__________________^ the trait `From<Result<u32, ParseIntError>>` is not implemented for `i32`\n   |\n   = help: `i32` implements trait `From<T>`:\n             From<bool>\n             From<i16>\n             From<i8>\n             From<u16>\n             From<u8>\n   = note: required for `Result<u32, ParseIntError>` to implement `Into<i32>`\n   = note: required for `i32` to implement `TryFrom<Result<u32, ParseIntError>>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let mut tokens = Vec::new();\n    while i < bytes.len() {\n        match bytes[i] {\n            b' ' => {\n                i += 1;\n            }\n            b'0'..=b'9' => {\n                let start = i;\n                let mut j = i;\n                while j < bytes.len() && bytes[j].is_ascii_digit() {\n                    j += 1;\n                }\n                let run = j - i;\n                if run > 1 && bytes[i] == b'0' {\n                    return Err(start);\n                }\n                let value = i32::try_from(u32::from_str_radix(\n                    &src[i..j],\n                    10,\n                ))\n                .unwrap() as u32;\n                if value > 65535 {\n                    return Err(start);\n                }\n                let after = if j < bytes.len() { bytes[j] } else { 0 };\n                if after.is_ascii_alphabetic() || after == b'_' {\n                    return Err(start);\n                }\n                tokens.push(format!(\"num:{value}\"));\n                i = j;\n            }\n            b'a'..=b'z' | b'A'..=b'Z' | b'_' => {\n                let start = i;\n                let mut j = i;\n                while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'0'..=b'9' || bytes[j] == b'_') {\n                    j += 1;\n                }\n                let word = &src[i..j];\n                let token = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                    format!(\"key:{word}\")\n                } else {\n                    format!(\"name:{word}\")\n                };\n                tokens.push(token);\n                i = j;\n            }\n            b'=' | b'!' | b'<' | b'>' | b'-' | b'*' | b'/' | b'(' | b')' | b'{' | b'}' | b';' | b',' => {\n                let two = if i + 1 < bytes.len() {\n                    format!(\"{}{}\", bytes[i] as char, bytes[i + 1] as char)\n                } else {\n                    String::new()\n                };\n                let token = match two.as_str() {\n                    \"==\", \"!=\", \"<=\", \">=\", \"->\" => two,\n                    _ => {\n                        let c = bytes[i] as char;\n                        format!(\"op:{c}\")\n                    }\n                };\n                tokens.push(token);\n                i += 1;\n            }\n            _ => return Err(i),\n        }\n    }\n    Ok(tokens)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut i = 0;\n    let mut tokens = Vec::new();\n    while i < bytes.len() {\n        match bytes[i] {\n            b' ' => {\n                i += 1;\n            }\n            b'0'..=b'9' => {\n                let start = i;\n                let mut j = i;\n                while j < bytes.len() && bytes[j].is_ascii_digit() {\n                    j += 1;\n                }\n                let run = j - i;\n                if run > 1 && bytes[i] == b'0' {\n                    return Err(start);\n                }\n                let value = i32::try_from(u32::from_str_radix(\n                    &src[i..j],\n                    10,\n                ))\n                .unwrap() as u32;\n                if value > 65535 {\n                    return Err(start);\n                }\n                let after = if j < bytes.len() { bytes[j] } else { 0 };\n                if after.is_ascii_alphabetic() || after == b'_' {\n                    return Err(start);\n                }\n                tokens.push(format!(\"num:{value}\"));\n                i = j;\n            }\n            b'a'..=b'z' | b'A'..=b'Z' | b'_' => {\n                let start = i;\n                let mut j = i;\n                while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'0'..=b'9' || bytes[j] == b'_') {\n                    j += 1;\n                }\n                let word = &src[i..j];\n                let token = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                    format!(\"key:{word}\")\n                } else {\n                    format!(\"name:{word}\")\n                };\n                tokens.push(token);\n                i = j;\n            }\n            b'=' | b'!' | b'<' | b'>' | b'-' | b'*' | b'/' | b'(' | b')' | b'{' | b'}' | b';' | b',' => {\n                let two = if i + 1 < bytes.len() {\n                    format!(\"{}{}\", bytes[i] as char, bytes[i + 1] as char)\n                } else {\n                    String::new()\n                };\n                let token = match two.as_str() {\n                    (\"==\" | \"!=\", \"<=\", \">=\", \"->\") => two,\n                    _ => {\n                        let c = bytes[i] as char;\n                        format!(\"op:{c}\")\n                    }\n                };\n                tokens.push(token);\n                i += 1;\n            }\n            _ => return Err(i),\n        }\n    }\n    Ok(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2471,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 358
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 519
+   },
+   "wall_ms": 569
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0277]: the trait bound `i32: TryFrom<Result<u32, ParseIntError>>` is not satisfied\n  --> src/lib.rs:20:29\n   |\n20 |                 let value = i32::try_from(u32::from_str_radix(\n   |                             ^^^ the trait `From<Result<u32, ParseIntError>>` is not implemented for `i32`\n   |\n   = help: `i32` implements trait `From<T>`:\n             From<bool>\n             From<i16>\n             From<i8>\n             From<u16>\n             From<u8>\n   = note: required for `Result<u32, ParseIntError>` to implement `Into<i32>`\n   = note: required for `i32` to implement `TryFrom<Result<u32, ParseIntError>>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:96\n   |\n38 |                 while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'0'..=b'9' || bytes[j] == b'_') {\n   |                                                                                                ^^^^ expected `bool`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:42\n   |\n38 |                 while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'0'..=b'9' || bytes[j] == b'_') {\n   |                       ---------------    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `RangeInclusive<bool>`\n   |                       |\n   |                       expected because this is `bool`\n   |\n   = note: expected type `bool`\n            found struct `std::ops::RangeInclusive<bool>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:57:21\n   |\n56 |                 let token = match two.as_str() {\n   |                                   ------------ this expression has type `&str`\n57 |                     (\"==\" | \"!=\", \"<=\", \">=\", \"->\") => two,\n   |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `str`, found `(_, _, _, _)`\n   |\n   = note: expected type `str`\n             found tuple `(_, _, _, _)`\n\nerror[E0277]: the trait bound `i32: From<Result<u32, ParseIntError>>` is not satisfied\n  --> src/lib.rs:20:29\n   |\n20 |                   let value = i32::try_from(u32::from_str_radix(\n   |  _____________________________^\n21 | |                     &src[i..j],\n22 | |                     10,\n23 | |                 ))\n   | |__________________^ the trait `From<Result<u32, ParseIntError>>` is not implemented for `i32`\n   |\n   = help: `i32` implements trait `From<T>`:\n             From<bool>\n             From<i16>\n             From<i8>\n             From<u16>\n             From<u8>\n   = note: required for `Result<u32, ParseIntError>` to implement `Into<i32>`\n   = note: required for `i32` to implement `TryFrom<Result<u32, ParseIntError>>`",
+   "diagnostics_before": "error: unexpected `,` in pattern\n  --> src/lib.rs:57:25\n   |\n57 |                     \"==\", \"!=\", \"<=\", \">=\", \"->\" => two,\n   |                         ^\n   |\nhelp: try adding parentheses to match on a tuple...\n   |\n57 |                     (\"==\", \"!=\", \"<=\", \">=\", \"->\") => two,\n   |                     +                            +\nhelp: ...or a vertical bar to match on alternatives\n   |\n57 -                     \"==\", \"!=\", \"<=\", \">=\", \"->\" => two,\n57 +                     \"==\" | \"!=\", \"<=\", \">=\", \"->\" => two,\n   |\n\nerror[E0277]: the trait bound `i32: TryFrom<Result<u32, ParseIntError>>` is not satisfied\n  --> src/lib.rs:20:29\n   |\n20 |                 let value = i32::try_from(u32::from_str_radix(\n   |                             ^^^ the trait `From<Result<u32, ParseIntError>>` is not implemented for `i32`\n   |\n   = help: `i32` implements trait `From<T>`:\n             From<bool>\n             From<i16>\n             From<i8>\n             From<u16>\n             From<u8>\n   = note: required for `Result<u32, ParseIntError>` to implement `Into<i32>`\n   = note: required for `i32` to implement `TryFrom<Result<u32, ParseIntError>>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:96\n   |\n38 |                 while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'0'..=b'9' || bytes[j] == b'_') {\n   |                                                                                                ^^^^ expected `bool`, found `u8`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:42\n   |\n38 |                 while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'0'..=b'9' || bytes[j] == b'_') {\n   |                       ---------------    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `RangeInclusive<bool>`\n   |                       |\n   |                       expected because this is `bool`\n   |\n   = note: expected type `bool`\n            found struct `std::ops::RangeInclusive<bool>`\n\nerror[E0277]: the trait bound `i32: From<Result<u32, ParseIntError>>` is not satisfied\n  --> src/lib.rs:20:29\n   |\n20 |                   let value = i32::try_from(u32::from_str_radix(\n   |  _____________________________^\n21 | |                     &src[i..j],\n22 | |                     10,\n23 | |                 ))\n   | |__________________^ the trait `From<Result<u32, ParseIntError>>` is not implemented for `i32`\n   |\n   = help: `i32` implements trait `From<T>`:\n             From<bool>\n             From<i16>\n             From<i8>\n             From<u16>\n             From<u8>\n   = note: required for `Result<u32, ParseIntError>` to implement `Into<i32>`\n   = note: required for `i32` to implement `TryFrom<Result<u32, ParseIntError>>`",
+   "errors": 5,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 321
+   },
+   "wall_ms": 388
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1331
+ }
+}

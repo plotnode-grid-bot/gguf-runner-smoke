@@ -1,0 +1,196 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8c7a6b098b53f56b96c90fe189678ae103318252f24e06f6ddd7c54c7e9e4fe0",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "hidden: 283 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:50:105\n   |\n50 |             while end < src_bytes.len() && (src_bytes[end].is_ascii_alphanumeric() || src_bytes[end] == '_') {\n   |                                                                                       --------------    ^^^ expected `u8`, found `char`\n   |                                                                                       |\n   |                                                                                       expected because this is `u8`\n   |\nhelp: if you meant to write a byte literal, prefix with `b`\n   |\n50 |             while end < src_bytes.len() && (src_bytes[end].is_ascii_alphanumeric() || src_bytes[end] == b'_') {\n   |                                                                                                         +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut index = 0;\n    let src_bytes = src.as_bytes();\n\n    if src.is_empty() {\n        return Ok(vec![]);\n    }\n\n    let mut tokens = Vec::new();\n\n    while index < src_bytes.len() {\n        let current_char = src_bytes[index] as char;\n\n        if current_char.is_whitespace() {\n            index += 1;\n            continue;\n        }\n\n        // 1. ASCII digit starts a number\n        if current_char.is_ascii_digit() {\n            let start = index;\n            let mut end = index;\n            while end < src_bytes.len() && src_bytes[end].is_ascii_digit() {\n                end += 1;\n            }\n            let num_str = std::str::from_utf8(&src_bytes[start..end]).unwrap();\n\n            // Check for number errors\n            if num_str.len() > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if let Ok(num_val) = num_str.parse::<u32>() {\n                if num_val > 65535 {\n                    return Err(start);\n                }\n            } else {\n                // Should not happen if we only check ASCII digits, but for robustness:\n                return Err(start);\n            }\n\n            tokens.push(format!(\"num:{}\", num_str));\n            index = end;\n            continue;\n        }\n\n        // 2. ASCII letter or underscore starts a word\n        if current_char.is_ascii_alphanumeric() || current_char == '_' {\n            let start = index;\n            let mut end = index;\n            while end < src_bytes.len() && (src_bytes[end].is_ascii_alphanumeric() || src_bytes[end] == '_') {\n                end += 1;\n            }\n            let word = std::str::from_utf8(&src_bytes[start..end]).unwrap();\n\n            let token_str = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                format!(\"key:{}\", word)\n            } else {\n                format!(\"name:{}\", word)\n            };\n            tokens.push(token_str);\n            index = end;\n            continue;\n        }\n\n        // 3. Two-character operators\n        if index + 1 < src_bytes.len() {\n            let next_char = src_bytes[index + 1] as char;\n            let two_char_slice = &src_bytes[index..index + 2];\n\n            match two_char_slice {\n                b\"==\" | b\"!=\" | b\"<=\" | b\">=\" => {\n                    tokens.push(format!(\"op:{}\", std::str::from_utf8(two_char_slice).unwrap()));\n                    index += 2;\n                    continue;\n                }\n                _ => {}\n            }\n        }\n\n        // 4. Single-character operators\n        let single_ops = ['=', '!', '<', '>', '+', '-', '*', '/', '(', ')', '{', '}', ';', ',', '\\n', '\\t'];\n        // The rules specify: ==, !=, <=, >=, -> are two-char.\n        // Then single characters: +, -, *, /, <, >, =, (, ), {, }, ;, ,, and any other character is an error.\n        // We need to check if the current character is one of the single-char operators.\n\n        let single_char_ops = ['=', '!', '<', '>', '+', '-', '*', '/', '(', ')', '{', '}', ';', ',', '\\n', '\\t'];\n\n        if single_char_ops.contains(&current_char) {\n            tokens.push(format!(\"op:{}\", current_char as char));\n            index += 1;\n            continue;\n        }\n\n        // 5. Any other character is an error\n        return Err(index);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut index = 0;\n    let src_bytes = src.as_bytes();\n\n    if src.is_empty() {\n        return Ok(vec![]);\n    }\n\n    let mut tokens = Vec::new();\n\n    while index < src_bytes.len() {\n        let current_char = src_bytes[index] as char;\n\n        if current_char.is_whitespace() {\n            index += 1;\n            continue;\n        }\n\n        // 1. ASCII digit starts a number\n        if current_char.is_ascii_digit() {\n            let start = index;\n            let mut end = index;\n            while end < src_bytes.len() && src_bytes[end].is_ascii_digit() {\n                end += 1;\n            }\n            let num_str = std::str::from_utf8(&src_bytes[start..end]).unwrap();\n\n            // Check for number errors\n            if num_str.len() > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if let Ok(num_val) = num_str.parse::<u32>() {\n                if num_val > 65535 {\n                    return Err(start);\n                }\n            } else {\n                // Should not happen if we only check ASCII digits, but for robustness:\n                return Err(start);\n            }\n\n            tokens.push(format!(\"num:{}\", num_str));\n            index = end;\n            continue;\n        }\n\n        // 2. ASCII letter or underscore starts a word\n        if current_char.is_ascii_alphanumeric() || current_char == '_' {\n            let start = index;\n            let mut end = index;\n            while end < src_bytes.len() && (src_bytes[end].is_ascii_alphanumeric() || src_bytes[end] == b'_') {\n                end += 1;\n            }\n            let word = std::str::from_utf8(&src_bytes[start..end]).unwrap();\n\n            let token_str = if word == \"let\" || word == \"fn\" || word == \"return\" {\n                format!(\"key:{}\", word)\n            } else {\n                format!(\"name:{}\", word)\n            };\n            tokens.push(token_str);\n            index = end;\n            continue;\n        }\n\n        // 3. Two-character operators\n        if index + 1 < src_bytes.len() {\n            let next_char = src_bytes[index + 1] as char;\n            let two_char_slice = &src_bytes[index..index + 2];\n\n            match two_char_slice {\n                b\"==\" | b\"!=\" | b\"<=\" | b\">=\" => {\n                    tokens.push(format!(\"op:{}\", std::str::from_utf8(two_char_slice).unwrap()));\n                    index += 2;\n                    continue;\n                }\n                _ => {}\n            }\n        }\n\n        // 4. Single-character operators\n        let single_ops = ['=', '!', '<', '>', '+', '-', '*', '/', '(', ')', '{', '}', ';', ',', '\\n', '\\t'];\n        // The rules specify: ==, !=, <=, >=, -> are two-char.\n        // Then single characters: +, -, *, /, <, >, =, (, ), {, }, ;, ,, and any other character is an error.\n        // We need to check if the current character is one of the single-char operators.\n\n        let single_char_ops = ['=', '!', '<', '>', '+', '-', '*', '/', '(', ')', '{', '}', ';', ',', '\\n', '\\t'];\n\n        if single_char_ops.contains(&current_char) {\n            tokens.push(format!(\"op:{}\", current_char as char));\n            index += 1;\n            continue;\n        }\n\n        // 5. Any other character is an error\n        return Err(index);\n    }\n\n    Ok(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3350,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 410
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 363
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: unused variable: `next_char`\n  --> src/lib.rs:67:17\n   |\n67 |             let next_char = src_bytes[index + 1] as char;\n   |                 ^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_next_char`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `single_ops`\n  --> src/lib.rs:81:13\n   |\n81 |         let single_ops = ['=', '!', '<', '>', '+', '-', '*', '/', '(', ')', '{', '}', ';', ',', '\\n', '\\t'];\n   |             ^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_single_ops`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:50:105\n   |\n50 |             while end < src_bytes.len() && (src_bytes[end].is_ascii_alphanumeric() || src_bytes[end] == '_') {\n   |                                                                                       --------------    ^^^ expected `u8`, found `char`\n   |                                                                                       |\n   |                                                                                       expected because this is `u8`\n   |\nhelp: if you meant to write a byte literal, prefix with `b`\n   |\n50 |             while end < src_bytes.len() && (src_bytes[end].is_ascii_alphanumeric() || src_bytes[end] == b'_') {\n   |                                                                                                         +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 379
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1073
+   },
+   "wall_ms": 1125
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 911
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 221
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "pass",
+   "wall_ms": 547
+  },
+  {
+   "failures": [
+    {
+     "index": 25
+    },
+    {
+     "index": 935
+    },
+    {
+     "index": 963
+    },
+    {
+     "index": 1084
+    },
+    {
+     "index": 1099
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 283,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 273
+   },
+   "status": "wrong_answer",
+   "wall_ms": 587
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4584
+ }
+}

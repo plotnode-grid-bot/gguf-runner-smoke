@@ -1,0 +1,114 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "1f2fc984886178e8d07d7cff6549a43b9c736fd45a9212880cb098d783adac1d",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0425",
+ "diagnostics": "error[E0425]: cannot find value `error` in this scope\n  --> src/lib.rs:22:16\n   |\n22 |             if error { return None; }\n   |                ^^^^^ not found in this scope\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:26:13\n   |\n20 |           let (value, error) = if value_part.starts_with('\"') {\n   |  ______________________________-\n21 | |             let value = parse_quoted_value(value_part, 1);\n22 | |             if error { return None; }\n23 | |             (value, false)\n   | |             -------------- expected because of this\n...  |\n26 | |             (value, false)\n   | |             ^^^^^^^^^^^^^^ expected `((String, bool), bool)`, found `(String, bool)`\n27 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\n   = note: expected tuple `((String, bool), _)`\n              found tuple `(String, _)`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0061",
+  "E0308",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut lines: Vec<&str> = text.split('\\n').collect();\n\n    for line in lines {\n        let trimmed_start = line.trim_start(' ');\n        if trimmed_start.is_empty() || trimmed_start.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = trimmed_start.find('=')?;\n        let key = trimmed_start[..eq_pos].trim_end(' ');\n        if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &trimmed_start[eq_pos + 1..];\n        let value_part = value_part.trim_start(' ');\n\n        let (value, error) = if value_part.starts_with('\"') {\n            let value = parse_quoted_value(value_part, 1);\n            if error { return None; }\n            (value, false)\n        } else {\n            let value = parse_plain_value(value_part);\n            (value, false)\n        };\n\n        result.insert(key.to_string(), value);\n    }\n\n    Some(result.into_iter().map(|(k, v)| (k, v)).collect())\n}\n\nfn parse_quoted_value(s: &str, start_offset: usize) -> (String, bool) {\n    let s = &s[start_offset..];\n    let mut value = String::new();\n    let mut i = 0;\n    let len = s.len();\n\n    while i < len {\n        let c = s.as_bytes()[i];\n        if c == b'\"' {\n            break;\n        }\n        if c == b'\\\\' {\n            if i + 1 >= len {\n                return (String::new(), true);\n            }\n            let next = s.as_bytes()[i + 1];\n            if next == b'\"' || next == b'\\\\' {\n                value.push(s.as_bytes()[i + 1] as char);\n                i += 2;\n                continue;\n            }\n            return (String::new(), true);\n        }\n        value.push(s.as_bytes()[i] as char);\n        i += 1;\n    }\n\n    if i < len {\n        return (String::new(), true);\n    }\n\n    let rest = &s[i..];\n    let trimmed_rest = rest.trim_start(' ');\n    if trimmed_rest.starts_with('#') {\n        let after_comment = trimmed_rest.trim_end().trim_start(' ');\n        if !after_comment.is_empty() {\n            return (String::new(), true);\n        }\n    } else {\n        return (String::new(), true);\n    }\n\n    (value, false)\n}\n\nfn parse_plain_value(s: &str) -> String {\n    let mut value = String::new();\n    let mut i = 0;\n    let len = s.len();\n\n    while i < len {\n        let c = s.as_bytes()[i];\n        if c == b'#' {\n            break;\n        }\n        if c == b'\"' {\n            return String::new();\n        }\n        value.push(s.as_bytes()[i] as char);\n        i += 1;\n    }\n\n    // Remove trailing blanks\n    let trimmed = value.trim_end(' ');\n    trimmed.to_string()\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::HashMap<String, String> = std::collections::HashMap::new();\n    let mut lines: Vec<&str> = text.split('\\n').collect();\n\n    for line in lines {\n        let trimmed_start = line.trim_start();\n        if trimmed_start.is_empty() || trimmed_start.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = trimmed_start.find('=')?;\n        let key = trimmed_start[..eq_pos].trim_end();\n        if key.is_empty() || !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &trimmed_start[eq_pos + 1..];\n        let value_part = value_part.trim_start();\n\n        let (value, error) = if value_part.starts_with('\"') {\n            let value = parse_quoted_value(value_part, 1);\n            if error { return None; }\n            (value, false)\n        } else {\n            let value = parse_plain_value(value_part);\n            (value, false)\n        };\n\n        result.insert(key.to_string(), value);\n    }\n\n    Some(result.into_iter().map(|(k, v)| (k, v)).collect())\n}\n\nfn parse_quoted_value(s: &str, start_offset: usize) -> (String, bool) {\n    let s = &s[start_offset..];\n    let mut value = String::new();\n    let mut i = 0;\n    let len = s.len();\n\n    while i < len {\n        let c = s.as_bytes()[i];\n        if c == b'\"' {\n            break;\n        }\n        if c == b'\\\\' {\n            if i + 1 >= len {\n                return (String::new(), true);\n            }\n            let next = s.as_bytes()[i + 1];\n            if next == b'\"' || next == b'\\\\' {\n                value.push(s.as_bytes()[i + 1] as char);\n                i += 2;\n                continue;\n            }\n            return (String::new(), true);\n        }\n        value.push(s.as_bytes()[i] as char);\n        i += 1;\n    }\n\n    if i < len {\n        return (String::new(), true);\n    }\n\n    let rest = &s[i..];\n    let trimmed_rest = rest.trim_start();\n    if trimmed_rest.starts_with('#') {\n        let after_comment = trimmed_rest.trim_end().trim_start();\n        if !after_comment.is_empty() {\n            return (String::new(), true);\n        }\n    } else {\n        return (String::new(), true);\n    }\n\n    (value, false)\n}\n\nfn parse_plain_value(s: &str) -> String {\n    let mut value = String::new();\n    let mut i = 0;\n    let len = s.len();\n\n    while i < len {\n        let c = s.as_bytes()[i];\n        if c == b'#' {\n            break;\n        }\n        if c == b'\"' {\n            return String::new();\n        }\n        value.push(s.as_bytes()[i] as char);\n        i += 1;\n    }\n\n    // Remove trailing blanks\n    let trimmed = value.trim_end();\n    trimmed.to_string()\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2775,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0061",
+    "E0308",
+    "E0425"
+   ],
+   "errors": 8,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 351
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 359
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find value `error` in this scope\n  --> src/lib.rs:22:16\n   |\n22 |             if error { return None; }\n   |                ^^^^^ not found in this scope\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:26:13\n   |\n20 |           let (value, error) = if value_part.starts_with('\"') {\n   |  ______________________________-\n21 | |             let value = parse_quoted_value(value_part, 1);\n22 | |             if error { return None; }\n23 | |             (value, false)\n   | |             -------------- expected because of this\n...  |\n26 | |             (value, false)\n   | |             ^^^^^^^^^^^^^^ expected `((String, bool), bool)`, found `(String, bool)`\n27 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\n   = note: expected tuple `((String, bool), _)`\n              found tuple `(String, _)`",
+   "diagnostics_before": "error[E0425]: cannot find value `error` in this scope\n  --> src/lib.rs:22:16\n   |\n22 |             if error { return None; }\n   |                ^^^^^ not found in this scope\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n --> src/lib.rs:6:34\n  |\n6 |         let trimmed_start = line.trim_start(' ');\n  |                                  ^^^^^^^^^^ --- unexpected argument of type `char`\n  |\nnote: method defined here\n --> <toolchain>/library/core/src/str/mod.rs:2210:11\nhelp: remove the extra argument\n  |\n6 -         let trimmed_start = line.trim_start(' ');\n6 +         let trimmed_start = line.trim_start();\n  |\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:12:43\n   |\n12 |         let key = trimmed_start[..eq_pos].trim_end(' ');\n   |                                           ^^^^^^^^ --- unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2249:11\nhelp: remove the extra argument\n   |\n12 -         let key = trimmed_start[..eq_pos].trim_end(' ');\n12 +         let key = trimmed_start[..eq_pos].trim_end();\n   |\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:18:37\n   |\n18 |         let value_part = value_part.trim_start(' ');\n   |                                     ^^^^^^^^^^ --- unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2210:11\nhelp: remove the extra argument\n   |\n18 -         let value_part = value_part.trim_start(' ');\n18 +         let value_part = value_part.trim_start();\n   |\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:26:13\n   |\n20 |           let (value, error) = if value_part.starts_with('\"') {\n   |  ______________________________-\n21 | |             let value = parse_quoted_value(value_part, 1);\n22 | |             if error { return None; }\n23 | |             (value, false)\n   | |             -------------- expected because of this\n...  |\n26 | |             (value, false)\n   | |             ^^^^^^^^^^^^^^ expected `((String, bool), bool)`, found `(String, bool)`\n27 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\n   = note: expected tuple `((String, bool), _)`\n              found tuple `(String, _)`\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:67:29\n   |\n67 |     let trimmed_rest = rest.trim_start(' ');\n   |                             ^^^^^^^^^^ --- unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2210:11\nhelp: remove the extra argument\n   |\n67 -     let trimmed_rest = rest.trim_start(' ');\n67 +     let trimmed_rest = rest.trim_start();\n   |\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:69:53\n   |\n69 |         let after_comment = trimmed_rest.trim_end().trim_start(' ');\n   |                                                     ^^^^^^^^^^ --- unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2210:11\nhelp: remove the extra argument\n   |\n69 -         let after_comment = trimmed_rest.trim_end().trim_start(' ');\n69 +         let after_comment = trimmed_rest.trim_end().trim_start();\n   |\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:98:25\n   |\n98 |     let trimmed = value.trim_end(' ');\n   |                         ^^^^^^^^ --- unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2249:11\nhelp: remove the extra argument\n   |\n98 -     let trimmed = value.trim_end(' ');\n98 +     let trimmed = value.trim_end();\n   |",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 304
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1026
+ }
+}

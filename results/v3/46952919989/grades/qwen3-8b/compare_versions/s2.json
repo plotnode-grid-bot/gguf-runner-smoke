@@ -1,0 +1,114 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "fa3ed7335e03d8199dc28de27398bc18fd3eef172d9b6a0fe00ba993297aa4f9",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0416",
+ "diagnostics": "error[E0416]: identifier `other_none` is bound more than once in the same pattern\n  --> src/lib.rs:72:22\n   |\n72 |         (other_none, other_none) => Some(std::cmp::Ordering::Equal),\n   |                      ^^^^^^^^^^ used in a pattern more than once\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:62:32\n   |\n62 |         let a_num = a_nums.get(i).copied().unwrap_or(0);\n   |                            --- ^ string indices are ranges of `usize`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:63:32\n   |\n63 |         let b_num = b_nums.get(i).copied().unwrap_or(0);\n   |                            --- ^ string indices are ranges of `usize`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:73:22\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n72 |         (other_none, other_none) => Some(std::cmp::Ordering::Equal),\n73 |         (other_none, Some(_)) => Some(std::cmp::Ordering::Greater),\n   |                      ^^^^^^^ expected `[u8]`, found `Option<_>`\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:74:10\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n...\n74 |         (Some(_), other_none) => Some(std::cmp::Ordering::Less),\n   |          ^^^^^^^ expected `[u8]`, found `Option<_>`\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:10\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n...\n75 |         (Some(a), Some(b)) => {\n   |          ^^^^^^^ expected `[u8]`, found `Option<_>`\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:19\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n...\n75 |         (Some(a), Some(b)) => {\n   |                   ^^^^^^^ expected `[u8]`, found `Option<_>`\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:51:15\n   |\n51 |         Some((numeric_parts.as_slice(), tag?))\n   |               ^^^^^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `&[u16]`\n   |\n   = note: expected reference `&str`\n              found reference `&[u16]`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0416"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(&str, &[u8])> {\n        let mut parts = s.split('.');\n        let mut numeric_parts = Vec::new();\n        let mut tag = None;\n        let mut valid = true;\n        \n        while let Some(part) = parts.next() {\n            if part.is_empty() {\n                valid = false;\n                break;\n            }\n            if part.starts_with('0') && part.len() > 1 {\n                valid = false;\n                break;\n            }\n            if let Ok(num) = part.parse::<u16>() {\n                if num > 65535 {\n                    valid = false;\n                    break;\n                }\n                numeric_parts.push(num);\n            } else {\n                valid = false;\n                break;\n            }\n        }\n        \n        if !valid {\n            return None;\n        }\n        \n        if let Some(tag_part) = parts.next() {\n            if tag_part.starts_with('-') {\n                if tag_part.len() == 1 {\n                    valid = false;\n                } else {\n                    tag = Some(tag_part[1..].as_bytes());\n                }\n            } else if tag_part.starts_with('-') {\n                valid = false;\n            } else {\n                valid = false;\n            }\n        }\n        \n        if !valid {\n            return None;\n        }\n        \n        Some((numeric_parts.as_slice(), tag))\n    }\n    \n    let a_parts = parse_version(a)?;\n    let b_parts = parse_version(b)?;\n    \n    let (a_nums, a_tag) = a_parts;\n    let (b_nums, b_tag) = b_parts;\n    \n    let len = std::cmp::max(a_nums.len(), b_nums.len());\n    for i in 0..len {\n        let a_num = a_nums.get(i).copied().unwrap_or(0);\n        let b_num = b_nums.get(i).copied().unwrap_or(0);\n        match a_num.cmp(&b_num) {\n            std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n            std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n            std::cmp::Ordering::Equal => {}\n        }\n    }\n    \n    match (a_tag, b_tag) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(a), Some(b)) => {\n            let cmp = a.cmp(b);\n            if cmp != std::cmp::Ordering::Equal {\n                Some(cmp)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Option<(&str, &[u8])> {\n        let mut parts = s.split('.');\n        let mut numeric_parts = Vec::new();\n        let mut tag = None;\n        let mut valid = true;\n        \n        while let Some(part) = parts.next() {\n            if part.is_empty() {\n                valid = false;\n                break;\n            }\n            if part.starts_with('0') && part.len() > 1 {\n                valid = false;\n                break;\n            }\n            if let Ok(num) = part.parse::<u16>() {\n                if num > 65535 {\n                    valid = false;\n                    break;\n                }\n                numeric_parts.push(num);\n            } else {\n                valid = false;\n                break;\n            }\n        }\n        \n        if !valid {\n            return None;\n        }\n        \n        if let Some(tag_part) = parts.next() {\n            if tag_part.starts_with('-') {\n                if tag_part.len() == 1 {\n                    valid = false;\n                } else {\n                    tag = Some(tag_part[1..].as_bytes());\n                }\n            } else if tag_part.starts_with('-') {\n                valid = false;\n            } else {\n                valid = false;\n            }\n        }\n        \n        if !valid {\n            return None;\n        }\n        \n        Some((numeric_parts.as_slice(), tag?))\n    }\n    \n    let a_parts = parse_version(a)?;\n    let b_parts = parse_version(b)?;\n    \n    let (a_nums, a_tag) = a_parts;\n    let (b_nums, b_tag) = b_parts;\n    \n    let len = std::cmp::max(a_nums.len(), b_nums.len());\n    for i in 0..len {\n        let a_num = a_nums.get(i).copied().unwrap_or(0);\n        let b_num = b_nums.get(i).copied().unwrap_or(0);\n        match a_num.cmp(&b_num) {\n            std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n            std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n            std::cmp::Ordering::Equal => {}\n        }\n    }\n    \n    match (a_tag, b_tag) {\n        (other_none, other_none) => Some(std::cmp::Ordering::Equal),\n        (other_none, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), other_none) => Some(std::cmp::Ordering::Less),\n        (Some(a), Some(b)) => {\n            let cmp = a.cmp(b);\n            if cmp != std::cmp::Ordering::Equal {\n                Some(cmp)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2539,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 12,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 357
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 404
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0416"
+   ],
+   "diagnostics_after": "error[E0416]: identifier `other_none` is bound more than once in the same pattern\n  --> src/lib.rs:72:22\n   |\n72 |         (other_none, other_none) => Some(std::cmp::Ordering::Equal),\n   |                      ^^^^^^^^^^ used in a pattern more than once\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:62:32\n   |\n62 |         let a_num = a_nums.get(i).copied().unwrap_or(0);\n   |                            --- ^ string indices are ranges of `usize`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:63:32\n   |\n63 |         let b_num = b_nums.get(i).copied().unwrap_or(0);\n   |                            --- ^ string indices are ranges of `usize`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:73:22\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n72 |         (other_none, other_none) => Some(std::cmp::Ordering::Equal),\n73 |         (other_none, Some(_)) => Some(std::cmp::Ordering::Greater),\n   |                      ^^^^^^^ expected `[u8]`, found `Option<_>`\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:74:10\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n...\n74 |         (Some(_), other_none) => Some(std::cmp::Ordering::Less),\n   |          ^^^^^^^ expected `[u8]`, found `Option<_>`\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:10\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n...\n75 |         (Some(a), Some(b)) => {\n   |          ^^^^^^^ expected `[u8]`, found `Option<_>`\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:19\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n...\n75 |         (Some(a), Some(b)) => {\n   |                   ^^^^^^^ expected `[u8]`, found `Option<_>`\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:51:15\n   |\n51 |         Some((numeric_parts.as_slice(), tag?))\n   |               ^^^^^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `&[u16]`\n   |\n   = note: expected reference `&str`\n              found reference `&[u16]`",
+   "diagnostics_before": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:62:32\n   |\n62 |         let a_num = a_nums.get(i).copied().unwrap_or(0);\n   |                            --- ^ string indices are ranges of `usize`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:63:32\n   |\n63 |         let b_num = b_nums.get(i).copied().unwrap_or(0);\n   |                            --- ^ string indices are ranges of `usize`\n   |                            |\n   |                            required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:72:10\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n72 |         (None, None) => Some(std::cmp::Ordering::Equal),\n   |          ^^^^\n   |          |\n   |          expected `[u8]`, found `Option<_>`\n   |          `None` is interpreted as a unit variant, not a new binding\n   |\n  --> <toolchain>/library/core/src/option.rs:601:4\n   |\n   = note: unit variant defined here\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\nhelp: introduce a new binding instead\n   |\n72 -         (None, None) => Some(std::cmp::Ordering::Equal),\n72 +         (other_none, None) => Some(std::cmp::Ordering::Equal),\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:72:16\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n72 |         (None, None) => Some(std::cmp::Ordering::Equal),\n   |                ^^^^\n   |                |\n   |                expected `[u8]`, found `Option<_>`\n   |                `None` is interpreted as a unit variant, not a new binding\n   |\n  --> <toolchain>/library/core/src/option.rs:601:4\n   |\n   = note: unit variant defined here\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\nhelp: introduce a new binding instead\n   |\n72 -         (None, None) => Some(std::cmp::Ordering::Equal),\n72 +         (None, other_none) => Some(std::cmp::Ordering::Equal),\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:73:10\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n72 |         (None, None) => Some(std::cmp::Ordering::Equal),\n73 |         (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n   |          ^^^^\n   |          |\n   |          expected `[u8]`, found `Option<_>`\n   |          `None` is interpreted as a unit variant, not a new binding\n   |\n  --> <toolchain>/library/core/src/option.rs:601:4\n   |\n   = note: unit variant defined here\n   |\n   = note: expected slice `[u8]`\n               found enum `Option<_>`\nhelp: introduce a new binding instead\n   |\n73 -         (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n73 +         (other_none, Some(_)) => Some(std::cmp::Ordering::Greater),\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:73:16\n   |\n71 |     match (a_tag, b_tag) {\n   |           -------------- this expression has type `(&[u8], &[u8])`\n72 |         (None, None) => So\n[... diagnostics cut ...]",
+   "errors": 8,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 360
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1136
+ }
+}

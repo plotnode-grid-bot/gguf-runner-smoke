@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "aaf8f31328c3bf47fd76c3870e0f0cc5e52c3484008eb7f3e6cf586f47269db9",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "apply_ledger"
+ },
+ "cases": 2000,
+ "detail": "E0282, E0599",
+ "diagnostics": "error[E0282]: type annotations needed\n --> src/lib.rs:3:69\n  |\n3 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c| c.is_ascii_whitespace())).collect();\n  |                                                                     ^  - type must be known at this point\n  |\nhelp: consider giving this closure parameter an explicit type\n  |\n3 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c: /* Type */| c.is_ascii_whitespace())).collect();\n  |                                                                      ++++++++++++\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:20:22\n   |\n20 |         if !parts[0].is_ascii_digit_only() && parts[0] != \"0\" {\n   |                      ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:26:22\n   |\n26 |         if !parts[0].is_ascii_digit_only() && parts[0] != \"0\" {\n   |                      ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:30:22\n   |\n30 |         if !parts[2].is_ascii_digit_only() && parts[2] != \"0\" {\n   |                      ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:48:26\n   |\n48 |             if !base_str.is_ascii_digit_only() {\n   |                          ^^^^^^^^^^^^^^^^^^^ method not found in `&str`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn apply_ledger(start: u64, text: &str) -> Option<u64> {\n    let mut current = start;\n    let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_match(|c| c.is_ascii_whitespace())).collect();\n    \n    for line in lines {\n        if line.is_empty() {\n            continue;\n        }\n        \n        let mut parts: Vec<&str> = line.split_whitespace().collect();\n        if parts.len() != 3 {\n            return None;\n        }\n        \n        if parts[1] != \"add\" {\n            return None;\n        }\n        \n        // Validate base\n        if !parts[0].is_ascii_digit_only() && parts[0] != \"0\" {\n            return None;\n        }\n        if parts[0].len() > 1 && parts[0].starts_with('0') {\n            return None;\n        }\n        if !parts[0].is_ascii_digit_only() && parts[0] != \"0\" {\n            return None;\n        }\n        \n        if !parts[2].is_ascii_digit_only() && parts[2] != \"0\" {\n            return None;\n        }\n        if parts[2].len() > 1 && parts[2].starts_with('0') {\n            return None;\n        }\n        \n        // Parse base\n        let base_str = parts[0];\n        let amount_str = parts[2];\n        \n        // Parse base\n        if base_str == \"0\" {\n            let base = 0;\n            if base != current {\n                return None;\n            }\n        } else {\n            if !base_str.is_ascii_digit_only() {\n                return None;\n            }\n            if base_str.len() > 1 && base_str.starts_with('0') {\n                return None;\n            }\n            match base_str.parse::<u64>() {\n                Ok(b) => {\n                    if b != current {\n                        return None;\n                    }\n                },\n                Err(_) => return None,\n            }\n        }\n        \n        // Parse amount\n        match amount_str.parse::<u64>() {\n            Ok(a) if a == 0 => {\n                // amount 0 always applies\n            },\n            Ok(a) => {\n                if !(current + a > u64::MAX) {\n                    // Check overflow: current + a > u64::MAX means overflow\n                    // u64::MAX = 18446744073709551615\n                    if current > u64::MAX - a {\n                        return None;\n                    }\n                } else {\n                    // current + a == u64::MAX + 1 would overflow, but we check strict >\n                    // So only allow if current + a <= u64::MAX\n                    if current > u64::MAX - a {\n                        return None;\n                    }\n                }\n            },\n            Err(_) => return None,\n        }\n        \n        // Apply amount if not zero or safe\n        let amount = match amount_str.parse::<u64>() {\n            Ok(a) => a,\n            Err(_) => return None,\n        };\n        \n        if amount == 0 {\n            // apply zero amount\n        } else {\n            if current > u64::MAX - amount {\n                return None;\n            }\n        }\n        \n        current += amount;\n    }\n    \n    Some(current)\n}\n",
+  "fixed": "pub fn apply_ledger(start: u64, text: &str) -> Option<u64> {\n    let mut current = start;\n    let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c| c.is_ascii_whitespace())).collect();\n    \n    for line in lines {\n        if line.is_empty() {\n            continue;\n        }\n        \n        let mut parts: Vec<&str> = line.split_whitespace().collect();\n        if parts.len() != 3 {\n            return None;\n        }\n        \n        if parts[1] != \"add\" {\n            return None;\n        }\n        \n        // Validate base\n        if !parts[0].is_ascii_digit_only() && parts[0] != \"0\" {\n            return None;\n        }\n        if parts[0].len() > 1 && parts[0].starts_with('0') {\n            return None;\n        }\n        if !parts[0].is_ascii_digit_only() && parts[0] != \"0\" {\n            return None;\n        }\n        \n        if !parts[2].is_ascii_digit_only() && parts[2] != \"0\" {\n            return None;\n        }\n        if parts[2].len() > 1 && parts[2].starts_with('0') {\n            return None;\n        }\n        \n        // Parse base\n        let base_str = parts[0];\n        let amount_str = parts[2];\n        \n        // Parse base\n        if base_str == \"0\" {\n            let base = 0;\n            if base != current {\n                return None;\n            }\n        } else {\n            if !base_str.is_ascii_digit_only() {\n                return None;\n            }\n            if base_str.len() > 1 && base_str.starts_with('0') {\n                return None;\n            }\n            match base_str.parse::<u64>() {\n                Ok(b) => {\n                    if b != current {\n                        return None;\n                    }\n                },\n                Err(_) => return None,\n            }\n        }\n        \n        // Parse amount\n        match amount_str.parse::<u64>() {\n            Ok(a) if a == 0 => {\n                // amount 0 always applies\n            },\n            Ok(a) => {\n                if !(current + a > u64::MAX) {\n                    // Check overflow: current + a > u64::MAX means overflow\n                    // u64::MAX = 18446744073709551615\n                    if current > u64::MAX - a {\n                        return None;\n                    }\n                } else {\n                    // current + a == u64::MAX + 1 would overflow, but we check strict >\n                    // So only allow if current + a <= u64::MAX\n                    if current > u64::MAX - a {\n                        return None;\n                    }\n                }\n            },\n            Err(_) => return None,\n        }\n        \n        // Apply amount if not zero or safe\n        let amount = match amount_str.parse::<u64>() {\n            Ok(a) => a,\n            Err(_) => return None,\n        };\n        \n        if amount == 0 {\n            // apply zero amount\n        } else {\n            if current > u64::MAX - amount {\n                return None;\n            }\n        }\n        \n        current += amount;\n    }\n    \n    Some(current)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3030,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 365
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 408
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0282]: type annotations needed\n --> src/lib.rs:3:69\n  |\n3 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c| c.is_ascii_whitespace())).collect();\n  |                                                                     ^  - type must be known at this point\n  |\nhelp: consider giving this closure parameter an explicit type\n  |\n3 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c: /* Type */| c.is_ascii_whitespace())).collect();\n  |                                                                      ++++++++++++\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:20:22\n   |\n20 |         if !parts[0].is_ascii_digit_only() && parts[0] != \"0\" {\n   |                      ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:26:22\n   |\n26 |         if !parts[0].is_ascii_digit_only() && parts[0] != \"0\" {\n   |                      ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:30:22\n   |\n30 |         if !parts[2].is_ascii_digit_only() && parts[2] != \"0\" {\n   |                      ^^^^^^^^^^^^^^^^^^^ method not found in `&str`\n\nerror[E0599]: no method named `is_ascii_digit_only` found for reference `&str` in the current scope\n  --> src/lib.rs:48:26\n   |\n48 |             if !base_str.is_ascii_digit_only() {\n   |                          ^^^^^^^^^^^^^^^^^^^ method not found in `&str`",
+   "diagnostics_before": "error[E0599]: no method named `trim_match` found for reference `&str` in the current scope\n --> src/lib.rs:3:55\n  |\n3 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_match(|c| c.is_ascii_whitespace())).collect();\n  |                                                       ^^^^^^^^^^\n  |\nhelp: there is a method `trim_matches` with a similar name\n  |\n3 |     let lines: Vec<&str> = text.split('\\n').map(|s| s.trim_matches(|c| c.is_ascii_whitespace())).collect();\n  |                                                                 ++",
+   "errors": 5,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 361
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "be481be57b7ff96a84f3c0e5e4e12add6d98839f3780cd7fd758385a475bc634",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1144
+ }
+}

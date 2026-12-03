@@ -1,0 +1,141 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3260738581f23da194cff5a9ab05017fa0798236899e8e0d1990fd4d3ec1b7cc",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut results = Vec::new();\n    let mut cursor = 0;\n\n    while cursor < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut more_bytes = true;\n        let mut bytes_read = 0;\n\n        loop {\n            if bytes_read >= 10 {\n                return None;\n            }\n\n            let byte = bytes.get(cursor).copied()?;\n            cursor += 1;\n            bytes_read += 1;\n\n            value |= ((byte & 0x7F) as u64) << shift;\n            shift += 7;\n\n            if (byte & 0x80) == 0 {\n                more_bytes = false;\n                break;\n            }\n\n            if cursor >= bytes.len() {\n                return None; // Truncated\n            }\n        }\n\n        // Check for overlong encoding\n        if bytes_read > 1 {\n            let first_byte = bytes[cursor - bytes_read];\n            let last_byte = bytes[cursor - 1];\n            if last_byte == 0x00 && bytes_read > 1 {\n                return None; // Overlong\n            }\n        }\n\n        // Check for too big (value must fit in u64)\n        // Since we only read up to 10 bytes, the max shift is 7*9 = 63.\n        // The 10th byte (bytes_read = 10) would require shift = 70, which is too much for u64.\n        // However, the logic above limits bytes_read to 10.\n        // If bytes_read is 10, the shift is 70. The value will overflow u64 if the 10th byte is non-zero.\n        // The problem states: \"A tenth byte of 0x80 or more would need an eleventh byte, which is never allowed.\"\n        // \"A tenth byte of 0x02 to 0x7f would set bits above bit 63.\"\n        // \"So a tenth byte must be 0x00 (which is overlong, as above) or 0x01.\"\n        if bytes_read == 10 {\n            let tenth_byte = bytes[cursor - 1];\n            if tenth_byte > 0x01 {\n                return None; // Too big\n            }\n        }\n\n        results.push(value);\n    }\n\n    Some(results)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1957,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 0
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 309
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1071
+   },
+   "wall_ms": 1115
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 219
+   },
+   "status": "pass",
+   "wall_ms": 545
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_hidden",
+   "ok": true,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "pass",
+   "wall_ms": 470
+  }
+ ],
+ "status": "pass",
+ "task_hash": "c99e852e8e841e04c65243e9b30581a8f09a58b7de38fa51220a693128cd8190",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 2712
+ }
+}

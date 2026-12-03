@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "dde36cf285c597133f851a28b2d6ac66f49fdb04daa0f6a4dccb885af9aab4d3",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: arguments to this function are incorrect\n  --> src/lib.rs:55:29\n   |\n55 |                 *last_end = std::cmp::max(last_end, &mut end);\n   |                             ^^^^^^^^^^^^^ --------  -------- expected `i32`, found `&mut i32`\n   |                                           |\n   |                                           expected `i32`, found `&mut i32`\n   |\nhelp: the return type of this call is `&mut i32` due to the type of the argument passed\n  --> src/lib.rs:55:29\n   |\n55 |                 *last_end = std::cmp::max(last_end, &mut end);\n   |                             ^^^^^^^^^^^^^^--------^^^^^^^^^^^\n   |                                           |\n   |                                           this argument influences the return type of `max`\nhelp: the return type of this call is `&mut i32` due to the type of the argument passed\n  --> src/lib.rs:55:29\n   |\n55 |                 *last_end = std::cmp::max(last_end, &mut end);\n   |                             ^^^^^^^^^^^^^^^^^^^^^^^^--------^\n   |                                                     |\n   |                                                     this argument influences the return type of `max`\nnote: function defined here\n  --> <toolchain>/library/core/src/cmp.rs:1681:13\nhelp: consider dereferencing the borrow\n   |\n55 |                 *last_end = std::cmp::max(*last_end, &mut end);\n   |                                           +\nhelp: consider removing the borrow\n   |\n55 -                 *last_end = std::cmp::max(last_end, &mut end);\n55 +                 *last_end = std::cmp::max(last_end, end);\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut result = Vec::new();\n    let mut keep_ranges = keep.to_vec();\n    let mut remove_ranges = remove.to_vec();\n    \n    // Sort keep and remove ranges by start\n    keep_ranges.sort_by(|a, b| a.0.cmp(&b.0));\n    remove_ranges.sort_by(|a, b| a.0.cmp(&b.0));\n    \n    let mut i = 0;\n    let mut j = 0;\n    \n    while i < keep_ranges.len() {\n        let (start, end) = keep_ranges[i];\n        if start >= end {\n            i += 1;\n            continue;\n        }\n        \n        let mut current_start = start;\n        let mut current_end = end;\n        \n        // Remove overlapping ranges\n        while j < remove_ranges.len() {\n            let (r_start, r_end) = remove_ranges[j];\n            if r_end <= current_start || r_start >= current_end {\n                j += 1;\n                continue;\n            }\n            \n            if r_start < current_start {\n                current_start = r_start;\n            }\n            \n            if r_end > current_end {\n                current_end = r_end;\n            }\n            \n            j += 1;\n        }\n        \n        if current_start < current_end {\n            result.push((current_start, current_end));\n        }\n        \n        i += 1;\n    }\n    \n    // Merge overlapping or touching ranges\n    result.sort_by(|a, b| a.0.cmp(&b.0));\n    let mut merged = Vec::new();\n    for (start, end) in result {\n        if let Some((last_start, last_end)) = merged.last_mut() {\n            if start <= last_end {\n                *last_end = std::cmp::max(last_end, end);\n            } else {\n                merged.push((start, end));\n            }\n        } else {\n            merged.push((start, end));\n        }\n    }\n    \n    merged\n}\n",
+  "fixed": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut result = Vec::new();\n    let mut keep_ranges = keep.to_vec();\n    let mut remove_ranges = remove.to_vec();\n    \n    // Sort keep and remove ranges by start\n    keep_ranges.sort_by(|a, b| a.0.cmp(&b.0));\n    remove_ranges.sort_by(|a, b| a.0.cmp(&b.0));\n    \n    let mut i = 0;\n    let mut j = 0;\n    \n    while i < keep_ranges.len() {\n        let (start, end) = keep_ranges[i];\n        if start >= end {\n            i += 1;\n            continue;\n        }\n        \n        let mut current_start = start;\n        let mut current_end = end;\n        \n        // Remove overlapping ranges\n        while j < remove_ranges.len() {\n            let (r_start, r_end) = remove_ranges[j];\n            if r_end <= current_start || r_start >= current_end {\n                j += 1;\n                continue;\n            }\n            \n            if r_start < current_start {\n                current_start = r_start;\n            }\n            \n            if r_end > current_end {\n                current_end = r_end;\n            }\n            \n            j += 1;\n        }\n        \n        if current_start < current_end {\n            result.push((current_start, current_end));\n        }\n        \n        i += 1;\n    }\n    \n    // Merge overlapping or touching ranges\n    result.sort_by(|a, b| a.0.cmp(&b.0));\n    let mut merged = Vec::new();\n    for (start, end) in result {\n        if let Some((last_start, last_end)) = merged.last_mut() {\n            if start <= *last_end {\n                *last_end = std::cmp::max(last_end, &mut end);\n            } else {\n                merged.push((start, end));\n            }\n        } else {\n            merged.push((start, end));\n        }\n    }\n    \n    merged\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1794,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 387
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "wall_ms": 418
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: arguments to this function are incorrect\n  --> src/lib.rs:55:29\n   |\n55 |                 *last_end = std::cmp::max(last_end, &mut end);\n   |                             ^^^^^^^^^^^^^ --------  -------- expected `i32`, found `&mut i32`\n   |                                           |\n   |                                           expected `i32`, found `&mut i32`\n   |\nhelp: the return type of this call is `&mut i32` due to the type of the argument passed\n  --> src/lib.rs:55:29\n   |\n55 |                 *last_end = std::cmp::max(last_end, &mut end);\n   |                             ^^^^^^^^^^^^^^--------^^^^^^^^^^^\n   |                                           |\n   |                                           this argument influences the return type of `max`\nhelp: the return type of this call is `&mut i32` due to the type of the argument passed\n  --> src/lib.rs:55:29\n   |\n55 |                 *last_end = std::cmp::max(last_end, &mut end);\n   |                             ^^^^^^^^^^^^^^^^^^^^^^^^--------^\n   |                                                     |\n   |                                                     this argument influences the return type of `max`\nnote: function defined here\n  --> <toolchain>/library/core/src/cmp.rs:1681:13\nhelp: consider dereferencing the borrow\n   |\n55 |                 *last_end = std::cmp::max(*last_end, &mut end);\n   |                                           +\nhelp: consider removing the borrow\n   |\n55 -                 *last_end = std::cmp::max(last_end, &mut end);\n55 +                 *last_end = std::cmp::max(last_end, end);\n   |",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:54:25\n   |\n54 |             if start <= last_end {\n   |                -----    ^^^^^^^^ expected `i32`, found `&mut _`\n   |                |\n   |                expected because this is `i32`\n   |\n   = note:           expected type `i32`\n           found mutable reference `&mut _`\nhelp: consider dereferencing the borrow\n   |\n54 |             if start <= *last_end {\n   |                         +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:53\n   |\n55 |                 *last_end = std::cmp::max(last_end, end);\n   |                             -------------           ^^^ expected `&mut _`, found `i32`\n   |                             |\n   |                             arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut _`\n                           found type `i32`\nhelp: the return type of this call is `i32` due to the type of the argument passed\n  --> src/lib.rs:55:29\n   |\n55 |                 *last_end = std::cmp::max(last_end, end);\n   |                             ^^^^^^^^^^^^^^^^^^^^^^^^---^\n   |                                                     |\n   |                                                     this argument influences the return type of `max`\nnote: function defined here\n  --> <toolchain>/library/core/src/cmp.rs:1681:13\nhelp: consider mutably borrowing here\n   |\n55 |                 *last_end = std::cmp::max(last_end, &mut end);\n   |                                                     ++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:55:29\n   |\n55 |                 *last_end = std::cmp::max(last_end, end);\n   |                             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cyclic type of infinite size",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 421
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1236
+ }
+}

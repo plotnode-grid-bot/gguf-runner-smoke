@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8e5e293d77fcc339aef61476a3a7a212454e333b643d99d16b0ea4f2d4bb6089",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "wrap_words"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0382]: borrow of moved value: `words`\n  --> src/lib.rs:47:40\n   |\n10 |         let words: Vec<&str> = paragraph\n   |             ----- move occurs because `words` has type `Vec<&str>`, which does not implement the `Copy` trait\n...\n22 |         for word in words {\n   |                     ----- `words` moved due to this implicit call to `.into_iter()`\n...\n47 |         if !current_line.is_empty() || words.len() == 1 && paragraph.trim().is_empty() && paragraph.contains(char::from(0)) {\n   |                                        ^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `words`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: consider iterating over a slice of the `Vec<&str>`'s content to avoid moving into the `for` loop\n   |\n22 |         for word in &words {\n   |                     +\n\nerror[E0382]: borrow of moved value: `current_line`\n  --> src/lib.rs:67:18\n   |\n20 |         let mut current_line = String::new();\n   |             ----------------   ------------- this reinitialization might get skipped\n   |             |\n   |             move occurs because `current_line` has type `String`, which does not implement the `Copy` trait\n...\n48 |              paragraph_lines.push(current_line);\n   |                                   ------------ value moved here\n49 |         } else if words.len() == 1 && paragraph.trim().is_empty() && paragraph.is_empty() {\n50 |              paragraph_lines.push(current_line);\n   |                                   ------------ value moved here\n...\n67 |              if !current_line.is_empty() || (words.len() == 1 && paragraph.is_empty()) {\n   |                  ^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n50 |              paragraph_lines.push(current_line.clone());\n   |                                               ++++++++\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n48 |              paragraph_lines.push(current_line.clone());\n   |                                               ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let paragraphs: Vec<&str> = text.split('\\n').collect();\n    let mut all_lines: Vec<String> = Vec::new();\n\n    for paragraph in paragraphs {\n        let words: Vec<&str> = paragraph\n            .split_whitespace()\n            .collect();\n\n        if words.is_empty() {\n            all_lines.push(\"\".to_string());\n            continue;\n        }\n\n        let mut paragraph_lines: Vec<String> = Vec::new();\n        let mut current_line = String::new();\n\n        for word in words {\n            let word_len = word.chars().count();\n            if word_len > width {\n                return None;\n            }\n\n            let potential_new_line_len = if current_line.is_empty() {\n                word_len\n            } else {\n                current_line.chars().count() + 1 + word_len\n            };\n\n            if potential_new_line_len <= width {\n                if current_line.is_empty() {\n                    current_line = word.to_string();\n                } else {\n                    current_line.push(' ');\n                    current_line.push_str(word);\n                }\n            } else {\n                paragraph_lines.push(current_line.clone());\n                current_line = word.to_string();\n            }\n        }\n\n        if !current_line.is_empty() || words.len() == 1 && paragraph.trim().is_empty() && paragraph.contains(char::from(0)) {\n             paragraph_lines.push(current_line);\n        } else if words.len() == 1 && paragraph.trim().is_empty() && paragraph.is_empty() {\n             paragraph_lines.push(current_line);\n        } else if words.is_empty() && paragraph.is_empty() {\n             // This case is handled above, but for completeness if we reach here\n             // and it's an empty paragraph from split, it should be [\"\"]\n        }\n\n\n        // Re-evaluating the empty paragraph case based on the requirement:\n        // \"A paragraph with no words gives exactly one empty line \"\".\"\n        if words.is_empty() && paragraph.is_empty() {\n             // This handles \"\" paragraph if it resulted from split, e.g., \"a\\n\\nb\" -> [\"a\", \"\", \"b\"]\n             // The initial check handles this, but if we didn't use the initial check, this would be needed.\n             // Given the initial check, we only need to append if words were present or if the paragraph was empty.\n        } else if words.is_empty() {\n            // This path should not be taken if the initial check is correct, but keeping logic clean.\n        } else {\n             // If there were words, the last current_line must be added.\n             if !current_line.is_empty() || (words.len() == 1 && paragraph.is_empty()) {\n                 paragraph_lines.push(current_line);\n             }\n        }\n\n\n        // Final adjustment for the empty paragraph case based on the example \"ab\\n\\ncd\" -> [\"ab\", \"\", \"cd\"]\n        // If the paragraph was entirely empty (i.e., \"\" from split), it resulted in one empty line already.\n        // If the paragraph was not empty, we append the accumulated lines.\n        if words.is_empty() && !paragraph.is_empty() {\n            // This handles cases like \"   \" which results in words=[], but should be treated as one empty line if the rule applies strictly to no words.\n            // However, split_whitespace() on \"   \" gives [], so it falls into the words.is_empty() case.\n            // If paragraph=\"   \", it has no words, so it should result in one empty line \"\".\n            if paragraph.chars().all(|c| c.is_whitespace()) {\n                 paragraph_lines.push(\"\".to_string());\n            }\n        }\n\n\n        all_lines.extend(paragraph_lines);\n    }\n\n    Some(all_lines)\n}\n",
+  "fixed": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let paragraphs: Vec<&str> = text.split('\\n').collect();\n    let mut all_lines: Vec<String> = Vec::new();\n\n    for paragraph in paragraphs {\n        let words: Vec<&str> = paragraph\n            .split_whitespace()\n            .collect();\n\n        if words.is_empty() {\n            all_lines.push(\"\".to_string());\n            continue;\n        }\n\n        let mut paragraph_lines: Vec<String> = Vec::new();\n        let mut current_line = String::new();\n\n        for word in &words {\n            let word_len = word.chars().count();\n            if word_len > width {\n                return None;\n            }\n\n            let potential_new_line_len = if current_line.is_empty() {\n                word_len\n            } else {\n                current_line.chars().count() + 1 + word_len\n            };\n\n            if potential_new_line_len <= width {\n                if current_line.is_empty() {\n                    current_line = word.to_string();\n                } else {\n                    current_line.push(' ');\n                    current_line.push_str(word);\n                }\n            } else {\n                paragraph_lines.push(current_line.clone());\n                current_line = word.to_string();\n            }\n        }\n\n        if !current_line.is_empty() || words.len() == 1 && paragraph.trim().is_empty() && paragraph.contains(char::from(0)) {\n             paragraph_lines.push(current_line.clone());\n        } else if words.len() == 1 && paragraph.trim().is_empty() && paragraph.is_empty() {\n             paragraph_lines.push(current_line.clone());\n        } else if words.is_empty() && paragraph.is_empty() {\n             // This case is handled above, but for completeness if we reach here\n             // and it's an empty paragraph from split, it should be [\"\"]\n        }\n\n\n        // Re-evaluating the empty paragraph case based on the requirement:\n        // \"A paragraph with no words gives exactly one empty line \"\".\"\n        if words.is_empty() && paragraph.is_empty() {\n             // This handles \"\" paragraph if it resulted from split, e.g., \"a\\n\\nb\" -> [\"a\", \"\", \"b\"]\n             // The initial check handles this, but if we didn't use the initial check, this would be needed.\n             // Given the initial check, we only need to append if words were present or if the paragraph was empty.\n        } else if words.is_empty() {\n            // This path should not be taken if the initial check is correct, but keeping logic clean.\n        } else {\n             // If there were words, the last current_line must be added.\n             if !current_line.is_empty() || (words.len() == 1 && paragraph.is_empty()) {\n                 paragraph_lines.push(current_line);\n             }\n        }\n\n\n        // Final adjustment for the empty paragraph case based on the example \"ab\\n\\ncd\" -> [\"ab\", \"\", \"cd\"]\n        // If the paragraph was entirely empty (i.e., \"\" from split), it resulted in one empty line already.\n        // If the paragraph was not empty, we append the accumulated lines.\n        if words.is_empty() && !paragraph.is_empty() {\n            // This handles cases like \"   \" which results in words=[], but should be treated as one empty line if the rule applies strictly to no words.\n            // However, split_whitespace() on \"   \" gives [], so it falls into the words.is_empty() case.\n            // If paragraph=\"   \", it has no words, so it should result in one empty line \"\".\n            if paragraph.chars().all(|c| c.is_whitespace()) {\n                 paragraph_lines.push(\"\".to_string());\n            }\n        }\n\n\n        all_lines.extend(paragraph_lines);\n    }\n\n    Some(all_lines)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3751,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "wall_ms": 413
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 370
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `words`\n  --> src/lib.rs:47:40\n   |\n10 |         let words: Vec<&str> = paragraph\n   |             ----- move occurs because `words` has type `Vec<&str>`, which does not implement the `Copy` trait\n...\n22 |         for word in words {\n   |                     ----- `words` moved due to this implicit call to `.into_iter()`\n...\n47 |         if !current_line.is_empty() || words.len() == 1 && paragraph.trim().is_empty() && paragraph.contains(char::from(0)) {\n   |                                        ^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `words`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: consider iterating over a slice of the `Vec<&str>`'s content to avoid moving into the `for` loop\n   |\n22 |         for word in &words {\n   |                     +\n\nerror[E0382]: borrow of moved value: `current_line`\n  --> src/lib.rs:67:18\n   |\n20 |         let mut current_line = String::new();\n   |             ----------------   ------------- this reinitialization might get skipped\n   |             |\n   |             move occurs because `current_line` has type `String`, which does not implement the `Copy` trait\n...\n48 |              paragraph_lines.push(current_line);\n   |                                   ------------ value moved here\n49 |         } else if words.len() == 1 && paragraph.trim().is_empty() && paragraph.is_empty() {\n50 |              paragraph_lines.push(current_line);\n   |                                   ------------ value moved here\n...\n67 |              if !current_line.is_empty() || (words.len() == 1 && paragraph.is_empty()) {\n   |                  ^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n50 |              paragraph_lines.push(current_line.clone());\n   |                                               ++++++++\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n48 |              paragraph_lines.push(current_line.clone());\n   |                                               ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 336
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1273
+   },
+   "wall_ms": 1315
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([\"ab\", \"ab\", \"\", \"cd\", \"cd\"])",
+     "index": 1,
+     "input": "wrap_words(\"ab\\n\\ncd\", 5)",
+     "want": "Some([\"ab\", \"\", \"cd\"])"
+    },
+    {
+     "got": "Some([\"the quick\", \"brown fox\", \"brown fox\"])",
+     "index": 0,
+     "input": "wrap_words(\"the quick brown fox\", 10)",
+     "want": "Some([\"the quick\", \"brown fox\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 474
+  },
+  {
+   "failures": [
+    {
+     "index": 73
+    },
+    {
+     "index": 172
+    },
+    {
+     "index": 216
+    },
+    {
+     "index": 342
+    },
+    {
+     "index": 1018
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2029,
+    "cases_run": 2029,
+    "mismatches": 1178,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "status": "wrong_answer",
+   "wall_ms": 586
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "eefaff0aa3f500181aa3c116f83406c40694d0d3b4e6b5de736a0572f175e2f6",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3745
+ }
+}

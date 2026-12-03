@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "580d0c5e4f54067a64b4dda3b918ae8432d84a49b2a0c032e3f05d4a09db66db",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "ring_ops"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `next` found for type `char` in the current scope\n  --> src/lib.rs:12:21\n   |\n12 |         let ch = ch.next().unwrap();\n   |                     ^^^^\n   |\nhelp: there is a method `ne` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/cmp.rs:263:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn ring_ops(capacity: usize, ops: &str) -> Result<(Vec<u8>, Vec<u8>), usize> {\n    if capacity == 0 {\n        // any push (digit or *) would be an error, but we still need to check first char\n        // if first char is digit or *, that's an error at pos 0\n        // we'll handle in loop\n    }\n    \n    let mut buffer: Vec<u8> = Vec::new();\n    let mut output: Vec<u8> = Vec::new();\n    \n    for (pos, ch) in ops.char_indices() {\n        let ch = ch.next().unwrap();\n        match ch {\n            ('0'..='9', _) => {\n                if capacity == 0 {\n                    return Err(pos);\n                }\n                let val = ch.to_ascii_lowercase().parse::<u8>().unwrap();\n                if buffer.len() == capacity {\n                    buffer.remove(0); // drop oldest\n                }\n                buffer.push(val);\n            }\n            '<' => {\n                if buffer.is_empty() {\n                    return Err(pos);\n                }\n                let oldest = buffer.remove(0);\n                output.push(oldest);\n            }\n            '>' => {\n                if buffer.is_empty() {\n                    return Err(pos);\n                }\n                buffer.pop().unwrap_or_else(|| {\n                    // should not happen due to check\n                    unreachable!()\n                });\n            }\n            '*' => {\n                if buffer.is_empty() {\n                    return Err(pos);\n                }\n                if buffer.len() == capacity {\n                    buffer.remove(0); // drop oldest when full\n                }\n                let val = buffer.last().unwrap().clone();\n                buffer.push(val);\n            }\n            ' ' | '\\u{00b7}' => {\n                // do nothing\n            }\n            _ => {\n                return Err(pos);\n            }\n        }\n    }\n    \n    Ok((output.clone(), buffer))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1900,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 423
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 323
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "787a7e9b60d084db7ed28d34631f6d049605f332c117ef6e69076b7c6a8436f4",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 755
+ }
+}

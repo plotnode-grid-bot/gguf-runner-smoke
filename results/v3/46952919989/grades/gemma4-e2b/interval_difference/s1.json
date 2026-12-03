@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ae8f35915c4b17900cd1f6ae900f7f09d02bc63f82f8e198132c0aaf91b980c8",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut events: Vec<(i32, i32)> = Vec::new();\n\n    for &(start, end) in keep {\n        if start < end {\n            events.push((start, 1));\n            events.push((end, -1));\n        }\n    }\n\n    for &(start, end) in remove {\n        if start < end {\n            events.push((start, -1));\n            events.push((end, 1));\n        }\n    }\n\n    events.sort_by(|a, b| {\n        if a.0 != b.0 {\n            a.0.cmp(&b.0)\n        } else {\n            // Process start events (+1) before end events (-1) at the same point\n            // This ensures that if a range ends at x and another starts at x,\n            // we process the removal (-1) before the addition (+1) if we are thinking about\n            // the *set* of points covered.\n            // However, for difference, we care about the net change.\n            // Let's prioritize processing removals (-1) before additions (+1) if they are at the same point\n            // to correctly handle adjacency if we were calculating overlap count, but here we are tracking\n            // which intervals are active.\n            // For difference: +1 for keep, -1 for remove.\n            // If we have keep (1, 3) and remove (3, 5). At point 3: keep ends, remove starts.\n            // If we process remove first (-1) then keep (+1), the point 3 is excluded.\n            // If we process keep first (+1) then remove (-1), the point 3 is included briefly.\n            // Since ranges are [start, end), we only care about the net change at a point.\n            // A start point increases the count, an end point decreases it.\n            // If a start and an end are at the same point, we process the end first to reflect the interval end correctly.\n            a.1.cmp(&b.1)\n        }\n    });\n\n    let mut result = Vec::new();\n    let mut count = 0;\n    let mut current_start: Option<i32> = None;\n\n    for i in 0..events.len() {\n        let (point, type_val) = events[i];\n\n        // Check if we are starting a new segment or ending an old one\n        if count == 0 && type_val == 1 {\n            // Transition from 0 to 1 (start of a result interval)\n            current_start = Some(point);\n        }\n\n        count += type_val;\n\n        if count == 0 {\n            // Transition from >0 to 0 (end of a result interval)\n            if let Some(start) = current_start {\n                let end = point;\n                if start < end {\n                    result.push((start, end));\n                }\n                current_start = None;\n            }\n        }\n    }\n\n    result\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2628,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 309
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1216
+   },
+   "wall_ms": 1277
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "[(0, 2), (2, 4)]",
+     "index": 1,
+     "input": "interval_difference([(0, 2), (2, 4)], [])",
+     "want": "[(0, 4)]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "status": "wrong_answer",
+   "wall_ms": 476
+  },
+  {
+   "failures": [
+    {
+     "index": 16
+    },
+    {
+     "index": 17
+    },
+    {
+     "index": 1363
+    },
+    {
+     "index": 1118
+    },
+    {
+     "index": 1759
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2031,
+    "cases_run": 2031,
+    "mismatches": 528,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "status": "wrong_answer",
+   "wall_ms": 450
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 2762
+ }
+}

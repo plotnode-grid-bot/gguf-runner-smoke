@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "bcc42565743598829ba3a81c9828d83e40a73f62e8c035da16ebb8e07e130284",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0499",
+ "diagnostics": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:38:23\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n38 |     let _check_unit = || -> Option<char> {\n   |                       ^^^^^^^^^^^^^^^^^^ second mutable borrow occurs here\n39 |         chars.peek().copied()\n   |         ----- second borrow occurs due to use of `chars` in closure\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:43:25\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n43 |     let _consume_unit = || -> Option<char> {\n   |                         ^^^^^^^^^^^^^^^^^^ second mutable borrow occurs here\n44 |         chars.next()\n   |         ----- second borrow occurs due to use of `chars` in closure\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:53:25\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n53 |     while let Some(c) = chars.peek() {\n   |                         ^^^^^ second mutable borrow occurs here\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0499"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut total: u64 = 0;\n\n    // Helper to parse a number\n    let mut parse_number = || -> Option<u64> {\n        let mut num_str = String::new();\n        while let Some(c) = chars.next() {\n            if c.is_ascii_digit() {\n                num_str.push(c);\n            } else {\n                return None;\n            }\n        }\n        if num_str.is_empty() {\n            return None;\n        }\n        // Check for leading zero unless single digit\n        if num_str.len() > 1 && num_str.starts_with('0') {\n            return None;\n        }\n        match num_str.parse::<u64>() {\n            Ok(n) => {\n                if n > u64::MAX {\n                    return None;\n                }\n                Some(n)\n            }\n            Err(_) => None,\n        }\n    };\n\n    // Helper to check next char is a valid unit\n    let mut check_unit = || -> Option<char> {\n        chars.peek().copied()\n    };\n\n    // Helper to consume unit\n    let mut consume_unit = || -> Option<char> {\n        chars.next()\n    };\n\n    // Parse parts in order: h, m, s\n    // Each unit can appear at most once\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    while let Some(c) = chars.peek() {\n        if *c == 'h' {\n            if seen_h {\n                return None;\n            }\n            seen_h = true;\n            let num = parse_number()?;\n            let seconds = num * 3600;\n            if seconds > u64::MAX - total {\n                return None;\n            }\n            total += seconds;\n        } else if *c == 'm' {\n            if seen_m {\n                return None;\n            }\n            seen_m = true;\n            let num = parse_number()?;\n            let seconds = num * 60;\n            if seconds > u64::MAX - total {\n                return None;\n            }\n            total += seconds;\n        } else if *c == 's' {\n            if seen_s {\n                return None;\n            }\n            seen_s = true;\n            let num = parse_number()?;\n            let seconds = num * 1;\n            if seconds > u64::MAX - total {\n                return None;\n            }\n            total += seconds;\n        } else {\n            return None;\n        }\n    }\n\n    // Check if there are any remaining characters\n    if !chars.peek().is_none() {\n        return None;\n    }\n\n    // Check that at least one part was present\n    if !seen_h && !seen_m && !seen_s {\n        return None;\n    }\n\n    Some(total)\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut chars = s.chars().peekable();\n    let mut total: u64 = 0;\n\n    // Helper to parse a number\n    let mut parse_number = || -> Option<u64> {\n        let mut num_str = String::new();\n        while let Some(c) = chars.next() {\n            if c.is_ascii_digit() {\n                num_str.push(c);\n            } else {\n                return None;\n            }\n        }\n        if num_str.is_empty() {\n            return None;\n        }\n        // Check for leading zero unless single digit\n        if num_str.len() > 1 && num_str.starts_with('0') {\n            return None;\n        }\n        match num_str.parse::<u64>() {\n            Ok(n) => {\n                if n > u64::MAX {\n                    return None;\n                }\n                Some(n)\n            }\n            Err(_) => None,\n        }\n    };\n\n    // Helper to check next char is a valid unit\n    let _check_unit = || -> Option<char> {\n        chars.peek().copied()\n    };\n\n    // Helper to consume unit\n    let _consume_unit = || -> Option<char> {\n        chars.next()\n    };\n\n    // Parse parts in order: h, m, s\n    // Each unit can appear at most once\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    while let Some(c) = chars.peek() {\n        if *c == 'h' {\n            if seen_h {\n                return None;\n            }\n            seen_h = true;\n            let num = parse_number()?;\n            let seconds = num * 3600;\n            if seconds > u64::MAX - total {\n                return None;\n            }\n            total += seconds;\n        } else if *c == 'm' {\n            if seen_m {\n                return None;\n            }\n            seen_m = true;\n            let num = parse_number()?;\n            let seconds = num * 60;\n            if seconds > u64::MAX - total {\n                return None;\n            }\n            total += seconds;\n        } else if *c == 's' {\n            if seen_s {\n                return None;\n            }\n            seen_s = true;\n            let num = parse_number()?;\n            let seconds = num * 1;\n            if seconds > u64::MAX - total {\n                return None;\n            }\n            total += seconds;\n        } else {\n            return None;\n        }\n    }\n\n    // Check if there are any remaining characters\n    if !chars.peek().is_none() {\n        return None;\n    }\n\n    // Check that at least one part was present\n    if !seen_h && !seen_m && !seen_s {\n        return None;\n    }\n\n    Some(total)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2609,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0499"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 317
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 361
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0499"
+   ],
+   "diagnostics_after": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:38:23\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n38 |     let _check_unit = || -> Option<char> {\n   |                       ^^^^^^^^^^^^^^^^^^ second mutable borrow occurs here\n39 |         chars.peek().copied()\n   |         ----- second borrow occurs due to use of `chars` in closure\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:43:25\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n43 |     let _consume_unit = || -> Option<char> {\n   |                         ^^^^^^^^^^^^^^^^^^ second mutable borrow occurs here\n44 |         chars.next()\n   |         ----- second borrow occurs due to use of `chars` in closure\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:53:25\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n53 |     while let Some(c) = chars.peek() {\n   |                         ^^^^^ second mutable borrow occurs here\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here",
+   "diagnostics_before": "error[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:38:26\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n38 |     let mut check_unit = || -> Option<char> {\n   |                          ^^^^^^^^^^^^^^^^^^ second mutable borrow occurs here\n39 |         chars.peek().copied()\n   |         ----- second borrow occurs due to use of `chars` in closure\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:43:28\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n43 |     let mut consume_unit = || -> Option<char> {\n   |                            ^^^^^^^^^^^^^^^^^^ second mutable borrow occurs here\n44 |         chars.next()\n   |         ----- second borrow occurs due to use of `chars` in closure\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here\n\nerror[E0499]: cannot borrow `chars` as mutable more than once at a time\n  --> src/lib.rs:53:25\n   |\n10 |     let mut parse_number = || -> Option<u64> {\n   |                            ----------------- first mutable borrow occurs here\n11 |         let mut num_str = String::new();\n12 |         while let Some(c) = chars.next() {\n   |                             ----- first borrow occurs due to use of `chars` in closure\n...\n53 |     while let Some(c) = chars.peek() {\n   |                         ^^^^^ second mutable borrow occurs here\n...\n59 |             let num = parse_number()?;\n   |                       ------------ first borrow later used here\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:38:9\n   |\n38 |     let mut check_unit = || -> Option<char> {\n   |         ----^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:43:9\n   |\n43 |     let mut consume_unit = || -> Option<char> {\n   |         ----^^^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n\nwarning: unused variable: `check_unit`\n  --> src/lib.rs:38:9\n   |\n38 |     let mut check_unit = || -> Option<char> {\n   |         ^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_check_unit`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `consume_unit`\n  --> src/lib.rs:43:9\n   |\n43 |     let mut consume_unit = || -> Option<char> {\n   |         ^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_consume_unit`",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 997
+ }
+}

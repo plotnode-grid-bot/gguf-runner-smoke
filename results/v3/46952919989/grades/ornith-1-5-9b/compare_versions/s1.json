@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "712fb69d1f29849368fca0b9a4d7f3ce9893ba8c1a6d6d2c1b283be2016f4ab7",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:14:30\n   |\n14 |         .map(|p| part_to_num(p))\n   |                  ----------- ^ expected `&str`, found `char`\n   |                  |\n   |                  arguments to this function are incorrect\n   |\nnote: function defined here\n  --> src/lib.rs:42:4\n   |\n42 | fn part_to_num(p: &str) -> Option<u16> {\n   |    ^^^^^^^^^^^ -------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:37\n   |\n33 |                 Some((&s[..i], Some(tag)))\n   |                                ---- ^^^ expected `&str`, found `char`\n   |                                |\n   |                                arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `char` due to the type of the argument passed\n  --> src/lib.rs:33:32\n   |\n33 |                 Some((&s[..i], Some(tag)))\n   |                                ^^^^^---^\n   |                                     |\n   |                                     this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:83:33\n   |\n80 |       let (a, b) = match (a.tag, b.tag) {\n   |  __________________-\n81 | |         (Some(_), None) => std::cmp::Ordering::Less,\n   | |                            ------------------------ this is found to be of type `std::cmp::Ordering`\n82 | |         (None, Some(_)) => std::cmp::Ordering::Greater,\n   | |                            --------------------------- this is found to be of type `std::cmp::Ordering`\n83 | |         (Some(ta), Some(tb)) => (a.nums, b.nums),\n   | |                                 ^^^^^^^^^^^^^^^^ expected `Ordering`, found `(Vec<u16>, Vec<u16>)`\n84 | |         (None, None) => (a.nums, b.nums),\n85 | |     };\n   | |_____- `match` arms have incompatible types\n   |\n   = note: expected enum `std::cmp::Ordering`\n             found tuple `(Vec<u16>, Vec<u16>)`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let va = parse(a)?;\n    let vb = parse(b)?;\n    Some(compare(va, vb))\n}\n\nfn parse(s: &str) -> Option<Version> {\n    if s.is_empty() {\n        return None;\n    }\n    let (parts, tag) = split_tag(s)?;\n    let nums = parts\n        .iter()\n        .map(|p| part_to_num(p))\n        .collect::<Option<Vec<u16>>>()?;\n    let tag = match tag {\n        Some(t) => Some(&t[..]),\n        None => None,\n    };\n    Some(Version { nums, tag })\n}\n\nstruct Version {\n    nums: Vec<u16>,\n    tag: Option<&'static str>,\n}\n\nfn split_tag(s: &str) -> Option<(&str, Option<&str>)> {\n    match s.rfind('-') {\n        Some(i) => {\n            let tag = s[i + 1..].chars().next()?;\n            if tag.is_ascii_lowercase() {\n                Some((&s[..i], Some(tag)))\n            } else {\n                None\n            }\n        }\n        None => Some((s, None)),\n    }\n}\n\nfn part_to_num(p: &str) -> Option<u16> {\n    if p.is_empty() {\n        return None;\n    }\n    let all = p.bytes().all(|c| c.is_ascii_digit());\n    if !all {\n        return None;\n    }\n    if p.len() > 5 {\n        return None;\n    }\n    if p.len() == 5 {\n        if p != \"01234\" {\n            return None;\n        }\n        return Some(65535);\n    }\n    if p.len() == 4 {\n        if p == \"0000\" {\n            return None;\n        }\n        let v: u16 = p.parse().ok()?;\n        if v > 65535 {\n            return None;\n        }\n        return Some(v);\n    }\n    if p.chars().next().unwrap() == '0' {\n        return None;\n    }\n    let v: u16 = p.parse().ok()?;\n    if v > 65535 {\n        return None;\n    }\n    Some(v)\n}\n\nfn compare(a: Version, b: Version) -> std::cmp::Ordering {\n    let (a, b) = match (a.tag, b.tag) {\n        (Some(_), None) => std::cmp::Ordering::Less,\n        (None, Some(_)) => std::cmp::Ordering::Greater,\n        (Some(ta), Some(tb)) => (a.nums, b.nums),\n        (None, None) => (a.nums, b.nums),\n    };\n    let mut res = a.nums.cmp(&b.nums);\n    if res == std::cmp::Ordering::Equal {\n        match a.tag {\n            None => {\n                if b.tag == Some(a.tag) {\n                    res = std::cmp::Ordering::Equal;\n                } else {\n                    res = std::cmp::Ordering::Greater;\n                }\n            }\n            Some(_t) => {\n                if b.tag == Some(a.tag) {\n                    res = std::cmp::Ordering::Equal;\n                } else {\n                    res = std::cmp::Ordering::Less;\n                }\n            }\n        }\n    }\n    res\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let va = parse(a)?;\n    let vb = parse(b)?;\n    Some(compare(va, vb))\n}\n\nfn parse(s: &str) -> Option<Version> {\n    if s.is_empty() {\n        return None;\n    }\n    let (parts, tag) = split_tag(s)?;\n    let nums = parts\n        .chars()\n        .map(|p| part_to_num(p))\n        .collect::<Option<Vec<u16>>>()?;\n    let tag = match tag {\n        Some(t) => Some(&t[..]),\n        None => None,\n    };\n    Some(Version { nums, tag })\n}\n\nstruct Version {\n    nums: Vec<u16>,\n    tag: Option<&'static str>,\n}\n\nfn split_tag(s: &str) -> Option<(&str, Option<&str>)> {\n    match s.rfind('-') {\n        Some(i) => {\n            let tag = s[i + 1..].chars().next()?;\n            if tag.is_ascii_lowercase() {\n                Some((&s[..i], Some(tag)))\n            } else {\n                None\n            }\n        }\n        None => Some((s, None)),\n    }\n}\n\nfn part_to_num(p: &str) -> Option<u16> {\n    if p.is_empty() {\n        return None;\n    }\n    let all = p.bytes().all(|c| c.is_ascii_digit());\n    if !all {\n        return None;\n    }\n    if p.len() > 5 {\n        return None;\n    }\n    if p.len() == 5 {\n        if p != \"01234\" {\n            return None;\n        }\n        return Some(65535);\n    }\n    if p.len() == 4 {\n        if p == \"0000\" {\n            return None;\n        }\n        let v: u16 = p.parse().ok()?;\n        if v > 65535 {\n            return None;\n        }\n        return Some(v);\n    }\n    if p.chars().next().unwrap() == '0' {\n        return None;\n    }\n    let v: u16 = p.parse().ok()?;\n    if v > 65535 {\n        return None;\n    }\n    Some(v)\n}\n\nfn compare(a: Version, b: Version) -> std::cmp::Ordering {\n    let (a, b) = match (a.tag, b.tag) {\n        (Some(_), None) => std::cmp::Ordering::Less,\n        (None, Some(_)) => std::cmp::Ordering::Greater,\n        (Some(ta), Some(tb)) => (a.nums, b.nums),\n        (None, None) => (a.nums, b.nums),\n    };\n    let mut res = a.nums.cmp(&b.nums);\n    if res == std::cmp::Ordering::Equal {\n        match a.tag {\n            None => {\n                if b.tag == Some(a.tag) {\n                    res = std::cmp::Ordering::Equal;\n                } else {\n                    res = std::cmp::Ordering::Greater;\n                }\n            }\n            Some(_t) => {\n                if b.tag == Some(a.tag) {\n                    res = std::cmp::Ordering::Equal;\n                } else {\n                    res = std::cmp::Ordering::Less;\n                }\n            }\n        }\n    }\n    res\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2543,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 361
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 417
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:14:30\n   |\n14 |         .map(|p| part_to_num(p))\n   |                  ----------- ^ expected `&str`, found `char`\n   |                  |\n   |                  arguments to this function are incorrect\n   |\nnote: function defined here\n  --> src/lib.rs:42:4\n   |\n42 | fn part_to_num(p: &str) -> Option<u16> {\n   |    ^^^^^^^^^^^ -------\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:37\n   |\n33 |                 Some((&s[..i], Some(tag)))\n   |                                ---- ^^^ expected `&str`, found `char`\n   |                                |\n   |                                arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `char` due to the type of the argument passed\n  --> src/lib.rs:33:32\n   |\n33 |                 Some((&s[..i], Some(tag)))\n   |                                ^^^^^---^\n   |                                     |\n   |                                     this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:83:33\n   |\n80 |       let (a, b) = match (a.tag, b.tag) {\n   |  __________________-\n81 | |         (Some(_), None) => std::cmp::Ordering::Less,\n   | |                            ------------------------ this is found to be of type `std::cmp::Ordering`\n82 | |         (None, Some(_)) => std::cmp::Ordering::Greater,\n   | |                            --------------------------- this is found to be of type `std::cmp::Ordering`\n83 | |         (Some(ta), Some(tb)) => (a.nums, b.nums),\n   | |                                 ^^^^^^^^^^^^^^^^ expected `Ordering`, found `(Vec<u16>, Vec<u16>)`\n84 | |         (None, None) => (a.nums, b.nums),\n85 | |     };\n   | |_____- `match` arms have incompatible types\n   |\n   = note: expected enum `std::cmp::Ordering`\n             found tuple `(Vec<u16>, Vec<u16>)`",
+   "diagnostics_before": "error[E0599]: no method named `iter` found for reference `&str` in the current scope\n  --> src/lib.rs:13:10\n   |\n12 |       let nums = parts\n   |  ________________-\n13 | |         .iter()\n   | |         -^^^^ method not found in `&str`\n   | |_________|\n   |\n   |\nhelp: because of the in-memory representation of `&str`, to obtain an `Iterator` over each of its codepoint use method `chars`\n   |\n13 -         .iter()\n13 +         .chars()\n   |\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:33:37\n   |\n33 |                 Some((&s[..i], Some(tag)))\n   |                                ---- ^^^ expected `&str`, found `char`\n   |                                |\n   |                                arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `char` due to the type of the argument passed\n  --> src/lib.rs:33:32\n   |\n33 |                 Some((&s[..i], Some(tag)))\n   |                                ^^^^^---^\n   |                                     |\n   |                                     this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:83:33\n   |\n80 |       let (a, b) = match (a.tag, b.tag) {\n   |  __________________-\n81 | |         (Some(_), None) => std::cmp::Ordering::Less,\n   | |                            ------------------------ this is found to be of type `std::cmp::Ordering`\n82 | |         (None, Some(_)) => std::cmp::Ordering::Greater,\n   | |                            --------------------------- this is found to be of type `std::cmp::Ordering`\n83 | |         (Some(ta), Some(tb)) => (a.nums, b.nums),\n   | |                                 ^^^^^^^^^^^^^^^^ expected `Ordering`, found `(Vec<u16>, Vec<u16>)`\n84 | |         (None, None) => (a.nums, b.nums),\n85 | |     };\n   | |_____- `match` arms have incompatible types\n   |\n   = note: expected enum `std::cmp::Ordering`\n             found tuple `(Vec<u16>, Vec<u16>)`",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 380
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1173
+ }
+}

@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e312a88fcc121760efe307c39e607ee78cb08bae56ae18fd8c6be66f4264d6e2",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "parse_ipv4"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:37:17\n   |\n37 |         if part == parts[0] {\n   |                 ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n37 |         if *part == parts[0] {\n   |            +\n\nerror[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:39:24\n   |\n39 |         } else if part == parts[1] {\n   |                        ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n39 |         } else if *part == parts[1] {\n   |                   +\n\nerror[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:41:24\n   |\n41 |         } else if part == parts[2] {\n   |                        ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n41 |         } else if *part == parts[2] {\n   |                   +\n\nerror[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:43:24\n   |\n43 |         } else if part == parts[3] {\n   |                        ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n43 |         } else if *part == parts[3] {\n   |                   +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0382"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn parse_ipv4(s: &str) -> Option<u32> {\n    let parts: Vec<&str> = s.split('.').collect();\n\n    if parts.len() != 4 {\n        return None;\n    }\n\n    let mut a: u32 = 0;\n    let mut b: u32 = 0;\n    let mut c: u32 = 0;\n    let mut d: u32 = 0;\n\n    for part in parts {\n        // Rule: Each part is a decimal number made only of the ASCII digits 0 to 9.\n        // Rule: A part may not start with 0 unless it is exactly the single digit 0.\n        if part.len() > 1 && part.starts_with('0') {\n            return None;\n        }\n\n        // Parse the part into a u32\n        let val = match part.parse::<u32>() {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n\n        // Rule: Each part must have a value from 0 to 255.\n        if val > 255 {\n            return None;\n        }\n\n        // Since we are parsing into u32, and we checked <= 255, this is safe.\n        // We need to handle the actual assignment based on position.\n\n        // We will reconstruct the u32 based on the specified order (a * 16777216 + b * 65536 + c * 256 + d)\n        // This means parts[0] is 'a', parts[1] is 'b', parts[2] is 'c', parts[3] is 'd'.\n\n        if part == parts[0] {\n            a = val;\n        } else if part == parts[1] {\n            b = val;\n        } else if part == parts[2] {\n            c = val;\n        } else if part == parts[3] {\n            d = val;\n        } else {\n            // This case should be unreachable if split produced exactly 4 unique parts,\n            // but it handles the case where parts are somehow reordered or if we rely purely on indices.\n            // Since we iterate over `parts`, we rely on the index implicitly.\n            // Let's restart the logic to be clearer about indexing.\n        }\n    }\n\n    // Re-parsing using indices for clarity and safety, assuming the split yielded 4 elements.\n    let p0 = parts[0];\n    let p1 = parts[1];\n    let p2 = parts[2];\n    let p3 = parts[3];\n\n    let a = match p0.parse::<u32>() {\n        Ok(v) if v <= 255 => v,\n        _ => return None,\n    };\n\n    let b = match p1.parse::<u32>() {\n        Ok(v) if v <= 255 => v,\n        _ => return None,\n    };\n\n    let c = match p2.parse::<u32>() {\n        Ok(v) if v <= 255 => v,\n        _ => return None,\n    };\n\n    let d = match p3.parse::<u32>() {\n        Ok(v) if v <= 255 => v,\n        _ => return None,\n    };\n\n    // We must re-check the \"no leading zero\" rule because `parse::<u32>()` handles leading zeros\n    // in a way that might violate the requirement if we rely solely on it, e.g., \"01\" parses as 1.\n    // The initial check `if part.len() > 1 && part.starts_with('0')` handles \"01\" correctly (returns None).\n    // If part is \"0\", it passes both checks.\n\n    // Final calculation: a * 16777216 + b * 65536 + c * 256 + d\n    let result = a * 16777216 + b * 65536 + c * 256 + d;\n\n    Some(result)\n}\n",
+  "fixed": "pub fn parse_ipv4(s: &str) -> Option<u32> {\n    let parts: Vec<&str> = s.split('.').collect();\n\n    if parts.len() != 4 {\n        return None;\n    }\n\n    let mut a: u32 = 0;\n    let mut b: u32 = 0;\n    let mut c: u32 = 0;\n    let mut d: u32 = 0;\n\n    for part in &parts {\n        // Rule: Each part is a decimal number made only of the ASCII digits 0 to 9.\n        // Rule: A part may not start with 0 unless it is exactly the single digit 0.\n        if part.len() > 1 && part.starts_with('0') {\n            return None;\n        }\n\n        // Parse the part into a u32\n        let val = match part.parse::<u32>() {\n            Ok(v) => v,\n            Err(_) => return None,\n        };\n\n        // Rule: Each part must have a value from 0 to 255.\n        if val > 255 {\n            return None;\n        }\n\n        // Since we are parsing into u32, and we checked <= 255, this is safe.\n        // We need to handle the actual assignment based on position.\n\n        // We will reconstruct the u32 based on the specified order (a * 16777216 + b * 65536 + c * 256 + d)\n        // This means parts[0] is 'a', parts[1] is 'b', parts[2] is 'c', parts[3] is 'd'.\n\n        if part == parts[0] {\n            a = val;\n        } else if part == parts[1] {\n            b = val;\n        } else if part == parts[2] {\n            c = val;\n        } else if part == parts[3] {\n            d = val;\n        } else {\n            // This case should be unreachable if split produced exactly 4 unique parts,\n            // but it handles the case where parts are somehow reordered or if we rely purely on indices.\n            // Since we iterate over `parts`, we rely on the index implicitly.\n            // Let's restart the logic to be clearer about indexing.\n        }\n    }\n\n    // Re-parsing using indices for clarity and safety, assuming the split yielded 4 elements.\n    let p0 = parts[0];\n    let p1 = parts[1];\n    let p2 = parts[2];\n    let p3 = parts[3];\n\n    let a = match p0.parse::<u32>() {\n        Ok(v) if v <= 255 => v,\n        _ => return None,\n    };\n\n    let b = match p1.parse::<u32>() {\n        Ok(v) if v <= 255 => v,\n        _ => return None,\n    };\n\n    let c = match p2.parse::<u32>() {\n        Ok(v) if v <= 255 => v,\n        _ => return None,\n    };\n\n    let d = match p3.parse::<u32>() {\n        Ok(v) if v <= 255 => v,\n        _ => return None,\n    };\n\n    // We must re-check the \"no leading zero\" rule because `parse::<u32>()` handles leading zeros\n    // in a way that might violate the requirement if we rely solely on it, e.g., \"01\" parses as 1.\n    // The initial check `if part.len() > 1 && part.starts_with('0')` handles \"01\" correctly (returns None).\n    // If part is \"0\", it passes both checks.\n\n    // Final calculation: a * 16777216 + b * 65536 + c * 256 + d\n    let result = a * 16777216 + b * 65536 + c * 256 + d;\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2856,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 312
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 373
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:37:17\n   |\n37 |         if part == parts[0] {\n   |                 ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n37 |         if *part == parts[0] {\n   |            +\n\nerror[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:39:24\n   |\n39 |         } else if part == parts[1] {\n   |                        ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n39 |         } else if *part == parts[1] {\n   |                   +\n\nerror[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:41:24\n   |\n41 |         } else if part == parts[2] {\n   |                        ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n41 |         } else if *part == parts[2] {\n   |                   +\n\nerror[E0277]: can't compare `&str` with `str`\n  --> src/lib.rs:43:24\n   |\n43 |         } else if part == parts[3] {\n   |                        ^^ no implementation for `&str == str`\n   |\n   = help: the trait `PartialEq<str>` is not implemented for `&str`\n   = note: required for `&&str` to implement `PartialEq<&str>`\nhelp: consider dereferencing here\n   |\n43 |         } else if *part == parts[3] {\n   |                   +",
+   "diagnostics_before": "error[E0382]: borrow of moved value: `parts`\n  --> src/lib.rs:54:14\n   |\n 2 |     let parts: Vec<&str> = s.split('.').collect();\n   |         ----- move occurs because `parts` has type `Vec<&str>`, which does not implement the `Copy` trait\n...\n13 |     for part in parts {\n   |                 ----- `parts` moved due to this implicit call to `.into_iter()`\n...\n54 |     let p0 = parts[0];\n   |              ^^^^^ value borrowed here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `parts`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: consider iterating over a slice of the `Vec<&str>`'s content to avoid moving into the `for` loop\n   |\n13 |     for part in &parts {\n   |                 +\n\nwarning: variable `a` is assigned to, but never used\n --> src/lib.rs:8:9\n  |\n8 |     let mut a: u32 = 0;\n  |         ^^^^^\n  |\n  = note: consider using `_a` instead\n  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable `b` is assigned to, but never used\n --> src/lib.rs:9:9\n  |\n9 |     let mut b: u32 = 0;\n  |         ^^^^^\n  |\n  = note: consider using `_b` instead\n\nwarning: variable `c` is assigned to, but never used\n  --> src/lib.rs:10:9\n   |\n10 |     let mut c: u32 = 0;\n   |         ^^^^^\n   |\n   = note: consider using `_c` instead\n\nwarning: variable `d` is assigned to, but never used\n  --> src/lib.rs:11:9\n   |\n11 |     let mut d: u32 = 0;\n   |         ^^^^^\n   |\n   = note: consider using `_d` instead\n\nwarning: value assigned to `a` is never read\n  --> src/lib.rs:38:13\n   |\n38 |             a = val;\n   |             ^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `b` is never read\n  --> src/lib.rs:40:13\n   |\n40 |             b = val;\n   |             ^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n\nwarning: value assigned to `c` is never read\n  --> src/lib.rs:42:13\n   |\n42 |             c = val;\n   |             ^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n\nwarning: value assigned to `d` is never read\n  --> src/lib.rs:44:13\n   |\n44 |             d = val;\n   |             ^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 375
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "62bc12d9ea8b71386e377a178c653a88fb11656020e57d282a499acbf10d2cda",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1071
+ }
+}

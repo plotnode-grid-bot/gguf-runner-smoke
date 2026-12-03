@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 9V74 80-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "71cb232ab4fef7059fab3579fea7069cdb6a7bdcf05a638f0b007f5c47e854df",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 298.596
+ },
+ "gguf_sha256": "13c16f426047e2de38cd075bdade4a7bcbc8c774384876f677740cda65f8a983",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen35-4b",
+ "prompt_sha256": "b9f8203b05a7a01cdabc66b26f1cef19e553a0867b7e109f346a1fcf317600cb",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let p_chars: Vec<u32> = pattern.chars().map(u32::from).collect();\n    let t_chars: Vec<u32> = text.chars().map(u32::from).collect();\n\n    if p_chars.is_empty() {\n        return Some(text.is_empty());\n    }\n\n    let n = p_chars.len();\n    let m = t_chars.len();\n\n    // Pre-check for dangling backslash at the very end of the pattern\n    if let Some(&c) = p_chars.last() {\n        if c == '\\\\' {\n            return None;\n        }\n    }\n\n    // Helper to check if a backslash is dangling in the middle\n    // We will handle backslashes during matching.\n    // However, the spec says: \"A backslash that is the last character of the pattern is dangling.\"\n    // We already checked the absolute last character.\n    // But wait, the spec says \"checked before anything else\".\n    // Let's re-read carefully: \"A backslash that is the last character of the pattern is dangling.\"\n    // It does not say *only* the last character. It says if it is the last, it is dangling.\n    // So if the pattern ends with \\, it's invalid.\n    // What if the pattern is \"a\\\"? Ends with \\. Invalid.\n    // What if the pattern is \"a\\\\b\"? Ends with b. Valid.\n    // The check `if let Some(&c) = p_chars.last() { if c == '\\\\' { return None; } }` handles the global requirement.\n\n    // DP approach: dp[i][j] = true if p_chars[i..] matches t_chars[j..]\n    // To handle *, we need to know if p_chars[i+1..] matches t_chars[j..] (to skip p[i] if it's *)\n    // To handle ?, we need to know if p_chars[i+1..] matches t_chars[j+1..]\n    // To handle normal char or escaped char, we need p[i] == t[j] and p_chars[i+1..] matches t_chars[j+1..]\n    // Space optimization: we only need the previous column.\n\n    // dp[j] will store whether p_chars[i..] matches t_chars[j..]\n    // We iterate i from n down to 0.\n    // Base case: i == n (empty pattern). It matches only if j == m (empty text).\n    let mut prev = vec![false; m + 1];\n    prev[m] = true;\n\n    for i in (1..=n).rev() {\n        let mut curr = vec![false; m + 1];\n        let p_char = p_chars[i - 1];\n        \n        // Check for escape at current position\n        let is_escaped = if i > 1 && p_chars[i - 2] == '\\\\' { true } else { false };\n        let p_match_char = if is_escaped { p_chars[i - 1] } else { p_char };\n\n        for j in (0..=m).rev() {\n            if j > m { break; }\n            \n            // Option 1: Match single character (not *, not ?)\n            // This applies to normal char, ? (matches 1), and escaped char (matches 1)\n            // But we must be careful: if p_char is *, it's not a single char match in the standard sense of \"exact char\", \n            // but ? and \\c are single char matches.\n            // Actually, the logic for ? is: matches one char.\n            // The logic for * is: matches zero or more.\n            // So for current position i and j:\n            // If p[i] is *, we can match 0 (recurse to i+1, j) or 1+ (recurse to i+1, j+1..m)\n            // If p[i] is ?, we can match 1 (recurse to i+1, j+1) or 0 (fail, unless text is empty? No, ? requires 1 char usually? \n            // Wait, ? matches exactly one character. So if text is empty, ? fails.\n            // If p[i] is normal or escaped, matches 1 (recurse to i+1, j+1) or 0 (fail).\n            \n            // Let's unify:\n            // If p[i] is *:\n            //   curr[j] = prev[j] (match 0) OR (curr[j+1] if j < m) (match 1+).",
+ "run_id": "46952919989",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "glob_match",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 462,
+  "predicted_ms": 297908.033,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.4339456700719446,
+  "prompt_ms": 435.923,
+  "prompt_n": 4,
+  "prompt_per_second": 9.175932446785326,
+  "wall_s": 298.596
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 466
+ },
+ "wrapped_completion": null
+}

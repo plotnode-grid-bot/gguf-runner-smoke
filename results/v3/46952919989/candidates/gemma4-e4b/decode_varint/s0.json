@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 156.506
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "e3088a5beafbfe065409d61cce3038f2a08d498212f319c0b18bd1410868c437",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut cursor = 0;\n\n    while cursor < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut more_bytes = true;\n        let mut bytes_read = 0;\n\n        loop {\n            if cursor >= bytes.len() {\n                return None; // Truncated\n            }\n\n            let byte = bytes[cursor];\n            cursor += 1;\n            bytes_read += 1;\n\n            let payload = (byte & 0x7F) as u64;\n            value |= payload.checked_shl(shift).unwrap_or(0);\n            shift += 7;\n\n            if (byte & 0x80) == 0 {\n                more_bytes = false;\n            }\n\n            if !more_bytes {\n                break;\n            }\n\n            if bytes_read >= 10 {\n                // Should not happen if the input is well-formed according to the rules,\n                // but we check for safety against infinite loops or exceeding u64 capacity.\n                return None;\n            }\n        }\n\n        // Check for \"Too big\" condition related to the 10th byte\n        if bytes_read == 10 {\n            // If the 10th byte was read, it must be 0x00 or 0x01 for the value to fit in u64.\n            // If it was 0x02-0x7f, it would overflow u64.\n            // If it was 0x80 or more, it would require an 11th byte (which is impossible here).\n            // The specific rule states: \"A tenth byte of 0x00 or 0x01.\"\n            // If the 10th byte was 0x00, it's overlong if the value could be represented in fewer bytes.\n            // However, the primary check for \"Too big\" is if the value exceeds u64::MAX.\n            // Since we used checked_shl, if shift reached 70 (10 bytes * 7 bits), and the value is still accumulating,\n            // it implies the value might be too large if the 10th byte was > 0x01.\n            // A simpler check: if shift >= 64, we might have an issue, but the loop structure handles this implicitly\n            // by stopping after 10 bytes.\n            // The rule implies that if we read 10 bytes, the value must fit.\n            // If the 10th byte was > 0x01, the value would exceed u64::MAX.\n            if bytes_read == 10 && (bytes[bytes_read - 1] & 0x7F) > 0x01 {\n                return None; // Too big\n            }\n        }\n\n\n        // Check for \"Overlong\" condition\n        // An integer of two or more bytes whose last byte is 0x00.\n        // The shortest encoding is required, so 0 is only the single byte 0x00, and [0x80, 0x00] is bad.\n        if bytes_read > 1 && (bytes[bytes_read - 1] & 0x7F) == 0x00 {\n            // If the last byte's payload is 0, and we read more than one byte, it's overlong,\n            // unless the value itself is 0, which should be encoded as [0x00].\n            if value != 0 {\n                return None;\n            }\n        }\n        // Special case for value 0: it must be encoded as [0x00].\n        if value == 0 && bytes_read > 1 {\n            return None;\n        }\n\n\n        result.push(value);\n    }\n\n    Some(result)\n}\n```",
+ "run_id": "46952919989",
+ "sample_id": "s0",
+ "seed": 1,
+ "stop_reason": "stop",
+ "task": "decode_varint",
+ "temperature": 0.0,
+ "timings": {
+  "cache_n": 0,
+  "predicted_ms": 150442.819,
+  "predicted_n": 926,
+  "predicted_per_second": 6.148515470186716,
+  "prompt_ms": 5702.577,
+  "prompt_n": 538,
+  "prompt_per_second": 94.34331180447016,
+  "wall_s": 156.506
+ },
+ "tokens": {
+  "generated": 926,
+  "prompt": 538
+ },
+ "wrapped_completion": null
+}

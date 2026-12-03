@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "441cfcd10ecb3a42943cec615d1761f27c36aaeca853e3c13120a1179095049c",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "parse_ipv4"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:15:28\n   |\n15 |         while i < len && s[i] != '.' {\n   |                            ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:16:36\n   |\n16 |             if i > part_start && s[i] == '0' {\n   |                                    ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:27:21\n   |\n27 |         if part_str[0] == '0' && part_str.len() > 1 {\n   |                     ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:42:25\n   |\n42 |         if i < len && s[i] == '.' {\n   |                         ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn parse_ipv4(s: &str) -> Option<u32> {\n    let mut parts = Vec::new();\n    let mut dot_count = 0;\n    let mut i = 0;\n    let len = s.len();\n\n    if len == 0 {\n        return None;\n    }\n\n    loop {\n        // Skip leading dots? No, exactly three dots, no consecutive.\n        // We'll parse part by part.\n        let mut part_start = i;\n        while i < len && s[i] != '.' {\n            if i > part_start && s[i] == '0' {\n                // leading zero not allowed if part length >1\n                return None;\n            }\n            i += 1;\n        }\n        // part from part_start to i-1 inclusive\n        let part_str = &s[part_start..i];\n        if part_str.is_empty() {\n            return None;\n        }\n        if part_str[0] == '0' && part_str.len() > 1 {\n            return None;\n        }\n        // check all digits\n        for ch in part_str.chars() {\n            if !ch.is_ascii_digit() {\n                return None;\n            }\n        }\n        // parse value\n        let val = match part_str.parse::<u32>() {\n            Ok(v) if v <= 255 => v,\n            _ => return None,\n        };\n        parts.push(val);\n        if i < len && s[i] == '.' {\n            i += 1;\n            dot_count += 1;\n            if dot_count > 3 {\n                return None;\n            }\n            if i == len {\n                // trailing dot\n                return None;\n            }\n            continue;\n        } else if i < len {\n            // extra non-dot chars after last part? will be caught by loop condition\n            // but if we didn't hit dot and not at end, invalid because we expect dot or end\n            return None;\n        } else {\n            // end of string after part\n            break;\n        }\n    }\n\n    if parts.len() != 4 {\n        return None;\n    }\n\n    let (a, b, c, d) = (parts[0], parts[1], parts[2], parts[3]);\n    if a > 255 || b > 255 || c > 255 || d > 255 {\n        return None;\n    }\n\n    let result = a * 16777216u32 + b * 65536u32 + c * 256u32 + d;\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2029,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 368
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "62bc12d9ea8b71386e377a178c653a88fb11656020e57d282a499acbf10d2cda",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 684
+ }
+}

@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7a5b63ff5f07f3ab76ebe54158d430d9101a356c289b7938689fbe8f9dc54a0c",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "checked_range_sum"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:59:22\n   |\n52 |               match count.checked_mul(sum_low)  {\n   |               -------------------------------- `match` arms have incompatible types\n...\n55 | /                     if half >= i64::MIN && half <= i64::MAX {\n56 | |                         return Some(half);\n57 | |                     }\n   | |_____________________- this is found to be of type `()`\n58 |                   }\n59 |                   _ => None,\n   |                        ^^^^ expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:70:22\n   |\n63 |               match count.checked_mul(sum_low)  {\n   |               -------------------------------- `match` arms have incompatible types\n...\n66 | /                     if half >= i64::MIN && half <= i64::MAX {\n67 | |                         return Some(half);\n68 | |                     }\n   | |_____________________- this is found to be of type `()`\n69 |                   }\n70 |                   _ => None,\n   |                        ^^^^ expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn checked_range_sum(start: i64, end: i64, step: i64) -> Option<i64> {\n    if step == 0 {\n        return Some(0);\n    }\n\n    let mut first = start;\n    let mut last = start;\n    let mut count = 0;\n\n    if step > 0 {\n        if start > end {\n            return Some(0);\n        }\n        // find last term <= end\n        let mut cur = start;\n        while cur <= end {\n            cur += step;\n        }\n        last = cur - step;\n        count = ((last - start) / step) + 1;\n    } else { // step < 0\n        if start < end {\n            return Some(0);\n        }\n        // find last term >= end\n        let mut cur = start;\n        while cur < end {\n            cur += step;\n        }\n        last = cur - step;\n        count = ((start - last) / (-step)) + 1;\n    }\n\n    if count <= 0 {\n        return Some(0);\n    }\n\n    // sum = count * (first + last) / 2\n    // check overflow before multiplication\n    let total = count * (first + last);\n    if total < 0 && (first + last) > 0 {\n        // overflow in positive direction? actually total < 0 means overflow when first+last > 0 and count > 0\n        // simpler: check if total / 2 would overflow or if total overflows i64\n        // we have total = count * (first + last), want total/2\n        // check if total overflows i64 or if total/2 overflows\n        // use checked_mul and checked_add\n        // recompute safely\n        let sum_low = first + last;\n        if sum_low < 0 && count > 0 {\n            // sum_low negative, total negative, division by 2 may round toward zero? but formula exact\n            // check if count * sum_low overflows\n            match (count.checked_mul(sum_low)) {\n                Some(t) if t % 2 == 0 => {\n                    let half = t / 2;\n                    if half >= i64::MIN && half <= i64::MAX {\n                        return Some(half);\n                    }\n                }\n                _ => None,\n            }\n        } else {\n            // sum_low >= 0\n            match (count.checked_mul(sum_low)) {\n                Some(t) if t % 2 == 0 => {\n                    let half = t / 2;\n                    if half >= i64::MIN && half <= i64::MAX {\n                        return Some(half);\n                    }\n                }\n                _ => None,\n            }\n        }\n    }\n\n    // simpler safe check using checked arithmetic\n    let sum_low = first + last;\n    match (count.checked_mul(sum_low)) {\n        None => None,\n        Some(total) if total % 2 == 0 => {\n            let half = total / 2;\n            if half >= i64::MIN && half <= i64::MAX {\n                return Some(half);\n            } else {\n                None\n            }\n        }\n        _ => None,\n    }\n}\n",
+  "fixed": "pub fn checked_range_sum(start: i64, end: i64, step: i64) -> Option<i64> {\n    if step == 0 {\n        return Some(0);\n    }\n\n    let mut first = start;\n    let mut last = start;\n    let mut count = 0;\n\n    if step > 0 {\n        if start > end {\n            return Some(0);\n        }\n        // find last term <= end\n        let mut cur = start;\n        while cur <= end {\n            cur += step;\n        }\n        last = cur - step;\n        count = ((last - start) / step) + 1;\n    } else { // step < 0\n        if start < end {\n            return Some(0);\n        }\n        // find last term >= end\n        let mut cur = start;\n        while cur < end {\n            cur += step;\n        }\n        last = cur - step;\n        count = ((start - last) / (-step)) + 1;\n    }\n\n    if count <= 0 {\n        return Some(0);\n    }\n\n    // sum = count * (first + last) / 2\n    // check overflow before multiplication\n    let total = count * (first + last);\n    if total < 0 && (first + last) > 0 {\n        // overflow in positive direction? actually total < 0 means overflow when first+last > 0 and count > 0\n        // simpler: check if total / 2 would overflow or if total overflows i64\n        // we have total = count * (first + last), want total/2\n        // check if total overflows i64 or if total/2 overflows\n        // use checked_mul and checked_add\n        // recompute safely\n        let sum_low = first + last;\n        if sum_low < 0 && count > 0 {\n            // sum_low negative, total negative, division by 2 may round toward zero? but formula exact\n            // check if count * sum_low overflows\n            match count.checked_mul(sum_low)  {\n                Some(t) if t % 2 == 0 => {\n                    let half = t / 2;\n                    if half >= i64::MIN && half <= i64::MAX {\n                        return Some(half);\n                    }\n                }\n                _ => None,\n            }\n        } else {\n            // sum_low >= 0\n            match count.checked_mul(sum_low)  {\n                Some(t) if t % 2 == 0 => {\n                    let half = t / 2;\n                    if half >= i64::MIN && half <= i64::MAX {\n                        return Some(half);\n                    }\n                }\n                _ => None,\n            }\n        }\n    }\n\n    // simpler safe check using checked arithmetic\n    let sum_low = first + last;\n    match count.checked_mul(sum_low)  {\n        None => None,\n        Some(total) if total % 2 == 0 => {\n            let half = total / 2;\n            if half >= i64::MIN && half <= i64::MAX {\n                return Some(half);\n            } else {\n                None\n            }\n        }\n        _ => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2705,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 376
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 419
+   },
+   "wall_ms": 464
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:59:22\n   |\n52 |               match count.checked_mul(sum_low)  {\n   |               -------------------------------- `match` arms have incompatible types\n...\n55 | /                     if half >= i64::MIN && half <= i64::MAX {\n56 | |                         return Some(half);\n57 | |                     }\n   | |_____________________- this is found to be of type `()`\n58 |                   }\n59 |                   _ => None,\n   |                        ^^^^ expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:70:22\n   |\n63 |               match count.checked_mul(sum_low)  {\n   |               -------------------------------- `match` arms have incompatible types\n...\n66 | /                     if half >= i64::MIN && half <= i64::MAX {\n67 | |                         return Some(half);\n68 | |                     }\n   | |_____________________- this is found to be of type `()`\n69 |                   }\n70 |                   _ => None,\n   |                        ^^^^ expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:59:22\n   |\n52 |               match (count.checked_mul(sum_low)) {\n   |               ---------------------------------- `match` arms have incompatible types\n...\n55 | /                     if half >= i64::MIN && half <= i64::MAX {\n56 | |                         return Some(half);\n57 | |                     }\n   | |_____________________- this is found to be of type `()`\n58 |                   }\n59 |                   _ => None,\n   |                        ^^^^ expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:70:22\n   |\n63 |               match (count.checked_mul(sum_low)) {\n   |               ---------------------------------- `match` arms have incompatible types\n...\n66 | /                     if half >= i64::MIN && half <= i64::MAX {\n67 | |                         return Some(half);\n68 | |                     }\n   | |_____________________- this is found to be of type `()`\n69 |                   }\n70 |                   _ => None,\n   |                        ^^^^ expected `()`, found `Option<_>`\n   |\n   = note: expected unit type `()`\n                   found enum `Option<_>`\n\nwarning: unnecessary parentheses around `match` scrutinee expression\n  --> src/lib.rs:52:19\n   |\n52 |             match (count.checked_mul(sum_low)) {\n   |                   ^                          ^\n   |\n   = note: `#[warn(unused_parens)]` (part of `#[warn(unused)]`) on by default\nhelp: remove these parentheses\n   |\n52 -             match (count.checked_mul(sum_low)) {\n52 +             match count.checked_mul(sum_low)  {\n   |\n\nwarning: unnecessary parentheses around `match` scrutinee expression\n  --> src/lib.rs:63:19\n   |\n63 |             match (count.checked_mul(sum_low)) {\n   |                   ^                          ^\n   |\nhelp: remove these parentheses\n   |\n63 -             match (count.checked_mul(sum_low)) {\n63 +             match count.checked_mul(sum_low)  {\n   |\n\nwarning: unnecessary parentheses around `match` scrutinee expression\n  --> src/lib.rs:77:11\n   |\n77 |     match (count.checked_mul(sum_low)) {\n   |           ^                          ^\n   |\nhelp: remove these parentheses\n   |\n77 -     match (count.checked_mul(sum_low)) {\n77 +     match count.checked_mul(sum_low)  {\n   |",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 312
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "89a6252b6c99c655f624db4c487f5ccbe745ee23fd3c672061cb2de6cb634771",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1164
+ }
+}

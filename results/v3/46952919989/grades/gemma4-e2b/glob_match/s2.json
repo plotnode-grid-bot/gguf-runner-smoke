@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "86ce8b88c6af7bdc19a73b5c64aab7fb862716898e11ea93fd43767c9ee17da2",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: can't compare `&char` with `Option<char>`\n  --> src/lib.rs:21:27\n   |\n21 |                 if t_char != Some(next_char) {\n   |                           ^^ no implementation for `&char == Option<char>`\n   |\n   = help: the trait `PartialEq<Option<char>>` is not implemented for `&char`\nhelp: the trait `PartialEq` is implemented for `char`\n  --> <toolchain>/library/core/src/cmp.rs:1876:12\n  ::: <toolchain>/library/core/src/cmp.rs:1900:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `partial_eq_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0277]: can't compare `&char` with `Option<char>`\n  --> src/lib.rs:60:27\n   |\n60 |                 if t_char != Some(p_char) {\n   |                           ^^ no implementation for `&char == Option<char>`\n   |\n   = help: the trait `PartialEq<Option<char>>` is not implemented for `&char`\nhelp: the trait `PartialEq` is implemented for `char`\n  --> <toolchain>/library/core/src/cmp.rs:1876:12\n  ::: <toolchain>/library/core/src/cmp.rs:1900:5\n   |\n   = note: in this macro invocation\n   = note: this error originates in the macro `partial_eq_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    if pattern.is_empty() {\n        return if text.is_empty() { Some(true) } else { Some(false) };\n    }\n\n    let mut p_iter = pattern.chars().peekable();\n    let mut t_iter = text.chars().peekable();\n\n    let mut p_chars = pattern.chars().collect::<Vec<char>>();\n\n    let mut i = 0;\n    while i < p_chars.len() {\n        let p_char = p_chars[i];\n\n        if p_char == '\\\\' {\n            if i + 1 >= p_chars.len() {\n                return None; // Dangling backslash at the end of the pattern\n            }\n            let next_char = p_chars[i + 1];\n            if let Some(t_char) = t_iter.peek() {\n                if t_char != Some(next_char) {\n                    // If there is a character in text, it must match the escaped character\n                    if let Some(t_char) = t_iter.next() {\n                        if t_char != next_char {\n                            return None;\n                        }\n                    } else {\n                        // Text ended, but pattern expected a character to match.\n                        // This is a mismatch if the pattern requires consumption.\n                        // Since we are checking full match at the end, we continue to the end check.\n                    }\n                } else {\n                    // Text is empty or the next character in text doesn't match the escaped character.\n                    // We need to advance text iterator to check if it's exhausted or doesn't match.\n                    // Since we are processing char by char, if t_iter is empty, the match fails unless the pattern ends here.\n                    // For simplicity in this loop structure, we rely on the final check.\n                }\n            } else {\n                // Text is exhausted, but pattern expects an escaped character.\n                // If the pattern continues, it implies consumption is needed.\n                // Since we are only checking for validity here, and the main loop handles consumption,\n                // we just proceed, letting the end check handle if text is too short.\n            }\n            i += 2; // Consume '\\' and the character following it\n        } else if p_char == '*' {\n            // '*' matches any run of characters, including the empty run.\n            // This is the hardest part: we need to skip characters in text until the rest of the pattern matches.\n            // Since we cannot use exponential time, we handle '*' by advancing the text iterator\n            // and letting the next pattern character try to match the current text position.\n            // We must backtrack or use a recursive approach for true greedy matching,\n            // but for simple glob matching, we can try to consume text greedily or non-greedily based on what follows.\n\n            // To avoid exponential complexity, we treat '*' as matching zero or more characters\n            // and rely on the subsequent non-'*' characters to define the structure.\n            // We advance the pattern pointer and continue the loop.\n            i += 1;\n        } else {\n            // Ordinary character match\n            if let Some(t_char) = t_iter.peek() {\n                if t_char != Some(p_char) {\n                    return None;\n                }\n                t_iter.next(); // Consume the character from text\n            } else {\n                // Pattern requires a character, but text is exhausted.\n                // This is only okay if the pattern ends immediately after this character (which it doesn't here, as i < p_chars.len()).\n                // If we are here, it means the remaining pattern requires a character, but text ran out.\n                // This indicates a failure unless the remaining pattern is all '*'s that can match the empty string,\n                // but we handle '*' separately.\n                // For a concrete character match, if text is empty, it fails.\n                return None;\n            }\n            i += 1;\n        }\n    }\n\n    // After iterating through the pattern, check if the text iterator is exhausted.\n    if t_iter.peek().is_none() {\n        Some(true)\n    } else {\n        // If the text still has characters remaining, it's a mismatch.\n        None\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4280,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 363
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 309
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 679
+ }
+}

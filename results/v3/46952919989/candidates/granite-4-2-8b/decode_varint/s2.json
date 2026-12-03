@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 7763 64-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 763.641
+ },
+ "gguf_sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "granite-4-2-8b",
+ "prompt_sha256": "ff55a55d3c3f05f88d10c4542c9eff139f1ac8ec93696e7ea2e940a7c7d3faff",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut vals: Vec<u64> = Vec::new();\n    let mut i = 0usize;\n    while i < bytes.len() {\n        if i + 1 > bytes.len() {\n            return None;\n        }\n        let mut val = 0u64;\n        let mut len = 0usize;\n        let mut seen_nonzero = false;\n        loop {\n            if len == 10 {\n                return None; // more than 10 bytes for one integer\n            }\n            if i + len >= bytes.len() {\n                return None; // truncated\n            }\n            let byte = bytes[i + len];\n            if byte & 0x80 != 0 {\n                len += 1;\n                if len == 1 && byte == 0x00 {\n                    // single zero byte is valid, but if we have more bytes after zero start it's overlong\n                    // we will continue; overlong check happens after we finish reading the integer\n                }\n                val = (val << 7) | (byte & 0x7F);\n                if byte == 0x00 && len > 1 {\n                    // overlong: zero byte not allowed as non-last byte\n                    return None;\n                }\n                i += 1;\n                continue;\n            }\n            // last byte (high bit clear)\n            val = (val << 7) | (byte & 0x7F);\n            len += 1;\n            if len == 1 && byte == 0x00 {\n                seen_nonzero = false; // zero byte alone is fine\n            } else {\n                seen_nonzero = true;\n            }\n            break;\n        }\n        // after reading integer, check overlong: if len > 1 and the first byte was 0x00? Actually overlong definition: an integer of two or more bytes whose last byte is 0x00.\n        // But also [0x80,0x00] is bad because last byte 0x00 and length>1.\n        // However zero alone (0x00) is fine.\n        // So check: if len > 1 && val == 0 { return None }? Wait: [0x01,0x80,0x00] would be overlong if last byte 0x00 and len>1. But val might not be zero because first byte non-zero.\n        // Example: [0x80,0x00] -> val = 0, len=2 -> overlong.\n        // Example: [0x01,0x80,0x00] -> this is two integers? Actually [0x01,0x80,0x00] would be first integer 1 (byte 0x01), second integer [0x80,0x00] overlong -> None.\n        // So we need to check the integer we just decoded: if len > 1 && val == 0 { return None }? But [0x80,0x01] val = 1, len=2, not overlong because last byte not 0x00.\n        // Overlong is defined as \"an integer of two or more bytes whose last byte is 0x00\". So only if the last byte (the one without high bit) is 0x00 and length>1.\n        // That means if len > 1 and byte (the last byte) == 0x00 -> overlong.\n        // But our loop sets len after including the last byte. We have the last byte value in `byte` at the iteration where high bit clear.\n        // We can store the last byte value.\n        // Simpler: during reading, if we read the second byte and it is 0x00 while the first byte was 0x80 (i.e., we have two bytes and the last is 0x00), reject.\n        // But also more than two bytes where last is 0x00 is overlong.\n        // So after reading the integer, we need to check: if len > 1 && (bytes[i - len] == 0x00)? No, the last byte is bytes[i + len - 1].\n        // We have i pointing to start of integer, and we consumed len bytes up to index i+len-1.\n        // The last byte is bytes[i+len-1]. If len > 1 and bytes[i+len-1] == 0x00, then overlong -> None.",
+ "run_id": "46952919989",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "decode_varint",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 522,
+  "predicted_ms": 761999.654,
+  "predicted_n": 1024,
+  "predicted_per_second": 1.3425202946351995,
+  "prompt_ms": 883.38,
+  "prompt_n": 1,
+  "prompt_per_second": 1.1320156670968327,
+  "wall_s": 763.641
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 523
+ },
+ "wrapped_completion": null
+}

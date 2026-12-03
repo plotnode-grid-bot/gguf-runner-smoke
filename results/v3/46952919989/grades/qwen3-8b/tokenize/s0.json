@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "067fda1ae5b578f8cb73a6253b4ff795f15259679d23e991def25bcd79a2e474",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0527",
+ "diagnostics": "error[E0527]: pattern requires 1 element but array has 2\n  --> src/lib.rs:76:17\n   |\n76 |                 [b\"->\"] => {\n   |                 ^^^^^^^ expected 2 elements\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:76:18\n   |\n55 |             match two_char {\n   |                   -------- this expression has type `[u8; 2]`\n...\n76 |                 [b\"->\"] => {\n   |                  ^^^^^ expected `u8`, found `&[u8; 2]`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0527"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut pos = 0;\n    let src_bytes = src.as_bytes();\n    let len = src_bytes.len();\n\n    while pos < len {\n        let c = src_bytes[pos];\n        if c == b' ' {\n            pos += 1;\n            continue;\n        }\n\n        if c.is_ascii_whitespace() {\n            return Err(pos);\n        }\n\n        if c.is_ascii_digit() {\n            let start = pos;\n            while pos < len && src_bytes[pos].is_ascii_digit() {\n                pos += 1;\n            }\n            let num_str = &src[start..pos];\n            if num_str.len() > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if num_str.parse::<u16>().unwrap_or(0) > 65535 {\n                return Err(start);\n            }\n            let next = if pos < len { src_bytes[pos] } else { b'\\0' };\n            if next.is_ascii_alphabetic() || next == b'_' {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", num_str));\n            continue;\n        }\n\n        if c.is_ascii_alphabetic() || c == b'_' {\n            let start = pos;\n            while pos < len && (src_bytes[pos].is_ascii_alphanumeric() || src_bytes[pos] == b'_') {\n                pos += 1;\n            }\n            let word = &src[start..pos];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            continue;\n        }\n\n        if pos + 1 < len {\n            let next = src_bytes[pos + 1];\n            let two_char = [c, next];\n            match two_char {\n                [b'=', b'='] => {\n                    tokens.push(\"op:==\".to_string());\n                    pos += 2;\n                    continue;\n                }\n                [b'!', b'='] => {\n                    tokens.push(\"op:!=\".to_string());\n                    pos += 2;\n                    continue;\n                }\n                [b'<', b'='] => {\n                    tokens.push(\"op:<=\".to_string());\n                    pos += 2;\n                    continue;\n                }\n                [b'>', b'='] => {\n                    tokens.push(\"op:>= \".to_string());\n                    pos += 2;\n                    continue;\n                }\n                [b'->'] => {\n                    tokens.push(\"op:->\".to_string());\n                    pos += 2;\n                    continue;\n                }\n                _ => {}\n            }\n        }\n\n        if c.is_ascii_alphabetic() || c == b'_' || c.is_ascii_digit() {\n            tokens.push(format!(\"op:{}\", c as char));\n            pos += 1;\n            continue;\n        }\n\n        return Err(pos);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut tokens = Vec::new();\n    let mut pos = 0;\n    let src_bytes = src.as_bytes();\n    let len = src_bytes.len();\n\n    while pos < len {\n        let c = src_bytes[pos];\n        if c == b' ' {\n            pos += 1;\n            continue;\n        }\n\n        if c.is_ascii_whitespace() {\n            return Err(pos);\n        }\n\n        if c.is_ascii_digit() {\n            let start = pos;\n            while pos < len && src_bytes[pos].is_ascii_digit() {\n                pos += 1;\n            }\n            let num_str = &src[start..pos];\n            if num_str.len() > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if num_str.parse::<u16>().unwrap_or(0) > 65535 {\n                return Err(start);\n            }\n            let next = if pos < len { src_bytes[pos] } else { b'\\0' };\n            if next.is_ascii_alphabetic() || next == b'_' {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", num_str));\n            continue;\n        }\n\n        if c.is_ascii_alphabetic() || c == b'_' {\n            let start = pos;\n            while pos < len && (src_bytes[pos].is_ascii_alphanumeric() || src_bytes[pos] == b'_') {\n                pos += 1;\n            }\n            let word = &src[start..pos];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            continue;\n        }\n\n        if pos + 1 < len {\n            let next = src_bytes[pos + 1];\n            let two_char = [c, next];\n            match two_char {\n                [b'=', b'='] => {\n                    tokens.push(\"op:==\".to_string());\n                    pos += 2;\n                    continue;\n                }\n                [b'!', b'='] => {\n                    tokens.push(\"op:!=\".to_string());\n                    pos += 2;\n                    continue;\n                }\n                [b'<', b'='] => {\n                    tokens.push(\"op:<=\".to_string());\n                    pos += 2;\n                    continue;\n                }\n                [b'>', b'='] => {\n                    tokens.push(\"op:>= \".to_string());\n                    pos += 2;\n                    continue;\n                }\n                [b\"->\"] => {\n                    tokens.push(\"op:->\".to_string());\n                    pos += 2;\n                    continue;\n                }\n                _ => {}\n            }\n        }\n\n        if c.is_ascii_alphabetic() || c == b'_' || c.is_ascii_digit() {\n            tokens.push(format!(\"op:{}\", c as char));\n            pos += 1;\n            continue;\n        }\n\n        return Err(pos);\n    }\n\n    Ok(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2834,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0527"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 314
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 368
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0527"
+   ],
+   "diagnostics_after": "error[E0527]: pattern requires 1 element but array has 2\n  --> src/lib.rs:76:17\n   |\n76 |                 [b\"->\"] => {\n   |                 ^^^^^^^ expected 2 elements\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:76:18\n   |\n55 |             match two_char {\n   |                   -------- this expression has type `[u8; 2]`\n...\n76 |                 [b\"->\"] => {\n   |                  ^^^^^ expected `u8`, found `&[u8; 2]`",
+   "diagnostics_before": "error: character literal may only contain one codepoint\n  --> src/lib.rs:76:18\n   |\n76 |                 [b'->'] => {\n   |                  ^^^^^\n   |\nhelp: if you meant to write a byte string literal, use double quotes\n   |\n76 -                 [b'->'] => {\n76 +                 [b\"->\"] => {\n   |\n\nerror[E0527]: pattern requires 1 element but array has 2\n  --> src/lib.rs:76:17\n   |\n76 |                 [b'->'] => {\n   |                 ^^^^^^^ expected 2 elements",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "wall_ms": 258
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 950
+ }
+}

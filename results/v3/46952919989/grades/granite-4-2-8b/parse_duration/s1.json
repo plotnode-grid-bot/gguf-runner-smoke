@@ -1,0 +1,113 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7346a7c67d09c7f4d9c72f84ca9ba5095d2f52b42cdfd12efb2909c9910dac05",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:25:41\n   |\n25 |         if num_str.len() > 1 && num_str[0] == '0' {\n   |                                         ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:14\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:29\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |                             ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:44\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |                                            ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:38:22\n   |\n38 |         let unit = s[i];\n   |                      ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0599",
+  "E0615"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut i = 0;\n    let len = s.len();\n    let mut total = 0u64;\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    while i < len {\n        if i + 1 >= len {\n            return None;\n        }\n        if s[i..i+1].is_ascii_digit() == false {\n            return None;\n        }\n        let mut num_start = i;\n        while i < len && s[i..i+1].is_ascii_digit() {\n            i += 1;\n        }\n        if num_start == i {\n            return None;\n        }\n        let num_str = &s[num_start..i];\n        // check leading zero rule\n        if num_str.len() > 1 && num_str[0] == '0' {\n            return None;\n        }\n        let num = match num_str.parse::<u64> {\n            Ok(n) => n,\n            Err(_) => return None,\n        };\n        if i >= len {\n            return None;\n        }\n        if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n            return None;\n        }\n        let unit = s[i];\n        i += 1;\n\n        if unit == 'h' {\n            if seen_m || seen_s {\n                return None;\n            }\n            if num * 3600 > u64::MAX - total {\n                return None;\n            }\n            total += num * 3600;\n            seen_h = true;\n        } else if unit == 'm' {\n            if seen_s {\n                return None;\n            }\n            if seen_h == false && seen_m {\n                return None;\n            }\n            if num * 60 > u64::MAX - total {\n                return None;\n            }\n            total += num * 60;\n            seen_m = true;\n        } else if unit == 's' {\n            if seen_s {\n                return None;\n            }\n            if seen_h == false && seen_m == false && seen_s {\n                return None;\n            }\n            if num > u64::MAX - total {\n                return None;\n            }\n            total += num;\n            seen_s = true;\n        } else {\n            return None;\n        }\n    }\n\n    if seen_h == false && seen_m == false && seen_s == false {\n        return None;\n    }\n    Some(total)\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut i = 0;\n    let len = s.len();\n    let mut total = 0u64;\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    while i < len {\n        if i + 1 >= len {\n            return None;\n        }\n        if s[i..i+1].is_ascii() == false {\n            return None;\n        }\n        let mut num_start = i;\n        while i < len && s[i..i+1].is_ascii() {\n            i += 1;\n        }\n        if num_start == i {\n            return None;\n        }\n        let num_str = &s[num_start..i];\n        // check leading zero rule\n        if num_str.len() > 1 && num_str[0] == '0' {\n            return None;\n        }\n        let num = match num_str.parse::<u64>() {\n            Ok(n) => n,\n            Err(_) => return None,\n        };\n        if i >= len {\n            return None;\n        }\n        if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n            return None;\n        }\n        let unit = s[i];\n        i += 1;\n\n        if unit == 'h' {\n            if seen_m || seen_s {\n                return None;\n            }\n            if num * 3600 > u64::MAX - total {\n                return None;\n            }\n            total += num * 3600;\n            seen_h = true;\n        } else if unit == 'm' {\n            if seen_s {\n                return None;\n            }\n            if seen_h == false && seen_m {\n                return None;\n            }\n            if num * 60 > u64::MAX - total {\n                return None;\n            }\n            total += num * 60;\n            seen_m = true;\n        } else if unit == 's' {\n            if seen_s {\n                return None;\n            }\n            if seen_h == false && seen_m == false && seen_s {\n                return None;\n            }\n            if num > u64::MAX - total {\n                return None;\n            }\n            total += num;\n            seen_s = true;\n        } else {\n            return None;\n        }\n    }\n\n    if seen_h == false && seen_m == false && seen_s == false {\n        return None;\n    }\n    Some(total)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2102,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599",
+    "E0615"
+   ],
+   "errors": 8,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 391
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 467
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:25:41\n   |\n25 |         if num_str.len() > 1 && num_str[0] == '0' {\n   |                                         ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:14\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:29\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |                             ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:44\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |                                            ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:38:22\n   |\n38 |         let unit = s[i];\n   |                      ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+   "diagnostics_before": "error[E0599]: no method named `is_ascii_digit` found for type `str` in the current scope\n  --> src/lib.rs:13:22\n   |\n13 |         if s[i..i+1].is_ascii_digit() == false {\n   |                      ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name\n   |\n13 -         if s[i..i+1].is_ascii_digit() == false {\n13 +         if s[i..i+1].is_ascii() == false {\n   |\n\nerror[E0599]: no method named `is_ascii_digit` found for type `str` in the current scope\n  --> src/lib.rs:17:36\n   |\n17 |         while i < len && s[i..i+1].is_ascii_digit() {\n   |                                    ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name\n   |\n17 -         while i < len && s[i..i+1].is_ascii_digit() {\n17 +         while i < len && s[i..i+1].is_ascii() {\n   |\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:25:41\n   |\n25 |         if num_str.len() > 1 && num_str[0] == '0' {\n   |                                         ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0615]: attempted to take value of method `parse` on type `&str`\n  --> src/lib.rs:28:33\n   |\n28 |         let num = match num_str.parse::<u64> {\n   |                                 ^^^^^ method, not a field\n   |\nhelp: use parentheses to call the method\n   |\n28 |         let num = match num_str.parse::<u64>() {\n   |                                             ++\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:14\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:29\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |                             ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:35:44\n   |\n35 |         if s[i] != 'h' && s[i] != 'm' && s[i] != 's' {\n   |                                            ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:38:22\n   |\n38 |         let unit = s[i];\n   |                      ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements\n[... diagnostics cut ...]",
+   "errors": 5,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 310
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1178
+ }
+}

@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "39dc10b71e4786446aeeb77e942d88f23d1aee29f344258c25fcabfd02635c32",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0599",
+ "diagnostics": "error[E0599]: no method named `index` found for struct `String` in the current scope\n  --> src/lib.rs:23:49\n   |\n23 |     Some(order.into_iter().map(|k| (k, result[k.index(&k).unwrap()].1)).collect())\n   |                                                 ^^^^^\n   |\n  --> <toolchain>/library/core/src/ops/index.rs:73:7\n   |\n   = note: the method is available for `String` here\n   |\n   = help: items from traits can only be used if the trait is in scope\nhelp: trait `Index` which provides `index` is implemented but not in scope; perhaps you want to import it\n   |\n 1 + use std::ops::Index;\n   |\nhelp: there is a method `index_mut` with a similar name\n   |\n23 |     Some(order.into_iter().map(|k| (k, result[k.index_mut(&k).unwrap()].1)).collect())\n   |                                                      ++++\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:49:37\n   |\n49 |                 let next = rest.get(i + 1).map(|s| s.chars().next())?;\n   |                                 --- ^^^^^ string indices are ranges of `usize`\n   |                                 |\n   |                                 required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut order: Vec<String> = Vec::new();\n    for line in text.split('\\n') {\n        let line = line.strip_suffix('\\r').unwrap_or(line);\n        let Some((key, value)) = parse_line(line)\n        else {\n            return None;\n        };\n        match key {\n            Some(key) => {\n                match result.iter_mut().find(|(k, _)| *k == key) {\n                    Some(entry) => entry.1 = value,\n                    None => {\n                        result.push((key.clone(), value));\n                        order.push(key);\n                    }\n                }\n            }\n            None => {}\n        }\n    }\n    Some(order.into_iter().map(|k| (k, result[k.index_of(&k).unwrap()].1)).collect())\n}\n\nfn parse_line(line: &str) -> Option<(Option<String>, String)> {\n    let trimmed = line.trim_start();\n    if trimmed.is_empty() || trimmed.starts_with('#') {\n        return Some((None, String::new()));\n    }\n    let Some((key, rest)) = trimmed.split_once('=') else {\n        return None;\n    };\n    let key = key.trim_end();\n    if key.is_empty() {\n        return None;\n    }\n    if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n        return None;\n    }\n    let rest = rest.trim_start();\n    if let Some(rest) = rest.strip_prefix('\"') {\n        let Some(rest) = rest.strip_suffix('\"') else {\n            return None;\n        };\n        let mut value = String::new();\n        for (i, c) in rest.char_indices() {\n            if c == '\\\\' {\n                let next = rest.get(i + 1).map(|s| s.chars().next())?;\n                let value = match next {\n                    '\"' => {\n                        value.push('\"');\n                        value\n                    }\n                    '\\\\' => {\n                        value.push('\\\\');\n                        value\n                    }\n                    _ => return None,\n                };\n                value.push(next);\n            } else {\n                value.push(c);\n            }\n        }\n        let rest = rest.trim_start_matches('#');\n        let rest = rest.trim_end();\n        if !rest.is_empty() {\n            return None;\n        }\n        Some((Some(key.to_string()), value))\n    } else {\n        let value = rest.split('#').next().unwrap_or(\"\");\n        let value = value.trim_end();\n        if value.contains('\"') {\n            return None;\n        }\n        Some((Some(key.to_string()), value.to_string()))\n    }\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut order: Vec<String> = Vec::new();\n    for line in text.split('\\n') {\n        let line = line.strip_suffix('\\r').unwrap_or(line);\n        let Some((key, value)) = parse_line(line)\n        else {\n            return None;\n        };\n        match key {\n            Some(key) => {\n                match result.iter_mut().find(|(k, _)| *k == key) {\n                    Some(entry) => entry.1 = value,\n                    None => {\n                        result.push((key.clone(), value));\n                        order.push(key);\n                    }\n                }\n            }\n            None => {}\n        }\n    }\n    Some(order.into_iter().map(|k| (k, result[k.index(&k).unwrap()].1)).collect())\n}\n\nfn parse_line(line: &str) -> Option<(Option<String>, String)> {\n    let trimmed = line.trim_start();\n    if trimmed.is_empty() || trimmed.starts_with('#') {\n        return Some((None, String::new()));\n    }\n    let Some((key, rest)) = trimmed.split_once('=') else {\n        return None;\n    };\n    let key = key.trim_end();\n    if key.is_empty() {\n        return None;\n    }\n    if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n        return None;\n    }\n    let rest = rest.trim_start();\n    if let Some(rest) = rest.strip_prefix('\"') {\n        let Some(rest) = rest.strip_suffix('\"') else {\n            return None;\n        };\n        let mut value = String::new();\n        for (i, c) in rest.char_indices() {\n            if c == '\\\\' {\n                let next = rest.get(i + 1).map(|s| s.chars().next())?;\n                let value = match next {\n                    '\"' => {\n                        value.push('\"');\n                        value\n                    }\n                    '\\\\' => {\n                        value.push('\\\\');\n                        value\n                    }\n                    _ => return None,\n                };\n                value.push(next);\n            } else {\n                value.push(c);\n            }\n        }\n        let rest = rest.trim_start_matches('#');\n        let rest = rest.trim_end();\n        if !rest.is_empty() {\n            return None;\n        }\n        Some((Some(key.to_string()), value))\n    } else {\n        let value = rest.split('#').next().unwrap_or(\"\");\n        let value = value.trim_end();\n        if value.contains('\"') {\n            return None;\n        }\n        Some((Some(key.to_string()), value.to_string()))\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2578,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 366
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 412
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `index` found for struct `String` in the current scope\n  --> src/lib.rs:23:49\n   |\n23 |     Some(order.into_iter().map(|k| (k, result[k.index(&k).unwrap()].1)).collect())\n   |                                                 ^^^^^\n   |\n  --> <toolchain>/library/core/src/ops/index.rs:73:7\n   |\n   = note: the method is available for `String` here\n   |\n   = help: items from traits can only be used if the trait is in scope\nhelp: trait `Index` which provides `index` is implemented but not in scope; perhaps you want to import it\n   |\n 1 + use std::ops::Index;\n   |\nhelp: there is a method `index_mut` with a similar name\n   |\n23 |     Some(order.into_iter().map(|k| (k, result[k.index_mut(&k).unwrap()].1)).collect())\n   |                                                      ++++\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:49:37\n   |\n49 |                 let next = rest.get(i + 1).map(|s| s.chars().next())?;\n   |                                 --- ^^^^^ string indices are ranges of `usize`\n   |                                 |\n   |                                 required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4",
+   "diagnostics_before": "error[E0599]: no method named `index_of` found for struct `String` in the current scope\n  --> src/lib.rs:23:49\n   |\n23 |     Some(order.into_iter().map(|k| (k, result[k.index_of(&k).unwrap()].1)).collect())\n   |                                                 ^^^^^^^^\n   |\nhelp: there is a method `index` with a similar name\n   |\n23 -     Some(order.into_iter().map(|k| (k, result[k.index_of(&k).unwrap()].1)).collect())\n23 +     Some(order.into_iter().map(|k| (k, result[k.index(&k).unwrap()].1)).collect())\n   |\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:49:37\n   |\n49 |                 let next = rest.get(i + 1).map(|s| s.chars().next())?;\n   |                                 --- ^^^^^ string indices are ranges of `usize`\n   |                                 |\n   |                                 required by a bound introduced by this call\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\nnote: required by a bound in `core::str::<impl str>::get`\n  --> <toolchain>/library/core/src/str/mod.rs:619:4",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 322
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1113
+ }
+}

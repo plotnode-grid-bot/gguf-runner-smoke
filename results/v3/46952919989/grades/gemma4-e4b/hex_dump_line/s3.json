@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "08ecb812cc3673372b5b38df19c66368363213e2a198fa68c4fd406e0920a8f9",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:33:73\n   |\n33 |         if char == ' ' && i > 0 && trimmed_data_str.chars().nth(i-1) != ' ' {\n   |                                    ---------------------------------    ^^^ expected `Option<char>`, found `char`\n   |                                    |\n   |                                    expected because this is `Option<char>`\n   |\n   = note: expected enum `Option<char>`\n              found type `char`\nhelp: try wrapping the expression in `Some`\n   |\n33 |         if char == ' ' && i > 0 && trimmed_data_str.chars().nth(i-1) != Some(' ') {\n   |                                                                         +++++   +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let offset_str = parts[0];\n    let data_str = parts[1];\n\n    if offset_str.len() != 4 || offset_str.chars().any(|c| !c.is_ascii_hexdigit()) {\n        return None;\n    }\n\n    let offset = u32::from_str_radix(offset_str, 16).ok()?;\n\n    let mut bytes = Vec::new();\n    let mut current_pos = 0;\n\n    // The data_str must start with a space if there are bytes\n    if data_str.is_empty() {\n        return None;\n    }\n\n    let trimmed_data_str = data_str.trim_start();\n    if trimmed_data_str.is_empty() {\n        return None;\n    }\n\n    let mut byte_strings = Vec::new();\n    let mut current_byte_start = 0;\n\n    for (i, char) in trimmed_data_str.chars().enumerate() {\n        if char == ' ' && i > 0 && trimmed_data_str.chars().nth(i-1) != ' ' {\n            let potential_byte = &trimmed_data_str[current_byte_start..i];\n            if potential_byte.len() == 2 && potential_byte.chars().all(|c| c.is_ascii_hexdigit()) {\n                byte_strings.push(potential_byte);\n                current_byte_start = i + 1;\n            } else {\n                return None;\n            }\n        }\n    }\n\n    let last_potential_byte = &trimmed_data_str[current_byte_start..];\n    if last_potential_byte.len() == 2 && last_potential_byte.chars().all(|c| c.is_ascii_hexdigit()) {\n        byte_strings.push(last_potential_byte);\n    } else {\n        return None;\n    }\n\n    // Check for double spaces or trailing characters that aren't part of a valid byte structure\n    // Reconstruct the expected string from byte_strings and check against trimmed_data_str\n    let expected_data_str: String = byte_strings.iter().map(|s| format!(\" {} \", s)).collect::<String>()\n        .trim_start()\n        .to_string();\n\n    // The structure must be exactly: \"XX XX XX ...\" with single spaces separating bytes, \n    // and nothing else after the last byte.\n    if trimmed_data_str != expected_data_str {\n        return None;\n    }\n\n    // Check for minimum and maximum bytes (1 to 16)\n    if byte_strings.len() == 0 || byte_strings.len() > 16 {\n        return None;\n    }\n\n    // Check offset constraint (Offset + NumBytes <= 65536)\n    if offset.checked_add(byte_strings.len() as u32).map_or(true, |sum| sum > 65536) {\n        return None;\n    }\n\n    for byte_str in byte_strings {\n        let byte_val = u8::from_str_radix(byte_str, 16).ok()?;\n        bytes.push(byte_val);\n    }\n\n    Some((offset, bytes))\n}\n",
+  "fixed": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let offset_str = parts[0];\n    let data_str = parts[1];\n\n    if offset_str.len() != 4 || offset_str.chars().any(|c| !c.is_ascii_hexdigit()) {\n        return None;\n    }\n\n    let offset = u32::from_str_radix(offset_str, 16).ok()?;\n\n    let mut bytes = Vec::new();\n    let mut current_pos = 0;\n\n    // The data_str must start with a space if there are bytes\n    if data_str.is_empty() {\n        return None;\n    }\n\n    let trimmed_data_str = data_str.trim_start();\n    if trimmed_data_str.is_empty() {\n        return None;\n    }\n\n    let mut byte_strings = Vec::new();\n    let mut current_byte_start = 0;\n\n    for (i, char) in trimmed_data_str.chars().enumerate() {\n        if char == ' ' && i > 0 && trimmed_data_str.chars().nth(i-1) != Some(' ') {\n            let potential_byte = &trimmed_data_str[current_byte_start..i];\n            if potential_byte.len() == 2 && potential_byte.chars().all(|c| c.is_ascii_hexdigit()) {\n                byte_strings.push(potential_byte);\n                current_byte_start = i + 1;\n            } else {\n                return None;\n            }\n        }\n    }\n\n    let last_potential_byte = &trimmed_data_str[current_byte_start..];\n    if last_potential_byte.len() == 2 && last_potential_byte.chars().all(|c| c.is_ascii_hexdigit()) {\n        byte_strings.push(last_potential_byte);\n    } else {\n        return None;\n    }\n\n    // Check for double spaces or trailing characters that aren't part of a valid byte structure\n    // Reconstruct the expected string from byte_strings and check against trimmed_data_str\n    let expected_data_str: String = byte_strings.iter().map(|s| format!(\" {} \", s)).collect::<String>()\n        .trim_start()\n        .to_string();\n\n    // The structure must be exactly: \"XX XX XX ...\" with single spaces separating bytes, \n    // and nothing else after the last byte.\n    if trimmed_data_str != expected_data_str {\n        return None;\n    }\n\n    // Check for minimum and maximum bytes (1 to 16)\n    if byte_strings.len() == 0 || byte_strings.len() > 16 {\n        return None;\n    }\n\n    // Check offset constraint (Offset + NumBytes <= 65536)\n    if offset.checked_add(byte_strings.len() as u32).map_or(true, |sum| sum > 65536) {\n        return None;\n    }\n\n    for byte_str in byte_strings {\n        let byte_val = u8::from_str_radix(byte_str, 16).ok()?;\n        bytes.push(byte_val);\n    }\n\n    Some((offset, bytes))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2560,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 359
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 375
+   },
+   "wall_ms": 426
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n  --> src/lib.rs:17:9\n   |\n17 |     let mut current_pos = 0;\n   |         ----^^^^^^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `current_pos`\n  --> src/lib.rs:17:9\n   |\n17 |     let mut current_pos = 0;\n   |         ^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_current_pos`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:33:73\n   |\n33 |         if char == ' ' && i > 0 && trimmed_data_str.chars().nth(i-1) != ' ' {\n   |                                    ---------------------------------    ^^^ expected `Option<char>`, found `char`\n   |                                    |\n   |                                    expected because this is `Option<char>`\n   |\n   = note: expected enum `Option<char>`\n              found type `char`\nhelp: try wrapping the expression in `Some`\n   |\n33 |         if char == ' ' && i > 0 && trimmed_data_str.chars().nth(i-1) != Some(' ') {\n   |                                                                         +++++   +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 316
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1173
+   },
+   "wall_ms": 1209
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 3,
+     "input": "hex_dump_line(\"00FF: aB\")",
+     "want": "Some((255, [171]))"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "hex_dump_line(\"0010: 48 65 6c 6c 6f\")",
+     "want": "Some((16, [72, 101, 108, 108, 111]))"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 166
+   },
+   "status": "wrong_answer",
+   "wall_ms": 472
+  },
+  {
+   "failures": [
+    {
+     "index": 4
+    },
+    {
+     "index": 41
+    },
+    {
+     "index": 42
+    },
+    {
+     "index": 43
+    },
+    {
+     "index": 44
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2070,
+    "cases_run": 2070,
+    "mismatches": 874,
+    "missing": 0,
+    "panics": 50,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 471
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "68e16b4c3639f95f0349fe70e14af36d41e0d50757931f57d38667efab889538",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3499
+ }
+}

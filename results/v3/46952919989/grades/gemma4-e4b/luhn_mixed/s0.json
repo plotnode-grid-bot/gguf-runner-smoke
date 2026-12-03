@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "48a51d709efb39c2eef6a138d26002c74758a8c68186e5c1eeeb6b938e81b4c3",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `usize` cannot be dereferenced\n  --> src/lib.rs:59:24\n   |\n59 |                     if *len < 1 || *len > 4 {\n   |                        ^^^^ can't be dereferenced\n\nerror[E0614]: type `usize` cannot be dereferenced\n  --> src/lib.rs:59:36\n   |\n59 |                     if *len < 1 || *len > 4 {\n   |                                    ^^^^ can't be dereferenced",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut digits_only = String::new();\n    let mut has_separator = false;\n    let mut separator_char: Option<char> = None;\n\n    for &c in chars.iter() {\n        if c.is_ascii_digit() {\n            digits_only.push(c);\n        } else if c == ' ' || c == '-' {\n            has_separator = true;\n            if separator_char.is_none() {\n                separator_char = Some(c);\n            } else if separator_char != Some(c) {\n                return false; // Mixed separators\n            }\n        } else {\n            return false; // Invalid character\n        }\n    }\n\n    if digits_only.is_empty() {\n        return false;\n    }\n\n    if digits_only.chars().all(|c| c == '0') {\n        return false;\n    }\n\n    let groups: Vec<&str> = if has_separator {\n        let sep = separator_char.unwrap();\n        s.split(sep).collect()\n    } else {\n        vec![s]\n    };\n\n    if has_separator {\n        let mut group_counts = Vec::new();\n        for group in &groups {\n            if group.is_empty() {\n                return false; // Empty group (leading, trailing, or double separator)\n            }\n            let len = group.chars().filter(|c| c.is_ascii_digit()).count();\n            group_counts.push(len);\n        }\n\n        if group_counts.len() > 1 {\n            let last_group_len = group_counts.last().unwrap();\n            for (i, &len) in group_counts.iter().enumerate() {\n                if i < group_counts.len() - 1 {\n                    if len != 4 {\n                        return false; // Non-last group must have 4 digits\n                    }\n                } else {\n                    if *len < 1 || *len > 4 {\n                        return false; // Last group must have 1 to 4 digits\n                    }\n                }\n            }\n        }\n    }\n\n    let digit_count = digits_only.len();\n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n\n    let digits: Vec<u32> = digits_only.chars().map(|c| c.to_digit(10).unwrap()).collect();\n\n    let mut sum = 0;\n    for (i, &digit) in digits.iter().enumerate() {\n        // Position from the right: 0 is the rightmost digit\n        let pos_from_right = digits.len() - 1 - i;\n\n        if pos_from_right % 2 == 1 {\n            // Odd position from the right (1, 3, 5, ...) -> Double\n            let doubled = digit * 2;\n            let adjusted = if doubled > 9 { doubled - 9 } else { doubled };\n            sum += adjusted;\n        } else {\n            // Even position from the right (0, 2, 4, ...) -> Leave as is\n            sum += digit;\n        }\n    }\n\n    sum % 10 == 0\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2712,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 358
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 317
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 682
+ }
+}

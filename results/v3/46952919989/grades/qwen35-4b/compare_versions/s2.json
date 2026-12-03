@@ -1,0 +1,114 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cf46982d636b5348de95ff02cbae1b5bc165a59fe8716b64b642d8a0036f52b9",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0614",
+ "diagnostics": "error[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:53:26\n   |\n53 |             a_parts.push(*part);\n   |                          ^^^^^ can't be dereferenced\n\nerror[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:61:26\n   |\n61 |             b_parts.push(*part);\n   |                          ^^^^^ can't be dereferenced\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:13\n   |\n41 |         Ok((parts, None))\n   |             ^^^^^ expected `Vec<u64>`, found `Vec<&str>`\n   |\n   = note: expected struct `Vec<u64>`\n              found struct `Vec<&str>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Result<(Vec<u64>, Option<&str>), ()> {\n        if s.is_empty() {\n            return Err(());\n        }\n\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.is_empty() || parts.len() > 4 {\n            return Err(());\n        }\n\n        for (i, part) in parts.iter().enumerate() {\n            if part.is_empty() {\n                return Err(());\n            }\n            if !part.chars().all(|c| c.is_ascii_digit()) {\n                return Err(());\n            }\n            if i != 0 && part.starts_with('0') {\n                return Err(());\n            }\n            let num: u64 = part.parse().map_err(|_| ())?;\n            if num > 65535 {\n                return Err(());\n            }\n        }\n\n        if let Some(rest) = s.strip_prefix(parts.join(\".\")) {\n            if !rest.starts_with('-') {\n                return Err(());\n            }\n            let tag_part = rest[1..].to_string();\n            if tag_part.is_empty() {\n                return Err(());\n            }\n            if tag_part.chars().any(|c| !c.is_ascii_lowercase()) {\n                return Err(());\n            }\n        }\n\n        Ok((parts, None))\n    }\n\n    fn extract_tag(s: &str) -> Option<&str> {\n        s.rsplitn(2, '-').next().map(|_| &s[..])\n    }\n\n    let mut a_parts: Vec<u64> = Vec::new();\n    let mut b_parts: Vec<u64> = Vec::new();\n\n    if let Ok((parts, _)) = parse_version(a) {\n        for part in parts {\n            a_parts.push(*part);\n        }\n    } else {\n        return None;\n    }\n\n    if let Ok((parts, _)) = parse_version(b) {\n        for part in parts {\n            b_parts.push(*part);\n        }\n    } else {\n        return None;\n    }\n\n    let mut i = 0;\n    while i < a_parts.len() || i < b_parts.len() {\n        let a_val = if i < a_parts.len() { a_parts[i] } else { 0 };\n        let b_val = if i < b_parts.len() { b_parts[i] } else { 0 };\n\n        if a_val < b_val {\n            return Some(std::cmp::Ordering::Less);\n        } else if a_val > b_val {\n            return Some(std::cmp::Ordering::Greater);\n        }\n        i += 1;\n    }\n\n    let a_tag: Option<&str> = a.split('-').last().map(|s| {\n        if s.is_empty() {\n            return None;\n        }\n        s\n    });\n    let b_tag: Option<&str> = b.split('-').last().map(|s| {\n        if s.is_empty() {\n            return None;\n        }\n        s\n    });\n\n    match (a_tag, b_tag) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(tag_a), Some(tag_b)) => {\n            if tag_a < tag_b {\n                Some(std::cmp::Ordering::Less)\n            } else if tag_a > tag_b {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version(s: &str) -> Result<(Vec<u64>, Option<&str>), ()> {\n        if s.is_empty() {\n            return Err(());\n        }\n\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.is_empty() || parts.len() > 4 {\n            return Err(());\n        }\n\n        for (i, part) in parts.iter().enumerate() {\n            if part.is_empty() {\n                return Err(());\n            }\n            if !part.chars().all(|c| c.is_ascii_digit()) {\n                return Err(());\n            }\n            if i != 0 && part.starts_with('0') {\n                return Err(());\n            }\n            let num: u64 = part.parse().map_err(|_| ())?;\n            if num > 65535 {\n                return Err(());\n            }\n        }\n\n        if let Some(rest) = s.strip_prefix(&parts.join(\".\")) {\n            if !rest.starts_with('-') {\n                return Err(());\n            }\n            let tag_part = rest[1..].to_string();\n            if tag_part.is_empty() {\n                return Err(());\n            }\n            if tag_part.chars().any(|c| !c.is_ascii_lowercase()) {\n                return Err(());\n            }\n        }\n\n        Ok((parts, None))\n    }\n\n    fn extract_tag(s: &str) -> Option<&str> {\n        s.rsplitn(2, '-').next().map(|_| &s[..])\n    }\n\n    let mut a_parts: Vec<u64> = Vec::new();\n    let mut b_parts: Vec<u64> = Vec::new();\n\n    if let Ok((parts, _)) = parse_version(a) {\n        for part in parts {\n            a_parts.push(*part);\n        }\n    } else {\n        return None;\n    }\n\n    if let Ok((parts, _)) = parse_version(b) {\n        for part in parts {\n            b_parts.push(*part);\n        }\n    } else {\n        return None;\n    }\n\n    let mut i = 0;\n    while i < a_parts.len() || i < b_parts.len() {\n        let a_val = if i < a_parts.len() { a_parts[i] } else { 0 };\n        let b_val = if i < b_parts.len() { b_parts[i] } else { 0 };\n\n        if a_val < b_val {\n            return Some(std::cmp::Ordering::Less);\n        } else if a_val > b_val {\n            return Some(std::cmp::Ordering::Greater);\n        }\n        i += 1;\n    }\n\n    let a_tag: Option<&str> = a.split('-').last().map(|s| {\n        if s.is_empty() {\n            return None;\n        }\n        Some(s)\n    })?;\n    let b_tag: Option<&str> = b.split('-').last().map(|s| {\n        if s.is_empty() {\n            return None;\n        }\n        Some(s)\n    })?;\n\n    match (a_tag, b_tag) {\n        (None, None) => Some(std::cmp::Ordering::Equal),\n        (None, Some(_)) => Some(std::cmp::Ordering::Greater),\n        (Some(_), None) => Some(std::cmp::Ordering::Less),\n        (Some(tag_a), Some(tag_b)) => {\n            if tag_a < tag_b {\n                Some(std::cmp::Ordering::Less)\n            } else if tag_a > tag_b {\n                Some(std::cmp::Ordering::Greater)\n            } else {\n                Some(std::cmp::Ordering::Equal)\n            }\n        }\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2973,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0614"
+   ],
+   "errors": 8,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 364
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 427
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0614"
+   ],
+   "diagnostics_after": "error[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:53:26\n   |\n53 |             a_parts.push(*part);\n   |                          ^^^^^ can't be dereferenced\n\nerror[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:61:26\n   |\n61 |             b_parts.push(*part);\n   |                          ^^^^^ can't be dereferenced\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:13\n   |\n41 |         Ok((parts, None))\n   |             ^^^^^ expected `Vec<u64>`, found `Vec<&str>`\n   |\n   = note: expected struct `Vec<u64>`\n              found struct `Vec<&str>`",
+   "diagnostics_before": "error[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:53:26\n   |\n53 |             a_parts.push(*part);\n   |                          ^^^^^ can't be dereferenced\n\nerror[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:61:26\n   |\n61 |             b_parts.push(*part);\n   |                          ^^^^^ can't be dereferenced\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:84:9\n   |\n84 |         s\n   |         ^ expected `Option<_>`, found `&str`\n   |\n   = note:   expected enum `Option<_>`\n           found reference `&str`\nnote: return type inferred to be `Option<_>` here\n  --> src/lib.rs:82:20\n   |\n82 |             return None;\n   |                    ^^^^\nhelp: try wrapping the expression in `Some`\n   |\n84 |         Some(s)\n   |         +++++ +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:80:31\n   |\n80 |       let a_tag: Option<&str> = a.split('-').last().map(|s| {\n   |  ________________------------___^\n   | |                |\n   | |                expected due to this\n81 | |         if s.is_empty() {\n82 | |             return None;\n...  |\n85 | |     });\n   | |______^ expected `Option<&str>`, found `Option<Option<_>>`\n   |\n   = note: expected enum `Option<&str>`\n              found enum `Option<Option<_>>`\nhelp: use the `?` operator to extract the `Option<Option<_>>` value, propagating an `Option::None` value to the caller\n   |\n85 |     })?;\n   |       +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:90:9\n   |\n90 |         s\n   |         ^ expected `Option<_>`, found `&str`\n   |\n   = note:   expected enum `Option<_>`\n           found reference `&str`\nnote: return type inferred to be `Option<_>` here\n  --> src/lib.rs:88:20\n   |\n88 |             return None;\n   |                    ^^^^\nhelp: try wrapping the expression in `Some`\n   |\n90 |         Some(s)\n   |         +++++ +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:86:31\n   |\n86 |       let b_tag: Option<&str> = b.split('-').last().map(|s| {\n   |  ________________------------___^\n   | |                |\n   | |                expected due to this\n87 | |         if s.is_empty() {\n88 | |             return None;\n...  |\n91 | |     });\n   | |______^ expected `Option<&str>`, found `Option<Option<_>>`\n   |\n   = note: expected enum `Option<&str>`\n              found enum `Option<Option<_>>`\nhelp: use the `?` operator to extract the `Option<Option<_>>` value, propagating an `Option::None` value to the caller\n   |\n91 |     })?;\n   |       +\n\nerror[E0277]: the trait bound `String: Pattern` is not satisfied\n  --> src/lib.rs:28:44\n   |\n28 |         if let Some(rest) = s.strip_prefix(parts.join(\".\")) {\n   |                               ------------ ^^^^^^^^^^^^^^^ the trait `Pattern` is not implemented for `String`\n   |                               |\n   |                               required by a bound introduced by this call\n   |\n   = note: required for `String` to implement `Pattern`\nnote: required by a bound in `core::str::<impl str>::strip_prefix`\n  --> <toolchain>/library/core/src/str/mod.rs:2443:4\nhelp: consider borrowing here\n   |\n28 |         if let Some(rest) = s.strip_prefix(&parts.join(\".\")) {\n   |                                            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:13\n   |\n41 |         Ok((parts, None))\n   |             ^^^^^ expected `Vec<u64>`, found `Vec<&str>`\n   |\n   = note: expected struct `Vec<u64>`\n              found struct `Vec<&str>`",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 320
+   },
+   "wall_ms": 365
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1171
+ }
+}

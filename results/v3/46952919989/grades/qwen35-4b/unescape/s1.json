@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d4e682d5269ab961a624157568c064f413831b9fbed6bee712e67103118f5e80",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "unescape"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:55:57\n   |\n55 | ...                   result.push(char::from_u32(hex_val));\n   |                              ---- ^^^^^^^^^^^^^^^^^^^^^^^ expected `char`, found `Option<char>`\n   |                              |\n   |                              arguments to this method are incorrect\n   |\n   = note: expected type `char`\n              found enum `Option<char>`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/string.rs:1425:11\nhelp: use the `?` operator to extract the `Option<char>` value, propagating an `Option::None` value to the caller\n   |\n55 |                                             result.push(char::from_u32(hex_val)?);\n   |                                                                                +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0604"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn unescape(s: &str) -> Option<String> {\n    if s.is_empty() {\n        return Some(String::new());\n    }\n\n    let mut result = String::with_capacity(s.len());\n    let mut chars = s.chars();\n\n    while let Some(c) = chars.next() {\n        if c == '\\\\' {\n            match chars.next() {\n                Some(next_c) => {\n                    let next_char = next_c as u32;\n                    match c as u32 {\n                        0x5c => { // \\\n                            match next_char {\n                                0x6e => result.push('\\n'),\n                                0x74 => result.push('\\t'),\n                                0x5c => result.push('\\\\'),\n                                0x22 => result.push('\"'),\n                                0x78 => {\n                                    // Check if next two characters are hex digits\n                                    let mut i = 0;\n                                    let mut hex_val: u32 = 0;\n                                    let mut valid = false;\n\n                                    for ch in chars.by_ref().take(2) {\n                                        let digit = match ch {\n                                            '0'..='9' => ch as u32 - '0' as u32,\n                                            'a'..='f' => ch as u32 - 'a' as u32 + 10,\n                                            'A'..='F' => ch as u32 - 'A' as u32 + 10,\n                                            _ => break,\n                                        };\n                                        if digit > 9 {\n                                            break;\n                                        }\n                                        hex_val = hex_val * 16 + digit;\n                                        i += 1;\n                                    }\n\n                                    if i == 2 {\n                                        // Check if the two characters were consumed\n                                        // If we broke out of loop early, we need to ensure we didn't consume non-hex\n                                        // Actually, the loop logic above: if we break, valid is false.\n                                        // But we need to check if we consumed exactly 2 valid hex digits.\n                                        // Let's refactor slightly for clarity in the loop condition.\n                                        // Re-evaluating: The loop takes up to 2 chars. If it stops early, valid=false.\n                                        // If it consumed 2, we need to check if they were hex.\n                                        // The logic above: if ch is not hex, we break. So valid is false.\n                                        // Wait, the loop `for ch in ... .take(2)` iterates at most 2 times.\n                                        // If `break` happens, `i` is less than 2.\n                                        // If `i` is 2, then both were hex digits.\n                                        \n                                        if hex_val <= 0x7F {\n                                            result.push(hex_val as char);\n                                        } else {\n                                            return None;\n                                        }\n                                    } else {\n                                        return None;\n                                    }\n                                }\n                                _ => return None,\n                            }\n                        }\n                        _ => {\n                            // Not a backslash, so this branch isn't taken\n                            // But if c was not '\\', we just push c.\n                            // This match arm is for when c is '\\'.\n                            // If c is not '\\', we fall through to push c.\n                            // Wait, I need to structure the non-backslash case.\n                        }\n                    }\n                }\n                None => {\n                    // Backslash at end of string\n                    return None;\n                }\n            }\n        } else {\n            result.push(c);\n        }\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn unescape(s: &str) -> Option<String> {\n    if s.is_empty() {\n        return Some(String::new());\n    }\n\n    let mut result = String::with_capacity(s.len());\n    let mut chars = s.chars();\n\n    while let Some(c) = chars.next() {\n        if c == '\\\\' {\n            match chars.next() {\n                Some(next_c) => {\n                    let next_char = next_c as u32;\n                    match c as u32 {\n                        0x5c => { // \\\n                            match next_char {\n                                0x6e => result.push('\\n'),\n                                0x74 => result.push('\\t'),\n                                0x5c => result.push('\\\\'),\n                                0x22 => result.push('\"'),\n                                0x78 => {\n                                    // Check if next two characters are hex digits\n                                    let mut i = 0;\n                                    let mut hex_val: u32 = 0;\n                                    let mut valid = false;\n\n                                    for ch in chars.by_ref().take(2) {\n                                        let digit = match ch {\n                                            '0'..='9' => ch as u32 - '0' as u32,\n                                            'a'..='f' => ch as u32 - 'a' as u32 + 10,\n                                            'A'..='F' => ch as u32 - 'A' as u32 + 10,\n                                            _ => break,\n                                        };\n                                        if digit > 9 {\n                                            break;\n                                        }\n                                        hex_val = hex_val * 16 + digit;\n                                        i += 1;\n                                    }\n\n                                    if i == 2 {\n                                        // Check if the two characters were consumed\n                                        // If we broke out of loop early, we need to ensure we didn't consume non-hex\n                                        // Actually, the loop logic above: if we break, valid is false.\n                                        // But we need to check if we consumed exactly 2 valid hex digits.\n                                        // Let's refactor slightly for clarity in the loop condition.\n                                        // Re-evaluating: The loop takes up to 2 chars. If it stops early, valid=false.\n                                        // If it consumed 2, we need to check if they were hex.\n                                        // The logic above: if ch is not hex, we break. So valid is false.\n                                        // Wait, the loop `for ch in ... .take(2)` iterates at most 2 times.\n                                        // If `break` happens, `i` is less than 2.\n                                        // If `i` is 2, then both were hex digits.\n                                        \n                                        if hex_val <= 0x7F {\n                                            result.push(char::from_u32(hex_val));\n                                        } else {\n                                            return None;\n                                        }\n                                    } else {\n                                        return None;\n                                    }\n                                }\n                                _ => return None,\n                            }\n                        }\n                        _ => {\n                            // Not a backslash, so this branch isn't taken\n                            // But if c was not '\\', we just push c.\n                            // This match arm is for when c is '\\'.\n                            // If c is not '\\', we fall through to push c.\n                            // Wait, I need to structure the non-backslash case.\n                        }\n                    }\n                }\n                None => {\n                    // Backslash at end of string\n                    return None;\n                }\n            }\n        } else {\n            result.push(c);\n        }\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4272,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0604"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 306
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 362
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:55:57\n   |\n55 | ...                   result.push(char::from_u32(hex_val));\n   |                              ---- ^^^^^^^^^^^^^^^^^^^^^^^ expected `char`, found `Option<char>`\n   |                              |\n   |                              arguments to this method are incorrect\n   |\n   = note: expected type `char`\n              found enum `Option<char>`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/string.rs:1425:11\nhelp: use the `?` operator to extract the `Option<char>` value, propagating an `Option::None` value to the caller\n   |\n55 |                                             result.push(char::from_u32(hex_val)?);\n   |                                                                                +",
+   "diagnostics_before": "error[E0604]: only `u8` can be cast as `char`, not `u32`\n  --> src/lib.rs:55:57\n   |\n55 | ...                   result.push(hex_val as char);\n   |                                   ^^^^^^^^^^^^^^^ invalid cast\n   |\nhelp: consider using `char::from_u32` instead\n   |\n55 -                                             result.push(hex_val as char);\n55 +                                             result.push(char::from_u32(hex_val));\n   |",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 256
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "17494413123414cbfa1e1c640f845eb4d65b53eb43e4ccf4a2563ca1043a8104",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 936
+ }
+}

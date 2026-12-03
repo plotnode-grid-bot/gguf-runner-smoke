@@ -1,0 +1,56 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8874bec38fbb60cd896bfd9283c9dd2d779888d44b832d4534531bc21934b4d7",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "line 29: unsafe is not allowed",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    struct Node {\n        key: u16,\n        next: Option<*mut Node>,\n        prev: Option<*mut Node>,\n    }\n\n    let mut head = Box::new(Node {\n        key: 0,\n        next: None,\n        prev: None,\n    });\n    let mut tail = head.clone();\n    let mut head_ptr: *mut Node = &mut *head;\n    let mut tail_ptr: *mut Node = &mut *tail;\n\n    let mut map: std::collections::HashMap<u16, *mut Node> = std::collections::HashMap::new();\n    let mut evictions = 0u32;\n\n    // helper to insert at head\n    fn insert_head(map: &mut std::collections::HashMap<u16, *mut Node>, key: u16, node: *mut Node) {\n        let mut cur = &mut *node;\n        cur->next = head_ptr;\n        cur->prev = None;\n        unsafe { &mut *head_ptr }->prev = &mut *node;\n        head_ptr = &mut *node;\n    }\n\n    // Actually, simpler implementation without raw pointers:\n    // We'll use a VecDeque-like structure with a map to nodes, but since we need O(1) removal,\n    // we'll use a doubly linked list with a map. But to avoid complexity, we can simulate LRU with a map\n    // of keys to positions and a vector of keys in order, but removal from middle is O(n). Since capacity is small?\n    // But standard says use std only, and we need correct order.\n\n    // Simpler: maintain a Vec of keys in order from LRU (oldest at index 0) to MRU (newest at end).\n    // On hit: move key from its current position to end (MRU).\n    // On miss: if full, remove first element (LRU) and increment evictions; then push key to end.\n\n    // This works because we only need final state and eviction count, not per-access tracking.\n    let mut cache: Vec<u16> = Vec::new();\n    let mut pos: std::collections::HashMap<u16, usize> = std::collections::HashMap::new();\n\n    for &key in accesses {\n        if let Some(idx) = pos.get(key) {\n            // hit: remove from current position and push to end\n            let key_to_remove = cache[idx];\n            assert!(key_to_remove == key);\n            cache.remove(idx);\n            pos.remove(&key_to_remove);\n            cache.push(key);\n            pos.insert(key, cache.len() - 1);\n        } else {\n            // miss\n            if cache.len() == capacity {\n                // evict LRU (first element)\n                let evicted = cache.remove(0);\n                pos.remove(&evicted);\n                evictions += 1;\n            }\n            cache.push(key);\n            pos.insert(key, cache.len() - 1);\n        }\n    }\n\n    // cache is currently from LRU (index 0) to MRU (index len-1)\n    // but we need most recently used to least recently used, i.e., reverse order\n    let mut result: Vec<u16> = Vec::new();\n    for i in (cache.len()).into_iter().rev() {\n        result.push(cache[i - 1]);\n    }\n    (result, evictions)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2871,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": {
+    "detail": "unsafe is not allowed",
+    "line": 29,
+    "rule": "keyword"
+   },
+   "name": "scan",
+   "ok": false,
+   "wall_ms": 0
+  }
+ ],
+ "status": "banned_construct",
+ "task_hash": "72f14855ba0f8099c607b94f60ed3bfa2b68573c753933fce36034eaa549e420",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1
+ }
+}

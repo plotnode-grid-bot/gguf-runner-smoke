@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 7763 64-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "71cb232ab4fef7059fab3579fea7069cdb6a7bdcf05a638f0b007f5c47e854df",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 788.435
+ },
+ "gguf_sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "granite-4-2-8b",
+ "prompt_sha256": "3423bb026319be00618eef4362f5adf26d95dbbab81b6fc8e997b3b7ac3ca713",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    // Check for dangling backslash: pattern ends with '\\'\n    if pattern.ends_with('\\\\') {\n        return None;\n    }\n\n    // Parse pattern into a list of tokens: either Literal (char), Wildcard (single), Star (any run), or Escaped (char)\n    // We'll use a vector of tokens where each token is represented by a kind and value.\n    // We'll parse with care for backslash escapes.\n\n    enum TokenKind {\n        Literal(char),\n        Single,  // '?'\n        Star,    // '*'\n        Escaped(char), // for \\c where c is any char (including * and ? and \\)\n    }\n\n    // Parse pattern\n    let mut tokens = Vec::new();\n    let mut i = 0;\n    let pat_bytes = pattern.as_bytes();\n    let len = pat_bytes.len();\n\n    while i < len {\n        let b = pat_bytes[i];\n        if b == 0x1B { // '\\\\'\n            if i + 1 >= len {\n                // dangling backslash already checked above, but double-check\n                return None;\n            }\n            let next_b = pat_bytes[i + 1];\n            // Escaped character: treat as literal that character\n            // But note: \\ can escape any character, including another \\\n            tokens.push(TokenKind::Escaped(unsafe { std::char::from_unchecked(next_b as u32) }));\n            i += 2;\n        } else if b == 0x3F { // '?'\n            tokens.push(TokenKind::Single);\n            i += 1;\n        } else if b == 0x2A { // '*'\n            tokens.push(TokenKind::Star);\n            i += 1;\n        } else {\n            // ordinary character\n            tokens.push(TokenKind::Literal(unsafe { std::char::from_unchecked(b as u32) }));\n            i += 1;\n        }\n    }\n\n    // Now match tokens against text.\n    // We'll use DP: dp[i][j] = whether prefix of tokens up to i matches prefix of text up to j.\n    // But to avoid exponential, use DP with O(num_tokens * len_text). Since pattern tokens are limited and text length is bounded, it's fine.\n    // However, we must handle Star efficiently: a star can match any run, so we need to allow skipping zero or more.\n    // Standard glob matching DP: dp[i][j] = true if tokens[0..i] matches text[0..j].\n    // We'll use a 2D boolean array or rolling row.\n\n    let text_chars: Vec<char> = text.chars().collect();\n    let text_len = text_chars.len();\n    let token_len = tokens.len();\n\n    if token_len == 0 && text_len == 0 {\n        return Some(true);\n    }\n\n    // DP table: dp[i][j] = tokens[0..i] matches text[0..j] (i tokens, j chars)\n    // i from 0..token_len, j from 0..text_len\n    let mut dp = vec![vec![false; text_len + 1]; token_len + 1];\n    dp[0][0] = true; // zero tokens match zero chars\n\n    for i in 0..token_len {\n        for j in 0..text_len + 1 {\n            if !dp[i][j] {\n                continue;\n            }\n            let token = &tokens[i];\n            if i == token_len {\n                continue; // already matched all tokens\n            }\n            match token {\n                TokenKind::Literal(c) => {\n                    if j < text_len && text_chars[j] == *c {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n                TokenKind::Single => {\n                    if j < text_len {\n                        dp[i + 1][j + 1] = true;\n                    }\n                }\n                TokenKind::Star => {\n                    // star matches zero or more chars: already dp[i+1][j] = true from dp[i][j] (zero match)\n                    // and for each k from j to text_len,",
+ "run_id": "46952919989",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "length",
+ "task": "glob_match",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 484,
+  "predicted_ms": 786944.903,
+  "predicted_n": 1024,
+  "predicted_per_second": 1.2999639442356232,
+  "prompt_ms": 877.031,
+  "prompt_n": 1,
+  "prompt_per_second": 1.1402105512803995,
+  "wall_s": 788.435
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 485
+ },
+ "wrapped_completion": null
+}

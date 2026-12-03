@@ -1,0 +1,109 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "cb57068ff9b9b4dbbae6ca4a4d05787ab150ea641fd08a5383a82e55ef0c8d84",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:12:58\n   |\n12 |         let eq = line.find('=').unwrap_or_else(|| return None);\n   |                                                          ^^^^ expected `usize`, found `Option<_>`\n   |\n   = note: expected type `usize`\n              found enum `Option<_>`\nnote: return type inferred to be `usize` here\n  --> src/lib.rs:12:58\n   |\n12 |         let eq = line.find('=').unwrap_or_else(|| return None);\n   |                                                          ^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:45\n   |\n41 |             result[pos] = (key.to_string(), value);\n   |                                             ^^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n41 |             result[pos] = (key.to_string(), value.to_string());\n   |                                                  ++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:43:43\n   |\n43 |             result.push((key.to_string(), value));\n   |                                           ^^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n43 |             result.push((key.to_string(), value.to_string()));\n   |                                                ++++++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut seen: Vec<(String, usize)> = Vec::new();\n    for line in text.split('\\n') {\n        let mut i = 0;\n        while i < line.len() && (line.as_bytes()[i] == b' ' || line.as_bytes()[i] == b'\\t') {\n            i += 1;\n        }\n        if i == line.len() || line.as_bytes()[i] == b'#' {\n            continue;\n        }\n        let eq = line.find('=').unwrap_or_else(|| return None);\n        if eq == 0 {\n            return None;\n        }\n        let mut end = eq;\n        while end < line.len() && (line.as_bytes()[end] == b' ' || line.as_bytes()[end] == b'\\t') {\n            end += 1;\n        }\n        if end == eq {\n            return None;\n        }\n        let key = &line[eq + 1..end];\n        if key.is_empty() {\n            return None;\n        }\n        if !(key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'.' || c == b'-')) {\n            return None;\n        }\n        let value = line[end + 1..].trim_start();\n        let value = if let Some((v, _)) = parse_quoted(value) {\n            v\n        } else {\n            let mut end = value.len();\n            while end > 0 && value.as_bytes()[end - 1] != b'#' {\n                end -= 1;\n            }\n            value[..end].trim_end().to_string()\n        };\n        if let Some(pos) = seen.iter().position(|(k, _)| *k == key) {\n            result[pos] = (key.to_string(), value);\n        } else {\n            result.push((key.to_string(), value));\n            seen.push((key.to_string(), result.len() - 1));\n        }\n    }\n    Some(result)\n}\n\nfn parse_quoted(line: &str) -> Option<(&str, &str)> {\n    let mut i = 0;\n    if line.len() == 0 || line.as_bytes()[0] != b'\"' {\n        return None;\n    }\n    i += 1;\n    while i < line.len() {\n        match line.as_bytes()[i] {\n            b'\"' => return Some((&line[1..i], &line[i + 1..])),\n            b'\\\\' => {\n                if i + 1 < line.len() {\n                    match line.as_bytes()[i + 1] {\n                        b'\"' | b'\\\\' => {\n                            i += 2;\n                        }\n                        _ => return None,\n                    }\n                } else {\n                    return None;\n                }\n            }\n            _ => i += 1,\n        }\n    }\n    None\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut seen: Vec<(String, usize)> = Vec::new();\n    for line in text.split('\\n') {\n        let mut i = 0;\n        while i < line.len() && (line.as_bytes()[i] == b' ' || line.as_bytes()[i] == b'\\t') {\n            i += 1;\n        }\n        if i == line.len() || line.as_bytes()[i] == b'#' {\n            continue;\n        }\n        let eq = line.find('=').unwrap_or_else(|| return None);\n        if eq == 0 {\n            return None;\n        }\n        let mut end = eq;\n        while end < line.len() && (line.as_bytes()[end] == b' ' || line.as_bytes()[end] == b'\\t') {\n            end += 1;\n        }\n        if end == eq {\n            return None;\n        }\n        let key = &line[eq + 1..end];\n        if key.is_empty() {\n            return None;\n        }\n        if !(key.bytes().all(|c| c.is_ascii_alphanumeric() || c == b'_' || c == b'.' || c == b'-')) {\n            return None;\n        }\n        let value = line[end + 1..].trim_start();\n        let value = if let Some((v, _)) = parse_quoted(value) {\n            v\n        } else {\n            let mut end = value.len();\n            while end > 0 && value.as_bytes()[end - 1] != b'#' {\n                end -= 1;\n            }\n            &value[..end].trim_end().to_string()\n        };\n        if let Some(pos) = seen.iter().position(|(k, _)| *k == key) {\n            result[pos] = (key.to_string(), value);\n        } else {\n            result.push((key.to_string(), value));\n            seen.push((key.to_string(), result.len() - 1));\n        }\n    }\n    Some(result)\n}\n\nfn parse_quoted(line: &str) -> Option<(&str, &str)> {\n    let mut i = 0;\n    if line.len() == 0 || line.as_bytes()[0] != b'\"' {\n        return None;\n    }\n    i += 1;\n    while i < line.len() {\n        match line.as_bytes()[i] {\n            b'\"' => return Some((&line[1..i], &line[i + 1..])),\n            b'\\\\' => {\n                if i + 1 < line.len() {\n                    match line.as_bytes()[i + 1] {\n                        b'\"' | b'\\\\' => {\n                            i += 2;\n                        }\n                        _ => return None,\n                    }\n                } else {\n                    return None;\n                }\n            }\n            _ => i += 1,\n        }\n    }\n    None\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2369,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 363
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "wall_ms": 425
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:12:58\n   |\n12 |         let eq = line.find('=').unwrap_or_else(|| return None);\n   |                                                          ^^^^ expected `usize`, found `Option<_>`\n   |\n   = note: expected type `usize`\n              found enum `Option<_>`\nnote: return type inferred to be `usize` here\n  --> src/lib.rs:12:58\n   |\n12 |         let eq = line.find('=').unwrap_or_else(|| return None);\n   |                                                          ^^^^\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:45\n   |\n41 |             result[pos] = (key.to_string(), value);\n   |                                             ^^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n41 |             result[pos] = (key.to_string(), value.to_string());\n   |                                                  ++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:43:43\n   |\n43 |             result.push((key.to_string(), value));\n   |                                           ^^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n43 |             result.push((key.to_string(), value.to_string()));\n   |                                                ++++++++++++",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:12:58\n   |\n12 |         let eq = line.find('=').unwrap_or_else(|| return None);\n   |                                                          ^^^^ expected `usize`, found `Option<_>`\n   |\n   = note: expected type `usize`\n              found enum `Option<_>`\nnote: return type inferred to be `usize` here\n  --> src/lib.rs:12:58\n   |\n12 |         let eq = line.find('=').unwrap_or_else(|| return None);\n   |                                                          ^^^^\n\nerror[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:38:13\n   |\n31 |           let value = if let Some((v, _)) = parse_quoted(value) {\n   |  _____________________-\n32 | |             v\n   | |             - expected because of this\n33 | |         } else {\n34 | |             let mut end = value.len();\n...  |\n38 | |             value[..end].trim_end().to_string()\n   | |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `String`\n39 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\nhelp: consider borrowing here\n   |\n38 |             &value[..end].trim_end().to_string()\n   |             +",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 269
+   },
+   "wall_ms": 317
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1116
+ }
+}

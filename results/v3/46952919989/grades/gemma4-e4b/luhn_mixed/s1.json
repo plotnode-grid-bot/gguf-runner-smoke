@@ -1,0 +1,211 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0c10350abd75d2bbad011500992d011b8a263b748de31d8905b9b35d37d5ad7f",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:35:28\n   |\n35 |     if !(13..=19).contains(&total_digit_count as usize) {\n   |                   -------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&_`, found `usize`\n   |                   |\n   |                   arguments to this method are incorrect\n   |\n   = note: expected reference `&_`\n                   found type `usize`\nnote: method defined here\n  --> <toolchain>/library/core/src/ops/range.rs:522:17\nhelp: consider borrowing here\n   |\n35 |     if !(13..=19).contains(&(&total_digit_count as usize)) {\n   |                            ++                           +\n\nerror[E0606]: casting `&usize` as `usize` is invalid\n  --> src/lib.rs:35:28\n   |\n35 |     if !(13..=19).contains(&total_digit_count as usize) {\n   |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: remove the unneeded borrow\n   |\n35 -     if !(13..=19).contains(&total_digit_count as usize) {\n35 +     if !(13..=19).contains(total_digit_count as usize) {\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0606"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut digits_only = String::new();\n    let mut has_separator = false;\n    let mut separator_char: Option<char> = None;\n\n    for &c in &chars {\n        if c.is_ascii_digit() {\n            digits_only.push(c);\n        } else if c == ' ' || c == '-' {\n            has_separator = true;\n            if separator_char.is_none() {\n                separator_char = Some(c);\n            } else if separator_char.unwrap() != c {\n                return false;\n            }\n        } else {\n            return false;\n        }\n    }\n\n    if digits_only.chars().all(|c| c == '0') {\n        return false;\n    }\n\n    let digits: Vec<u32> = digits_only.chars()\n        .map(|c| c.to_digit(10).unwrap())\n        .collect();\n\n    let total_digit_count = digits.len();\n    if !(13..=19).contains(&total_digit_count as usize) {\n        return false;\n    }\n\n    if has_separator {\n        let mut groups: Vec<&str> = Vec::new();\n        let sep = separator_char.unwrap();\n        let mut current_group_start = 0;\n        let mut in_group = false;\n\n        for (i, &c) in chars.iter().enumerate() {\n            if c == sep {\n                if in_group {\n                    groups.push(&s[current_group_start..i]);\n                    current_group_start = i + 1;\n                    in_group = false;\n                } else {\n                    // Leading or consecutive separator\n                    return false;\n                }\n            } else if c.is_ascii_digit() {\n                if !in_group {\n                    in_group = true;\n                }\n            }\n        }\n\n        if in_group {\n            groups.push(&s[current_group_start..]);\n        } else if current_group_start == chars.len() && !groups.is_empty() {\n            // Trailing separator check is implicitly handled by the loop logic if we assume a valid input structure,\n            // but we must ensure the last segment isn't empty if the string ends with a separator.\n            if chars.last() == Some(&sep) {\n                return false;\n            }\n        }\n\n        if groups.is_empty() {\n            // Should not happen if digits_only is not empty, but for safety\n            return false;\n        }\n\n        let mut group_counts = Vec::new();\n        let mut valid_group_structure = true;\n\n        for (i, group_str) in groups.iter().enumerate() {\n            let group_len = group_str.chars().filter(|&c| c.is_ascii_digit()).count();\n            group_counts.push(group_len);\n\n            if i < groups.len() - 1 {\n                if group_len != 4 {\n                    valid_group_structure = false;\n                    break;\n                }\n            } else {\n                if !(1..=4).contains(&group_len) {\n                    valid_group_structure = false;\n                    break;\n                }\n            }\n        }\n\n        if !valid_group_structure {\n            return false;\n        }\n    }\n\n    // Luhn check\n    let mut sum = 0;\n    // Iterate from right to left (position 0 is the rightmost digit)\n    for (i, &digit) in digits.iter().enumerate().rev() {\n        let position_from_right = i;\n        if position_from_right % 2 != 0 { // Odd position from right (1, 3, 5, ...)\n            let doubled = digit * 2;\n            let adjusted = if doubled > 9 { doubled - 9 } else { doubled };\n            sum += adjusted;\n        } else { // Even position from right (0, 2, 4, ...)\n            sum += digit;\n        }\n    }\n\n    sum % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let chars: Vec<char> = s.chars().collect();\n    let mut digits_only = String::new();\n    let mut has_separator = false;\n    let mut separator_char: Option<char> = None;\n\n    for &c in &chars {\n        if c.is_ascii_digit() {\n            digits_only.push(c);\n        } else if c == ' ' || c == '-' {\n            has_separator = true;\n            if separator_char.is_none() {\n                separator_char = Some(c);\n            } else if separator_char.unwrap() != c {\n                return false;\n            }\n        } else {\n            return false;\n        }\n    }\n\n    if digits_only.chars().all(|c| c == '0') {\n        return false;\n    }\n\n    let digits: Vec<u32> = digits_only.chars()\n        .map(|c| c.to_digit(10).unwrap())\n        .collect();\n\n    let total_digit_count = digits.len();\n    if !(13..=19).contains(&(total_digit_count as usize)) {\n        return false;\n    }\n\n    if has_separator {\n        let mut groups: Vec<&str> = Vec::new();\n        let sep = separator_char.unwrap();\n        let mut current_group_start = 0;\n        let mut in_group = false;\n\n        for (i, &c) in chars.iter().enumerate() {\n            if c == sep {\n                if in_group {\n                    groups.push(&s[current_group_start..i]);\n                    current_group_start = i + 1;\n                    in_group = false;\n                } else {\n                    // Leading or consecutive separator\n                    return false;\n                }\n            } else if c.is_ascii_digit() {\n                if !in_group {\n                    in_group = true;\n                }\n            }\n        }\n\n        if in_group {\n            groups.push(&s[current_group_start..]);\n        } else if current_group_start == chars.len() && !groups.is_empty() {\n            // Trailing separator check is implicitly handled by the loop logic if we assume a valid input structure,\n            // but we must ensure the last segment isn't empty if the string ends with a separator.\n            if chars.last() == Some(&sep) {\n                return false;\n            }\n        }\n\n        if groups.is_empty() {\n            // Should not happen if digits_only is not empty, but for safety\n            return false;\n        }\n\n        let mut group_counts = Vec::new();\n        let mut valid_group_structure = true;\n\n        for (i, group_str) in groups.iter().enumerate() {\n            let group_len = group_str.chars().filter(|&c| c.is_ascii_digit()).count();\n            group_counts.push(group_len);\n\n            if i < groups.len() - 1 {\n                if group_len != 4 {\n                    valid_group_structure = false;\n                    break;\n                }\n            } else {\n                if !(1..=4).contains(&group_len) {\n                    valid_group_structure = false;\n                    break;\n                }\n            }\n        }\n\n        if !valid_group_structure {\n            return false;\n        }\n    }\n\n    // Luhn check\n    let mut sum = 0;\n    // Iterate from right to left (position 0 is the rightmost digit)\n    for (i, &digit) in digits.iter().enumerate().rev() {\n        let position_from_right = i;\n        if position_from_right % 2 != 0 { // Odd position from right (1, 3, 5, ...)\n            let doubled = digit * 2;\n            let adjusted = if doubled > 9 { doubled - 9 } else { doubled };\n            sum += adjusted;\n        } else { // Even position from right (0, 2, 4, ...)\n            sum += digit;\n        }\n    }\n\n    sum % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3597,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308",
+    "E0606"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 304
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 360
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:35:28\n   |\n35 |     if !(13..=19).contains(&total_digit_count as usize) {\n   |                   -------- ^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `&_`, found `usize`\n   |                   |\n   |                   arguments to this method are incorrect\n   |\n   = note: expected reference `&_`\n                   found type `usize`\nnote: method defined here\n  --> <toolchain>/library/core/src/ops/range.rs:522:17\nhelp: consider borrowing here\n   |\n35 |     if !(13..=19).contains(&(&total_digit_count as usize)) {\n   |                            ++                           +\n\nerror[E0606]: casting `&usize` as `usize` is invalid\n  --> src/lib.rs:35:28\n   |\n35 |     if !(13..=19).contains(&total_digit_count as usize) {\n   |                            ^^^^^^^^^^^^^^^^^^^^^^^^^^^\n   |\nhelp: remove the unneeded borrow\n   |\n35 -     if !(13..=19).contains(&total_digit_count as usize) {\n35 +     if !(13..=19).contains(total_digit_count as usize) {\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 317
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1533
+   },
+   "wall_ms": 1569
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 915
+  },
+  {
+   "failures": [
+    {
+     "got": "false",
+     "index": 0,
+     "input": "luhn_mixed(\"4539148803436467\")",
+     "want": "true"
+    },
+    {
+     "got": "false",
+     "index": 1,
+     "input": "luhn_mixed(\"4539 1488 0343 6467\")",
+     "want": "true"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 221
+   },
+   "status": "wrong_answer",
+   "wall_ms": 540
+  },
+  {
+   "failures": [
+    {
+     "index": 53
+    },
+    {
+     "index": 77
+    },
+    {
+     "index": 149
+    },
+    {
+     "index": 187
+    },
+    {
+     "index": 190
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2076,
+    "cases_run": 2076,
+    "mismatches": 358,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "status": "wrong_answer",
+   "wall_ms": 728
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5035
+ }
+}

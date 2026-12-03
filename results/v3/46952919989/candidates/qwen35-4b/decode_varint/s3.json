@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 9V74 80-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 300.793
+ },
+ "gguf_sha256": "13c16f426047e2de38cd075bdade4a7bcbc8c774384876f677740cda65f8a983",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen35-4b",
+ "prompt_sha256": "3ab808c4faac96b13d60be092aa9221d13991396d0ed876e467281cc76e78b58",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    if bytes.is_empty() {\n        return Some(Vec::new());\n    }\n\n    let mut offset = 0;\n    let mut result = Vec::new();\n\n    while offset < bytes.len() {\n        let mut value = 0u64;\n        let mut shift = 0u32;\n        let mut byte_count = 0;\n\n        loop {\n            if offset >= bytes.len() {\n                return None; // Truncated\n            }\n\n            let byte = bytes[offset];\n            offset += 1;\n            byte_count += 1;\n\n            value |= ((byte & 0x7F) as u64) << shift;\n\n            if byte & 0x80 == 0 {\n                break;\n            }\n\n            if byte_count > 10 {\n                return None; // More than 10 bytes\n            }\n\n            // Check for overlong: if this is the second or later byte and the value is 0, it's overlong.\n            // Specifically, if we have consumed >= 2 bytes and the current value (before adding next byte) \n            // would result in a 0 value if all remaining high bits were 0, but we are continuing.\n            // Actually, the rule is: an integer of two or more bytes whose last byte is 0x00 is overlong.\n            // But we check this at the end. Here we check if we are continuing and the accumulated value is 0.\n            // If byte_count >= 2 and value == 0, then we have a non-zero continuation of a zero value, which implies overlong.\n            if byte_count >= 2 && value == 0 {\n                return None; // Overlong\n            }\n        }\n\n        // After the last byte, check for overlong condition specifically for 0x00 last byte.\n        // If byte_count > 1 and the last byte was 0x00, it's overlong.\n        if byte_count > 1 && (bytes[offset - byte_count] & 0x80) == 0 && (bytes[offset - byte_count] == 0x00) {\n            return None;\n        }\n\n        // Check if the value fits in u64. Since we stop at 10 bytes, max value is 2^63-1 approximately.\n        // However, if the 10th byte is 0x01, it sets bit 63. If it's 0x80, it requires 11th byte (handled by loop).\n        // We need to ensure we don't exceed u64 max.\n        // The maximum valid u64 is 2^64 - 1.\n        // With 10 bytes, the max value is when the 10th byte is 0x01 (which sets bit 63) and all lower 7 bits are 1.\n        // Wait, the 10th byte contributes 7 bits starting at shift 63.\n        // If the 10th byte is 0x01, value += 1 << 63.\n        // If the 10th byte is 0x80, it's invalid because it requires 11th byte.\n        // So if byte_count == 10, the last byte must be 0x01.\n        // If byte_count > 10, we return None (checked in loop).\n        \n        // Check if value exceeds u64 max.\n        // Since we only allow up to 10 bytes, the max possible value is when:\n        // byte 1: 0x7F\n        // byte 2: 0x7F\n        // ...\n        // byte 10: 0x01\n        // This results in a value < 2^64.\n        // However, if byte_count == 10 and the last byte was 0x80, we would have returned None in the loop.\n        // But what if the value accumulates to something > u64::MAX? \n        // Actually, the maximum value with 10 bytes is when the last byte is 0x01 (since 0x80 is invalid).\n        // The highest bit set is bit 63. The value is strictly less than 2^64.\n        // So it always fits in u64.\n        // Wait, let's re-read: \"A tenth byte of 0x80 or more would need an eleventh byte... A tenth",
+ "run_id": "46952919989",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "decode_varint",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 529,
+  "predicted_ms": 299932.369,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.410768912374376,
+  "prompt_ms": 486.135,
+  "prompt_n": 4,
+  "prompt_per_second": 8.228167072932417,
+  "wall_s": 300.793
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 533
+ },
+ "wrapped_completion": null
+}

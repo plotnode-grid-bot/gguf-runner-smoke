@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7d8d030d62afd6a09334d59c05f75f41a28a6de9a44af0ad9c489954123a2dd9",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "to_base"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:28:35\n   |\n28 |             digits.push(get_digit(remainder));\n   |                         --------- ^^^^^^^^^ expected `u64`, found `usize`\n   |                         |\n   |                         arguments to this function are incorrect\n   |\nnote: closure parameter defined here\n  --> src/lib.rs:12:22\n   |\n12 |     let get_digit = |n: u64| -> char {\n   |                      ^^^^^^\nhelp: you can convert a `usize` to a `u64` and panic if the converted value doesn't fit\n   |\n28 |             digits.push(get_digit(remainder.try_into().unwrap()));\n   |                                            ++++++++++++++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 {\n        return None;\n    }\n    if group == 0 {\n        return None;\n    }\n    if min_width > 100 {\n        return None;\n    }\n\n    let get_digit = |n: u64| -> char {\n        if n < 10 {\n            (b'0' + n as u8) as char\n        } else {\n            (b'a' + (n - 10) as u8) as char\n        }\n    };\n\n    let mut temp_value = value;\n    let mut digits = Vec::new();\n\n    if temp_value == 0 {\n        digits.push('0');\n    } else {\n        while temp_value > 0 {\n            let remainder = (temp_value % base as u64) as usize;\n            digits.push(get_digit(remainder));\n            temp_value /= base as u64;\n        }\n    }\n\n    let num_digits = digits.len();\n\n    if num_digits == 0 {\n        // Should only happen if value was 0 and we somehow missed it, but we handled 0 above.\n        // If value was 0, digits=[\"0\"], num_digits=1.\n        // If value > 0, num_digits > 0.\n    }\n\n    let mut padded_digits = Vec::new();\n\n    if num_digits < min_width {\n        let padding_needed = min_width - num_digits;\n        for _ in 0..padding_needed {\n            padded_digits.push('0');\n        }\n        padded_digits.extend(digits);\n    } else if num_digits > min_width {\n        // Do not cut anything if there are more digits than the width.\n        padded_digits.extend_from_slice(&digits[num_digits - min_width..num_digits]);\n    } else {\n        padded_digits.extend(digits);\n    }\n\n    let final_width = padded_digits.len();\n\n    if final_width == 0 {\n        // This case should ideally not be reachable if value is u64, but for safety.\n        return Some(\"\".to_string());\n    }\n\n    let mut result_parts = Vec::new();\n    let mut current_group = String::new();\n\n    let mut i = final_width;\n    while i > 0 {\n        let start = i.saturating_sub(group);\n        let end = i;\n\n        let group_len = end - start;\n\n        if group_len > 0 {\n            let group_slice = &padded_digits[start..end];\n            current_group = group_slice.iter().collect();\n            result_parts.push(current_group);\n        }\n\n        if start == 0 {\n            break;\n        }\n        i = start;\n    }\n\n    // The parts are collected from right to left, so reverse them.\n    result_parts.reverse();\n\n    let separator = \"_\";\n    let final_string = result_parts.join(separator);\n\n    Some(final_string)\n}\n",
+  "fixed": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 {\n        return None;\n    }\n    if group == 0 {\n        return None;\n    }\n    if min_width > 100 {\n        return None;\n    }\n\n    let get_digit = |n: u64| -> char {\n        if n < 10 {\n            (b'0' + n as u8) as char\n        } else {\n            (b'a' + (n - 10) as u8) as char\n        }\n    };\n\n    let mut temp_value = value;\n    let mut digits = Vec::new();\n\n    if temp_value == 0 {\n        digits.push('0');\n    } else {\n        while temp_value > 0 {\n            let remainder = (temp_value % base as u64) as usize;\n            digits.push(get_digit(remainder.try_into().unwrap()));\n            temp_value /= base as u64;\n        }\n    }\n\n    let num_digits = digits.len();\n\n    if num_digits == 0 {\n        // Should only happen if value was 0 and we somehow missed it, but we handled 0 above.\n        // If value was 0, digits=[\"0\"], num_digits=1.\n        // If value > 0, num_digits > 0.\n    }\n\n    let mut padded_digits = Vec::new();\n\n    if num_digits < min_width {\n        let padding_needed = min_width - num_digits;\n        for _ in 0..padding_needed {\n            padded_digits.push('0');\n        }\n        padded_digits.extend(digits);\n    } else if num_digits > min_width {\n        // Do not cut anything if there are more digits than the width.\n        padded_digits.extend_from_slice(&digits[num_digits - min_width..num_digits]);\n    } else {\n        padded_digits.extend(digits);\n    }\n\n    let final_width = padded_digits.len();\n\n    if final_width == 0 {\n        // This case should ideally not be reachable if value is u64, but for safety.\n        return Some(\"\".to_string());\n    }\n\n    let mut result_parts = Vec::new();\n    let mut current_group = String::new();\n\n    let mut i = final_width;\n    while i > 0 {\n        let start = i.saturating_sub(group);\n        let end = i;\n\n        let group_len = end - start;\n\n        if group_len > 0 {\n            let group_slice = &padded_digits[start..end];\n            current_group = group_slice.iter().collect();\n            result_parts.push(current_group);\n        }\n\n        if start == 0 {\n            break;\n        }\n        i = start;\n    }\n\n    // The parts are collected from right to left, so reverse them.\n    result_parts.reverse();\n\n    let separator = \"_\";\n    let final_string = result_parts.join(separator);\n\n    Some(final_string)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2429,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 320
+   },
+   "wall_ms": 380
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 360
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: value assigned to `current_group` is never read\n  --> src/lib.rs:64:29\n   |\n64 |     let mut current_group = String::new();\n   |                             ^^^^^^^^^^^^^ this value is reassigned later and never used\n...\n75 |             current_group = group_slice.iter().collect();\n   |             ------------- `current_group` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:28:35\n   |\n28 |             digits.push(get_digit(remainder));\n   |                         --------- ^^^^^^^^^ expected `u64`, found `usize`\n   |                         |\n   |                         arguments to this function are incorrect\n   |\nnote: closure parameter defined here\n  --> src/lib.rs:12:22\n   |\n12 |     let get_digit = |n: u64| -> char {\n   |                      ^^^^^^\nhelp: you can convert a `usize` to a `u64` and panic if the converted value doesn't fit\n   |\n28 |             digits.push(get_digit(remainder.try_into().unwrap()));\n   |                                            ++++++++++++++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 263
+   },
+   "wall_ms": 308
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 971
+   },
+   "wall_ms": 1011
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 879
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(\"\")",
+     "index": 0,
+     "input": "to_base(255, 2, 0, 4)",
+     "want": "Some(\"1111_1111\")"
+    },
+    {
+     "got": "Some(\"\")",
+     "index": 2,
+     "input": "to_base(255, 16, 0, 3)",
+     "want": "Some(\"ff\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "status": "wrong_answer",
+   "wall_ms": 634
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 6
+    },
+    {
+     "index": 39
+    },
+    {
+     "index": 40
+    },
+    {
+     "index": 70
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2064,
+    "cases_run": 2064,
+    "mismatches": 1458,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "status": "wrong_answer",
+   "wall_ms": 604
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b090fc74660b85a01960379df4c9e831d3fe1b8314f359f3f6b1576af77868ac",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4455
+ }
+}

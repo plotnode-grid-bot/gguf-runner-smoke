@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "473468d588abfcb29ad7b00603f071aefb80e4764ffbbd53ae36007af7c36f84",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:44:17\n   |\n43 |             let result = match token_str {\n   |                                --------- this expression has type `String`\n44 |                 \"+\" => left.checked_add(right),\n   |                 ^^^ expected `String`, found `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:17\n   |\n43 |             let result = match token_str {\n   |                                --------- this expression has type `String`\n44 |                 \"+\" => left.checked_add(right),\n45 |                 \"-\" => left.checked_sub(right),\n   |                 ^^^ expected `String`, found `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:17\n   |\n43 |             let result = match token_str {\n   |                                --------- this expression has type `String`\n...\n46 |                 \"*\" => left.checked_mul(right),\n   |                 ^^^ expected `String`, found `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:47:17\n   |\n43 |             let result = match token_str {\n   |                                --------- this expression has type `String`\n...\n47 |                 \"/\" => {\n   |                 ^^^ expected `String`, found `&str`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut tokens = Vec::new();\n    let mut current_token = String::new();\n\n    let delimiters = [' ', '\\t', '\\n', '\\r'];\n\n    for c in expr.chars() {\n        if delimiters.contains(&c) {\n            if !current_token.is_empty() {\n                tokens.push(current_token);\n                current_token.clear();\n            }\n        } else {\n            if current_token.is_empty() {\n                // Start of a new token\n                current_token.push(c);\n            } else {\n                // Continuation of the current token\n                current_token.push(c);\n            }\n        }\n    }\n\n    if !current_token.is_empty() {\n        tokens.push(current_token);\n    }\n\n    let mut stack: Vec<i64> = Vec::new();\n\n    for token_str in tokens {\n        if token_str.is_empty() {\n            continue;\n        }\n\n        if token_str == \"+\" || token_str == \"-\" || token_str == \"*\" || token_str == \"/\" {\n            // Operator\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n\n            let result = match token_str {\n                \"+\" => left.checked_add(right),\n                \"-\" => left.checked_sub(right),\n                \"*\" => left.checked_mul(right),\n                \"/\" => {\n                    if right == 0 {\n                        return None; // Division by zero\n                    }\n                    // Division truncates toward zero\n                    Some(left / right)\n                }\n                _ => unreachable!(),\n            };\n\n            match result {\n                Some(val) => stack.push(val),\n                None => return None, // Overflow\n            }\n        } else {\n            // Integer token\n            if let Some(val) = parse_integer(&token_str) {\n                stack.push(val);\n            } else {\n                return None; // Bad token\n            }\n        }\n    }\n\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n\nfn parse_integer(s: &str) -> Option<i64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let s = s.trim();\n\n    // Check for optional leading minus sign\n    let start_index = if s.starts_with('-') { 1 } else { 0 };\n\n    if start_index >= s.len() {\n        // Only \"-\" or empty string (handled above)\n        return None;\n    }\n\n    let num_str = &s[start_index..];\n\n    if num_str.is_empty() {\n        // Case like \"-\" which is bad (must have digits)\n        return None;\n    }\n\n    // Check for leading zeros, unless the number is just \"0\"\n    if num_str.len() > 1 && num_str.starts_with('0') {\n        return None;\n    }\n\n    // Check if the entire string is composed of digits (or starts with '-' followed by digits)\n    if num_str.chars().all(|c| c.is_ascii_digit()) {\n        let val = num_str.parse::<i64>().ok()?;\n\n        // Check for the specific invalid case: \"-0\" is bad, but \"0\" is fine.\n        // The parsing handles this: if num_str is \"0\", val is 0. If num_str is \"-0\", it's parsed as 0,\n        // but the requirement states \"-0\" is bad.\n        if num_str == \"0\" || num_str == \"-0\" {\n             // If num_str is \"-0\", it means s started with '-' and the rest is \"0\".\n             // We need to check if the original token string matches \"-0\" exactly.\n             if s == \"-0\" {\n                 return None;\n             }\n        }\n        return Some(val);\n    }\n\n    None\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3505,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 363
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 314
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 685
+ }
+}

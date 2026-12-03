@@ -1,0 +1,114 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b9803a9a8e0bcc1c5c8d2755471293ab54fb54b1191e856e9aee9eb2ebb47fcc",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0599",
+ "diagnostics": "error[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:15:15\n   |\n15 |         if !s.is_ascii_digit(i) {\n   |               ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:21:28\n   |\n21 |         while i < len && s.is_ascii_digit(i) {\n   |                            ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:28:41\n   |\n28 |         if num_str.len() > 1 && num_str[0] == '0' {\n   |                                         ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:40:30\n   |\n40 |                 let unit = s[i];\n   |                              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0599",
+  "E0615"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut i = 0;\n    let len = s.len();\n\n    let mut hours = None;\n    let mut minutes = None;\n    let mut seconds = None;\n\n    while i < len {\n        // Must start with a number\n        if !s.is_ascii_digit(i) {\n            return None;\n        }\n\n        // Parse number\n        let mut num_start = i;\n        while i < len && s.is_ascii_digit(i) {\n            i += 1;\n        }\n\n        let num_str = &s[num_start..i];\n\n        // Validate number format: no leading zero unless exactly \"0\"\n        if num_str.len() > 1 && num_str[0] == '0' {\n            return None;\n        }\n\n        // Parse number\n        match num_str.parse::<u64> {\n            Ok(num) => {\n                // Must have a unit\n                if i >= len {\n                    return None;\n                }\n\n                let unit = s[i];\n                if !(unit == 'h' || unit == 'm' || unit == 's') {\n                    return None;\n                }\n\n                i += 1;\n\n                // Check order: only allow h first, then m, then s\n                match (hours, minutes, seconds) {\n                    (None, None, None) => {\n                        // First part\n                        if unit == 'h' {\n                            hours = Some(num);\n                        } else if unit == 'm' {\n                            minutes = Some(num);\n                        } else if unit == 's' {\n                            seconds = Some(num);\n                        } else {\n                            return None; // shouldn't happen\n                        }\n                    }\n                    (Some(_), None, None) => {\n                        // Already have h, only m or s allowed\n                        if unit == 'm' {\n                            minutes = Some(num);\n                        } else if unit == 's' {\n                            seconds = Some(num);\n                        } else {\n                            return None;\n                        }\n                    }\n                    (Some(_), Some(_), None) => {\n                        // Already have h and m, only s allowed\n                        if unit == 's' {\n                            seconds = Some(num);\n                        } else {\n                            return None;\n                        }\n                    }\n                    (Some(_), Some(_), Some(_)) => {\n                        // Already have all three, no more parts allowed\n                        return None;\n                    }\n                    (None, Some(_), None) | (None, None, Some(_)) | (None, Some(_), Some(_)) => {\n                        // Missing h when m or s present, or missing h when only m or only s \u2014 invalid order\n                        return None;\n                    }\n                }\n            }\n            Err(_) => return None,\n        }\n    }\n\n    // At least one part must be present (guaranteed by input non-empty and parsing logic)\n    // Compute total seconds with overflow check\n    let mut total = 0u64;\n    let mut overflow = false;\n\n    if let Some(h) = hours {\n        // h * 3600\n        if h > 0xFFFFFFFFFFFFFFFF / 3600 {\n            overflow = true;\n        } else {\n            total += h * 3600;\n            if total > std::u64::MAX - (h * 3600) {\n                // This check is redundant since we already checked h*3600 <= MAX, but safe\n            }\n        }\n    }\n    if let Some(m) = minutes {\n        if m > 0xFFFFFFFFFFFFFFFF / 60 {\n            overflow = true;\n        } else {\n            total += m * 60;\n        }\n    }\n    if let Some(s) = seconds {\n        if s > std::u64::MAX {\n            overflow = true;\n        } else {\n            total += s;\n        }\n    }\n\n    if overflow {\n        return None;\n    }\n\n    // Final check: total must not exceed u64::MAX\n    if total <= std::u64::MAX {\n        Some(total)\n    } else {\n        None\n    }\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    if s.is_empty() {\n        return None;\n    }\n\n    let mut i = 0;\n    let len = s.len();\n\n    let mut hours = None;\n    let mut minutes = None;\n    let mut seconds = None;\n\n    while i < len {\n        // Must start with a number\n        if !s.is_ascii_digit(i) {\n            return None;\n        }\n\n        // Parse number\n        let mut num_start = i;\n        while i < len && s.is_ascii_digit(i) {\n            i += 1;\n        }\n\n        let num_str = &s[num_start..i];\n\n        // Validate number format: no leading zero unless exactly \"0\"\n        if num_str.len() > 1 && num_str[0] == '0' {\n            return None;\n        }\n\n        // Parse number\n        match num_str.parse::<u64>() {\n            Ok(num) => {\n                // Must have a unit\n                if i >= len {\n                    return None;\n                }\n\n                let unit = s[i];\n                if !(unit == 'h' || unit == 'm' || unit == 's') {\n                    return None;\n                }\n\n                i += 1;\n\n                // Check order: only allow h first, then m, then s\n                match (hours, minutes, seconds) {\n                    (None, None, None) => {\n                        // First part\n                        if unit == 'h' {\n                            hours = Some(num);\n                        } else if unit == 'm' {\n                            minutes = Some(num);\n                        } else if unit == 's' {\n                            seconds = Some(num);\n                        } else {\n                            return None; // shouldn't happen\n                        }\n                    }\n                    (Some(_), None, None) => {\n                        // Already have h, only m or s allowed\n                        if unit == 'm' {\n                            minutes = Some(num);\n                        } else if unit == 's' {\n                            seconds = Some(num);\n                        } else {\n                            return None;\n                        }\n                    }\n                    (Some(_), Some(_), None) => {\n                        // Already have h and m, only s allowed\n                        if unit == 's' {\n                            seconds = Some(num);\n                        } else {\n                            return None;\n                        }\n                    }\n                    (Some(_), Some(_), Some(_)) => {\n                        // Already have all three, no more parts allowed\n                        return None;\n                    }\n                    (None, Some(_), None) | (None, None, Some(_)) | (None, Some(_), Some(_)) => {\n                        // Missing h when m or s present, or missing h when only m or only s \u2014 invalid order\n                        return None;\n                    }\n                }\n            }\n            Err(_) => return None,\n        }\n    }\n\n    // At least one part must be present (guaranteed by input non-empty and parsing logic)\n    // Compute total seconds with overflow check\n    let mut total = 0u64;\n    let mut overflow = false;\n\n    if let Some(h) = hours {\n        // h * 3600\n        if h > 0xFFFFFFFFFFFFFFFF / 3600 {\n            overflow = true;\n        } else {\n            total += h * 3600;\n            if total > std::u64::MAX - (h * 3600) {\n                // This check is redundant since we already checked h*3600 <= MAX, but safe\n            }\n        }\n    }\n    if let Some(m) = minutes {\n        if m > 0xFFFFFFFFFFFFFFFF / 60 {\n            overflow = true;\n        } else {\n            total += m * 60;\n        }\n    }\n    if let Some(s) = seconds {\n        if s > std::u64::MAX {\n            overflow = true;\n        } else {\n            total += s;\n        }\n    }\n\n    if overflow {\n        return None;\n    }\n\n    // Final check: total must not exceed u64::MAX\n    if total <= std::u64::MAX {\n        Some(total)\n    } else {\n        None\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 4000,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599",
+    "E0615"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 420
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 370
+   },
+   "wall_ms": 417
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:15:15\n   |\n15 |         if !s.is_ascii_digit(i) {\n   |               ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:21:28\n   |\n21 |         while i < len && s.is_ascii_digit(i) {\n   |                            ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:28:41\n   |\n28 |         if num_str.len() > 1 && num_str[0] == '0' {\n   |                                         ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:40:30\n   |\n40 |                 let unit = s[i];\n   |                              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+   "diagnostics_before": "error[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:15:15\n   |\n15 |         if !s.is_ascii_digit(i) {\n   |               ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:21:28\n   |\n21 |         while i < len && s.is_ascii_digit(i) {\n   |                            ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:28:41\n   |\n28 |         if num_str.len() > 1 && num_str[0] == '0' {\n   |                                         ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0615]: attempted to take value of method `parse` on type `&str`\n  --> src/lib.rs:33:23\n   |\n33 |         match num_str.parse::<u64> {\n   |                       ^^^^^ method, not a field\n   |\nhelp: use parentheses to call the method\n   |\n33 |         match num_str.parse::<u64>() {\n   |                                   ++\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:40:30\n   |\n40 |                 let unit = s[i];\n   |                              ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 314
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1162
+ }
+}

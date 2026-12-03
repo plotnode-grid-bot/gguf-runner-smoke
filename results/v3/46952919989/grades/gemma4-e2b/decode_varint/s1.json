@@ -1,0 +1,157 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b24d479b9446eebf29f5f0d09dea5d4f66504437dc4292fad7a731ad8b1571d2",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "decode_varint"
+ },
+ "cases": 2000,
+ "detail": "hidden: 233 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut i = 0;\n\n    while i < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut bytes_consumed = 0;\n        let mut current_byte = bytes[i];\n        i += 1;\n        bytes_consumed += 1;\n\n        loop {\n            if bytes_consumed > 10 {\n                return None; // Too big, more than 10 bytes for a u64\n            }\n\n            let payload = (current_byte & 0x7f) as u64;\n            value |= payload << shift;\n\n            if (current_byte & 0x80) == 0 {\n                // Last byte of the varint\n                break;\n            }\n\n            shift += 7;\n            if i >= bytes.len() {\n                return None; // Truncated: expected continuation byte, but end of input\n            }\n            current_byte = bytes[i];\n            i += 1;\n            bytes_consumed += 1;\n        }\n\n        // Check for overlong encoding:\n        // If the decoded value is 0, it must have been encoded as a single byte 0x00.\n        // If it took more than one byte, it's overlong.\n        // The shortest encoding for 0 is [0x00].\n        // If we decoded a value > 0 using N bytes, and the last byte was 0x00, this is overlong.\n        // The check is simpler: if the decoded value is 0, bytes_consumed must be 1 and the byte must be 0x00.\n        // If bytes_consumed > 1, and the value is 0, it's overlong.\n        if value == 0 && bytes_consumed > 1 {\n            return None; // Overlong encoding detected\n        }\n\n        // Check if the value fits in u64 (handled by bytes_consumed <= 10 check above, and the logic ensures correctness up to 10 bytes)\n        // The check for values too big (11th byte) is implicitly handled by bytes_consumed <= 10.\n        // The check for values that exceed u64 is implicitly handled because we only process up to 10 bytes,\n        // and the maximum value representable in 10 bytes is less than 2^64 if the structure is followed.\n        // The constraint \"A tenth byte of 0x02 to 0x7f would set bits above bit 63\" means the 10th byte must be 0x00 or 0x01.\n        // If the 10th byte is 0x01, the value is at most 2^63, which is fine.\n        // If the 10th byte is 0x00, it's overlong if it was encoded in 10 bytes, but the structure implies that if it reaches 10 bytes, it's the limit.\n\n        result.push(value);\n    }\n\n    if bytes.is_empty() {\n        Some(result)\n    } else if result.is_empty() && bytes.is_empty() {\n        // This path handles the case where input is empty, result is empty, and we return Some([])\n        Some(result)\n    } else if result.is_empty() && !bytes.is_empty() {\n        // This case should not happen if the input is well-formed and non-empty, but if we exit the loop\n        // without successfully decoding anything (e.g., if the loop condition was faulty or input was just a single byte that didn't complete)\n        // However, the structure ensures that if we enter the loop, we decode at least one value unless it fails.\n        None\n    } else {\n        Some(result)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3115,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 302
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1171
+   },
+   "wall_ms": 1216
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 754
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "pass",
+   "wall_ms": 455
+  },
+  {
+   "failures": [
+    {
+     "index": 8
+    },
+    {
+     "index": 82
+    },
+    {
+     "index": 157
+    },
+    {
+     "index": 289
+    },
+    {
+     "index": 819
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 233,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 476
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "c99e852e8e841e04c65243e9b30581a8f09a58b7de38fa51220a693128cd8190",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3450
+ }
+}

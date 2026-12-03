@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "45f6ec4ab2b28fd8270799d3280a04be8934c1ea206b3de6a92342ceb8234382",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:38:16\n   |\n38 |         if let Some(byte_result) = u8::from_str_radix(token, 16) {\n   |                ^^^^^^^^^^^^^^^^^   ----------------------------- this expression has type `Result<u8, ParseIntError>`\n   |                |\n   |                expected `Result<u8, ParseIntError>`, found `Option<_>`\n   |\n   = note: expected enum `Result<u8, ParseIntError>`\n              found enum `Option<_>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let parts: Vec<&str> = line.splitn(2, ':').collect();\n    if parts.len() != 2 {\n        return None;\n    }\n\n    let offset_str = parts[0].trim();\n    let data_str = parts[1].trim();\n\n    if offset_str.len() != 4 {\n        return None;\n    }\n\n    let offset_str_chars: Vec<char> = offset_str.chars().collect();\n    if offset_str_chars.iter().any(|&c| !c.is_ascii_hexdigit()) {\n        return None;\n    }\n\n    let offset_result = u32::from_str_radix(offset_str, 16);\n    let offset = match offset_result {\n        Ok(o) => o,\n        Err(_) => return None,\n    };\n\n    let mut bytes = Vec::new();\n    let mut byte_count = 0;\n\n    let byte_tokens: Vec<&str> = data_str.split_whitespace().collect();\n\n    if byte_tokens.is_empty() {\n        return None;\n    }\n\n    for token in byte_tokens {\n        if token.len() != 2 {\n            return None;\n        }\n        if let Some(byte_result) = u8::from_str_radix(token, 16) {\n            bytes.push(byte_result);\n            byte_count += 1;\n        } else {\n            return None;\n        }\n    }\n\n    if byte_count == 0 {\n        return None;\n    }\n\n    if byte_count > 16 {\n        return None;\n    }\n\n    if offset.checked_add(byte_count as u32).map_or(true, |sum| sum > 65536) {\n        return None;\n    }\n\n    Some((offset, bytes))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1351,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 373
+   },
+   "wall_ms": 412
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 370
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "68e16b4c3639f95f0349fe70e14af36d41e0d50757931f57d38667efab889538",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 790
+ }
+}

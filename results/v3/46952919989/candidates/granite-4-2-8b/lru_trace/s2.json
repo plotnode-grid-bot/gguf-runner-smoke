@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 7763 64-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "d2537270cd55f3b66f4f3703e022e388f4aa24b819fb97014457ef3e9ac8aa48",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 778.708
+ },
+ "gguf_sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "granite-4-2-8b",
+ "prompt_sha256": "61e79eff9cb69d0224ac1c13fdb20dbf969d30e7ab04b7050f25a5a5a743b37e",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    // Map key -> last access index (position in accesses)\n    // and also maintain order of keys from MRU to LRU.\n    // We'll use a VecDeque for keys in order from MRU (front) to LRU (back).\n    // Also a map from key to its position in the deque (or just remove by scanning? simpler: on hit, move to front).\n    // Since keys are u16 and small, we can use a map and a VecDeque.\n\n    use std::collections::{HashMap, VecDeque};\n\n    let mut order: VecDeque<u16> = VecDeque::new();\n    let mut pos: HashMap<u16, usize> = HashMap::new(); // key -> index in order? but order changes; we can store iterator? simpler: on hit, we can remove and push front.\n\n    let mut eviction_count = 0u32;\n\n    for &key in accesses {\n        if let Some(&idx) = pos.get(key) {\n            // hit: move key to front (MRU)\n            // remove from current position and push front\n            order.remove(idx); // need index? we stored index in order? but order is VecDeque, remove by index is O(n). capacity small? not guaranteed.\n            // alternative: store iterator? simpler: rebuild order? but we need efficient? capacity maybe up to? not specified, but standard solution with map and deque with lazy removal works.\n            // We'll use a map that stores the key and we maintain a list of keys with timestamps? use a counter for time.\n            // Simpler: use a VecDeque and on hit, we can pop back? no.\n            // Better: use a map from key to \"last used\" timestamp (incrementing integer) and then sort at the end? but need order of keys currently in cache.\n            // However we need to output keys in MRU->LRU order at the end.\n            // We can simulate with a map and a list that we update on hits by moving to front.\n            // Since capacity may be small, linear scan is fine.\n            // Let's implement simple linear scan for hit: find key in order, remove it, push front.\n        } else {\n            // miss\n            if order.len() == capacity {\n                // evict LRU (last element)\n                let evicted = order.pop_back().unwrap();\n                eviction_count += 1;\n                // no need to remove from pos for evicted? yes\n                pos.remove(&evicted);\n            }\n            order.push_front(key);\n            pos.insert(key, 0); // placeholder index not needed if we don't store index\n        }\n    }\n\n    // The above sketch has issues with hit handling. Let's do a clean implementation with a map and a deque where we store keys in order MRU->LRU, and on hit we move key to front.\n    // We'll maintain a deque and a map from key to an iterator? simpler: on hit, we find the key in deque by scanning (since capacity small) and remove it and push front.\n    // Given constraints unknown, but standard solution often uses a map with timestamp or a linked list. But for simplicity and correctness, we can scan.\n\n    // Redefine:\n\n    let mut order: VecDeque<u16> = VecDeque::new();\n    let mut pos: HashMap<u16, usize> = HashMap::new(); // key -> index in order (valid only if key in cache)\n    let mut eviction_count = 0u32;\n\n    for &key in accesses {\n        if pos.contains(key) {\n            // hit: find index of key in order\n            let mut found_idx = None;\n            for i in 0..order.len() {\n                if *order.front().unwrap() == key { // front is index 0\n                    found_idx = Some(i);\n                    break;\n                }\n            }\n            // since key is in cache, it must be in order\n            let idx = *found_idx.unwrap();\n            // remove key from order at idx\n            order.remove(idx);\n            // put at front\n            order.push_front(key);\n            // update pos: the indices of all keys after idx shift left by 1\n            // simpler: we can clear pos and rebuild from order after each operation? that",
+ "run_id": "46952919989",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "lru_trace",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 422,
+  "predicted_ms": 777643.277,
+  "predicted_n": 1024,
+  "predicted_per_second": 1.3155132054205363,
+  "prompt_ms": 587.098,
+  "prompt_n": 1,
+  "prompt_per_second": 1.7032931469703525,
+  "wall_s": 778.708
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 423
+ },
+ "wrapped_completion": null
+}

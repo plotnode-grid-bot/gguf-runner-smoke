@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2b29209f548008952660c98aa0816dde4d402d8b6faf846ee1fbbd94cc1a417f",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "add_fractions"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `is_infinite` found for type `i64` in the current scope\n  --> src/lib.rs:45:19\n   |\n45 |     if result_num.is_infinite() || result_den.is_infinite() {\n   |                   ^^^^^^^^^^^ method not found in `i64`\n\nerror[E0599]: no method named `is_infinite` found for type `i64` in the current scope\n  --> src/lib.rs:45:47\n   |\n45 |     if result_num.is_infinite() || result_den.is_infinite() {\n   |                                               ^^^^^^^^^^^ method not found in `i64`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn add_fractions(a: (i64, i64), b: (i64, i64)) -> Option<(i64, i64)> {\n    if a.1 == 0 || b.1 == 0 {\n        return None;\n    }\n\n    let (num_a, den_a) = a;\n    let (num_b, den_b) = b;\n\n    let common_den = den_a.checked_mul(den_b)?;\n    \n    let num_a_times_den_b = num_a.checked_mul(den_b)?;\n    let num_b_times_den_a = num_b.checked_mul(den_a)?;\n\n    let sum_num = num_a_times_den_b.checked_add(num_b_times_den_a)?;\n    let sum_den = common_den;\n\n    let mut final_num = sum_num;\n    let mut final_den = sum_den;\n\n    // Helper function for GCD\n    fn gcd(mut a: i64, mut b: i64) -> i64 {\n        while b != 0 {\n            let temp = b;\n            b = a % b;\n            a = temp;\n        }\n        a.abs()\n    }\n\n    let common_divisor = gcd(final_num.abs(), final_den.abs());\n    \n    let reduced_num = final_num / common_divisor;\n    let reduced_den = final_den / common_divisor;\n\n    let mut result_num = reduced_num;\n    let mut result_den = reduced_den;\n\n    // Ensure denominator is positive\n    if result_den < 0 {\n        result_num = -result_num;\n        result_den = -result_den;\n    }\n\n    // Check for overflow in the final result components\n    if result_num.is_infinite() || result_den.is_infinite() {\n        return None;\n    }\n    \n    // Since we used checked_mul/checked_add throughout, the only remaining potential overflow \n    // is if the reduction somehow resulted in an i64 that was out of bounds, \n    // but since the initial inputs fit i64, and the reduction is division, \n    // and the intermediate products were checked, the final reduced values should fit if \n    // they fit in the type used for calculation. However, to strictly adhere to the requirement:\n    // \"The result is None when ... the final numerator or the final denominator (after reducing and fixing the sign) does not fit in an i64.\"\n    // The intermediate calculations used i64, so the final reduced values are i64s, and they fit by definition \n    // unless the initial calculation overflowed, which we handled.\n\n    // Special case for zero\n    if result_num == 0 {\n        return Some((0, 1));\n    }\n\n    Some((result_num, result_den))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2151,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 386
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 315
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f5d5212266241e4b2b25dfa8b36af78feb1b8f6e6557e15b3115de40b663a047",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 710
+ }
+}

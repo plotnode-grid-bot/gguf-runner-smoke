@@ -1,0 +1,113 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "8bbcc9a09a5cc7f1737193c45c181422a09cde0188acecef1a26b2dff4ce87c6",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `reset` found for struct `Chars<'a>` in the current scope\n  --> src/lib.rs:44:15\n   |\n44 |         chars.reset();\n   |               ^^^^^ method not found in `Chars<'_>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0425",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let mut chars = s.chars();\n    let mut first_sep = None;\n    let mut sep_seen = false;\n    let mut sep_consistent = true;\n    let mut digits = Vec::new();\n\n    loop {\n        match chars.next() {\n            Some(ch) if ch.is_ascii_digit() => {\n                digits.push(ch.to_digit(10).unwrap());\n            }\n            Some(ch) if ch == ' ' || ch == '-' => {\n                sep_seen = true;\n                if first_sep.is_none() {\n                    first_sep = Some(ch);\n                } else if Some(other) = first_sep {\n                    if other != ch {\n                        sep_consistent = false;\n                    }\n                }\n            }\n            Some(ch) if !('0' <= ch && ch <= '9') && ch != ' ' && ch != '-' => {\n                return false;\n            }\n            None => break,\n        }\n    }\n\n    if sep_seen && !sep_consistent {\n        return false;\n    }\n\n    if sep_seen {\n        // Check separator placement rules\n        let mut groups = Vec::new();\n        let mut current = Vec::new();\n        let sep_char = first_sep.unwrap();\n\n        chars.reset();\n        loop {\n            match chars.next() {\n                Some(ch) if ch.is_ascii_digit() => {\n                    current.push(ch.to_digit(10).unwrap());\n                }\n                Some(ch) if ch == sep_char => {\n                    if current.is_empty() {\n                        return false; // leading separator\n                    }\n                    groups.push(current);\n                    current.clear();\n                }\n                Some(ch) if !('0' <= ch && ch <= '9') && ch != sep_char => {\n                    // unexpected char\n                    return false;\n                }\n                None => {\n                    if current.is_empty() {\n                        return false; // trailing separator\n                    }\n                    groups.push(current);\n                    break;\n                }\n            }\n        }\n\n        // Check groups: all but last must have exactly 4 digits, last 1-4\n        for (i, group) in groups.iter().enumerate() {\n            if i < groups.len() - 1 {\n                if group.len() != 4 {\n                    return false;\n                }\n            } else {\n                if group.len() < 1 || group.len() > 4 {\n                    return false;\n                }\n            }\n        }\n    }\n\n    // Count digits\n    let digit_count = digits.len();\n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n\n    // Check all zeros\n    if digits.iter().all(|&d| d == 0) {\n        return false;\n    }\n\n    // Luhn check on digits in order (already collected in order)\n    let mut total = 0;\n    let mut pos = 0; // position from rightmost (0 = rightmost)\n    // We need to process from rightmost, so iterate reversed\n    for d in digits.iter().rev() {\n        if pos % 2 == 0 { // even position from right (position 0,2,4,...)\n            total += *d;\n        } else { // odd position from right (position 1,3,5,...)\n            let doubled = (*d) * 2;\n            if doubled > 9 {\n                total += doubled - 9;\n            } else {\n                total += doubled;\n            }\n        }\n        pos += 1;\n    }\n\n    total % 10 == 0\n}\n",
+  "fixed": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    let mut chars = s.chars();\n    let mut first_sep = None;\n    let mut sep_seen = false;\n    let mut sep_consistent = true;\n    let mut digits = Vec::new();\n\n    loop {\n        match chars.next() {\n            Some(ch) if ch.is_ascii_digit() => {\n                digits.push(ch.to_digit(10).unwrap());\n            }\n            Some(ch) if ch == ' ' || ch == '-' => {\n                sep_seen = true;\n                if first_sep.is_none() {\n                    first_sep = Some(ch);\n                } else if let Some(other) = first_sep {\n                    if other != ch {\n                        sep_consistent = false;\n                    }\n                }\n            }\n            Some(ch) if !('0' <= ch && ch <= '9') && ch != ' ' && ch != '-' => {\n                return false;\n            }\n            None => break,\n        }\n    }\n\n    if sep_seen && !sep_consistent {\n        return false;\n    }\n\n    if sep_seen {\n        // Check separator placement rules\n        let mut groups = Vec::new();\n        let mut current = Vec::new();\n        let sep_char = first_sep.unwrap();\n\n        chars.reset();\n        loop {\n            match chars.next() {\n                Some(ch) if ch.is_ascii_digit() => {\n                    current.push(ch.to_digit(10).unwrap());\n                }\n                Some(ch) if ch == sep_char => {\n                    if current.is_empty() {\n                        return false; // leading separator\n                    }\n                    groups.push(current);\n                    current.clear();\n                }\n                Some(ch) if !('0' <= ch && ch <= '9') && ch != sep_char => {\n                    // unexpected char\n                    return false;\n                }\n                None => {\n                    if current.is_empty() {\n                        return false; // trailing separator\n                    }\n                    groups.push(current);\n                    break;\n                }\n            }\n        }\n\n        // Check groups: all but last must have exactly 4 digits, last 1-4\n        for (i, group) in groups.iter().enumerate() {\n            if i < groups.len() - 1 {\n                if group.len() != 4 {\n                    return false;\n                }\n            } else {\n                if group.len() < 1 || group.len() > 4 {\n                    return false;\n                }\n            }\n        }\n    }\n\n    // Count digits\n    let digit_count = digits.len();\n    if digit_count < 13 || digit_count > 19 {\n        return false;\n    }\n\n    // Check all zeros\n    if digits.iter().all(|&d| d == 0) {\n        return false;\n    }\n\n    // Luhn check on digits in order (already collected in order)\n    let mut total = 0;\n    let mut pos = 0; // position from rightmost (0 = rightmost)\n    // We need to process from rightmost, so iterate reversed\n    for d in digits.iter().rev() {\n        if pos % 2 == 0 { // even position from right (position 0,2,4,...)\n            total += *d;\n        } else { // odd position from right (position 1,3,5,...)\n            let doubled = (*d) * 2;\n            if doubled > 9 {\n                total += doubled - 9;\n            } else {\n                total += doubled;\n            }\n        }\n        pos += 1;\n    }\n\n    total % 10 == 0\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3368,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0425",
+    "E0599"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 359
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 410
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0599]: no method named `reset` found for struct `Chars<'a>` in the current scope\n  --> src/lib.rs:44:15\n   |\n44 |         chars.reset();\n   |               ^^^^^ method not found in `Chars<'_>`",
+   "diagnostics_before": "error[E0425]: cannot find value `other` in this scope\n  --> src/lib.rs:21:32\n   |\n21 |                 } else if Some(other) = first_sep {\n   |                                ^^^^^ not found in this scope\n   |\nhelp: you might have meant to use pattern matching\n   |\n21 |                 } else if let Some(other) = first_sep {\n   |                           +++\n\nerror[E0425]: cannot find value `other` in this scope\n  --> src/lib.rs:22:24\n   |\n22 |                     if other != ch {\n   |                        ^^^^^ not found in this scope\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:21:27\n   |\n21 |                 } else if Some(other) = first_sep {\n   |                           ^^^^^^^^^^^^^^^^^^^^^^^ expected `bool`, found `()`\n\nerror[E0599]: no method named `reset` found for struct `Chars<'a>` in the current scope\n  --> src/lib.rs:44:15\n   |\n44 |         chars.reset();\n   |               ^^^^^ method not found in `Chars<'_>`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "wall_ms": 386
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1172
+ }
+}

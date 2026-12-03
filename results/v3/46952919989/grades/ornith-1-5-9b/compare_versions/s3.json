@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "956dfeaa319a9fecd8403d5a20bafe47653640cb464aa288ee59093c2c70d572",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n --> src/lib.rs:4:12\n  |\n4 |     if let Some(o) = av.0.cmp(&bv.0) {\n  |            ^^^^^^^   --------------- this expression has type `std::cmp::Ordering`\n  |            |\n  |            expected `Ordering`, found `Option<_>`\n  |\n  = note: expected enum `std::cmp::Ordering`\n             found enum `Option<_>`\n\nerror[E0277]: a value of type `u32` cannot be built from an iterator over elements of type `u8`\n  --> src/lib.rs:34:77\n   |\n34 |         let num: u32 = bytes[part_start..i].iter().map(|&b| b - b'0' as u8).collect();\n   |                                                                             ^^^^^^^ value of type `u32` cannot be built from `std::iter::Iterator<Item=u8>`\n   |\n   = help: the trait `FromIterator<u8>` is not implemented for `u32`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:34:52\n   |\n34 |         let num: u32 = bytes[part_start..i].iter().map(|&b| b - b'0' as u8).collect();\n   |                        -------------------- ------ ^^^^^^^^^^^^^^^^^^^^^^^^ `Iterator::Item` changed to `u8` here\n   |                        |                    |\n   |                        |                    `Iterator::Item` is `&u8` here\n   |                        this expression has type `[u8]`\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let av = parse(a)?;\n    let bv = parse(b)?;\n    if let Some(o) = av.0.cmp(&bv.0) {\n        return Some(o);\n    }\n    match (av.1.is_none(), bv.1.is_none()) {\n        (true, true) => Some(std::cmp::Ordering::Equal),\n        (true, false) => Some(std::cmp::Ordering::Greater),\n        (false, true) => Some(std::cmp::Ordering::Less),\n        (false, false) => av.1.cmp(&bv.1),\n    }\n}\n\nfn parse(s: &str) -> Option<(Vec<u32>, Option<&str>)> {\n    let bytes = s.as_bytes();\n    let mut i = 0;\n    let mut parts = Vec::new();\n    if bytes.is_empty() {\n        return None;\n    }\n    if bytes[0] == b'.' {\n        return None;\n    }\n    loop {\n        let part_start = i;\n        while i < bytes.len() && bytes[i].is_ascii_digit() {\n            i += 1;\n        }\n        let len = i - part_start;\n        if len == 0 || len > 5 {\n            return None;\n        }\n        let num: u32 = bytes[part_start..i].iter().map(|&b| b - b'0' as u8).collect();\n        if num > 65535 {\n            return None;\n        }\n        if num % 10 == 0 && num != 0 {\n            return None;\n        }\n        parts.push(num);\n        if i == bytes.len() {\n            break;\n        }\n        if bytes[i] != b'.' {\n            return None;\n        }\n        i += 1;\n    }\n    if parts.is_empty() {\n        return None;\n    }\n    let tag = if i < bytes.len() {\n        if bytes[i] != b'-' {\n            return None;\n        }\n        i += 1;\n        let tag_start = i;\n        while i < bytes.len() && bytes[i].is_ascii_lowercase() {\n            i += 1;\n        }\n        let tag_len = i - tag_start;\n        if tag_len == 0 || bytes.len() != i {\n            return None;\n        }\n        Some(&s[tag_start..i])\n    } else {\n        None\n    };\n    Some((parts, tag))\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    let av = parse(a)?;\n    let bv = parse(b)?;\n    if let Some(o) = av.0.cmp(&bv.0) {\n        return Some(o);\n    }\n    match (av.1.is_none(), bv.1.is_none()) {\n        (true, true) => Some(std::cmp::Ordering::Equal),\n        (true, false) => Some(std::cmp::Ordering::Greater),\n        (false, true) => Some(std::cmp::Ordering::Less),\n        (false, false) => Some(av.1.cmp(&bv.1)),\n    }\n}\n\nfn parse(s: &str) -> Option<(Vec<u32>, Option<&str>)> {\n    let bytes = s.as_bytes();\n    let mut i = 0;\n    let mut parts = Vec::new();\n    if bytes.is_empty() {\n        return None;\n    }\n    if bytes[0] == b'.' {\n        return None;\n    }\n    loop {\n        let part_start = i;\n        while i < bytes.len() && bytes[i].is_ascii_digit() {\n            i += 1;\n        }\n        let len = i - part_start;\n        if len == 0 || len > 5 {\n            return None;\n        }\n        let num: u32 = bytes[part_start..i].iter().map(|&b| b - b'0' as u8).collect();\n        if num > 65535 {\n            return None;\n        }\n        if num % 10 == 0 && num != 0 {\n            return None;\n        }\n        parts.push(num);\n        if i == bytes.len() {\n            break;\n        }\n        if bytes[i] != b'.' {\n            return None;\n        }\n        i += 1;\n    }\n    if parts.is_empty() {\n        return None;\n    }\n    let tag = if i < bytes.len() {\n        if bytes[i] != b'-' {\n            return None;\n        }\n        i += 1;\n        let tag_start = i;\n        while i < bytes.len() && bytes[i].is_ascii_lowercase() {\n            i += 1;\n        }\n        let tag_len = i - tag_start;\n        if tag_len == 0 || bytes.len() != i {\n            return None;\n        }\n        Some(&s[tag_start..i])\n    } else {\n        None\n    };\n    Some((parts, tag))\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1827,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 378
+   },
+   "wall_ms": 416
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 408
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n --> src/lib.rs:4:12\n  |\n4 |     if let Some(o) = av.0.cmp(&bv.0) {\n  |            ^^^^^^^   --------------- this expression has type `std::cmp::Ordering`\n  |            |\n  |            expected `Ordering`, found `Option<_>`\n  |\n  = note: expected enum `std::cmp::Ordering`\n             found enum `Option<_>`\n\nerror[E0277]: a value of type `u32` cannot be built from an iterator over elements of type `u8`\n  --> src/lib.rs:34:77\n   |\n34 |         let num: u32 = bytes[part_start..i].iter().map(|&b| b - b'0' as u8).collect();\n   |                                                                             ^^^^^^^ value of type `u32` cannot be built from `std::iter::Iterator<Item=u8>`\n   |\n   = help: the trait `FromIterator<u8>` is not implemented for `u32`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:34:52\n   |\n34 |         let num: u32 = bytes[part_start..i].iter().map(|&b| b - b'0' as u8).collect();\n   |                        -------------------- ------ ^^^^^^^^^^^^^^^^^^^^^^^^ `Iterator::Item` changed to `u8` here\n   |                        |                    |\n   |                        |                    `Iterator::Item` is `&u8` here\n   |                        this expression has type `[u8]`\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:4:12\n  |\n4 |     if let Some(o) = av.0.cmp(&bv.0) {\n  |            ^^^^^^^   --------------- this expression has type `std::cmp::Ordering`\n  |            |\n  |            expected `Ordering`, found `Option<_>`\n  |\n  = note: expected enum `std::cmp::Ordering`\n             found enum `Option<_>`\n\nerror[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:11:27\n   |\n 7 | /     match (av.1.is_none(), bv.1.is_none()) {\n 8 | |         (true, true) => Some(std::cmp::Ordering::Equal),\n   | |                         ------------------------------- this is found to be of type `Option<std::cmp::Ordering>`\n 9 | |         (true, false) => Some(std::cmp::Ordering::Greater),\n   | |                          --------------------------------- this is found to be of type `Option<std::cmp::Ordering>`\n10 | |         (false, true) => Some(std::cmp::Ordering::Less),\n   | |                          ------------------------------ this is found to be of type `Option<std::cmp::Ordering>`\n11 | |         (false, false) => av.1.cmp(&bv.1),\n   | |                           ^^^^^^^^^^^^^^^ expected `Option<Ordering>`, found `Ordering`\n12 | |     }\n   | |_____- `match` arms have incompatible types\n   |\n   = note: expected enum `Option<std::cmp::Ordering>`\n              found enum `std::cmp::Ordering`\nhelp: try wrapping the expression in `Some`\n   |\n11 |         (false, false) => Some(av.1.cmp(&bv.1)),\n   |                           +++++               +\n\nerror[E0277]: a value of type `u32` cannot be built from an iterator over elements of type `u8`\n  --> src/lib.rs:34:77\n   |\n34 |         let num: u32 = bytes[part_start..i].iter().map(|&b| b - b'0' as u8).collect();\n   |                                                                             ^^^^^^^ value of type `u32` cannot be built from `std::iter::Iterator<Item=u8>`\n   |\n   = help: the trait `FromIterator<u8>` is not implemented for `u32`\nnote: the method call chain might not have had the expected associated types\n  --> src/lib.rs:34:52\n   |\n34 |         let num: u32 = bytes[part_start..i].iter().map(|&b| b - b'0' as u8).collect();\n   |                        -------------------- ------ ^^^^^^^^^^^^^^^^^^^^^^^^ `Iterator::Item` changed to `u8` here\n   |                        |                    |\n   |                        |                    `Iterator::Item` is `&u8` here\n   |                        this expression has type `[u8]`\nnote: required by a bound in `collect`\n  --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 379
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1221
+ }
+}

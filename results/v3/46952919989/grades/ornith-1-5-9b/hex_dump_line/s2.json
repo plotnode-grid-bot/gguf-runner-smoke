@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2854935671373d64e1503b8a055fedcab87052b3d45bd6430f21fc3311d3537e",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "hex_dump_line"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:19:32\n   |\n19 |         offset = offset * 16 + hex_value(line[i + k]);\n   |                                ^^^^^^^^^^^^^^^^^^^^^^ expected `u32`, found `u8`\n\nerror[E0277]: cannot add `u8` to `u32`\n  --> src/lib.rs:19:30\n   |\n19 |         offset = offset * 16 + hex_value(line[i + k]);\n   |                              ^ no implementation for `u32 + u8`\n   |\n   = help: the trait `Add<u8>` is not implemented for `u32`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `u32` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&u32` implements `Add<u32>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `u32` implements `Add<&u32>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&u32` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn hex_dump_line(line: &str) -> Option<(u32, Vec<u8>)> {\n    let line = line.as_bytes();\n    let byte_count = line.len();\n    if byte_count == 0 || byte_count > 17 {\n        return None;\n    }\n    let mut i = 0;\n    while i < 4 && is_hex(line[i]) {\n        i += 1;\n    }\n    if i != 4 {\n        return None;\n    }\n    if line[i] != b':' {\n        return None;\n    }\n    let mut offset = 0u32;\n    for k in 0..4 {\n        offset = offset * 16 + hex_value(line[i + k]);\n    }\n    i += 1;\n    let mut bytes = Vec::new();\n    while i + 3 <= byte_count {\n        if line[i] != b' ' {\n            return None;\n        }\n        if !is_hex(line[i + 1]) || !is_hex(line[i + 2]) || !is_hex(line[i + 3]) {\n            return None;\n        }\n        let value = (hex_value(line[i + 1]) << 4) + hex_value(line[i + 2]);\n        bytes.push(value as u8);\n        i += 4;\n    }\n    if i != byte_count {\n        return None;\n    }\n    if bytes.len() < 1 || bytes.len() > 16 {\n        return None;\n    }\n    if (offset as u64) + bytes.len() as u64 > 65536 {\n        return None;\n    }\n    Some((offset, bytes))\n}\n\nfn is_hex(b: u8) -> bool {\n    matches!(b, b'0'..=b'9' | b'a'..=b'f' | b'A'..=b'F')\n}\n\nfn hex_value(b: u8) -> u8 {\n    match b {\n        b'0'..=b'9' => b - b'0',\n        b'a'..=b'f' => b - b'a' + 10,\n        b'A'..=b'F' => b - b'A' + 10,\n        _ => 0,\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1362,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 315
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 441
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "68e16b4c3639f95f0349fe70e14af36d41e0d50757931f57d38667efab889538",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 764
+ }
+}

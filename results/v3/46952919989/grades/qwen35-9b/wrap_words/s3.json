@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9df69d92ca7abb01bcd95cc374287a200cb244e4b8cbe8ba27a0f1a010c6ef22",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "wrap_words"
+ },
+ "cases": 2000,
+ "detail": "E0382, E0716",
+ "diagnostics": "error[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:17:33\n   |\n17 |                     words.push(&current_word.clone());\n   |                                 ^^^^^^^^^^^^^^^^^^^^ - temporary value is freed at the end of this statement\n   |                                 |\n   |                                 creates a temporary value which is freed while still in use\n...\n25 |             words.push(&current_word);\n   |             ----- borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value\n\nerror[E0382]: use of moved value: `words`\n  --> src/lib.rs:42:21\n   |\n10 |         let mut words: Vec<&str> = Vec::new();\n   |             --------- move occurs because `words` has type `Vec<&str>`, which does not implement the `Copy` trait\n...\n33 |         for word in words {\n   |                     ----- `words` moved due to this implicit call to `.into_iter()`\n...\n42 |         for word in words {\n   |                     ^^^^^ value used here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `words`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: consider iterating over a slice of the `Vec<&str>`'s content to avoid moving into the `for` loop\n   |\n33 |         for word in &words {\n   |                     +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0382",
+  "E0716"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let mut result: Vec<String> = Vec::new();\n    let paragraphs: Vec<&str> = text.split('\\n').collect();\n\n    for para in paragraphs {\n        let mut words: Vec<&str> = Vec::new();\n        let mut current_word = String::new();\n        let mut chars = para.chars().peekable();\n\n        while let Some(c) = chars.next() {\n            if c == ' ' {\n                if !current_word.is_empty() {\n                    words.push(current_word.clone());\n                    current_word.clear();\n                }\n            } else {\n                current_word.push(c);\n            }\n        }\n        if !current_word.is_empty() {\n            words.push(current_word);\n        }\n\n        if words.is_empty() {\n            result.push(\"\".to_string());\n            continue;\n        }\n\n        for word in words {\n            if word.len() > width {\n                return None;\n            }\n        }\n\n        let mut lines: Vec<String> = Vec::new();\n        let mut current_line = String::new();\n\n        for word in words {\n            if current_line.is_empty() {\n                current_line.push_str(word);\n            } else if current_line.len() + word.len() + 1 <= width {\n                current_line.push(' ');\n                current_line.push_str(word);\n            } else {\n                lines.push(current_line);\n                current_line = word;\n            }\n        }\n        if !current_line.is_empty() {\n            lines.push(current_line);\n        }\n\n        result.extend(lines);\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn wrap_words(text: &str, width: usize) -> Option<Vec<String>> {\n    if width == 0 {\n        return None;\n    }\n\n    let mut result: Vec<String> = Vec::new();\n    let paragraphs: Vec<&str> = text.split('\\n').collect();\n\n    for para in paragraphs {\n        let mut words: Vec<&str> = Vec::new();\n        let mut current_word = String::new();\n        let mut chars = para.chars().peekable();\n\n        while let Some(c) = chars.next() {\n            if c == ' ' {\n                if !current_word.is_empty() {\n                    words.push(&current_word.clone());\n                    current_word.clear();\n                }\n            } else {\n                current_word.push(c);\n            }\n        }\n        if !current_word.is_empty() {\n            words.push(&current_word);\n        }\n\n        if words.is_empty() {\n            result.push(\"\".to_string());\n            continue;\n        }\n\n        for word in words {\n            if word.len() > width {\n                return None;\n            }\n        }\n\n        let mut lines: Vec<String> = Vec::new();\n        let mut current_line = String::new();\n\n        for word in words {\n            if current_line.is_empty() {\n                current_line.push_str(word);\n            } else if current_line.len() + word.len() + 1 <= width {\n                current_line.push(' ');\n                current_line.push_str(word);\n            } else {\n                lines.push(current_line);\n                current_line = word.to_string();\n            }\n        }\n        if !current_line.is_empty() {\n            lines.push(current_line);\n        }\n\n        result.extend(lines);\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1648,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 307
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 350
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382",
+    "E0716"
+   ],
+   "diagnostics_after": "error[E0716]: temporary value dropped while borrowed\n  --> src/lib.rs:17:33\n   |\n17 |                     words.push(&current_word.clone());\n   |                                 ^^^^^^^^^^^^^^^^^^^^ - temporary value is freed at the end of this statement\n   |                                 |\n   |                                 creates a temporary value which is freed while still in use\n...\n25 |             words.push(&current_word);\n   |             ----- borrow later used here\n   |\n   = note: consider using a `let` binding to create a longer lived value\n\nerror[E0382]: use of moved value: `words`\n  --> src/lib.rs:42:21\n   |\n10 |         let mut words: Vec<&str> = Vec::new();\n   |             --------- move occurs because `words` has type `Vec<&str>`, which does not implement the `Copy` trait\n...\n33 |         for word in words {\n   |                     ----- `words` moved due to this implicit call to `.into_iter()`\n...\n42 |         for word in words {\n   |                     ^^^^^ value used here after move\n   |\nnote: `into_iter` takes ownership of the receiver `self`, which moves `words`\n  --> <toolchain>/library/core/src/iter/traits/collect.rs:312:17\nhelp: consider iterating over a slice of the `Vec<&str>`'s content to avoid moving into the `for` loop\n   |\n33 |         for word in &words {\n   |                     +",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:17:32\n   |\n17 |                     words.push(current_word.clone());\n   |                           ---- ^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `String`\n   |                           |\n   |                           arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider borrowing here\n   |\n17 |                     words.push(&current_word.clone());\n   |                                +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:25:24\n   |\n25 |             words.push(current_word);\n   |                   ---- ^^^^^^^^^^^^ expected `&str`, found `String`\n   |                   |\n   |                   arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: consider borrowing here\n   |\n25 |             words.push(&current_word);\n   |                        +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:50:32\n   |\n40 |         let mut current_line = String::new();\n   |                                ------------- expected due to this value\n...\n50 |                 current_line = word;\n   |                                ^^^^ expected `String`, found `&str`\n   |\nhelp: try using a conversion method\n   |\n50 |                 current_line = word.to_string();\n   |                                    ++++++++++++",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "eefaff0aa3f500181aa3c116f83406c40694d0d3b4e6b5de736a0572f175e2f6",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 974
+ }
+}

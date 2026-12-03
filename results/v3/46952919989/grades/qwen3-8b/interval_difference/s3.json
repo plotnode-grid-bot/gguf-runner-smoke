@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a95668c0191f6cd47f71be9a4145d5dfd64ea0aca574db5f1899df6940bf8ddf",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:54:25\n   |\n54 |     let mut merged: Vec<T> = Vec::new();\n   |                         ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n53 | fn merge_overlapping<T>(ranges: &Vec<(i32, i32)>) -> Vec<(i32, i32)> {\n   |                     +++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0384",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut merged_keep = keep.iter().filter(|&&(s, e)| s < e).cloned().collect::<Vec<_>>();\n    merged_keep.sort_by(|a, b| a.0.cmp(&b.0));\n    let mut merged_keep = merge_overlapping(&merged_keep);\n    \n    let mut merged_remove = remove.iter().filter(|&&(s, e)| s < e).cloned().collect::<Vec<_>>();\n    merged_remove.sort_by(|a, b| a.0.cmp(&b.0));\n    merged_remove = merge_overlapping(&merged_remove);\n    \n    let mut result = Vec::new();\n    let mut i = 0;\n    let mut j = 0;\n    \n    while i < merged_keep.len() && j < merged_remove.len() {\n        let (k_start, k_end) = merged_keep[i];\n        let (r_start, r_end) = merged_remove[j];\n        \n        if k_end <= r_start {\n            result.push((k_start, k_end));\n            i += 1;\n        } else if r_end <= k_start {\n            j += 1;\n        } else {\n            let new_start = k_start;\n            let new_end = std::cmp::min(k_end, r_end);\n            i += 1;\n            j += 1;\n            \n            while i < merged_keep.len() && merged_keep[i].0 < new_end {\n                let (s, e) = merged_keep[i];\n                new_end = std::cmp::min(new_end, e);\n                i += 1;\n            }\n            \n            while j < merged_remove.len() && merged_remove[j].0 < new_end {\n                let (s, e) = merged_remove[j];\n                new_end = std::cmp::min(new_end, e);\n                j += 1;\n            }\n            \n            result.push((new_start, new_end));\n        }\n    }\n    \n    while i < merged_keep.len() {\n        result.push(merged_keep[i]);\n        i += 1;\n    }\n    \n    result\n}\n\nfn merge_overlapping(ranges: &Vec<(i32, i32)>) -> Vec<(i32, i32)> {\n    let mut merged = Vec::new();\n    for &(start, end) in ranges {\n        if merged.is_empty() || merged.last().unwrap().1 < start {\n            merged.push((start, end));\n        } else {\n            let last = merged.last_mut().unwrap();\n            last.1 = std::cmp::max(last.1, end);\n        }\n    }\n    merged\n}\n",
+  "fixed": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    let mut merged_keep = keep.iter().filter(|&&(s, e)| s < e).cloned().collect::<Vec<_>>();\n    merged_keep.sort_by(|a, b| a.0.cmp(&b.0));\n    let merged_keep = merge_overlapping(&merged_keep);\n    \n    let mut merged_remove = remove.iter().filter(|&&(s, e)| s < e).cloned().collect::<Vec<_>>();\n    merged_remove.sort_by(|a, b| a.0.cmp(&b.0));\n    merged_remove = merge_overlapping(&merged_remove);\n    \n    let mut result = Vec::new();\n    let mut i = 0;\n    let mut j = 0;\n    \n    while i < merged_keep.len() && j < merged_remove.len() {\n        let (k_start, k_end) = merged_keep[i];\n        let (r_start, r_end) = merged_remove[j];\n        \n        if k_end <= r_start {\n            result.push((k_start, k_end));\n            i += 1;\n        } else if r_end <= k_start {\n            j += 1;\n        } else {\n            let new_start = k_start;\n            let mut new_end = std::cmp::min(k_end, r_end);\n            i += 1;\n            j += 1;\n            \n            while i < merged_keep.len() && merged_keep[i].0 < new_end {\n                let (_s, e) = merged_keep[i];\n                new_end = std::cmp::min(new_end, e);\n                i += 1;\n            }\n            \n            while j < merged_remove.len() && merged_remove[j].0 < new_end {\n                let (_s, e) = merged_remove[j];\n                new_end = std::cmp::min(new_end, e);\n                j += 1;\n            }\n            \n            result.push((new_start, new_end));\n        }\n    }\n    \n    while i < merged_keep.len() {\n        result.push(merged_keep[i]);\n        i += 1;\n    }\n    \n    result\n}\n\nfn merge_overlapping(ranges: &Vec<(i32, i32)>) -> Vec<(i32, i32)> {\n    let mut merged: Vec<T> = Vec::new();\n    for &(start, end) in ranges {\n        if merged.is_empty() || merged.last().unwrap().1 < start {\n            merged.push((start, end));\n        } else {\n            let last = merged.last_mut().unwrap();\n            last.1 = std::cmp::max(last.1, end);\n        }\n    }\n    merged\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2071,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0282",
+    "E0384"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 419
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 518
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:54:25\n   |\n54 |     let mut merged: Vec<T> = Vec::new();\n   |                         ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n53 | fn merge_overlapping<T>(ranges: &Vec<(i32, i32)>) -> Vec<(i32, i32)> {\n   |                     +++",
+   "diagnostics_before": "error[E0282]: type annotations needed for `Vec<_>`\n  --> src/lib.rs:54:9\n   |\n54 |     let mut merged = Vec::new();\n   |         ^^^^^^^^^^\n55 |     for &(start, end) in ranges {\n56 |         if merged.is_empty() || merged.last().unwrap().1 < start {\n   |                                 ------------------------ type must be known at this point\n   |\nhelp: consider giving `merged` an explicit type, where the type for type parameter `T` is specified\n   |\n54 |     let mut merged: Vec<T> = Vec::new();\n   |                   ++++++++\n\nerror[E0384]: cannot assign twice to immutable variable `new_end`\n  --> src/lib.rs:31:17\n   |\n25 |             let new_end = std::cmp::min(k_end, r_end);\n   |                 ------- first assignment to `new_end`\n...\n31 |                 new_end = std::cmp::min(new_end, e);\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n25 |             let mut new_end = std::cmp::min(k_end, r_end);\n   |                 +++\n\nerror[E0384]: cannot assign twice to immutable variable `new_end`\n  --> src/lib.rs:37:17\n   |\n25 |             let new_end = std::cmp::min(k_end, r_end);\n   |                 ------- first assignment to `new_end`\n...\n37 |                 new_end = std::cmp::min(new_end, e);\n   |                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n25 |             let mut new_end = std::cmp::min(k_end, r_end);\n   |                 +++\n\nwarning: variable does not need to be mutable\n --> src/lib.rs:4:9\n  |\n4 |     let mut merged_keep = merge_overlapping(&merged_keep);\n  |         ----^^^^^^^^^^^\n  |         |\n  |         help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `s`\n  --> src/lib.rs:30:22\n   |\n30 |                 let (s, e) = merged_keep[i];\n   |                      ^ help: if this is intentional, prefix it with an underscore: `_s`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `s`\n  --> src/lib.rs:36:22\n   |\n36 |                 let (s, e) = merged_remove[j];\n   |                      ^ help: if this is intentional, prefix it with an underscore: `_s`",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 318
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1273
+ }
+}

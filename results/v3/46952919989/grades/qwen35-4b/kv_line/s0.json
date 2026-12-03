@@ -1,0 +1,118 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "7670754ef3d870ef2c73dbe1d8fb187743deea80eb4f94cdee1ba82863c48993",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0502, E0599",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:41:35\n   |\n41 |         return parse_quoted_value(&mut chars);\n   |                ------------------ ^^^^^^^^^^ expected `&mut VecDeque<char>`, found `&mut Peekable<Chars<'_>>`\n   |                |\n   |                arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut VecDeque<char>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:66:4\n   |\n66 | fn parse_quoted_value(chars: &mut std::collections::VecDeque<char>) -> Option<String> {\n   |    ^^^^^^^^^^^^^^^^^^ --------------------------------------------\n\nerror[E0599]: no method named `peek` found for mutable reference `&mut VecDeque<char>` in the current scope\n  --> src/lib.rs:70:32\n   |\n70 |     while let Some(&c) = chars.peek() {\n   |                                ^^^^ method not found in `&mut VecDeque<char>`\n\nerror[E0502]: cannot borrow `result` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:26:20\n   |\n26 |             result[result.len() - 1] = (key.to_string(), value);\n   |             -------^^^^^^-----------\n   |             |     ||\n   |             |     |immutable borrow occurs here\n   |             |     mutable borrow later used here\n   |             mutable borrow occurs here\n   |\nhelp: try adding a local storing this...\n  --> src/lib.rs:26:20\n   |\n26 |             result[result.len() - 1] = (key.to_string(), value);\n   |                    ^^^^^^^^^^^^\nhelp: ...and then using that local here\n  --> src/lib.rs:26:19\n   |\n26 |             result[result.len() - 1] = (key.to_string(), value);\n   |                   ^^^^^^^^^^^^^^^^^^",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0061",
+  "E0277",
+  "E0308",
+  "E0502",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut seen_keys: Vec<String> = Vec::new();\n\n    let lines: Vec<&str> = text.split('\\n').collect();\n\n    for line in lines {\n        let trimmed_start = line.trim_start(' ');\n        if trimmed_start.is_empty() || trimmed_start.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = trimmed_start.find('=')?;\n        let key = trimmed_start[..eq_pos].trim_end(' ');\n        if key.is_empty() {\n            return None;\n        }\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = trimmed_start[eq_pos + 1..];\n        let value = parse_value(value_part)?;\n\n        if seen_keys.contains(&key.to_string()) {\n            result[result.len() - 1] = (key.to_string(), value);\n        } else {\n            seen_keys.push(key.to_string());\n            result.push((key.to_string(), value));\n        }\n    }\n\n    Some(result)\n}\n\nfn parse_value(s: &str) -> Option<String> {\n    let mut chars = s.chars().peekable();\n    let mut value = String::new();\n\n    if chars.peek() == Some(&'\"') {\n        return parse_quoted_value(&mut chars);\n    }\n\n    while let Some(c) = chars.next() {\n        if c == '#' {\n            break;\n        }\n        if c == '\\n' || c == '\\r' {\n            return None;\n        }\n        value.push(c);\n    }\n\n    if value.is_empty() {\n        return None;\n    }\n\n    let trimmed = value.trim_end(' ');\n    if trimmed.is_empty() {\n        return None;\n    }\n\n    Some(trimmed.to_string())\n}\n\nfn parse_quoted_value(chars: &mut std::collections::VecDeque<char>) -> Option<String> {\n    let mut value = String::new();\n    let mut in_escape = false;\n\n    while let Some(&c) = chars.peek() {\n        if in_escape {\n            in_escape = false;\n            match c {\n                '\"' => return Some(value),\n                '\\\\' => {\n                    value.push('\\\\');\n                }\n                _ => return None,\n            }\n        } else {\n            match c {\n                '\"' => return Some(value),\n                '\\\\' => {\n                    in_escape = true;\n                }\n                _ => {\n                    value.push(c);\n                }\n            }\n        }\n    }\n\n    None\n}\n",
+  "fixed": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: Vec<(String, String)> = Vec::new();\n    let mut seen_keys: Vec<String> = Vec::new();\n\n    let lines: Vec<&str> = text.split('\\n').collect();\n\n    for line in lines {\n        let trimmed_start = line.trim_start();\n        if trimmed_start.is_empty() || trimmed_start.starts_with('#') {\n            continue;\n        }\n\n        let eq_pos = trimmed_start.find('=')?;\n        let key = trimmed_start[..eq_pos].trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n\n        let value_part = &trimmed_start[eq_pos + 1..];\n        let value = parse_value(&value_part)?;\n\n        if seen_keys.contains(&key.to_string()) {\n            result[result.len() - 1] = (key.to_string(), value);\n        } else {\n            seen_keys.push(key.to_string());\n            result.push((key.to_string(), value));\n        }\n    }\n\n    Some(result)\n}\n\nfn parse_value(s: &str) -> Option<String> {\n    let mut chars = s.chars().peekable();\n    let mut value = String::new();\n\n    if chars.peek() == Some(&'\"') {\n        return parse_quoted_value(&mut chars);\n    }\n\n    while let Some(c) = chars.next() {\n        if c == '#' {\n            break;\n        }\n        if c == '\\n' || c == '\\r' {\n            return None;\n        }\n        value.push(c);\n    }\n\n    if value.is_empty() {\n        return None;\n    }\n\n    let trimmed = value.trim_end();\n    if trimmed.is_empty() {\n        return None;\n    }\n\n    Some(trimmed.to_string())\n}\n\nfn parse_quoted_value(chars: &mut std::collections::VecDeque<char>) -> Option<String> {\n    let mut value = String::new();\n    let mut in_escape = false;\n\n    while let Some(&c) = chars.peek() {\n        if in_escape {\n            in_escape = false;\n            match c {\n                '\"' => return Some(value),\n                '\\\\' => {\n                    value.push('\\\\');\n                }\n                _ => return None,\n            }\n        } else {\n            match c {\n                '\"' => return Some(value),\n                '\\\\' => {\n                    in_escape = true;\n                }\n                _ => {\n                    value.push(c);\n                }\n            }\n        }\n    }\n\n    None\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2380,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0061",
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 330
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 410
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0502",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:41:35\n   |\n41 |         return parse_quoted_value(&mut chars);\n   |                ------------------ ^^^^^^^^^^ expected `&mut VecDeque<char>`, found `&mut Peekable<Chars<'_>>`\n   |                |\n   |                arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut VecDeque<char>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:66:4\n   |\n66 | fn parse_quoted_value(chars: &mut std::collections::VecDeque<char>) -> Option<String> {\n   |    ^^^^^^^^^^^^^^^^^^ --------------------------------------------\n\nerror[E0599]: no method named `peek` found for mutable reference `&mut VecDeque<char>` in the current scope\n  --> src/lib.rs:70:32\n   |\n70 |     while let Some(&c) = chars.peek() {\n   |                                ^^^^ method not found in `&mut VecDeque<char>`\n\nerror[E0502]: cannot borrow `result` as immutable because it is also borrowed as mutable\n  --> src/lib.rs:26:20\n   |\n26 |             result[result.len() - 1] = (key.to_string(), value);\n   |             -------^^^^^^-----------\n   |             |     ||\n   |             |     |immutable borrow occurs here\n   |             |     mutable borrow later used here\n   |             mutable borrow occurs here\n   |\nhelp: try adding a local storing this...\n  --> src/lib.rs:26:20\n   |\n26 |             result[result.len() - 1] = (key.to_string(), value);\n   |                    ^^^^^^^^^^^^\nhelp: ...and then using that local here\n  --> src/lib.rs:26:19\n   |\n26 |             result[result.len() - 1] = (key.to_string(), value);\n   |                   ^^^^^^^^^^^^^^^^^^",
+   "diagnostics_before": "error[E0061]: this method takes 0 arguments but 1 argument was supplied\n --> src/lib.rs:8:34\n  |\n8 |         let trimmed_start = line.trim_start(' ');\n  |                                  ^^^^^^^^^^ --- unexpected argument of type `char`\n  |\nnote: method defined here\n --> <toolchain>/library/core/src/str/mod.rs:2210:11\nhelp: remove the extra argument\n  |\n8 -         let trimmed_start = line.trim_start(' ');\n8 +         let trimmed_start = line.trim_start();\n  |\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:14:43\n   |\n14 |         let key = trimmed_start[..eq_pos].trim_end(' ');\n   |                                           ^^^^^^^^ --- unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2249:11\nhelp: remove the extra argument\n   |\n14 -         let key = trimmed_start[..eq_pos].trim_end(' ');\n14 +         let key = trimmed_start[..eq_pos].trim_end();\n   |\n\nerror[E0277]: the size for values of type `str` cannot be known at compilation time\n  --> src/lib.rs:22:13\n   |\n22 |         let value_part = trimmed_start[eq_pos + 1..];\n   |             ^^^^^^^^^^ doesn't have a size known at compile-time\n   |\n   = help: the trait `Sized` is not implemented for `str`\n   = note: all local variables must have a statically known size\nhelp: consider borrowing here\n   |\n22 |         let value_part = &trimmed_start[eq_pos + 1..];\n   |                          +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:23:33\n   |\n23 |         let value = parse_value(value_part)?;\n   |                     ----------- ^^^^^^^^^^ expected `&str`, found `str`\n   |                     |\n   |                     arguments to this function are incorrect\n   |\nnote: function defined here\n  --> src/lib.rs:36:4\n   |\n36 | fn parse_value(s: &str) -> Option<String> {\n   |    ^^^^^^^^^^^ -------\nhelp: consider borrowing here\n   |\n23 |         let value = parse_value(&value_part)?;\n   |                                 +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:41:35\n   |\n41 |         return parse_quoted_value(&mut chars);\n   |                ------------------ ^^^^^^^^^^ expected `&mut VecDeque<char>`, found `&mut Peekable<Chars<'_>>`\n   |                |\n   |                arguments to this function are incorrect\n   |\n   = note: expected mutable reference `&mut VecDeque<char>`\n              found mutable reference `&mut Peekable<Chars<'_>>`\nnote: function defined here\n  --> src/lib.rs:66:4\n   |\n66 | fn parse_quoted_value(chars: &mut std::collections::VecDeque<char>) -> Option<String> {\n   |    ^^^^^^^^^^^^^^^^^^ --------------------------------------------\n\nerror[E0061]: this method takes 0 arguments but 1 argument was supplied\n  --> src/lib.rs:58:25\n   |\n58 |     let trimmed = value.trim_end(' ');\n   |                         ^^^^^^^^ --- unexpected argument of type `char`\n   |\nnote: method defined here\n  --> <toolchain>/library/core/src/str/mod.rs:2249:11\nhelp: remove the extra argument\n   |\n58 -     let trimmed = value.trim_end(' ');\n58 +     let trimmed = value.trim_end();\n   |\n\nerror[E0599]: no method named `peek` found for mutable reference `&mut VecDeque<char>` in the current scope\n  --> src/lib.rs:70:32\n   |\n70 |     while let Some(&c) = chars.peek() {\n   |                                ^^^^ method not found in `&mut VecDeque<char>`",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 310
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 1061
+ }
+}

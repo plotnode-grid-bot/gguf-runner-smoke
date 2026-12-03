@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 2,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 161.278
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "5b1e14dfa1af75eafda90ec2dbf0d112eab6ced1578c4ef628ae6e7ad9ceaee3",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut cursor = 0;\n\n    while cursor < bytes.len() {\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut more_bytes = true;\n        let mut bytes_read = 0;\n\n        loop {\n            if bytes_read >= 10 {\n                return None; // Too many bytes for a u64\n            }\n\n            if cursor >= bytes.len() {\n                return None; // Truncated\n            }\n\n            let byte = bytes[cursor];\n            cursor += 1;\n            bytes_read += 1;\n\n            let payload = (byte & 0x7F) as u64;\n            value |= payload << shift;\n            shift += 7;\n\n            if (byte & 0x80) == 0 {\n                more_bytes = false;\n            }\n\n            if !more_bytes {\n                break;\n            }\n        }\n\n        // Check for overlong encoding\n        // The shortest encoding must be used.\n        // If the value requires N bytes, the first byte must not be 0x80 if N=1.\n        // For N > 1, the first byte must not represent a value that could fit in N-1 bytes.\n\n        // A simpler check for overlong: if the value is small enough to fit in fewer bytes,\n        // but was encoded in more bytes.\n        // The minimum number of bytes required for `value` is ceil((value.bit_length() + 1) / 7).\n        // However, the specific overlong rule mentioned: \"0 is only the single byte 0x00, and [0x80, 0x00] is bad.\"\n        // This implies that if the value is small, the leading bytes must be minimal.\n\n        // Check for the specific overlong condition mentioned in the example: [0x05, 0x80, 0x00] -> None\n        // This is equivalent to checking if the value can be represented with fewer bytes.\n        // If the value fits in 7 bits (i.e., value < 128), it must be encoded as a single byte (0x00 to 0x7F).\n        if value < 128 && bytes_read > 1 {\n            return None;\n        }\n        // More robust overlong check (checking if the highest set bit is unnecessarily shifted):\n        // If the most significant bit of the *first* byte is 1, it implies more than 1 byte.\n        // If the value is less than 128, it should only take 1 byte.\n        if value < 128 && (bytes[0] & 0x80) != 0 {\n            return None;\n        }\n\n        // Check for too big (value > u64::MAX, which is implicitly handled by u64 arithmetic,\n        // but we must ensure the encoding didn't exceed 10 bytes when it shouldn't have).\n        // The 10-byte limit check (`bytes_read >= 10`) handles the practical limit.\n        // The specific \"too big\" check: \"A tenth byte of 0x02 to 0x7f would set bits above bit 63.\"\n        // This means if we read 10 bytes, the value must be such that the 10th byte was 0x00 or 0x01.\n        // If bytes_read is 10, the shift is 7 * 9 = 63. The 10th byte contributes to bits 63-69.\n        // If the 10th byte is >= 0x02, it sets bits > 63.\n        if bytes_read == 10 {\n            // If we reach 10 bytes, the 10th byte was bytes[cursor - 1].\n            // The 10th byte contributed to the value at shift 63.\n            let tenth_byte = bytes[cursor - 1];\n            if (tenth_byte & 0x7F) > 1 {\n                return None; // Value exceeds u64\n            }\n        }\n\n\n        result.push(value);\n    }\n\n    Some(result)\n}\n```",
+ "run_id": "46952919989",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "decode_varint",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 533,
+  "predicted_ms": 160514.572,
+  "predicted_n": 1012,
+  "predicted_per_second": 6.298493572284516,
+  "prompt_ms": 601.168,
+  "prompt_n": 5,
+  "prompt_per_second": 8.317142629015516,
+  "wall_s": 161.278
+ },
+ "tokens": {
+  "generated": 1012,
+  "prompt": 538
+ },
+ "wrapped_completion": null
+}

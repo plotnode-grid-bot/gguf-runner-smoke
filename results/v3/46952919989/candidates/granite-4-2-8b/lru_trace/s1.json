@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 7763 64-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "d2537270cd55f3b66f4f3703e022e388f4aa24b819fb97014457ef3e9ac8aa48",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 687.995
+ },
+ "gguf_sha256": "16a9369d0805f80b7377d25d87f937a90c05dc04ad79173a52001e42c9aab311",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "granite-4-2-8b",
+ "prompt_sha256": "288660841f8e8ebe35e3045d189a544cf5c0af6401678ca5e46d252d99549d44",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    struct Node {\n        key: u16,\n        next: Option<usize>,\n        prev: Option<usize>,\n    }\n\n    let mut nodes: Vec<Node> = vec![];\n    let mut head: Option<usize> = None; // most recent\n    let mut tail: Option<usize> = None; // least recent\n    let mut eviction_count = 0u32;\n\n    let mut access_index = 0usize;\n\n    for key in accesses {\n        if let Some(node_idx) = nodes.iter().find(|node| node.key == *key) {\n            // Hit: move to MRU\n            let node = &mut nodes[node_idx];\n            if node.next.is_none() {\n                // Already at head\n                continue;\n            }\n            let prev_idx = node.prev.unwrap();\n            let next_idx = node.next.unwrap();\n            let prev_node = &mut nodes[prev_idx];\n            let next_node = &mut nodes[next_idx];\n\n            prev_node.next.replace(node_idx);\n            next_node.prev.replace(node_idx);\n\n            // Move node to head\n            if tail.is_none() {\n                // Only one node\n                continue;\n            }\n            node.prev.replace(head.unwrap());\n            node.next.replace(None);\n            if let Some(h) = head {\n                nodes[h].next.replace(node_idx);\n            }\n            head = Some(node_idx);\n            // tail unchanged\n        } else {\n            // Miss\n            if nodes.len() == capacity {\n                // Evict LRU (tail)\n                let tail_idx = tail.unwrap();\n                let tail_node = &mut nodes[tail_idx];\n                let head_idx = head.unwrap();\n                let head_node = &mut nodes[head_idx];\n\n                // Remove tail\n                if tail_idx == head_idx {\n                    // Only one node\n                    head.replace(None);\n                    tail.replace(None);\n                } else {\n                    let prev_idx = tail_node.prev.unwrap();\n                    let prev_node = &mut nodes[prev_idx];\n                    prev_node.next.replace(head_idx);\n                    head = prev_idx.into_option();\n                    tail = prev_idx.into_option();\n                }\n                nodes.remove(tail_idx as usize);\n                eviction_count += 1;\n            }\n\n            // Add new node as MRU\n            let node_idx = nodes.len();\n            nodes.push(Node {\n                key: *key,\n                next: None,\n                prev: None,\n            });\n\n            if head.is_none() {\n                head = Some(node_idx);\n                tail = Some(node_idx);\n            } else {\n                let head_idx = head.unwrap();\n                let head_node = &mut nodes[head_idx];\n                head_node.next.replace(node_idx);\n                nodes[node_idx].prev.replace(head_idx);\n                head = Some(node_idx);\n                // tail unchanged\n            }\n        }\n    }\n\n    // Collect keys from MRU to LRU\n    let mut result = Vec::new();\n    if let Some(head_idx) = head {\n        let mut cur = head_idx;\n        while let Some(idx) = nodes[cur].next {\n            result.push(nodes[idx].key);\n            cur = idx;\n        }\n        result.push(nodes[head_idx].key);\n    }\n\n    (result, eviction_count)\n}\n```",
+ "run_id": "46952919989",
+ "sample_id": "s1",
+ "seed": 1001,
+ "stop_reason": "stop",
+ "task": "lru_trace",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 422,
+  "predicted_ms": 685382.979,
+  "predicted_n": 907,
+  "predicted_per_second": 1.3218886779503753,
+  "prompt_ms": 1875.363,
+  "prompt_n": 1,
+  "prompt_per_second": 0.533230099985976,
+  "wall_s": 687.995
+ },
+ "tokens": {
+  "generated": 907,
+  "prompt": 423
+ },
+ "wrapped_completion": null
+}

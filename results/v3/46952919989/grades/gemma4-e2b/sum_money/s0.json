@@ -1,0 +1,82 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "3c683b94d52d49608de224f5f040bb061793a1efce4d9e7c6e6d6362de102727",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": null,
+ "diagnostics": "error: argument never used\n  --> src/lib.rs:94:52\n   |\n94 |     Some(format!(\"{}.{:02}\", sign, whole_part_str, cents))\n   |                  ----------                        ^^^^^ argument never used\n   |                  |\n   |                  formatting specifier missing",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total_cents: i64 = 0;\n\n    let parse_amount = |s: &str| -> Option<i64> {\n        let s = s.trim();\n        let mut sign = 1;\n        let mut s = s;\n\n        if s.starts_with('-') {\n            sign = -1;\n            s = &s[1..];\n        } else if s.starts_with('+') {\n            s = &s[1..];\n        }\n\n        let parts: Vec<&str> = s.split('.').collect();\n        if parts.len() != 2 {\n            return None;\n        }\n\n        let whole_part_str = parts[0];\n        let cents_str = parts[1];\n\n        if cents_str.len() != 2 {\n            return None;\n        }\n\n        if whole_part_str.is_empty() {\n            return None;\n        }\n\n        if whole_part_str.chars().any(|c| !c.is_ascii_digit()) {\n            return None;\n        }\n\n        if whole_part_str.len() > 1 && whole_part_str.starts_with('0') {\n            return None;\n        }\n\n        if cents_str.chars().any(|c| !c.is_ascii_digit()) {\n            return None;\n        }\n\n        let whole_part = whole_part_str.parse::<i64>().ok()?;\n        let cents = cents_str.parse::<i64>().ok()?;\n\n        let amount_cents = whole_part * 100 + cents;\n\n        if amount_cents.abs() > i64::MAX {\n            return None;\n        }\n\n        Some(amount_cents * sign as i64)\n    };\n\n    for item in items {\n        let amount_cents = match parse_amount(item) {\n            Some(cents) => cents,\n            None => return None,\n        };\n\n        // Check running total overflow\n        if total_cents.checked_add(amount_cents).is_none() {\n            return None;\n        }\n        total_cents = total_cents.checked_add(amount_cents).unwrap();\n\n        // Check if the running total fits in i64 (this is implicitly checked by checked_add,\n        // but we must ensure the final result fits, and intermediate results fit).\n        // The problem states: \"If any running total does not fit in an i64, return None\"\n        // Since we checked checked_add, this is covered.\n    }\n\n    if total_cents > i64::MAX || total_cents < i64::MIN {\n        // This should ideally not be reachable if checked_add is used correctly,\n        // but as a safeguard against the explicit requirement.\n        return None;\n    }\n\n    let final_total = total_cents;\n\n    if final_total == 0 {\n        return Some(\"0.00\".to_string());\n    }\n\n    let sign = if final_total < 0 { \"-\" } else { \"\" };\n    let abs_total = final_total.abs();\n\n    let whole_part = abs_total / 100;\n    let cents = (abs_total % 100).to_string();\n\n    let whole_part_str = whole_part.to_string();\n\n    Some(format!(\"{}.{:02}\", sign, whole_part_str, cents))\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2643,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 307
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 314
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1c7cf3c400e1f994b9cb16755b47550e3065d982e8bbc6cda09aca82b66f8cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 630
+ }
+}

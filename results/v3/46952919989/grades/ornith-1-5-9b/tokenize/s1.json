@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d238723d43743dee17ea91e499c5b2d482fa99db7476adaca47da8f71ccd242a",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: `?` operator has incompatible types\n  --> src/lib.rs:60:20\n   |\n60 |     let pair = [b, bytes.get(i + 1)?];\n   |                    ^^^^^^^^^^^^^^^^^ expected `u8`, found `&u8`\n   |\n   = note: `?` operator cannot convert from `&_` to `_`\nhelp: consider dereferencing the borrow\n   |\n60 |     let pair = [b, *bytes.get(i + 1)?];\n   |                    +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut tokens = Vec::new();\n    let mut i = 0;\n    while i < bytes.len() {\n        let b = bytes[i];\n        if b == b' ' {\n            i += 1;\n            continue;\n        }\n        if b.is_ascii_digit() {\n            let start = i;\n            let mut j = i;\n            while j < bytes.len() && bytes[j].is_ascii_digit() {\n                j += 1;\n            }\n            let s = start..j;\n            let run = &src[s];\n            let digits = run.chars().count();\n            if digits > 1 && run.starts_with('0') {\n                return Err(start);\n            }\n            if digits > 4 || run.parse::<u16>().is_err() {\n                return Err(start);\n            }\n            if j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'_') {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", run));\n            i = j;\n            continue;\n        }\n        if b.is_ascii_alphabetic() || b == b'_' {\n            let start = i;\n            let mut j = i;\n            while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'_') {\n                j += 1;\n            }\n            let s = start..j;\n            let word = &src[s];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            i = j;\n            continue;\n        }\n        if let Some(op) = two_char_op(b, bytes, i) {\n            tokens.push(format!(\"op:{}\", op));\n            i += 2;\n            continue;\n        }\n        return Err(i);\n    }\n    Ok(tokens)\n}\n\nfn two_char_op(b: u8, bytes: &[u8], i: usize) -> Option<&'static str> {\n    let pair = [b, bytes.get(i + 1)?];\n    match pair {\n        [b'=', b'='] => Some(\"==\"),\n        [b'!', b'='] => Some(\"!=\"),\n        [b'<', b'='] => Some(\"<=\"),\n        [b'>', b'='] => Some(\">=\"),\n        [b'-', b'>'] => Some(\"->\"),\n        _ => None,\n    }\n}\n",
+  "fixed": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let mut tokens = Vec::new();\n    let mut i = 0;\n    while i < bytes.len() {\n        let b = bytes[i];\n        if b == b' ' {\n            i += 1;\n            continue;\n        }\n        if b.is_ascii_digit() {\n            let start = i;\n            let mut j = i;\n            while j < bytes.len() && bytes[j].is_ascii_digit() {\n                j += 1;\n            }\n            let s = start..j;\n            let run = &src[s];\n            let digits = run.chars().count();\n            if digits > 1 && run.starts_with('0') {\n                return Err(start);\n            }\n            if digits > 4 || run.parse::<u16>().is_err() {\n                return Err(start);\n            }\n            if j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'_') {\n                return Err(start);\n            }\n            tokens.push(format!(\"num:{}\", run));\n            i = j;\n            continue;\n        }\n        if b.is_ascii_alphabetic() || b == b'_' {\n            let start = i;\n            let mut j = i;\n            while j < bytes.len() && (bytes[j].is_ascii_alphabetic() || bytes[j] == b'_') {\n                j += 1;\n            }\n            let s = start..j;\n            let word = &src[s];\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            i = j;\n            continue;\n        }\n        if let Some(op) = two_char_op(b, bytes, i) {\n            tokens.push(format!(\"op:{}\", op));\n            i += 2;\n            continue;\n        }\n        return Err(i);\n    }\n    Ok(tokens)\n}\n\nfn two_char_op(b: u8, bytes: &[u8], i: usize) -> Option<&'static str> {\n    let pair = [b, *bytes.get(i + 1)?];\n    match pair {\n        [b'=', b'='] => Some(\"==\"),\n        [b'!', b'='] => Some(\"!=\"),\n        [b'<', b'='] => Some(\"<=\"),\n        [b'>', b'='] => Some(\">=\"),\n        [b'-', b'>'] => Some(\"->\"),\n        _ => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2107,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 375
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 413
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: `?` operator has incompatible types\n  --> src/lib.rs:60:20\n   |\n60 |     let pair = [b, bytes.get(i + 1)?];\n   |                    ^^^^^^^^^^^^^^^^^ expected `u8`, found `&u8`\n   |\n   = note: `?` operator cannot convert from `&_` to `_`\nhelp: consider dereferencing the borrow\n   |\n60 |     let pair = [b, *bytes.get(i + 1)?];\n   |                    +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 316
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1069
+   },
+   "wall_ms": 1144
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Err(2)",
+     "index": 2,
+     "input": "tokenize(\"x = 07\")",
+     "want": "Err(4)"
+    },
+    {
+     "got": "Err(7)",
+     "index": 0,
+     "input": "tokenize(\"let x1 = 42;\")",
+     "want": "Ok([\"key:let\", \"name:x1\", \"op:=\", \"num:42\", \"op:;\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "status": "wrong_answer",
+   "wall_ms": 570
+  },
+  {
+   "failures": [
+    {
+     "index": 108
+    },
+    {
+     "index": 272
+    },
+    {
+     "index": 302
+    },
+    {
+     "index": 335
+    },
+    {
+     "index": 336
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 327
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2042,
+    "cases_run": 2042,
+    "mismatches": 978,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 734
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3864
+ }
+}

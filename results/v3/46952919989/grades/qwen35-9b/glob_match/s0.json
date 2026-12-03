@@ -1,0 +1,200 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "9be37ad2b10eca18c24ec7924c2090019f611c381ca62f86a271d87c7c3b62d2",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "glob_match"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0425]: cannot find value `star_i` in this scope\n  --> src/lib.rs:48:17\n   |\n48 |                 star_i = i + 1;\n   |                 ^^^^^^\n   |\nhelp: a local variable with a similar name exists\n   |\n48 -                 star_i = i + 1;\n48 +                 star_j = i + 1;\n   |\nhelp: you might have meant to introduce a new binding\n   |\n48 |                 let star_i = i + 1;\n   |                 +++\n\nerror[E0425]: cannot find value `star_i` in this scope\n  --> src/lib.rs:65:25\n   |\n65 |                     i = star_i;\n   |                         ^^^^^^\n   |\nhelp: a local variable with a similar name exists\n   |\n65 -                     i = star_i;\n65 +                     i = star_j;\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pattern_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    if pattern_chars.is_empty() {\n        return Some(text_chars.is_empty());\n    }\n\n    if pattern_chars.len() == 1 && pattern_chars[0] == '\\\\' {\n        return None;\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n    let mut star_found = false;\n    let mut star_j = 0;\n\n    while j < text_chars.len() {\n        if i < pattern_chars.len() {\n            let p = pattern_chars[i];\n            let t = text_chars[j];\n\n            if p == '\\\\' {\n                if i + 1 >= pattern_chars.len() {\n                    return None;\n                }\n                let next_p = pattern_chars[i + 1];\n                if next_p == '\\\\' {\n                    if t == '\\\\' {\n                        i += 2;\n                        j += 1;\n                        continue;\n                    } else {\n                        return Some(false);\n                    }\n                } else {\n                    if t == next_p {\n                        i += 2;\n                        j += 1;\n                        continue;\n                    } else {\n                        return Some(false);\n                    }\n                }\n            } else if p == '*' {\n                star_found = true;\n                star_j = j;\n                star_i = i + 1;\n                i += 1;\n                continue;\n            } else if p == '?' {\n                if j + 1 < text_chars.len() && text_chars[j + 1] == '?' {\n                    return Some(false);\n                }\n                j += 1;\n                i += 1;\n                continue;\n            } else if p == t {\n                i += 1;\n                j += 1;\n                continue;\n            } else {\n                if star_found {\n                    j = star_j + 1;\n                    i = star_i;\n                    continue;\n                } else {\n                    return Some(false);\n                }\n            }\n        } else {\n            break;\n        }\n    }\n\n    if i < pattern_chars.len() {\n        while i < pattern_chars.len() {\n            if pattern_chars[i] == '*' {\n                i += 1;\n                continue;\n            } else {\n                return Some(false);\n            }\n        }\n    }\n\n    Some(true)\n}\n",
+  "fixed": "pub fn glob_match(pattern: &str, text: &str) -> Option<bool> {\n    let pattern_chars: Vec<char> = pattern.chars().collect();\n    let text_chars: Vec<char> = text.chars().collect();\n\n    if pattern_chars.is_empty() {\n        return Some(text_chars.is_empty());\n    }\n\n    if pattern_chars.len() == 1 && pattern_chars[0] == '\\\\' {\n        return None;\n    }\n\n    let mut i = 0;\n    let mut j = 0;\n    let mut star_found = false;\n    let mut star_j = 0;\n\n    while j < text_chars.len() {\n        if i < pattern_chars.len() {\n            let p = pattern_chars[i];\n            let t = text_chars[j];\n\n            if p == '\\\\' {\n                if i + 1 >= pattern_chars.len() {\n                    return None;\n                }\n                let next_p = pattern_chars[i + 1];\n                if next_p == '\\\\' {\n                    if t == '\\\\' {\n                        i += 2;\n                        j += 1;\n                        continue;\n                    } else {\n                        return Some(false);\n                    }\n                } else {\n                    if t == next_p {\n                        i += 2;\n                        j += 1;\n                        continue;\n                    } else {\n                        return Some(false);\n                    }\n                }\n            } else if p == '*' {\n                star_found = true;\n                star_j = j;\n                let star_j = i + 1;\n                i += 1;\n                continue;\n            } else if p == '?' {\n                if j + 1 < text_chars.len() && text_chars[j + 1] == '?' {\n                    return Some(false);\n                }\n                j += 1;\n                i += 1;\n                continue;\n            } else if p == t {\n                i += 1;\n                j += 1;\n                continue;\n            } else {\n                if star_found {\n                    j = star_j + 1;\n                    i = star_j;\n                    continue;\n                } else {\n                    return Some(false);\n                }\n            }\n        } else {\n            break;\n        }\n    }\n\n    if i < pattern_chars.len() {\n        while i < pattern_chars.len() {\n            if pattern_chars[i] == '*' {\n                i += 1;\n                continue;\n            } else {\n                return Some(false);\n            }\n        }\n    }\n\n    Some(true)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2404,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0425"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 270
+   },
+   "wall_ms": 314
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 368
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 2
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: unused variable: `star_j`\n  --> src/lib.rs:48:21\n   |\n48 |                 let star_j = i + 1;\n   |                     ^^^^^^ help: if this is intentional, prefix it with an underscore: `_star_j`\n   |\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0425]: cannot find value `star_i` in this scope\n  --> src/lib.rs:48:17\n   |\n48 |                 star_i = i + 1;\n   |                 ^^^^^^\n   |\nhelp: a local variable with a similar name exists\n   |\n48 -                 star_i = i + 1;\n48 +                 star_j = i + 1;\n   |\nhelp: you might have meant to introduce a new binding\n   |\n48 |                 let star_i = i + 1;\n   |                 +++\n\nerror[E0425]: cannot find value `star_i` in this scope\n  --> src/lib.rs:65:25\n   |\n65 |                     i = star_i;\n   |                         ^^^^^^\n   |\nhelp: a local variable with a similar name exists\n   |\n65 -                     i = star_i;\n65 +                     i = star_j;\n   |",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "wall_ms": 260
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1119
+   },
+   "wall_ms": 1167
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(false)",
+     "index": 3,
+     "input": "glob_match(\"ab\\\\\", \"zzz\")",
+     "want": "None"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "status": "wrong_answer",
+   "wall_ms": 599
+  },
+  {
+   "failures": [
+    {
+     "index": 8
+    },
+    {
+     "index": 16
+    },
+    {
+     "index": 23
+    },
+    {
+     "index": 24
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2056,
+    "cases_run": 25,
+    "mismatches": 4,
+    "missing": 2031,
+    "panics": 0,
+    "timed_out": true
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 2183
+   },
+   "status": "wrong_answer",
+   "wall_ms": 2488
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "5c66d3bfad7fe679427da3eed5b1ac55c150709a6652dea09ac43a530340f80b",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 5478
+ }
+}

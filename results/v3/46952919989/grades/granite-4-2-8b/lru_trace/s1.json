@@ -1,0 +1,90 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "814db3cff8486263bd3e991a4c6c07c317848b5015a6ad507fe4fb0fd87f73a0",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0599",
+ "diagnostics": "error[E0277]: the type `[Node]` cannot be indexed by `&Node`\n  --> src/lib.rs:22:35\n   |\n22 |             let node = &mut nodes[node_idx];\n   |                                   ^^^^^^^^ slice indices are of type `usize` or ranges of `usize`\n   |\n   = help: the trait `SliceIndex<[Node]>` is not implemented for `&Node`\n   = note: required for `Vec<Node>` to implement `Index<&Node>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:43:39\n   |\n43 |                 nodes[h].next.replace(node_idx);\n   |                               ------- ^^^^^^^^ expected `usize`, found `&Node`\n   |                               |\n   |                               arguments to this method are incorrect\n   |\nhelp: the return type of this call is `&Node` due to the type of the argument passed\n  --> src/lib.rs:43:17\n   |\n43 |                 nodes[h].next.replace(node_idx);\n   |                 ^^^^^^^^^^^^^^^^^^^^^^--------^\n   |                                       |\n   |                                       this argument influences the return type of `replace`\nnote: method defined here\n  --> <toolchain>/library/core/src/option.rs:1955:17\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:25\n   |\n45 |             head = Some(node_idx);\n   |                    ---- ^^^^^^^^ expected `usize`, found `&Node`\n   |                    |\n   |                    arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `&Node` due to the type of the argument passed\n  --> src/lib.rs:45:20\n   |\n45 |             head = Some(node_idx);\n   |                    ^^^^^--------^\n   |                         |\n   |                         this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:59:34\n   |\n59 |                     head.replace(None);\n   |                          ------- ^^^^ expected `usize`, found `Option<_>`\n   |                          |\n   |                          arguments to this method are incorrect\n   |\n   = note: expected type `usize`\n              found enum `Option<_>`\nhelp: the return type of this call is `Option<_>` due to the type of the argument passed\n  --> src/lib.rs:59:21\n   |\n59 |                     head.replace(None);\n   |                     ^^^^^^^^^^^^^----^\n   |                                  |\n   |                                  this argument influences the return type of `replace`\nnote: method defined here\n  --> <toolchain>/library/core/src/option.rs:1955:17\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:60:34\n   |\n60 |                     tail.replace(None);\n   |                          ------- ^^^^ expected `usize`, found `Option<_>`\n   |                          |\n   |                          arguments to this method are incorrect\n   |\n   = note: expected type `usize`\n              found enum `Option<_>`\nhelp: the return type of this call is `Option<_>` due to the type of the argument passed\n  --> src/lib.rs:60:21\n   |\n60 |                     tail.replace(None);\n   |                     ^^^^^^^^^^^^^----^\n   |                                  |\n   |                                  this argument influences the return type of `replace`\nnote: method defined here\n  --> <toolchain>/library/core/src/option.rs:1955:17\n\nerror[E0599]: no method named `into_option` found for type `usize` in the current scope\n  --> src/lib.rs:65:37\n   |\n65 |                     head = prev_idx.into_option();\n   |                                     ^^^^^^^^^^^ method not found in `usize`\n\nerror[E0599]: no method named `into_option` found for type `usize` in the current scope\n  --> src/lib.rs:66:37\n   |\n66 |                     tail = prev_idx.into_option();\n   |                                     ^^^^^^^^^^^ method not found in `usize`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    struct Node {\n        key: u16,\n        next: Option<usize>,\n        prev: Option<usize>,\n    }\n\n    let mut nodes: Vec<Node> = vec![];\n    let mut head: Option<usize> = None; // most recent\n    let mut tail: Option<usize> = None; // least recent\n    let mut eviction_count = 0u32;\n\n    let mut access_index = 0usize;\n\n    for key in accesses {\n        if let Some(node_idx) = nodes.iter().find(|node| node.key == *key) {\n            // Hit: move to MRU\n            let node = &mut nodes[node_idx];\n            if node.next.is_none() {\n                // Already at head\n                continue;\n            }\n            let prev_idx = node.prev.unwrap();\n            let next_idx = node.next.unwrap();\n            let prev_node = &mut nodes[prev_idx];\n            let next_node = &mut nodes[next_idx];\n\n            prev_node.next.replace(node_idx);\n            next_node.prev.replace(node_idx);\n\n            // Move node to head\n            if tail.is_none() {\n                // Only one node\n                continue;\n            }\n            node.prev.replace(head.unwrap());\n            node.next.replace(None);\n            if let Some(h) = head {\n                nodes[h].next.replace(node_idx);\n            }\n            head = Some(node_idx);\n            // tail unchanged\n        } else {\n            // Miss\n            if nodes.len() == capacity {\n                // Evict LRU (tail)\n                let tail_idx = tail.unwrap();\n                let tail_node = &mut nodes[tail_idx];\n                let head_idx = head.unwrap();\n                let head_node = &mut nodes[head_idx];\n\n                // Remove tail\n                if tail_idx == head_idx {\n                    // Only one node\n                    head.replace(None);\n                    tail.replace(None);\n                } else {\n                    let prev_idx = tail_node.prev.unwrap();\n                    let prev_node = &mut nodes[prev_idx];\n                    prev_node.next.replace(head_idx);\n                    head = prev_idx.into_option();\n                    tail = prev_idx.into_option();\n                }\n                nodes.remove(tail_idx as usize);\n                eviction_count += 1;\n            }\n\n            // Add new node as MRU\n            let node_idx = nodes.len();\n            nodes.push(Node {\n                key: *key,\n                next: None,\n                prev: None,\n            });\n\n            if head.is_none() {\n                head = Some(node_idx);\n                tail = Some(node_idx);\n            } else {\n                let head_idx = head.unwrap();\n                let head_node = &mut nodes[head_idx];\n                head_node.next.replace(node_idx);\n                nodes[node_idx].prev.replace(head_idx);\n                head = Some(node_idx);\n                // tail unchanged\n            }\n        }\n    }\n\n    // Collect keys from MRU to LRU\n    let mut result = Vec::new();\n    if let Some(head_idx) = head {\n        let mut cur = head_idx;\n        while let Some(idx) = nodes[cur].next {\n            result.push(nodes[idx].key);\n            cur = idx;\n        }\n        result.push(nodes[head_idx].key);\n    }\n\n    (result, eviction_count)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3330,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 7,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 354
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 363
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "72f14855ba0f8099c607b94f60ed3bfa2b68573c753933fce36034eaa549e420",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 730
+ }
+}

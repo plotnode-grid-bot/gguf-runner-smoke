@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 9V45 96-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 1,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 175.636
+ },
+ "gguf_sha256": "85a896a047553e842f25297ee5b031d64ff30147d9c4af17b1e4b394cd1fab87",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e4b",
+ "prompt_sha256": "3a8f78e775c4feb9d4f35a93e570588098c8c48abede0d0289fe272ecf63c728",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut cursor = 0;\n\n    while cursor < bytes.len() {\n        let start_cursor = cursor;\n        let mut value: u64 = 0;\n        let mut shift: u32 = 0;\n        let mut byte_count = 0;\n        let mut is_finished = false;\n\n        loop {\n            if cursor >= bytes.len() {\n                return None; // Truncated\n            }\n\n            let byte = bytes[cursor];\n            cursor += 1;\n            byte_count += 1;\n\n            let payload = (byte & 0x7F) as u64;\n            value |= payload.checked_shl(shift).unwrap_or(0);\n\n            if byte & 0x80 == 0 {\n                is_finished = true;\n                break;\n            }\n\n            shift += 7;\n            if shift >= 64 {\n                return None; // Too big (exceeds u64 capacity)\n            }\n\n            if byte_count >= 10 {\n                // Max 10 bytes allowed. If we are here, it means the 10th byte\n                // has the high bit set, implying an 11th byte is needed.\n                return None;\n            }\n        }\n\n        if !is_finished {\n            // Should be caught by cursor check inside the loop, but safety net\n            return None;\n        }\n\n        // Check for overlong encoding\n        // The shortest encoding is required.\n        // If the value fits in N-1 bytes, but we used N bytes, it's overlong,\n        // unless the value is 0 encoded as [0x00].\n\n        // The value is overlong if it requires more bytes than necessary.\n        // A value V requires ceil((log2(V+1))/7) bytes.\n        // If value > 0 and the highest set bit in the last byte is not the only set bit,\n        // it might be overlong.\n        // A simpler check: if the value is small enough to fit in fewer bytes,\n        // but we used more, it's overlong.\n\n        // Check for overlong specifically:\n        // If value is > 0, and the number of bytes used (byte_count) is greater than 1,\n        // check if it could have been encoded in byte_count - 1 bytes.\n\n        let min_bytes = (value.leading_zeros() as u32 + 1) / 7;\n        if value == 0 {\n            // 0 must be encoded as [0x00].\n            if byte_count > 1 {\n                return None;\n            }\n        } else if byte_count > min_bytes as usize {\n            // If we used more bytes than necessary based on the value itself.\n            // This is tricky because the definition of overlong relates to the\n            // *shortest* encoding.\n\n            // A common definition check for LEB128 overlong:\n            // If the value requires N bits, it must fit in ceil(N/7) bytes.\n            // If byte_count > ceil(N/7), it's overlong.\n            // Since we calculated `value`, we can check if `value` could have been\n            // represented by the payload of the first byte (7 bits).\n\n            // If byte_count > 1, the value must be >= 128.\n            if byte_count > 1 && value < 0x80 {\n                // If the value is < 128, it must fit in 1 byte. If byte_count > 1, it's overlong.\n                return None;\n            }\n        }\n\n\n        // Specific check for the problematic case mentioned: [0x80, 0x00]\n        // Value for [0x80, 0x00]:\n        // Byte 1: 0x00 (payload 0) + 0x80 (continuation bit)\n        // Byte 2: 0x00 (payload 0) + 0x00 (no continuation bit)\n        // Value = 0 | (0 << 7) = 0.\n        // This is 0 encoded as 2 bytes, which is overlong.\n        if value == 0 && byte_count > 1 {\n            return None;",
+ "run_id": "46952919989",
+ "sample_id": "s3",
+ "seed": 1003,
+ "stop_reason": "length",
+ "task": "decode_varint",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 533,
+  "predicted_ms": 174882.13,
+  "predicted_n": 1024,
+  "predicted_per_second": 5.849654278570371,
+  "prompt_ms": 732.012,
+  "prompt_n": 5,
+  "prompt_per_second": 6.830489117664738,
+  "wall_s": 175.636
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 538
+ },
+ "wrapped_completion": null
+}

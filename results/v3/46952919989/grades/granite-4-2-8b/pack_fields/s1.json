@@ -1,0 +1,200 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ffd2218718ab796c9efe4c1e82397354d9c6b953a9e173880cf84929ed23eca1",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "hidden: 57 mismatches, 57 panics",
+ "diagnostics": "error[E0277]: can't compare `&u32` with `{integer}`\n  --> src/lib.rs:10:14\n   |\n10 |         if w == 0 || w > 64 {\n   |              ^^ no implementation for `&u32 == {integer}`\n   |\n   = help: the trait `PartialEq<{integer}>` is not implemented for `&u32`\nhelp: consider dereferencing here\n   |\n10 |         if *w == 0 || w > 64 {\n   |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:10:26\n   |\n10 |         if w == 0 || w > 64 {\n   |                          ^^ expected `&u32`, found integer\n   |\nhelp: consider dereferencing the borrow\n   |\n10 |         if w == 0 || *w > 64 {\n   |                      +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:13:26\n   |\n13 |         if total_width > 64 - w {\n   |            -----------   ^^^^^^ expected `u64`, found `u32`\n   |            |\n   |            expected because this is `u64`\n   |\nhelp: you can convert a `u32` to a `u64`\n   |\n13 |         if total_width > (64 - w).into() {\n   |                          +      ++++++++\n\nerror[E0606]: casting `&u32` as `u64` is invalid\n  --> src/lib.rs:16:24\n   |\n16 |         total_width += w as u64;\n   |                        ^^^^^^^^\n   |\nhelp: dereference the expression\n   |\n16 |         total_width += *w as u64;\n   |                        +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0606"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() && values.is_empty() {\n        return Some(0);\n    }\n    let mut total_width = 0u64;\n    for w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        if total_width > 64 - w {\n            return None;\n        }\n        total_width += w as u64;\n    }\n    if total_width > 64 {\n        return None;\n    }\n    for (&w, &v) in widths.iter().zip(values.iter()) {\n        if v >= (1u64 << w) {\n            return None;\n        }\n    }\n    let mut packed = 0u64;\n    for (width, value) in widths.iter().zip(values.iter()) {\n        packed |= (value & ((1u64 << *width as u64) - 1)) << (packed.bit_width() as u64);\n        // simpler: accumulate with shifting by current total bits used\n        // we can compute offset easily\n    }\n    // recompute with offset\n    let mut offset = 0u64;\n    let mut result = 0u64;\n    for (width, value) in widths.iter().zip(values.iter()) {\n        let mask = (1u64 << (*width as u64)) - 1;\n        result |= (value & mask) << offset;\n        offset += *width as u64;\n    }\n    Some(result)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() && values.is_empty() {\n        return Some(0);\n    }\n    let mut total_width = 0u64;\n    for w in widths {\n        if *w == 0 || *w > 64 {\n            return None;\n        }\n        if total_width > (64 - w).into() {\n            return None;\n        }\n        total_width += *w as u64;\n    }\n    if total_width > 64 {\n        return None;\n    }\n    for (&w, &v) in widths.iter().zip(values.iter()) {\n        if v >= (1u64 << w) {\n            return None;\n        }\n    }\n    let mut packed = 0u64;\n    for (width, value) in widths.iter().zip(values.iter()) {\n        packed |= (value & ((1u64 << *width as u64) - 1)) << (packed.bit_width() as u64);\n        // simpler: accumulate with shifting by current total bits used\n        // we can compute offset easily\n    }\n    // recompute with offset\n    let mut offset = 0u64;\n    let mut result = 0u64;\n    for (width, value) in widths.iter().zip(values.iter()) {\n        let mask = (1u64 << (*width as u64)) - 1;\n        result |= (value & mask) << offset;\n        offset += *width as u64;\n    }\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1209,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0606"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 367
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 320
+   },
+   "wall_ms": 367
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0277]: can't compare `&u32` with `{integer}`\n  --> src/lib.rs:10:14\n   |\n10 |         if w == 0 || w > 64 {\n   |              ^^ no implementation for `&u32 == {integer}`\n   |\n   = help: the trait `PartialEq<{integer}>` is not implemented for `&u32`\nhelp: consider dereferencing here\n   |\n10 |         if *w == 0 || w > 64 {\n   |            +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:10:26\n   |\n10 |         if w == 0 || w > 64 {\n   |                          ^^ expected `&u32`, found integer\n   |\nhelp: consider dereferencing the borrow\n   |\n10 |         if w == 0 || *w > 64 {\n   |                      +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:13:26\n   |\n13 |         if total_width > 64 - w {\n   |            -----------   ^^^^^^ expected `u64`, found `u32`\n   |            |\n   |            expected because this is `u64`\n   |\nhelp: you can convert a `u32` to a `u64`\n   |\n13 |         if total_width > (64 - w).into() {\n   |                          +      ++++++++\n\nerror[E0606]: casting `&u32` as `u64` is invalid\n  --> src/lib.rs:16:24\n   |\n16 |         total_width += w as u64;\n   |                        ^^^^^^^^\n   |\nhelp: dereference the expression\n   |\n16 |         total_width += *w as u64;\n   |                        +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 301
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 966
+   },
+   "wall_ms": 1006
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_public",
+   "ok": true,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 0,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "pass",
+   "wall_ms": 528
+  },
+  {
+   "failures": [
+    {
+     "index": 9
+    },
+    {
+     "index": 171
+    },
+    {
+     "index": 352
+    },
+    {
+     "index": 412
+    },
+    {
+     "index": 470
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2026,
+    "cases_run": 2026,
+    "mismatches": 57,
+    "missing": 0,
+    "panics": 57,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 221
+   },
+   "status": "wrong_answer",
+   "wall_ms": 515
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3349
+ }
+}

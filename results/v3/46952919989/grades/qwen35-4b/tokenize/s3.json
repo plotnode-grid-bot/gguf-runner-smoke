@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c7ddba340827276a07764a9566f1aa8054be287943918a6e9eb5167b8c99d604",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error: invalid format string: expected `}`, found `:`\n  --> src/lib.rs:64:53\n   |\n64 |                     result.push(format!(\"op:{String::from_utf8(bytes[pos..pos + 2].to_vec()).unwrap()}\"));\n   |                                             -       ^ expected `}` in format string\n   |                                             |\n   |                                             because of this opening brace\n   |\n   = note: if you intended to print `{`, you can escape it using `{{`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:17\n   |\n52 |             match word_str {\n   |                   -------- this expression has type `String`\n53 |                 \"let\" | \"fn\" | \"return\" => result.push(format!(\"key:{word_str}\")),\n   |                 ^^^^^ expected `String`, found `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:25\n   |\n52 |             match word_str {\n   |                   -------- this expression has type `String`\n53 |                 \"let\" | \"fn\" | \"return\" => result.push(format!(\"key:{word_str}\")),\n   |                         ^^^^ expected `String`, found `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:53:32\n   |\n52 |             match word_str {\n   |                   -------- this expression has type `String`\n53 |                 \"let\" | \"fn\" | \"return\" => result.push(format!(\"key:{word_str}\")),\n   |                                ^^^^^^^^ expected `String`, found `&str`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:63:17\n   |\n62 |             let op = match bytes[pos..pos + 2] {\n   |                            ------------------- this expression has type `[u8]`\n63 |                 b\"==\" | b\"!=\" | b\"<=\" | b\">=\" | b\"->\" => {\n   |                 ^^^^^ expected `[u8]`, found `&[u8; 2]`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:63:25\n   |\n62 |             let op = match bytes[pos..pos + 2] {\n   |                            ------------------- this expression has type `[u8]`\n63 |                 b\"==\" | b\"!=\" | b\"<=\" | b\">=\" | b\"->\" => {\n   |                         ^^^^^ expected `[u8]`, found `&[u8; 2]`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:63:33\n   |\n62 |             let op = match bytes[pos..pos + 2] {\n   |                            ------------------- this expression has type `[u8]`\n63 |                 b\"==\" | b\"!=\" | b\"<=\" | b\">=\" | b\"->\" => {\n   |                                 ^^^^^ expected `[u8]`, found `&[u8; 2]`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:63:41\n   |\n62 |             let op = match bytes[pos..pos + 2] {\n   |                            ------------------- this expression has type `[u8]`\n63 |                 b\"==\" | b\"!=\" | b\"<=\" | b\">=\" | b\"->\" => {\n   |                                         ^^^^^ expected `[u8]`, found `&[u8; 2]`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:63:49\n   |\n62 |             let op = match bytes[pos..pos + 2] {\n   |                            ------------------- this expression has type `[u8]`\n63 |                 b\"==\" | b\"!=\" | b\"<=\" | b\">=\" | b\"->\" => {\n   |                                                 ^^^^^ expected `[u8]`, found `&[u8; 2]`\n\nwarning: unreachable statement\n  --> src/lib.rs:75:13\n   |\n62 |               let op = match bytes[pos..pos + 2] {\n   |  ______________________-\n63 | |                 b\"==\" | b\"!=\" | b\"<=\" | b\">=\" | b\"->\" => {\n64 | |                     result.push(format!(\"op:{String::from_utf8(bytes[pos..pos + 2].to_vec()).unwrap()}\"));\n65 | |                     pos += 2;\n...  |\n74 | |             };\n   | |_____________- any code following this `match` expression is unreachable, as all arms diverge\n75 |               continue;\n   |               ^^^^^^^^^ unreachable statement\n   |\n   = note: `#[warn(unreachable_code)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let len = bytes.len();\n    let mut result = Vec::new();\n    let mut pos = 0;\n\n    while pos < len {\n        let c = bytes[pos] as char;\n\n        if c == ' ' {\n            pos += 1;\n            continue;\n        }\n\n        if c == '\\t' || c == '\\n' || c == '\\r' || c == '\\x0c' || c == '\\x0b' {\n            return Err(pos);\n        }\n\n        if c.is_ascii_digit() {\n            let start = pos;\n            let mut end = start;\n            while end < len && bytes[end].is_ascii_digit() {\n                end += 1;\n            }\n            let digits = &bytes[start..end];\n            let num_str: String = digits.iter().map(|&b| b as char).collect();\n            if num_str.is_empty() {\n                return Err(pos);\n            }\n            if num_str.len() > 1 && num_str.starts_with('0') {\n                return Err(start);\n            }\n            if num_str.parse::<u16>().unwrap_or(u16::MAX) > 65535 {\n                return Err(start);\n            }\n            if end < len && ((bytes[end] as char).is_ascii_alphabetic() || bytes[end] == b'_') {\n                return Err(start);\n            }\n            result.push(format!(\"num:{num_str}\"));\n            pos = end;\n            continue;\n        }\n\n        if c.is_ascii_alphabetic() || c == '_' {\n            let start = pos;\n            let mut end = start;\n            while end < len && (bytes[end].is_ascii_digit() || bytes[end].is_ascii_alphabetic() || bytes[end] == b'_') {\n                end += 1;\n            }\n            let word = &bytes[start..end];\n            let word_str: String = word.iter().map(|&b| b as char).collect();\n            match word_str {\n                \"let\" | \"fn\" | \"return\" => result.push(format!(\"key:{word_str}\")),\n                _ => result.push(format!(\"name:{word_str}\")),\n            }\n            pos = end;\n            continue;\n        }\n\n        if pos + 1 < len {\n            let next = bytes[pos + 1];\n            let op = match bytes[pos..pos + 2] {\n                b\"==\" | b\"!=\" | b\"<=\" | b\">=\" | b\"->\" => {\n                    result.push(format!(\"op:{String::from_utf8(bytes[pos..pos + 2].to_vec()).unwrap()}\"));\n                    pos += 2;\n                    continue;\n                }\n                _ => {\n                    let op_char = c;\n                    result.push(format!(\"op:{op_char}\"));\n                    pos += 1;\n                    continue;\n                }\n            };\n            continue;\n        }\n\n        return Err(pos);\n    }\n\n    Ok(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2601,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 9,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 309
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 313
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 632
+ }
+}

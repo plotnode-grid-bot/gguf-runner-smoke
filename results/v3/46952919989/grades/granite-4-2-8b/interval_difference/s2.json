@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "eea88af23c62eb221444567088e19e8c6e28d94cbbba8ea23359fccef2ab37b4",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0609",
+ "diagnostics": "error[E0609]: no field `end` on type `(i32, i32)`\n  --> src/lib.rs:16:36\n   |\n16 |         if j < rem.len() && rem[j].end <= cur_start {\n   |                                    ^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `start` on type `(i32, i32)`\n  --> src/lib.rs:39:39\n   |\n39 |         while j < rem.len() && rem[j].start < end {\n   |                                       ^^^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `end` on type `(i32, i32)`\n  --> src/lib.rs:40:23\n   |\n40 |             if rem[j].end <= start {\n   |                       ^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `start` on type `(i32, i32)`\n  --> src/lib.rs:45:23\n   |\n45 |             if rem[j].start >= end {\n   |                       ^^^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `end` on type `(i32, i32)`\n  --> src/lib.rs:48:23\n   |\n48 |             if rem[j].end <= start {\n   |                       ^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `start` on type `(i32, i32)`\n  --> src/lib.rs:52:23\n   |\n52 |             if rem[j].start < end && rem[j].end > start {\n   |                       ^^^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `end` on type `(i32, i32)`\n  --> src/lib.rs:52:45\n   |\n52 |             if rem[j].start < end && rem[j].end > start {\n   |                                             ^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `start` on type `(i32, i32)`\n  --> src/lib.rs:54:27\n   |\n54 |                 if rem[j].start < end {\n   |                           ^^^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`\n\nerror[E0609]: no field `end` on type `(i32, i32)`\n  --> src/lib.rs:55:34\n   |\n55 |                     end = rem[j].end.min(end);\n   |                                  ^^^ unknown field\n   |\n   = note: available fields are: `0`, `1`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0609"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // normalize empty ranges and sort all ranges\n    let mut all: Vec<(i32, i32)> = keep.iter().filter(|&(a, b)| a < b).cloned().collect();\n    let mut rem: Vec<(i32, i32)> = remove.iter().filter(|&(a, b)| a < b).cloned().collect();\n    \n    rem.sort_unstable_by_key(|&(a, _)| a);\n    all.sort_unstable_by_key(|&(a, _)| a);\n    \n    // sweep through keep while subtracting remove\n    let mut result = Vec::new();\n    let mut i = 0; // index in all (merged keep)\n    let mut j = 0; // index in rem\n    \n    while i < all.len() {\n        let (cur_start, cur_end) = all[i];\n        if j < rem.len() && rem[j].end <= cur_start {\n            // current keep range starts after this remove range ends -> skip remove\n            j += 1;\n            continue;\n        }\n        \n        let mut start = cur_start;\n        let mut end = cur_end;\n        \n        while i < all.len() && start < end {\n            let (cur_start, cur_end) = all[i];\n            if cur_start >= end {\n                break;\n            }\n            if cur_start < end {\n                start = cur_start;\n                end = cur_end;\n                i += 1;\n            }\n        }\n        i -= 1; // because loop increments i\n        \n        // now subtract overlapping remove ranges\n        while j < rem.len() && rem[j].start < end {\n            if rem[j].end <= start {\n                // remove range ends before current interval starts -> skip\n                j += 1;\n                continue;\n            }\n            if rem[j].start >= end {\n                break;\n            }\n            if rem[j].end <= start {\n                j += 1;\n                continue;\n            }\n            if rem[j].start < end && rem[j].end > start {\n                // overlap exists\n                if rem[j].start < end {\n                    end = rem[j].end.min(end);\n                }\n                j += 1;\n            } else {\n                break;\n            }\n        }\n        \n        if start < end {\n            result.push((start, end));\n        }\n    }\n    \n    // merge adjacent/overlapping result ranges\n    if result.len() <= 1 {\n        return result;\n    }\n    \n    let mut merged = Vec::new();\n    let mut cur_start = result[0].0;\n    let mut cur_end = result[0].1;\n    \n    for &(r_start, r_end) in &result[1..] {\n        if r_start <= cur_end { // overlap or touch (since half-open, touch means r_start == cur_end)\n            cur_end = cur_end.max(r_end);\n        } else {\n            if cur_start < cur_end {\n                merged.push((cur_start, cur_end));\n            }\n            cur_start = r_start;\n            cur_end = r_end;\n        }\n    }\n    if cur_start < cur_end {\n        merged.push((cur_start, cur_end));\n    }\n    \n    merged\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2840,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0609"
+   ],
+   "errors": 9,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 311
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 320
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 640
+ }
+}

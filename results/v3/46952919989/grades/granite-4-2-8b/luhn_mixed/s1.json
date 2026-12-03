@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b7c9b5524aafd2975364f664135ea3515b707a9ef2d623ce400780549c71c0d0",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0599",
+ "diagnostics": "error[E0599]: no method named `all` found for reference `&str` in the current scope\n  --> src/lib.rs:55:41\n   |\n55 |             if part.len() != 4 || !part.all(|c| c == ' ' || c == '-' || c >= '0' && c <= '9') {\n   |                                         ^^^ method not found in `&str`\n\nerror[E0599]: no method named `all` found for reference `&str` in the current scope\n  --> src/lib.rs:58:26\n   |\n58 |                 if !part.all(|c| c >= '0' && c <= '9') {\n   |                          ^^^ method not found in `&str`\n\nerror[E0599]: no method named `all` found for reference `&&str` in the current scope\n  --> src/lib.rs:68:18\n   |\n68 |         if !last.all(|c| c >= '0' && c <= '9') || last.len() < 1 || last.len() > 4 {\n   |                  ^^^ method not found in `&&str`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n\n    // Check allowed characters and collect digits and separators\n    let mut digits = Vec::new();\n    let mut separators = None;\n    let mut seen_sep = false;\n    let mut sep_consistent = true;\n\n    for ch in s.chars() {\n        if ch >= '0' && ch <= '9' {\n            digits.push(ch as u8 - ('0' as u8));\n        } else if ch == ' ' || ch == '-' {\n            seen_sep = true;\n            if separators.is_none() {\n                separators = Some(ch);\n            } else {\n                if separators.unwrap() != ch {\n                    sep_consistent = false;\n                }\n            }\n        } else {\n            return false; // invalid character\n        }\n    }\n\n    if !sep_consistent {\n        return false;\n    }\n\n    // Check separator consistency and group rules if separators exist\n    if seen_sep {\n        if separators.is_none() {\n            return false; // should not happen\n        }\n        let sep = separators.unwrap();\n        // split by separator and check groups\n        let parts: Vec<&str> = s.split(sep).collect();\n        // filter out empty parts (should not occur if sep not leading/trailing/consecutive, but check)\n        let mut valid_parts = Vec::new();\n        for part in parts {\n            if part.trim().len() == 0 {\n                return false; // empty group\n            }\n            valid_parts.push(part);\n        }\n        if valid_parts.len() == 0 {\n            return false;\n        }\n        // all parts except last must be exactly \"----\" i.e., 4 digits\n        for i in 0..valid_parts.len() - 1 {\n            let part = valid_parts[i];\n            if part.len() != 4 || !part.all(|c| c == ' ' || c == '-' || c >= '0' && c <= '9') {\n                // actually part should contain only digits and the separator, but since we split by sep,\n                // part should have no sep inside\n                if !part.all(|c| c >= '0' && c <= '9') {\n                    return false; // unexpected separator inside group\n                }\n                if part.len() != 4 {\n                    return false;\n                }\n            }\n        }\n        // last part must be 1-4 digits\n        let last = valid_parts.last().unwrap();\n        if !last.all(|c| c >= '0' && c <= '9') || last.len() < 1 || last.len() > 4 {\n            return false;\n        }\n        // also check no leading/trailing separator would have caused empty group, already handled by split\n    }\n\n    // Count digits\n    if digits.len() < 13 || digits.len() > 19 {\n        return false;\n    }\n\n    // All zeros check\n    if digits.iter().all(|&d| d == 0) {\n        return false;\n    }\n\n    // Luhn check on digits in order (as they appear in string without separators)\n    let mut total = 0;\n    // iterate from rightmost (position 0) to leftmost\n    let mut pos = 0; // 0 for rightmost\n    for d in digits.iter().rev() {\n        let val = *d as u8;\n        if pos % 2 == 0 { // even position (0-based from right), i.e., rightmost is pos 0 -> even\n            total += val;\n        } else { // odd position from right\n            let doubled = val * 2;\n            if doubled > 9 {\n                total += doubled - 9;\n            } else {\n                total += doubled;\n            }\n        }\n        pos += 1;\n    }\n\n    total % 10 == 0\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3373,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 380
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 310
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 700
+ }
+}

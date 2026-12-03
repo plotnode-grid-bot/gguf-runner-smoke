@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "876f2e5b2804297b9daf42a7ba4aa39dea43f3358a3c3ffe07bc0f0984699434",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `usize`\n --> src/lib.rs:9:38\n  |\n9 |         while pos < src.len() && src[pos].is_ascii_digit() {\n  |                                      ^^^ string indices are ranges of `usize`\n  |\n  = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n --> <toolchain>/library/core/src/slice/index.rs:214:0\n  |\n  = note: `SliceIndex<[T]>`\n --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n  |\n  = note: `SliceIndex<ByteStr>`\n  = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:10:20\n   |\n10 |             if src[pos] == '0' && pos == count_start {\n   |                    ^^^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:31:38\n   |\n31 |                     num = num * 10 + digit;\n   |                                      ^^^^^ expected `usize`, found `u32`\n\nerror[E0277]: cannot add `u32` to `usize`\n  --> src/lib.rs:31:36\n   |\n31 |                     num = num * 10 + digit;\n   |                                    ^ no implementation for `usize + u32`\n   |\n   = help: the trait `Add<u32>` is not implemented for `usize`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `usize` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&usize` implements `Add<usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `usize` implements `Add<&usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&usize` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:49:22\n   |\n49 |         let ch = src[pos];\n   |                      ^^^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut pos = 0;\n    let mut decoded_len = 0usize;\n    let mut result = String::new();\n    \n    while pos < src.len() {\n        // parse optional count\n        let mut count_start = pos;\n        while pos < src.len() && src[pos].is_ascii_digit() {\n            if src[pos] == '0' && pos == count_start {\n                return None; // count starts with 0\n            }\n            pos += 1;\n        }\n        let count_str = src.get(count_start..pos).unwrap_or(\"\");\n        let count = if count_str.is_empty() {\n            1\n        } else {\n            // parse count safely without overflow\n            let mut num = 0usize;\n            for ch in count_str.chars() {\n                if ch.is_ascii_digit() {\n                    let digit = ch.to_digit(10).unwrap();\n                    if num > usize::MAX / 10 {\n                        return None; // count would overflow max_chars check\n                    }\n                    if num == 0 && digit == 0 {\n                        // already checked start not '0', but double-check inside\n                        return None;\n                    }\n                    num = num * 10 + digit;\n                    // early exit if already exceeds max_chars\n                    if num > max_chars {\n                        return None;\n                    }\n                } else {\n                    // should not happen as count_str only digits\n                    break;\n                }\n            }\n            num\n        };\n        \n        // need a character after count\n        if pos >= src.len() {\n            return None; // input ends with a count that has no character after it\n        }\n        \n        let ch = src[pos];\n        pos += 1;\n        \n        // check if adding count chars would exceed max_chars\n        if count > max_chars - decoded_len {\n            return None;\n        }\n        \n        // append count copies of ch\n        let to_add = count - 1; // already have one from base case? no: count may be 1\n        // we need to add exactly count copies\n        if to_add > 0 {\n            // reserve space if possible to avoid many appends\n            result.reserve(to_add);\n            for _ in 0..to_add {\n                result.push(ch);\n            }\n        } else {\n            result.push(ch); // when count == 1\n        }\n        \n        decoded_len += count;\n        if decoded_len > max_chars {\n            return None;\n        }\n    }\n    \n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2535,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 361
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 366
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 733
+ }
+}

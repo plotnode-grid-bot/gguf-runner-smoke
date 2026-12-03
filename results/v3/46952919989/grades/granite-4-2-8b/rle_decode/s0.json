@@ -1,0 +1,114 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c6a8a912ab71610ff43b1f472efd74480d148903c767eaebd935cb659e307bc8",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:11:36\n   |\n11 |         while i < src.len() && src[i].is_ascii_digit() {\n   |                                    ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:12:20\n   |\n12 |             if src[i] == '0' && count_start == i {\n   |                    ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:21:26\n   |\n21 |             let ch = src[i - 1];\n   |                          ^^^^^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:39:22\n   |\n39 |         let ch = src[i];\n   |                      ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:59:38\n   |\n59 |                 count = count * 10 + digit;\n   |                                      ^^^^^ expected `usize`, found `u32`\n\nerror[E0277]: cannot add `u32` to `usize`\n  --> src/lib.rs:59:36\n   |\n59 |                 count = count * 10 + digit;\n   |                                    ^ no implementation for `usize + u32`\n   |\n   = help: the trait `Add<u32>` is not implemented for `usize`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `usize` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&usize` implements `Add<usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `usize` implements `Add<&usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&usize` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0433"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut i = 0;\n    let mut decoded_len = 0usize;\n    let mut result = String::new();\n\n    while i < src.len() {\n        // parse optional count\n        let mut count_start = i;\n        while i < src.len() && src[i].is_ascii_digit() {\n            if src[i] == '0' && count_start == i {\n                return None; // count starts with 0\n            }\n            i += 1;\n        }\n        let count_str = src[count_start..i];\n        if count_start == i {\n            // no digits found, count = 1\n            i += 1; // consume the character\n            let ch = src[i - 1];\n            if ch.is_ascii_digit() {\n                // this shouldn't happen because we stopped at non-digit, but safety\n                return None;\n            }\n            // add one char\n            if decoded_len + 1 > max_chars {\n                return None;\n            }\n            result.push(ch);\n            decoded_len += 1;\n            continue;\n        }\n\n        // parse the character\n        if i >= src.len() {\n            return None; // no character after count\n        }\n        let ch = src[i];\n        if ch.is_ascii_digit() {\n            // invalid: character must not be a digit\n            return None;\n        }\n        i += 1;\n\n        // parse count as big integer without overflow\n        let mut count = 1usize;\n        let mut overflow = false;\n        for c in count_str.chars() {\n            if c.is_ascii_digit() {\n                let digit = c.to_digit(10).unwrap();\n                if overflow {\n                    continue; // already overflowed, no need to compute\n                }\n                if count > max_chars {\n                    overflow = true;\n                    continue;\n                }\n                count = count * 10 + digit;\n                if count > max_chars {\n                    overflow = true;\n                }\n            } else {\n                // should not happen\n                overflow = true;\n                break;\n            }\n        }\n\n        if overflow {\n            return None; // count too large\n        }\n\n        let repeat = count;\n        if decoded_len + repeat > max_chars {\n            return None;\n        }\n\n        result.extend(iter::repeat(ch).take(repeat));\n        decoded_len += repeat;\n    }\n\n    Some(result)\n}\n",
+  "fixed": "use std::iter;\n\npub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut i = 0;\n    let mut decoded_len = 0usize;\n    let mut result = String::new();\n\n    while i < src.len() {\n        // parse optional count\n        let mut count_start = i;\n        while i < src.len() && src[i].is_ascii_digit() {\n            if src[i] == '0' && count_start == i {\n                return None; // count starts with 0\n            }\n            i += 1;\n        }\n        let count_str = &src[count_start..i];\n        if count_start == i {\n            // no digits found, count = 1\n            i += 1; // consume the character\n            let ch = src[i - 1];\n            if ch.is_ascii_digit() {\n                // this shouldn't happen because we stopped at non-digit, but safety\n                return None;\n            }\n            // add one char\n            if decoded_len + 1 > max_chars {\n                return None;\n            }\n            result.push(ch);\n            decoded_len += 1;\n            continue;\n        }\n\n        // parse the character\n        if i >= src.len() {\n            return None; // no character after count\n        }\n        let ch = src[i];\n        if ch.is_ascii_digit() {\n            // invalid: character must not be a digit\n            return None;\n        }\n        i += 1;\n\n        // parse count as big integer without overflow\n        let mut count = 1usize;\n        let mut overflow = false;\n        for c in count_str.chars() {\n            if c.is_ascii_digit() {\n                let digit = c.to_digit(10).unwrap();\n                if overflow {\n                    continue; // already overflowed, no need to compute\n                }\n                if count > max_chars {\n                    overflow = true;\n                    continue;\n                }\n                count = count * 10 + digit;\n                if count > max_chars {\n                    overflow = true;\n                }\n            } else {\n                // should not happen\n                overflow = true;\n                break;\n            }\n        }\n\n        if overflow {\n            return None; // count too large\n        }\n\n        let repeat = count;\n        if decoded_len + repeat > max_chars {\n            return None;\n        }\n\n        result.extend(iter::repeat(ch).take(repeat));\n        decoded_len += repeat;\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2372,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0433"
+   ],
+   "errors": 8,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 316
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 409
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:11:36\n   |\n11 |         while i < src.len() && src[i].is_ascii_digit() {\n   |                                    ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:12:20\n   |\n12 |             if src[i] == '0' && count_start == i {\n   |                    ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:21:26\n   |\n21 |             let ch = src[i - 1];\n   |                          ^^^^^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:39:22\n   |\n39 |         let ch = src[i];\n   |                      ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:59:38\n   |\n59 |                 count = count * 10 + digit;\n   |                                      ^^^^^ expected `usize`, found `u32`\n\nerror[E0277]: cannot add `u32` to `usize`\n  --> src/lib.rs:59:36\n   |\n59 |                 count = count * 10 + digit;\n   |                                    ^ no implementation for `usize + u32`\n   |\n   = help: the trait `Add<u32>` is not implemented for `usize`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `usize` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&usize` implements `Add<usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `usize` implements `Add<&usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&usize` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "diagnostics_before": "error[E0433]: cannot find module or crate `iter` in this scope\n  --> src/lib.rs:77:23\n   |\n77 |         result.extend(iter::repeat(ch).take(repeat));\n   |                       ^^^^ use of unresolved module or unlinked crate `iter`\n   |\n   = help: if you wanted to use a crate named `iter`, use `cargo add iter` to add it to your `Cargo.toml`\nhelp: consider importing this module\n   |\n 1 + use std::iter;\n   |\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n --> src/lib.rs:9:36\n  |\n9 |         while i < src.len() && src[i].is_ascii_digit() {\n  |                                    ^ string indices are ranges of `usize`\n  |\n  = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n  |\n  = note: `SliceIndex<ByteStr>`\n --> <toolchain>/library/core/src/slice/index.rs:214:0\n  |\n  = note: `SliceIndex<[T]>`\n  = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:10:20\n   |\n10 |             if src[i] == '0' && count_start == i {\n   |                    ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the size for values of type `str` cannot be known at compilation time\n  --> src/lib.rs:15:13\n   |\n15 |         let count_str = src[count_start..i];\n   |             ^^^^^^^^^ doesn't have a size known at compile-time\n   |\n   = help: the trait `Sized` is not implemented for `str`\n   = note: all local variables must have a statically known size\nhelp: consider borrowing here\n   |\n15 |         let count_str = &src[count_start..i];\n   |                         +\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:19:26\n   |\n19 |             let ch = src[i - 1];\n   |                          ^^^^^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:37:22\n   |\n37 |         let ch = src[i];\n   |                      ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:57:38\n   |\n57 |                 count = count * 10 + digit;\n   |                                      ^^^^^ expected `usize`, found `u32`\n\nerror[E0277]: cannot add `u32` to `usize`\n  --> src/lib.rs:57:36\n   |\n57 |                 count = count * 10 + digit;\n   |                                    ^ no implementation for `usize + u32`\n   |\n   = help: the trait `Add<u32>` is not implemented for `usize`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&usize` implements `Add<usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `usize` implements `Add<&usize>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&usize` implements `Add`\n  --> <toolchain>/library/co\n[... diagnostics cut ...]",
+   "errors": 6,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 310
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1045
+ }
+}

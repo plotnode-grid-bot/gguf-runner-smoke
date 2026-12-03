@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "0d9489050338bd9c3406656a7955af37f7180dff0314a113f04041db059b3154",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "to_base"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0277]: a value of type `Vec<char>` cannot be built from an iterator over elements of type `u8`\n --> src/lib.rs:8:20\n  |\n8 |         .collect::<Option<Vec<char>>>()\n  |          -------   ^^^^^^^^^^^^^^^^^ value of type `Vec<char>` cannot be built from `std::iter::Iterator<Item=u8>`\n  |          |\n  |          required by a bound introduced by this call\n  |\nhelp: the trait `FromIterator<u8>` is not implemented for `Vec<char>`\n      but trait `FromIterator<char>` is implemented for it\n --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n  = help: for that trait implementation, expected `char`, found `u8`\n  = note: required for `Option<Vec<char>>` to implement `FromIterator<Option<u8>>`\nnote: required by a bound in `collect`\n --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:23:35\n   |\n23 |         let rem = current_value % base;\n   |                                   ^^^^ expected `u64`, found `u32`\n\nerror[E0277]: cannot calculate the remainder of `u64` divided by `u32`\n  --> src/lib.rs:23:33\n   |\n23 |         let rem = current_value % base;\n   |                                 ^ no implementation for `u64 % u32`\n   |\n   = help: the trait `Rem<u32>` is not implemented for `u64`\n   = help: the following other types implement trait `Rem<Rhs>`:\n             `&u64` implements `Rem<u64>`\n             `&u64` implements `Rem`\n             `u64` implements `Rem<&u64>`\n             `u64` implements `Rem<NonZero<u64>>`\n             `u64` implements `Rem`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:24:26\n   |\n24 |         current_value /= base;\n   |                          ^^^^ expected `u64`, found `u32`\n\nerror[E0277]: cannot divide-assign `u64` by `u32`\n  --> src/lib.rs:24:23\n   |\n24 |         current_value /= base;\n   |                       ^^ no implementation for `u64 /= u32`\n   |\n   = help: the trait `DivAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `DivAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:981:8\n   |\n   = note: `DivAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:993:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/num/nonzero.rs:1501:8\n   |\n   = note: `DivAssign<NonZero<u64>>`\n  ::: <toolchain>/library/core/src/num/nonzero.rs:2462:1\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `DivAssign<&u64>`\n   = note: this error originates in the macro `div_assign_impl` which comes from the expansion of the macro `nonzero_integer` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 || group < 1 {\n        return None;\n    }\n\n    let digits: Vec<char> = (0..36)\n        .map(|i| if i < 10 { Some(b'0' + i as u8) } else { Some(b'a' + (i - 10) as u8) })\n        .collect::<Option<Vec<char>>>()\n        .unwrap();\n\n    if value == 0 {\n        let mut result = String::from(\"0\");\n        if min_width > 1 {\n            result = \"0\".repeat(min_width);\n        }\n        return Some(result);\n    }\n\n    let mut current_value = value;\n    let mut result_digits: Vec<char> = Vec::new();\n\n    while current_value > 0 {\n        let rem = current_value % base;\n        current_value /= base;\n        result_digits.push(digits[rem as usize]);\n    }\n\n    result_digits.reverse();\n\n    if result_digits.len() > min_width {\n        return None;\n    }\n\n    let padding_needed = min_width - result_digits.len();\n    let mut padded: Vec<char> = Vec::with_capacity(min_width);\n\n    for _ in 0..padding_needed {\n        padded.push(digits[0]);\n    }\n    padded.extend(result_digits);\n\n    if padded.len() > min_width {\n        return None;\n    }\n\n    let group_size = group;\n    let mut final_result: Vec<char> = Vec::with_capacity(padded.len());\n\n    let mut i = padded.len();\n    while i > 0 {\n        let count = if i >= group_size {\n            group_size\n        } else {\n            i\n        };\n        for j in 0..count {\n            final_result.push(padded[padded.len() - count + j]);\n        }\n        if i > group_size {\n            final_result.push('_');\n        }\n        i -= group_size;\n    }\n\n    Some(final_result.into_iter().collect())\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1674,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 309
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 321
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b090fc74660b85a01960379df4c9e831d3fe1b8314f359f3f6b1576af77868ac",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 640
+ }
+}

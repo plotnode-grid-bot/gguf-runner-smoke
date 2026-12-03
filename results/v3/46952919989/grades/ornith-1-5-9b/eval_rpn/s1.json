@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4d021183c9f334d97d88751017b818199c369e389693bb9f65b53b8af4a444f6",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0599",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:63:28\n   |\n63 |                 stack.push(value);\n   |                       ---- ^^^^^ expected `i64`, found `Option<i64>`\n   |                       |\n   |                       arguments to this method are incorrect\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n63 |                 stack.push(value?);\n   |                                 +\n\nerror[E0599]: no method named `then` found for type `{integer}` in the current scope\n  --> src/lib.rs:68:22\n   |\n68 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |                      ^^^^ method not found in `{integer}`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:68:5\n   |\n 1 | pub fn eval_rpn(expr: &str) -> Option<i64> {\n   |                                ----------- expected `Option<i64>` because of return type\n...\n68 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `bool`\n   |\n   = note: expected enum `Option<i64>`\n              found type `bool`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut i = 0;\n    let bytes = expr.as_bytes();\n    let len = bytes.len();\n    while i < len {\n        match bytes[i] {\n            b' ' | b'\\t' | b'\\n' | b'\\r' => i += 1,\n            b'+' | b'-' | b'*' | b'/' => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                let result = match bytes[i] {\n                    b'+' => left.checked_add(right)?,\n                    b'-' => left.checked_sub(right)?,\n                    b'*' => left.checked_mul(right)?,\n                    b'/' => {\n                        if right == 0 {\n                            return None;\n                        }\n                        if left == i64::MIN && right == -1 {\n                            return None;\n                        }\n                        let quotient = left / right;\n                        let remainder = left % right;\n                        if (left < 0 && remainder != 0 && right > 0)\n                            || (left > 0 && remainder != 0 && right < 0)\n                        {\n                            quotient.wrapping_sub(1)\n                        } else {\n                            quotient\n                        }\n                    }\n                    _ => unreachable!(),\n                };\n                stack.push(result);\n                i += 1;\n            }\n            b'0'..=b'9' => {\n                let start = i;\n                while i < len {\n                    let b = bytes[i];\n                    if b.is_ascii_digit() {\n                        i += 1;\n                    } else {\n                        break;\n                    }\n                }\n                if start == i {\n                    return None;\n                }\n                let text = &expr[start..i];\n                if text.len() > 2 || text.starts_with(\"00\") {\n                    return None;\n                }\n                let value = if text == \"-\" {\n                    None\n                } else {\n                    text.parse::<i64>().ok()?\n                };\n                stack.push(value);\n            }\n            _ => return None,\n        }\n    }\n    stack.len() == 1.then(|| stack.pop().unwrap())\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut i = 0;\n    let bytes = expr.as_bytes();\n    let len = bytes.len();\n    while i < len {\n        match bytes[i] {\n            b' ' | b'\\t' | b'\\n' | b'\\r' => i += 1,\n            b'+' | b'-' | b'*' | b'/' => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                let result = match bytes[i] {\n                    b'+' => left.checked_add(right)?,\n                    b'-' => left.checked_sub(right)?,\n                    b'*' => left.checked_mul(right)?,\n                    b'/' => {\n                        if right == 0 {\n                            return None;\n                        }\n                        if left == i64::MIN && right == -1 {\n                            return None;\n                        }\n                        let quotient = left / right;\n                        let remainder = left % right;\n                        if (left < 0 && remainder != 0 && right > 0)\n                            || (left > 0 && remainder != 0 && right < 0)\n                        {\n                            quotient.wrapping_sub(1)\n                        } else {\n                            quotient\n                        }\n                    }\n                    _ => unreachable!(),\n                };\n                stack.push(result);\n                i += 1;\n            }\n            b'0'..=b'9' => {\n                let start = i;\n                while i < len {\n                    let b = bytes[i];\n                    if b.is_ascii_digit() {\n                        i += 1;\n                    } else {\n                        break;\n                    }\n                }\n                if start == i {\n                    return None;\n                }\n                let text = &expr[start..i];\n                if text.len() > 2 || text.starts_with(\"00\") {\n                    return None;\n                }\n                let value = if text == \"-\" {\n                    None\n                } else {\n                    Some(text.parse::<i64>().ok()?)\n                };\n                stack.push(value);\n            }\n            _ => return None,\n        }\n    }\n    stack.len() == 1.then(|| stack.pop().unwrap())\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2400,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 458
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 417
+   },
+   "wall_ms": 465
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:63:28\n   |\n63 |                 stack.push(value);\n   |                       ---- ^^^^^ expected `i64`, found `Option<i64>`\n   |                       |\n   |                       arguments to this method are incorrect\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n63 |                 stack.push(value?);\n   |                                 +\n\nerror[E0599]: no method named `then` found for type `{integer}` in the current scope\n  --> src/lib.rs:68:22\n   |\n68 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |                      ^^^^ method not found in `{integer}`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:68:5\n   |\n 1 | pub fn eval_rpn(expr: &str) -> Option<i64> {\n   |                                ----------- expected `Option<i64>` because of return type\n...\n68 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `bool`\n   |\n   = note: expected enum `Option<i64>`\n              found type `bool`",
+   "diagnostics_before": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:61:21\n   |\n58 |                   let value = if text == \"-\" {\n   |  _____________________________-\n59 | |                     None\n   | |                     ---- expected because of this\n60 | |                 } else {\n61 | |                     text.parse::<i64>().ok()?\n   | |                     ^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<_>`, found `i64`\n62 | |                 };\n   | |_________________- `if` and `else` have incompatible types\n   |\n   = note: expected enum `Option<_>`\n              found type `i64`\nhelp: try wrapping the expression in `Some`\n   |\n61 |                     Some(text.parse::<i64>().ok()?)\n   |                     +++++                         +\n\nerror[E0599]: no method named `then` found for type `{integer}` in the current scope\n  --> src/lib.rs:68:22\n   |\n68 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |                      ^^^^ method not found in `{integer}`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:68:5\n   |\n 1 | pub fn eval_rpn(expr: &str) -> Option<i64> {\n   |                                ----------- expected `Option<i64>` because of return type\n...\n68 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `bool`\n   |\n   = note: expected enum `Option<i64>`\n              found type `bool`",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 359
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1291
+ }
+}

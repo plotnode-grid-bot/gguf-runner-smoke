@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ab15048618377cf63eb6d7c32c105e3fdf122a40fd5d3c777743edb6b221c2f3",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0004",
+ "diagnostics": "error[E0004]: non-exhaustive patterns: `Some('\\0'..='g')`, `Some('i'..='l')`, `Some('n'..='r')` and 2 more not covered\n  --> src/lib.rs:36:38\n   |\n36 |         let seconds_per_unit = match unit {\n   |                                      ^^^^ patterns `Some('\\0'..='g')`, `Some('i'..='l')`, `Some('n'..='r')` and 2 more not covered\n   |\nnote: `Option<char>` defined here\n  --> <toolchain>/library/core/src/option.rs:597:0\n  ::: <toolchain>/library/core/src/option.rs:605:4\n   |\n   = note: not covered\n   = note: the matched value is of type `Option<char>`\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern as shown, or multiple match arms\n   |\n40 ~             None => return None,\n41 ~             _ => todo!(), // Unit missing after number\n   |",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0004",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut total_seconds: u64 = 0;\n    let mut current_index = 0;\n\n    while current_index < s.len() {\n        let start = current_index;\n        let mut number_str = String::new();\n        let mut unit = None;\n\n        // Parse the number part\n        while current_index < s.len() && s.chars().nth(current_index).is_ascii_digit() {\n            number_str.push(s.chars().nth(current_index).unwrap());\n            current_index += 1;\n        }\n\n        let number_str = number_str;\n\n        if number_str.is_empty() {\n            return None;\n        }\n\n        // Check for leading zero rule\n        if number_str.len() > 1 && number_str.starts_with('0') {\n            return None;\n        }\n\n        // Parse the unit part\n        if current_index < s.len() {\n            let next_char = s.chars().nth(current_index).unwrap();\n            if next_char.is_ascii_lowercase() {\n                unit = Some(next_char);\n                current_index += 1;\n            }\n        }\n\n        let seconds_per_unit = match unit {\n            Some('h') => 3600,\n            Some('m') => 60,\n            Some('s') => 1,\n            None => return None, // Unit missing after number\n        };\n\n        let value: u64 = match number_str.parse() {\n            Ok(v) => v,\n            Err(_) => return None, // Should not happen if number_str parsing is correct, but for safety\n        };\n\n        let part_seconds = value * seconds_per_unit as u64;\n\n        // Check for overflow before adding\n        if total_seconds.checked_add(part_seconds).is_none() {\n            return None;\n        }\n        total_seconds += part_seconds;\n    }\n\n    Some(total_seconds)\n}\n",
+  "fixed": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut total_seconds: u64 = 0;\n    let mut current_index = 0;\n\n    while current_index < s.len() {\n        let start = current_index;\n        let mut number_str = String::new();\n        let mut unit = None;\n\n        // Parse the number part\n        while current_index < s.len() && s.chars().nth(current_index)?.is_ascii_digit() {\n            number_str.push(s.chars().nth(current_index).unwrap());\n            current_index += 1;\n        }\n\n        let number_str = number_str;\n\n        if number_str.is_empty() {\n            return None;\n        }\n\n        // Check for leading zero rule\n        if number_str.len() > 1 && number_str.starts_with('0') {\n            return None;\n        }\n\n        // Parse the unit part\n        if current_index < s.len() {\n            let next_char = s.chars().nth(current_index).unwrap();\n            if next_char.is_ascii_lowercase() {\n                unit = Some(next_char);\n                current_index += 1;\n            }\n        }\n\n        let seconds_per_unit = match unit {\n            Some('h') => 3600,\n            Some('m') => 60,\n            Some('s') => 1,\n            None => return None, // Unit missing after number\n        };\n\n        let value: u64 = match number_str.parse() {\n            Ok(v) => v,\n            Err(_) => return None, // Should not happen if number_str parsing is correct, but for safety\n        };\n\n        let part_seconds = value * seconds_per_unit as u64;\n\n        // Check for overflow before adding\n        if total_seconds.checked_add(part_seconds).is_none() {\n            return None;\n        }\n        total_seconds += part_seconds;\n    }\n\n    Some(total_seconds)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1701,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0599"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 305
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 362
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0004"
+   ],
+   "diagnostics_after": "error[E0004]: non-exhaustive patterns: `Some('\\0'..='g')`, `Some('i'..='l')`, `Some('n'..='r')` and 2 more not covered\n  --> src/lib.rs:36:38\n   |\n36 |         let seconds_per_unit = match unit {\n   |                                      ^^^^ patterns `Some('\\0'..='g')`, `Some('i'..='l')`, `Some('n'..='r')` and 2 more not covered\n   |\nnote: `Option<char>` defined here\n  --> <toolchain>/library/core/src/option.rs:597:0\n  ::: <toolchain>/library/core/src/option.rs:605:4\n   |\n   = note: not covered\n   = note: the matched value is of type `Option<char>`\nhelp: ensure that all possible cases are being handled by adding a match arm with a wildcard pattern as shown, or multiple match arms\n   |\n40 ~             None => return None,\n41 ~             _ => todo!(), // Unit missing after number\n   |",
+   "diagnostics_before": "error[E0599]: no method named `is_ascii_digit` found for enum `Option<T>` in the current scope\n  --> src/lib.rs:11:71\n   |\n11 |         while current_index < s.len() && s.chars().nth(current_index).is_ascii_digit() {\n   |                                                                       ^^^^^^^^^^^^^^ method not found in `Option<char>`\n   |\nnote: the method `is_ascii_digit` exists on the type `char`\n  --> <toolchain>/library/core/src/char/methods.rs:1916:4\nhelp: use the `?` operator to extract the `char` value, propagating an `Option::None` value to the caller\n   |\n11 |         while current_index < s.len() && s.chars().nth(current_index)?.is_ascii_digit() {\n   |                                                                      +",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "wall_ms": 271
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 946
+ }
+}

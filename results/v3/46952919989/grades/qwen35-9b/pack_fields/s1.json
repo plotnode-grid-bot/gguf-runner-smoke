@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2a2f363165e835847222d933f576beded353c840425e6a78f6d9e3d50978d7e8",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:16:24\n   |\n16 |         total_width += w;\n   |                        ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:16:21\n   |\n16 |         total_width += w;\n   |                     ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:23\n   |\n38 |         bit_offset += w;\n   |                       ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:38:20\n   |\n38 |         bit_offset += w;\n   |                    ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    let mut total_width: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        if total_width > 64 - w {\n            return None;\n        }\n        total_width += w;\n    }\n\n    let mut result: u64 = 0;\n    let mut bit_offset: u64 = 0;\n\n    for (i, (&w, &val)) in widths.iter().zip(values.iter()).enumerate() {\n        if w == 64 {\n            if i != 0 {\n                return None;\n            }\n            if val > 0 {\n                return None;\n            }\n            return Some(0);\n        }\n\n        if val >= 1 << w {\n            return None;\n        }\n\n        result |= val << bit_offset;\n        bit_offset += w;\n    }\n\n    Some(result)\n}\n",
+  "fixed": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() {\n        return Some(0);\n    }\n    let mut total_width: u64 = 0;\n    for &w in widths {\n        if w == 0 || w > 64 {\n            return None;\n        }\n        if total_width > (64 - w).into() {\n            return None;\n        }\n        total_width += w;\n    }\n\n    let mut result: u64 = 0;\n    let mut bit_offset: u64 = 0;\n\n    for (i, (&w, &val)) in widths.iter().zip(values.iter()).enumerate() {\n        if w == 64 {\n            if i != 0 {\n                return None;\n            }\n            if val > 0 {\n                return None;\n            }\n            return Some(0);\n        }\n\n        if val >= 1 << w {\n            return None;\n        }\n\n        result |= val << bit_offset;\n        bit_offset += w;\n    }\n\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 897,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 0
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 433
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 366
+   },
+   "wall_ms": 409
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:16:24\n   |\n16 |         total_width += w;\n   |                        ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:16:21\n   |\n16 |         total_width += w;\n   |                     ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:23\n   |\n38 |         bit_offset += w;\n   |                       ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:38:20\n   |\n38 |         bit_offset += w;\n   |                    ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:13:26\n   |\n13 |         if total_width > 64 - w {\n   |            -----------   ^^^^^^ expected `u64`, found `u32`\n   |            |\n   |            expected because this is `u64`\n   |\nhelp: you can convert a `u32` to a `u64`\n   |\n13 |         if total_width > (64 - w).into() {\n   |                          +      ++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:16:24\n   |\n16 |         total_width += w;\n   |                        ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:16:21\n   |\n16 |         total_width += w;\n   |                     ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:38:23\n   |\n38 |         bit_offset += w;\n   |                       ^ expected `u64`, found `u32`\n\nerror[E0277]: cannot add-assign `u32` to `u64`\n  --> src/lib.rs:38:20\n   |\n38 |         bit_offset += w;\n   |                    ^^ no implementation for `u64 += u32`\n   |\n   = help: the trait `AddAssign<u32>` is not implemented for `u64`\nhelp: `u64` implements trait `AddAssign<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:786:8\n   |\n   = note: `AddAssign`\n  ::: <toolchain>/library/core/src/ops/arith.rs:799:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:61:8\n   |\n   = note: `AddAssign<&u64>`\n   = note: this error originates in the macro `add_assign_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 316
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1165
+ }
+}

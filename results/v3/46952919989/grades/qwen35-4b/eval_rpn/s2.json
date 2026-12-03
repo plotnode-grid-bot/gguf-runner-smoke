@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "d030ad61e4f219495446179667c2643dc3c25631ccd1556db734690da453db19",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:20:24\n   |\n20 |             stack.push(res);\n   |                   ---- ^^^ expected `i64`, found `Option<i64>`\n   |                   |\n   |                   arguments to this method are incorrect\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n20 |             stack.push(res?);\n   |                           +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    if expr.is_empty() {\n        return None;\n    }\n\n    let mut stack: Vec<i64> = Vec::new();\n\n    for c in expr.chars() {\n        if c == ' ' || c == '\\t' || c == '\\n' || c == '\\r' {\n            continue;\n        }\n\n        if c == '+' || c == '-' || c == '*' || c == '/' {\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n            let res = perform_op(left, right, c);\n            stack.push(res);\n        } else if is_integer_start(c) {\n            if let Some(num) = parse_integer(c) {\n                if stack.len() < 1 {\n                    return None;\n                }\n                stack.push(num);\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n\n    if stack.len() != 1 {\n        return None;\n    }\n\n    Some(stack.pop().unwrap())\n}\n\nfn is_integer_start(c: char) -> bool {\n    matches!(c, '-' | '0'..='9')\n}\n\nfn parse_integer(start: char) -> Option<i64> {\n    let chars: Vec<char> = start.to_string().chars().collect();\n    if chars.is_empty() {\n        return None;\n    }\n\n    let mut digits: Vec<char> = Vec::new();\n    let mut i = 0;\n\n    if chars.len() > 1 && chars[0] == '-' {\n        if chars[1] == '0' {\n            return None; // -0 is bad\n        }\n        i = 1;\n    }\n\n    while i < chars.len() {\n        let ch = chars[i];\n        if ch >= '0' && ch <= '9' {\n            digits.push(ch);\n            i += 1;\n        } else {\n            return None;\n        }\n    }\n\n    if digits.is_empty() {\n        return None;\n    }\n\n    if digits.len() > 1 && digits[0] == '0' {\n        return None; // Leading zero not allowed except \"0\"\n    }\n\n    let num_str: String = chars.iter().skip(if chars[0] == '-' { 1 } else { 0 }).collect();\n    match num_str.parse::<i64>() {\n        Ok(val) if val >= i64::MIN && val <= i64::MAX => Some(val),\n        _ => None,\n    }\n}\n\nfn perform_op(left: i64, right: i64, op: char) -> Option<i64> {\n    match op {\n        '+' => Some(left.saturating_add(right)),\n        '-' => match i64::checked_sub(left, right) {\n            Some(res) => Some(res),\n            None => None,\n        },\n        '*' => match i64::checked_mul(left, right) {\n            Some(res) => Some(res),\n            None => None,\n        },\n        '/' => {\n            if right == 0 {\n                return None;\n            }\n            let res = left.checked_div(right)?;\n            Some(res)\n        }\n        _ => None,\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    if expr.is_empty() {\n        return None;\n    }\n\n    let mut stack: Vec<i64> = Vec::new();\n\n    for c in expr.chars() {\n        if c == ' ' || c == '\\t' || c == '\\n' || c == '\\r' {\n            continue;\n        }\n\n        if c == '+' || c == '-' || c == '*' || c == '/' {\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n            let res = perform_op(left, right, c);\n            stack.push(res?);\n        } else if is_integer_start(c) {\n            if let Some(num) = parse_integer(c) {\n                if stack.len() < 1 {\n                    return None;\n                }\n                stack.push(num);\n            } else {\n                return None;\n            }\n        } else {\n            return None;\n        }\n    }\n\n    if stack.len() != 1 {\n        return None;\n    }\n\n    Some(stack.pop().unwrap())\n}\n\nfn is_integer_start(c: char) -> bool {\n    matches!(c, '-' | '0'..='9')\n}\n\nfn parse_integer(start: char) -> Option<i64> {\n    let chars: Vec<char> = start.to_string().chars().collect();\n    if chars.is_empty() {\n        return None;\n    }\n\n    let mut digits: Vec<char> = Vec::new();\n    let mut i = 0;\n\n    if chars.len() > 1 && chars[0] == '-' {\n        if chars[1] == '0' {\n            return None; // -0 is bad\n        }\n        i = 1;\n    }\n\n    while i < chars.len() {\n        let ch = chars[i];\n        if ch >= '0' && ch <= '9' {\n            digits.push(ch);\n            i += 1;\n        } else {\n            return None;\n        }\n    }\n\n    if digits.is_empty() {\n        return None;\n    }\n\n    if digits.len() > 1 && digits[0] == '0' {\n        return None; // Leading zero not allowed except \"0\"\n    }\n\n    let num_str: String = chars.iter().skip(if chars[0] == '-' { 1 } else { 0 }).collect();\n    match num_str.parse::<i64>() {\n        Ok(val) if val >= i64::MIN && val <= i64::MAX => Some(val),\n        _ => None,\n    }\n}\n\nfn perform_op(left: i64, right: i64, op: char) -> Option<i64> {\n    match op {\n        '+' => Some(left.saturating_add(right)),\n        '-' => match i64::checked_sub(left, right) {\n            Some(res) => Some(res),\n            None => None,\n        },\n        '*' => match i64::checked_mul(left, right) {\n            Some(res) => Some(res),\n            None => None,\n        },\n        '/' => {\n            if right == 0 {\n                return None;\n            }\n            let res = left.checked_div(right)?;\n            Some(res)\n        }\n        _ => None,\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2601,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 371
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 367
+   },
+   "wall_ms": 413
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:20:24\n   |\n20 |             stack.push(res);\n   |                   ---- ^^^ expected `i64`, found `Option<i64>`\n   |                   |\n   |                   arguments to this method are incorrect\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n20 |             stack.push(res?);\n   |                           +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 382
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1174
+   },
+   "wall_ms": 1240
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 1,
+     "input": "eval_rpn(\"7 -2 /\")",
+     "want": "Some(-3)"
+    },
+    {
+     "got": "None",
+     "index": 0,
+     "input": "eval_rpn(\"3 4 + 2 *\")",
+     "want": "Some(14)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "wrong_answer",
+   "wall_ms": 550
+  },
+  {
+   "failures": [
+    {
+     "index": 2
+    },
+    {
+     "index": 138
+    },
+    {
+     "index": 200
+    },
+    {
+     "index": 227
+    },
+    {
+     "index": 308
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2049,
+    "cases_run": 2049,
+    "mismatches": 983,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 219
+   },
+   "status": "wrong_answer",
+   "wall_ms": 544
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3910
+ }
+}

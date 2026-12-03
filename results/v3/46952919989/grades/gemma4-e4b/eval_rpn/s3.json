@@ -1,0 +1,107 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "692eef060770a3e14d1387906491afbba0963410887582cf99be65f7e6ec883f",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error: expected `,` following `match` arm\n  --> src/lib.rs:57:19\n   |\n57 |                 }?\n   |                   ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n57 |                 }?,\n   |                   +\n\nwarning: variable `is_negative` is assigned to, but never used\n  --> src/lib.rs:84:9\n   |\n84 |     let mut is_negative = false;\n   |         ^^^^^^^^^^^^^^^\n   |\n   = note: consider using `_is_negative` instead\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `is_negative` is never read\n  --> src/lib.rs:87:9\n   |\n87 |         is_negative = true;\n   |         ^^^^^^^^^^^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut tokens = String::new();\n    let mut in_token = false;\n\n    for c in expr.chars() {\n        if c.is_whitespace() {\n            if in_token {\n                tokens.push(c);\n                in_token = false;\n            }\n        } else {\n            if !in_token {\n                tokens.push(c);\n                in_token = true;\n            } else {\n                tokens.push(c);\n            }\n        }\n    }\n    if in_token {\n        tokens.push('\\0'); // Sentinel for the last token\n    }\n\n    let mut token_iter = tokens.split_whitespace();\n\n    while let Some(token) = token_iter.next() {\n        if token.is_empty() {\n            continue;\n        }\n\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n\n            let result = match token {\n                \"+\" => {\n                    left.checked_add(right)?\n                }\n                \"-\" => {\n                    left.checked_sub(right)?\n                }\n                \"*\" => {\n                    left.checked_mul(right)?\n                }\n                \"/\" => {\n                    if right == 0 {\n                        return None;\n                    }\n                    if left == i64::MIN && right == -1 {\n                        return None;\n                    }\n                    Some(left / right)\n                }\n                _ => unreachable!(),\n            };\n            stack.push(result);\n        } else {\n            // Try to parse as integer\n            if let Ok(num) = parse_i64(token) {\n                stack.push(num);\n            } else {\n                return None; // Bad token\n            }\n        }\n    }\n\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n\nfn parse_i64(s: &str) -> Result<i64, ()> {\n    if s.is_empty() {\n        return Err(());\n    }\n\n    let mut start = 0;\n    let mut is_negative = false;\n\n    if s.starts_with('-') {\n        is_negative = true;\n        start = 1;\n    }\n\n    let digits_part = &s[start..];\n    if digits_part.is_empty() {\n        // Token is just \"-\"\n        return Err(());\n    }\n\n    // Check for leading zeros\n    if digits_part.len() > 1 && digits_part.starts_with('0') {\n        // Check for cases like \"007\" or \"-007\"\n        // The only allowed leading zero is for the single digit \"0\"\n        if digits_part != \"0\" {\n            return Err(());\n        }\n    }\n\n    // Check for \"-0\" case specifically\n    if s == \"-0\" {\n        return Err(());\n    }\n\n    // Check for any other non-ASCII characters in the digits part\n    if digits_part.chars().any(|c| c < '0' || c > '9') {\n        return Err(());\n    }\n\n    // Attempt to parse\n    match s.parse::<i64>() {\n        Ok(val) => Ok(val),\n        Err(_) => Err(()), // Overflow or parsing error\n    }\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    let mut tokens = String::new();\n    let mut in_token = false;\n\n    for c in expr.chars() {\n        if c.is_whitespace() {\n            if in_token {\n                tokens.push(c);\n                in_token = false;\n            }\n        } else {\n            if !in_token {\n                tokens.push(c);\n                in_token = true;\n            } else {\n                tokens.push(c);\n            }\n        }\n    }\n    if in_token {\n        tokens.push('\\0'); // Sentinel for the last token\n    }\n\n    let mut token_iter = tokens.split_whitespace();\n\n    while let Some(token) = token_iter.next() {\n        if token.is_empty() {\n            continue;\n        }\n\n        if token == \"+\" || token == \"-\" || token == \"*\" || token == \"/\" {\n            if stack.len() < 2 {\n                return None;\n            }\n            let right = stack.pop().unwrap();\n            let left = stack.pop().unwrap();\n\n            let result = match token {\n                \"+\" => {\n                    left.checked_add(right)?\n                }\n                \"-\" => {\n                    left.checked_sub(right)?\n                }\n                \"*\" => {\n                    left.checked_mul(right)?\n                }\n                \"/\" => {\n                    if right == 0 {\n                        return None;\n                    }\n                    if left == i64::MIN && right == -1 {\n                        return None;\n                    }\n                    Some(left / right)\n                }?\n                _ => unreachable!(),\n            };\n            stack.push(result);\n        } else {\n            // Try to parse as integer\n            if let Ok(num) = parse_i64(token) {\n                stack.push(num);\n            } else {\n                return None; // Bad token\n            }\n        }\n    }\n\n    if stack.len() == 1 {\n        stack.pop()\n    } else {\n        None\n    }\n}\n\nfn parse_i64(s: &str) -> Result<i64, ()> {\n    if s.is_empty() {\n        return Err(());\n    }\n\n    let mut start = 0;\n    let mut is_negative = false;\n\n    if s.starts_with('-') {\n        is_negative = true;\n        start = 1;\n    }\n\n    let digits_part = &s[start..];\n    if digits_part.is_empty() {\n        // Token is just \"-\"\n        return Err(());\n    }\n\n    // Check for leading zeros\n    if digits_part.len() > 1 && digits_part.starts_with('0') {\n        // Check for cases like \"007\" or \"-007\"\n        // The only allowed leading zero is for the single digit \"0\"\n        if digits_part != \"0\" {\n            return Err(());\n        }\n    }\n\n    // Check for \"-0\" case specifically\n    if s == \"-0\" {\n        return Err(());\n    }\n\n    // Check for any other non-ASCII characters in the digits part\n    if digits_part.chars().any(|c| c < '0' || c > '9') {\n        return Err(());\n    }\n\n    // Attempt to parse\n    match s.parse::<i64>() {\n        Ok(val) => Ok(val),\n        Err(_) => Err(()), // Overflow or parsing error\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3032,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 313
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 311
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "error: expected `,` following `match` arm\n  --> src/lib.rs:57:19\n   |\n57 |                 }?\n   |                   ^\n   |\nhelp: missing a comma here to end this `match` arm\n   |\n57 |                 }?,\n   |                   +\n\nwarning: variable `is_negative` is assigned to, but never used\n  --> src/lib.rs:84:9\n   |\n84 |     let mut is_negative = false;\n   |         ^^^^^^^^^^^^^^^\n   |\n   = note: consider using `_is_negative` instead\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `is_negative` is never read\n  --> src/lib.rs:87:9\n   |\n87 |         is_negative = true;\n   |         ^^^^^^^^^^^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: `match` arms have incompatible types\n  --> src/lib.rs:56:21\n   |\n39 |               let result = match token {\n   |  __________________________-\n40 | |                 \"+\" => {\n41 | |                     left.checked_add(right)?\n   | |                     ------------------------ this is found to be of type `i64`\n...  |\n44 | |                     left.checked_sub(right)?\n   | |                     ------------------------ this is found to be of type `i64`\n...  |\n47 | |                     left.checked_mul(right)?\n   | |                     ------------------------ this is found to be of type `i64`\n...  |\n56 | |                     Some(left / right)\n   | |                     ^^^^^^^^^^^^^^^^^^ expected `i64`, found `Option<i64>`\n57 | |                 }\n58 | |                 _ => unreachable!(),\n59 | |             };\n   | |_____________- `match` arms have incompatible types\n   |\n   = note: expected type `i64`\n              found enum `Option<i64>`\nhelp: use the `?` operator to extract the `Option<i64>` value, propagating an `Option::None` value to the caller\n   |\n57 |                 }?\n   |                  +\n\nwarning: variable `is_negative` is assigned to, but never used\n  --> src/lib.rs:84:9\n   |\n84 |     let mut is_negative = false;\n   |         ^^^^^^^^^^^^^^^\n   |\n   = note: consider using `_is_negative` instead\n   = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: value assigned to `is_negative` is never read\n  --> src/lib.rs:87:9\n   |\n87 |         is_negative = true;\n   |         ^^^^^^^^^^^^^^^^^^\n   |\n   = help: maybe it is overwritten before being read?\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 311
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 945
+ }
+}

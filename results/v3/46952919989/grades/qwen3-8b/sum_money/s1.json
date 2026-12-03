@@ -1,0 +1,88 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "62f8d7f674cc436f74743b3271b9cd65e7daa86a35e2b2a01e6981a0b448a015",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "sum_money"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:67:37\n   |\n67 |             whole_part.push((b'0' + (temp % 10)) as char);\n   |                                     ^^^^^^^^^^^ expected `u8`, found `i64`\n\nerror[E0277]: cannot add `i64` to `u8`\n  --> src/lib.rs:67:35\n   |\n67 |             whole_part.push((b'0' + (temp % 10)) as char);\n   |                                   ^ no implementation for `u8 + i64`\n   |\n   = help: the trait `Add<i64>` is not implemented for `u8`\nhelp: the following other types implement trait `Add<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:98:8\n   |\n   = note: `u8` implements `Add`\n  ::: <toolchain>/library/core/src/ops/arith.rs:113:0\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&u8` implements `Add<u8>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `u8` implements `Add<&u8>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&u8` implements `Add`\n   = note: this error originates in the macro `add_impl` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn sum_money(items: &[&str]) -> Option<String> {\n    let mut total = 0i64;\n    for &item in items {\n        let mut whole = 0i64;\n        let mut cents = 0i64;\n        let mut is_negative = false;\n        let mut i = 0;\n        \n        if item.starts_with('-') {\n            is_negative = true;\n            i += 1;\n        }\n        \n        let mut whole_str = String::new();\n        while i < item.len() && item.as_bytes()[i] as char != '.' {\n            if item.as_bytes()[i] as char == '0' && whole_str.is_empty() && i != item.len() - 1 {\n                return None;\n            }\n            whole_str.push(item.as_bytes()[i] as char);\n            i += 1;\n        }\n        \n        if i >= item.len() || item.as_bytes()[i] as char != '.' {\n            return None;\n        }\n        i += 1;\n        \n        if i + 2 > item.len() {\n            return None;\n        }\n        let mut cent_str = String::new();\n        for j in 0..2 {\n            cent_str.push(item.as_bytes()[i + j] as char);\n        }\n        i += 2;\n        \n        if !whole_str.is_empty() {\n            whole = whole_str.parse().ok()?;\n        }\n        cents = cent_str.parse().ok()?;\n        \n        let amount = whole * 100 + cents;\n        if is_negative {\n            amount = -amount;\n        }\n        \n        if amount > i64::MAX - total || amount < i64::MIN - total {\n            return None;\n        }\n        total += amount;\n    }\n    \n    if total == 0 {\n        return Some(\"0.00\".to_string());\n    }\n    \n    let mut total_str = String::new();\n    if total < 0 {\n        total_str.push('-');\n        total = -total;\n    }\n    \n    let mut whole_part = String::new();\n    if total >= 100 {\n        let mut temp = total / 100;\n        while temp > 0 {\n            whole_part.push((b'0' + (temp % 10)) as char);\n            temp /= 10;\n        }\n        whole_part = whole_part.chars().rev().collect();\n    } else {\n        whole_part = \"0\".to_string();\n    }\n    \n    let mut cents_part = String::new();\n    if total % 100 < 10 {\n        cents_part.push('0');\n    }\n    cents_part.push_str(&(total % 100).to_string());\n    \n    total_str.push_str(&whole_part);\n    total_str.push('.');\n    total_str.push_str(&cents_part);\n    \n    Some(total_str)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2248,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 323
+   },
+   "wall_ms": 361
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 352
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "c1c7cf3c400e1f994b9cb16755b47550e3065d982e8bbc6cda09aca82b66f8cc",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 723
+ }
+}

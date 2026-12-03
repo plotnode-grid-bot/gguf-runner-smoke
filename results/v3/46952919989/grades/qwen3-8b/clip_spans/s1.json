@@ -1,0 +1,112 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a0744c567e912b9d126926f6d8a1f5e9a1b2a7bb9dd97564ab8139b9a077113b",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "clip_spans"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0614",
+ "diagnostics": "error[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:24:17\n   |\n24 |                 *m_hi = std::cmp::max(m_hi, hi);\n   |                 ^^^^^ can't be dereferenced\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:30:5\n   |\n 1 | pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n   |                                                        --------------- expected `Vec<(u32, u32)>` because of return type\n...\n22 |         if let Some((&m_lo, &m_hi)) = merged.last_mut() {\n   |                                       ------ here the type of `merged` is inferred to be `Vec<(&_, &u32)>`\n...\n30 |     merged\n   |     ^^^^^^ expected `Vec<(u32, u32)>`, found `Vec<(&u32, &u32)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(&_, &_)>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut clipped = Vec::new();\n    for &(lo, hi) in spans {\n        if lo > hi {\n            continue;\n        }\n        if lo > limit {\n            continue;\n        }\n        let hi = std::cmp::min(hi, limit);\n        clipped.push((lo, hi));\n    }\n    clipped.sort_by(|a, b| {\n        if a.0 != b.0 {\n            a.0.cmp(&b.0)\n        } else {\n            a.1.cmp(&b.1)\n        }\n    });\n    let mut merged = Vec::new();\n    for &(lo, hi) in &clipped {\n        if let Some((&m_lo, &m_hi)) = merged.last_mut() {\n            if lo <= m_hi {\n                *m_hi = std::cmp::max(m_hi, hi);\n                continue;\n            }\n        }\n        merged.push((lo, hi));\n    }\n    merged\n}\n",
+  "fixed": "pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n    let mut clipped = Vec::new();\n    for &(lo, hi) in spans {\n        if lo > hi {\n            continue;\n        }\n        if lo > limit {\n            continue;\n        }\n        let hi = std::cmp::min(hi, limit);\n        clipped.push((lo, hi));\n    }\n    clipped.sort_by(|a, b| {\n        if a.0 != b.0 {\n            a.0.cmp(&b.0)\n        } else {\n            a.1.cmp(&b.1)\n        }\n    });\n    let mut merged = Vec::new();\n    for &(lo, hi) in &clipped {\n        if let Some((&m_lo, &m_hi)) = merged.last_mut() {\n            if lo <= m_hi {\n                *m_hi = std::cmp::max(m_hi, hi);\n                continue;\n            }\n        }\n        merged.push((&lo, &hi));\n    }\n    merged\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 766,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 0
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0614"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 317
+   },
+   "wall_ms": 385
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 467
+   },
+   "wall_ms": 522
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0614"
+   ],
+   "diagnostics_after": "error[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:24:17\n   |\n24 |                 *m_hi = std::cmp::max(m_hi, hi);\n   |                 ^^^^^ can't be dereferenced\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:30:5\n   |\n 1 | pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n   |                                                        --------------- expected `Vec<(u32, u32)>` because of return type\n...\n22 |         if let Some((&m_lo, &m_hi)) = merged.last_mut() {\n   |                                       ------ here the type of `merged` is inferred to be `Vec<(&_, &u32)>`\n...\n30 |     merged\n   |     ^^^^^^ expected `Vec<(u32, u32)>`, found `Vec<(&u32, &u32)>`\n   |\n   = note: expected struct `Vec<(_, _)>`\n              found struct `Vec<(&_, &_)>`",
+   "diagnostics_before": "error[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:24:17\n   |\n24 |                 *m_hi = std::cmp::max(m_hi, hi);\n   |                 ^^^^^ can't be dereferenced\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:28:22\n   |\n28 |         merged.push((lo, hi));\n   |                      ^^ expected `&_`, found `u32`\n   |\n   = note: expected reference `&_`\n                   found type `u32`\nhelp: consider borrowing here\n   |\n28 |         merged.push((&lo, hi));\n   |                      +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:28:26\n   |\n28 |         merged.push((lo, hi));\n   |                          ^^ expected `&u32`, found `u32`\n   |\nhelp: consider borrowing here\n   |\n28 |         merged.push((lo, &hi));\n   |                          +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:30:5\n   |\n 1 | pub fn clip_spans(spans: &[(u32, u32)], limit: u32) -> Vec<(u32, u32)> {\n   |                                                        --------------- expected `Vec<(u32, u32)>` because of return type\n...\n22 |         if let Some((&m_lo, &m_hi)) = merged.last_mut() {\n   |                                       ------ here the type of `merged` is inferred to be `Vec<(&_, &u32)>`\n...\n30 |     merged\n   |     ^^^^^^ expected `Vec<(u32, u32)>`, found `Vec<(&_, &u32)>`\n   |\n   = note: expected struct `Vec<(u32, _)>`\n              found struct `Vec<(&_, &_)>`",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 336
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "0a0e090ddbaea61dfb277faff34f98d6da4f3ca4f9b09d742326d991d7c7576d",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1250
+ }
+}

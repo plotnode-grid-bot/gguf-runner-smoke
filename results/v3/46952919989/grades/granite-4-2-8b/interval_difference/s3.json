@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "b7e797cf4d90163f4d6461ec6f847eda8a4800c701cfa7c5397b9018b07f96c1",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:36:9\n   |\n36 |     for &(ks, ke) in keep_merged {\n   |         ^^^^^^^^^    ----------- this is an iterator with items of type `(i32, i32)`\n   |         |\n   |         expected `(i32, i32)`, found `&_`\n   |\n   = note:  expected tuple `(i32, i32)`\n           found reference `&_`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:9\n   |\n75 |     for &(s, e) in result {\n   |         ^^^^^^^    ------ this is an iterator with items of type `(i32, i32)`\n   |         |\n   |         expected `(i32, i32)`, found `&_`\n   |\n   = note:  expected tuple `(i32, i32)`\n           found reference `&_`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // Collect all removal intervals, merge overlapping/touching ones\n    let mut remove_merged = Vec::new();\n    for &(s, e) in remove {\n        if s < e { // only non-empty intervals matter\n            if let Some((rs, re)) = remove_merged.last_mut() {\n                if s <= re { // overlap or touch\n                    *re = max(re, e);\n                } else {\n                    remove_merged.push((s, e));\n                }\n            } else {\n                remove_merged.push((s, e));\n            }\n        }\n    }\n\n    // Collect all keep intervals, merge overlapping/touching ones\n    let mut keep_merged = Vec::new();\n    for &(s, e) in keep {\n        if s < e { // only non-empty intervals matter\n            if let Some((ks, ke)) = keep_merged.last_mut() {\n                if s <= ke { // overlap or touch\n                    *ke = max(ke, e);\n                } else {\n                    keep_merged.push((s, e));\n                }\n            } else {\n                keep_merged.push((s, e));\n            }\n        }\n    }\n\n    // Subtract remove_merged from keep_merged\n    let mut result = Vec::new();\n    for &(ks, ke) in keep_merged {\n        let mut cur_start = ks;\n        let mut cur_end = ke;\n        for &(rs, re) in remove_merged.iter() {\n            if rs >= cur_end {\n                break; // removal starts after current keep segment\n            }\n            if re <= cur_start {\n                continue; // removal ends before current keep segment\n            }\n            // overlap exists: [cur_start, cur_end) \u2229 [rs, re) = [max(cur_start, rs), min(cur_end, re))\n            let overlap_start = max(cur_start, rs);\n            let overlap_end = min(cur_end, re);\n            if overlap_start < overlap_end {\n                // removal cuts inside\n                if cur_start < rs {\n                    result.push((cur_start, rs));\n                }\n                cur_start = overlap_end;\n                if cur_start >= cur_end {\n                    break;\n                }\n            }\n            // if removal extends past cur_end, we skip to after re\n            if re >= cur_end {\n                cur_end = re; // actually cur_end <= re, so cur_end = re\n                break;\n            }\n        }\n        if cur_start < cur_end {\n            result.push((cur_start, cur_end));\n        }\n    }\n\n    // Merge result ranges that may touch (they shouldn't from logic, but safety)\n    if result.len() <= 1 {\n        return result;\n    }\n    let mut merged = Vec::new();\n    for &(s, e) in result {\n        if s < e {\n            if let Some((ms, me)) = merged.last_mut() {\n                if s <= me { // touch or overlap\n                    *me = max(me, e);\n                } else {\n                    merged.push((s, e));\n                }\n            } else {\n                merged.push((s, e));\n            }\n        }\n    }\n    merged\n}\n\n// Helper functions (must be in scope)\nfn max(a: i32, b: i32) -> i32 {\n    if a > b {\n        a\n    } else {\n        b\n    }\n}\n\nfn min(a: i32, b: i32) -> i32 {\n    if a < b {\n        a\n    } else {\n        b\n    }\n}\n",
+  "fixed": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    // Collect all removal intervals, merge overlapping/touching ones\n    let mut remove_merged = Vec::new();\n    for &(s, e) in remove {\n        if s < e { // only non-empty intervals matter\n            if let Some((rs, re)) = remove_merged.last_mut() {\n                if s <= *re { // overlap or touch\n                    *re = max(*re, e);\n                } else {\n                    remove_merged.push((s, e));\n                }\n            } else {\n                remove_merged.push((s, e));\n            }\n        }\n    }\n\n    // Collect all keep intervals, merge overlapping/touching ones\n    let mut keep_merged = Vec::new();\n    for &(s, e) in keep {\n        if s < e { // only non-empty intervals matter\n            if let Some((ks, ke)) = keep_merged.last_mut() {\n                if s <= *ke { // overlap or touch\n                    *ke = max(*ke, e);\n                } else {\n                    keep_merged.push((s, e));\n                }\n            } else {\n                keep_merged.push((s, e));\n            }\n        }\n    }\n\n    // Subtract remove_merged from keep_merged\n    let mut result = Vec::new();\n    for &(ks, ke) in keep_merged {\n        let mut cur_start = ks;\n        let mut cur_end = ke;\n        for &(rs, re) in remove_merged.iter() {\n            if rs >= cur_end {\n                break; // removal starts after current keep segment\n            }\n            if re <= cur_start {\n                continue; // removal ends before current keep segment\n            }\n            // overlap exists: [cur_start, cur_end) \u2229 [rs, re) = [max(cur_start, rs), min(cur_end, re))\n            let overlap_start = max(cur_start, rs);\n            let overlap_end = min(cur_end, re);\n            if overlap_start < overlap_end {\n                // removal cuts inside\n                if cur_start < rs {\n                    result.push((cur_start, rs));\n                }\n                cur_start = overlap_end;\n                if cur_start >= cur_end {\n                    break;\n                }\n            }\n            // if removal extends past cur_end, we skip to after re\n            if re >= cur_end {\n                cur_end = re; // actually cur_end <= re, so cur_end = re\n                break;\n            }\n        }\n        if cur_start < cur_end {\n            result.push((cur_start, cur_end));\n        }\n    }\n\n    // Merge result ranges that may touch (they shouldn't from logic, but safety)\n    if result.len() <= 1 {\n        return result;\n    }\n    let mut merged = Vec::new();\n    for &(s, e) in result {\n        if s < e {\n            if let Some((ms, me)) = merged.last_mut() {\n                if s <= *me { // touch or overlap\n                    *me = max(*me, e);\n                } else {\n                    merged.push((s, e));\n                }\n            } else {\n                merged.push((s, e));\n            }\n        }\n    }\n    merged\n}\n\n// Helper functions (must be in scope)\nfn max(a: i32, b: i32) -> i32 {\n    if a > b {\n        a\n    } else {\n        b\n    }\n}\n\nfn min(a: i32, b: i32) -> i32 {\n    if a < b {\n        a\n    } else {\n        b\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3205,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308"
+   ],
+   "errors": 8,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 311
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 362
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error[E0308]: mismatched types\n  --> src/lib.rs:36:9\n   |\n36 |     for &(ks, ke) in keep_merged {\n   |         ^^^^^^^^^    ----------- this is an iterator with items of type `(i32, i32)`\n   |         |\n   |         expected `(i32, i32)`, found `&_`\n   |\n   = note:  expected tuple `(i32, i32)`\n           found reference `&_`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:9\n   |\n75 |     for &(s, e) in result {\n   |         ^^^^^^^    ------ this is an iterator with items of type `(i32, i32)`\n   |         |\n   |         expected `(i32, i32)`, found `&_`\n   |\n   = note:  expected tuple `(i32, i32)`\n           found reference `&_`",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:7:25\n  |\n7 |                 if s <= re { // overlap or touch\n  |                    -    ^^ expected `i32`, found `&mut _`\n  |                    |\n  |                    expected because this is `i32`\n  |\n  = note:           expected type `i32`\n          found mutable reference `&mut _`\nhelp: consider dereferencing the borrow\n  |\n7 |                 if s <= *re { // overlap or touch\n  |                         +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:8:31\n   |\n 8 |                     *re = max(re, e);\n   |                           --- ^^ expected `i32`, found `&mut _`\n   |                           |\n   |                           arguments to this function are incorrect\n   |\n   = note:           expected type `i32`\n           found mutable reference `&mut _`\nnote: function defined here\n  --> src/lib.rs:92:4\n   |\n92 | fn max(a: i32, b: i32) -> i32 {\n   |    ^^^ ------\nhelp: consider dereferencing the borrow\n   |\n 8 |                     *re = max(*re, e);\n   |                               +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:23:25\n   |\n23 |                 if s <= ke { // overlap or touch\n   |                    -    ^^ expected `i32`, found `&mut _`\n   |                    |\n   |                    expected because this is `i32`\n   |\n   = note:           expected type `i32`\n           found mutable reference `&mut _`\nhelp: consider dereferencing the borrow\n   |\n23 |                 if s <= *ke { // overlap or touch\n   |                         +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:24:31\n   |\n24 |                     *ke = max(ke, e);\n   |                           --- ^^ expected `i32`, found `&mut _`\n   |                           |\n   |                           arguments to this function are incorrect\n   |\n   = note:           expected type `i32`\n           found mutable reference `&mut _`\nnote: function defined here\n  --> src/lib.rs:92:4\n   |\n92 | fn max(a: i32, b: i32) -> i32 {\n   |    ^^^ ------\nhelp: consider dereferencing the borrow\n   |\n24 |                     *ke = max(*ke, e);\n   |                               +\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:36:9\n   |\n36 |     for &(ks, ke) in keep_merged {\n   |         ^^^^^^^^^    ----------- this is an iterator with items of type `(i32, i32)`\n   |         |\n   |         expected `(i32, i32)`, found `&_`\n   |\n   = note:  expected tuple `(i32, i32)`\n           found reference `&_`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:75:9\n   |\n75 |     for &(s, e) in result {\n   |         ^^^^^^^    ------ this is an iterator with items of type `(i32, i32)`\n   |         |\n   |         expected `(i32, i32)`, found `&_`\n   |\n   = note:  expected tuple `(i32, i32)`\n           found reference `&_`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:79:31\n   |\n79 |                     *me = max(me, e);\n   |                           --- ^^ expected `i32`, found `&mut _`\n   |                           |\n   |                           arguments to this function are incorrect\n   |\n   = note:           expected type `i32`\n           found mutable reference `&mut _`\nnote: function defined here\n  --> src/lib.rs:92:4\n   |\n92 | fn max(a: i32, b: i32) -> i32 {\n   |    ^^^ ------\nhelp: consider dereferencing the borrow\n   |\n79 |                     *me = max(*me, e);\n   |                               +\n\nerror[E0277]: can't compare `i32` with `&mut i32`\n  --> src/lib.rs:78:22\n   |\n78 |                 if s <= me { // touch or overlap\n   |                      ^^ no implementation for `i32 < &mut i32` and `i32 > &mut i32`\n   |\n   = help: the trait `PartialOrd<&mut i32>` is not implemented for `i32`\nhelp: consider dereferencing here\n   |\n78 |                 if s <= *me { // touch or overlap\n   |                         +",
+   "errors": 2,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 271
+   },
+   "wall_ms": 318
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1003
+ }
+}

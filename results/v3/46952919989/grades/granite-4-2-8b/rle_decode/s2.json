@@ -1,0 +1,90 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "a3e089ccda924ac3c57e550d447ce345834ff961f5f82668bea360317a62d0e7",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0599",
+ "diagnostics": "error[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:10:16\n   |\n10 |         if src.is_ascii_digit(src[pos]) {\n   |                ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:10:35\n   |\n10 |         if src.is_ascii_digit(src[pos]) {\n   |                                   ^^^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:13:42\n   |\n13 |             while pos < src.len() && src.is_ascii_digit(src[pos]) {\n   |                                          ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:13:61\n   |\n13 |             while pos < src.len() && src.is_ascii_digit(src[pos]) {\n   |                                                             ^^^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0277]: the `?` operator can only be used on `Option`s, not `Result`s, in a function that returns `Option`\n  --> src/lib.rs:16:64\n   |\n 1 | pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n   | ---------------------------------------------------------------- this function returns an `Option`\n...\n16 |             let count_str = src.get(count_start..pos).ok_or(())?;\n   |                                                                ^ use `.ok()?` if you want to discard the `Result<Infallible, ()>` error information\n\nerror[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:17:26\n   |\n17 |             if count_str.is_ascii_digit(count_str[0]) && count_str[0] == '0' {\n   |                          ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:17:51\n   |\n17 |             if count_str.is_ascii_digit(count_str[0]) && count_str[0] == '0' {\n   |                                                   ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:17:68\n   |\n17 |             if count_str.is_ascii_digit(count_str[0]) && count_str[0] == '0' {\n   |                                                                    ^ string indices\n[... diagnostics cut ...]",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut pos = 0;\n    let mut decoded_len = 0usize;\n    let mut result = String::new();\n\n    while pos < src.len() {\n        // Skip any leading digits? No, groups are sequential: optional count then exactly one non-digit char.\n        // We need to parse a group: optional digits (count) then exactly one non-digit char.\n        // If we are at a digit, parse count; else count = 1 and char is src[pos].\n        if src.is_ascii_digit(src[pos]) {\n            // parse digits\n            let mut count_start = pos;\n            while pos < src.len() && src.is_ascii_digit(src[pos]) {\n                pos += 1;\n            }\n            let count_str = src.get(count_start..pos).ok_or(())?;\n            if count_str.is_ascii_digit(count_str[0]) && count_str[0] == '0' {\n                return None; // count starts with 0\n            }\n            // parse count safely without overflow\n            if count_str.len() > 20 { // arbitrary safe bound for usize? max_chars < 1e6, but count may be huge\n                // if count_str is longer than can fit in usize? We'll just check if it would exceed max_chars\n                // we can compute minimal check: if count_str.len() > number of digits that fit in max_chars? simpler: try to parse with overflow check\n                // we can iterate digits and break if exceeding max_chars\n                let mut cnt = 0usize;\n                for ch in count_str.chars() {\n                    if !ch.is_ascii_digit() { /* shouldn't happen */ }\n                    let digit = ch.to_digit(10).unwrap();\n                    if cnt > max_chars / 10 + 1 { // rough check\n                        return None;\n                    }\n                    cnt = cnt * 10 + digit;\n                    if cnt > max_chars {\n                        return None;\n                    }\n                }\n                // if cnt <= max_chars, we can continue; else already returned None\n                // but we need the exact cnt for repeating char\n                // we already computed cnt, so we can use it\n                // However, we computed cnt with possible overflow? We used usize multiplication with overflow? No, Rust wraps on overflow for usize? Actually usize overflow wraps (wrapping). So we must avoid overflow by checking before multiplication.\n                // We'll implement safe parsing below.\n            } else {\n                // parse normally\n            }\n            // Actually easier: iterate through digits and check if count would exceed max_chars without constructing huge string.\n            // We'll do a safe parse that stops if count exceeds max_chars.\n        }\n        // ... complexity\n    }\n    // ...\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2750,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 11,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 357
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 306
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 672
+ }
+}

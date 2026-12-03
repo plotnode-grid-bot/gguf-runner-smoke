@@ -1,0 +1,209 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ce8c96026ee4b800375cc24581a0d280db507eab40ed2a0a5853624b5b90abdd",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:38:43\n   |\n38 |             fields.push(String::from_utf8(field_bytes).ok()?);\n   |                         ----------------- ^^^^^^^^^^^ expected `Vec<u8>`, found `&[u8]`\n   |                         |\n   |                         arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n           found reference `&[u8]`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\nhelp: try using a conversion method\n   |\n38 |             fields.push(String::from_utf8(field_bytes.to_vec()).ok()?);\n   |                                                      +++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:57:43\n   |\n57 |             fields.push(String::from_utf8(field_bytes).ok()?);\n   |                         ----------------- ^^^^^^^^^^^ expected `Vec<u8>`, found `&[u8]`\n   |                         |\n   |                         arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n           found reference `&[u8]`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\nhelp: try using a conversion method\n   |\n57 |             fields.push(String::from_utf8(field_bytes.to_vec()).ok()?);\n   |                                                      +++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:68:21\n   |\n38 |             fields.push(String::from_utf8(field_bytes).ok()?);\n   |             ------      ------------------------------------ this argument has type `String`...\n   |             |\n   |             ... which causes `fields` to have type `Vec<String>`\n...\n68 |         fields.push(\"\");\n   |                ---- ^^ expected `String`, found `&str`\n   |                |\n   |                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: try using a conversion method\n   |\n68 |         fields.push(\"\".to_string());\n   |                       ++++++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut i = 0;\n    let len = line.len();\n\n    while i < len {\n        if line.as_bytes()[i] == b'\"' {\n            // start of quoted field\n            let mut start = i + 1;\n            let mut j = start;\n            while j < len {\n                if line.as_bytes()[j] == b'\"' {\n                    // check for closing quote\n                    if j + 1 < len && line.as_bytes()[j + 1] == b'\"' {\n                        // escaped quote pair\n                        j += 2;\n                        continue;\n                    } else {\n                        // closing quote\n                        if j + 1 == len || line.as_bytes()[j + 1] != b',' && line.as_bytes()[j + 1] != 0 {\n                            // closing quote must be followed by comma or end of line\n                            // actually, after closing quote we require either comma or end\n                            // but we don't consume the comma here; we'll handle delimiter after\n                            break;\n                        }\n                        j += 1;\n                        break;\n                    }\n                }\n                j += 1;\n            }\n            if j == len {\n                // unclosed quote\n                return None;\n            }\n            // field value is from start to j-1 (excluding the closing quote)\n            let field_bytes = &line.as_bytes()[start..j];\n            fields.push(String::from_utf8(field_bytes).ok()?);\n            // after closing quote, we expect either comma or end\n            if j + 1 < len && line.as_bytes()[j + 1] != b',' {\n                // not followed by comma -> invalid\n                return None;\n            }\n            i = j + 1; // skip closing quote and possibly comma\n            continue;\n        } else {\n            // plain field: read until comma or end\n            let mut start = i;\n            while i < len && line.as_bytes()[i] != b',' && line.as_bytes()[i] != b'\"' {\n                i += 1;\n            }\n            // plain field cannot contain double quote\n            if i > start && line.as_bytes()[start..i].contains(&b'\"') {\n                return None;\n            }\n            let field_bytes = &line.as_bytes()[start..i];\n            fields.push(String::from_utf8(field_bytes).ok()?);\n            if i < len && line.as_bytes()[i] == b',' {\n                i += 1;\n                continue;\n            }\n            // if i == len, done\n        }\n    }\n\n    // A line that is completely empty gives one empty field\n    if fields.is_empty() && len == 0 {\n        fields.push(\"\");\n    }\n\n    Some(fields)\n}\n",
+  "fixed": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut i = 0;\n    let len = line.len();\n\n    while i < len {\n        if line.as_bytes()[i] == b'\"' {\n            // start of quoted field\n            let mut start = i + 1;\n            let mut j = start;\n            while j < len {\n                if line.as_bytes()[j] == b'\"' {\n                    // check for closing quote\n                    if j + 1 < len && line.as_bytes()[j + 1] == b'\"' {\n                        // escaped quote pair\n                        j += 2;\n                        continue;\n                    } else {\n                        // closing quote\n                        if j + 1 == len || line.as_bytes()[j + 1] != b',' && line.as_bytes()[j + 1] != 0 {\n                            // closing quote must be followed by comma or end of line\n                            // actually, after closing quote we require either comma or end\n                            // but we don't consume the comma here; we'll handle delimiter after\n                            break;\n                        }\n                        j += 1;\n                        break;\n                    }\n                }\n                j += 1;\n            }\n            if j == len {\n                // unclosed quote\n                return None;\n            }\n            // field value is from start to j-1 (excluding the closing quote)\n            let field_bytes = &line.as_bytes()[start..j];\n            fields.push(String::from_utf8(field_bytes.to_vec()).ok()?);\n            // after closing quote, we expect either comma or end\n            if j + 1 < len && line.as_bytes()[j + 1] != b',' {\n                // not followed by comma -> invalid\n                return None;\n            }\n            i = j + 1; // skip closing quote and possibly comma\n            continue;\n        } else {\n            // plain field: read until comma or end\n            let mut start = i;\n            while i < len && line.as_bytes()[i] != b',' && line.as_bytes()[i] != b'\"' {\n                i += 1;\n            }\n            // plain field cannot contain double quote\n            if i > start && line.as_bytes()[start..i].contains(&b'\"') {\n                return None;\n            }\n            let field_bytes = &line.as_bytes()[start..i];\n            fields.push(String::from_utf8(field_bytes.to_vec()).ok()?);\n            if i < len && line.as_bytes()[i] == b',' {\n                i += 1;\n                continue;\n            }\n            // if i == len, done\n        }\n    }\n\n    // A line that is completely empty gives one empty field\n    if fields.is_empty() && len == 0 {\n        fields.push(\"\".to_string());\n    }\n\n    Some(fields)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2708,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 516
+   },
+   "wall_ms": 609
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 364
+   },
+   "wall_ms": 413
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n --> src/lib.rs:9:17\n  |\n9 |             let mut start = i + 1;\n  |                 ----^^^^^\n  |                 |\n  |                 help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:48:17\n   |\n48 |             let mut start = i;\n   |                 ----^^^^^\n   |                 |\n   |                 help: remove this `mut`",
+   "diagnostics_before": "error[E0308]: mismatched types\n  --> src/lib.rs:38:43\n   |\n38 |             fields.push(String::from_utf8(field_bytes).ok()?);\n   |                         ----------------- ^^^^^^^^^^^ expected `Vec<u8>`, found `&[u8]`\n   |                         |\n   |                         arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n           found reference `&[u8]`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\nhelp: try using a conversion method\n   |\n38 |             fields.push(String::from_utf8(field_bytes.to_vec()).ok()?);\n   |                                                      +++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:57:43\n   |\n57 |             fields.push(String::from_utf8(field_bytes).ok()?);\n   |                         ----------------- ^^^^^^^^^^^ expected `Vec<u8>`, found `&[u8]`\n   |                         |\n   |                         arguments to this function are incorrect\n   |\n   = note: expected struct `Vec<u8>`\n           found reference `&[u8]`\nnote: associated function defined here\n  --> <toolchain>/library/alloc/src/string.rs:569:11\nhelp: try using a conversion method\n   |\n57 |             fields.push(String::from_utf8(field_bytes.to_vec()).ok()?);\n   |                                                      +++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:68:21\n   |\n38 |             fields.push(String::from_utf8(field_bytes).ok()?);\n   |             ------      ------------------------------------ this argument has type `String`...\n   |             |\n   |             ... which causes `fields` to have type `Vec<String>`\n...\n68 |         fields.push(\"\");\n   |                ---- ^^ expected `String`, found `&str`\n   |                |\n   |                arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\nhelp: try using a conversion method\n   |\n68 |         fields.push(\"\".to_string());\n   |                       ++++++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 318
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1122
+   },
+   "wall_ms": 1169
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "split_fields(\"a,\\\"b,c\\\",d\")",
+     "want": "Some([\"a\", \"b,c\", \"d\"])"
+    },
+    {
+     "got": "None",
+     "index": 1,
+     "input": "split_fields(\"\\\"say \\\"\\\"hi\\\"\\\"\\\",x\")",
+     "want": "Some([\"say \\\\\"hi\\\\\"\", \"x\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 682
+  },
+  {
+   "failures": [
+    {
+     "index": 1
+    },
+    {
+     "index": 98
+    },
+    {
+     "index": 123
+    },
+    {
+     "index": 196
+    },
+    {
+     "index": 218
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 972,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "status": "wrong_answer",
+   "wall_ms": 630
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bae6c527eaa792ee3571a119ad6264cb8729110fd688ddc24adc4279ddcb7d9a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4081
+ }
+}

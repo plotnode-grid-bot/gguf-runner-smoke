@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "e8f6d8af9a01c006c9760068dcb151821e1631e9b6cf55e99e714dce1a61907f",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:66:29\n   |\n66 |                 if let Some('#') = rest.find('#') {\n   |                             ^^^    -------------- this expression has type `Option<usize>`\n   |                             |\n   |                             expected `usize`, found `char`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result: std::collections::BTreeMap<String, String> = std::collections::BTreeMap::new();\n    let mut order: Vec<String> = Vec::new();\n    let mut lines = text.lines();\n\n    while let Some(line) = lines.next() {\n        let trimmed = line.trim_start();\n\n        if trimmed.is_empty() || trimmed.starts_with('#') {\n            continue;\n        }\n\n        let eq_idx = trimmed.find('=')?;\n\n        let key_raw = &trimmed[..eq_idx];\n        let key_trimmed = key_raw.trim_end();\n\n        if key_trimmed.is_empty() {\n            return None;\n        }\n\n        if key_trimmed.len() != key_raw.len() {\n            return None;\n        }\n\n        for c in key_trimmed.chars() {\n            if !matches!(c, 'a'..='z' | 'A'..='Z' | '0'..='9' | '_' | '.' | '-') {\n                return None;\n            }\n        }\n\n        let value_raw = &trimmed[eq_idx + 1..];\n        let value_start = value_raw.trim_start();\n\n        if value_start.starts_with('\"') {\n            let mut chars = value_start.chars().peekable();\n            if chars.next() != Some('\"') {\n                return None;\n            }\n\n            let mut value_chars = Vec::new();\n            while let Some(&c) = chars.peek() {\n                match c {\n                    '\"' => {\n                        chars.next();\n                        break;\n                    }\n                    '\\\\' => {\n                        chars.next(); // consume backslash\n                        let next = chars.next()?;\n                        match next {\n                            '\"' => value_chars.push('\"'),\n                            '\\\\' => value_chars.push('\\\\'),\n                            _ => return None,\n                        }\n                    }\n                    _ => {\n                        value_chars.push(c);\n                        chars.next();\n                    }\n                }\n            }\n\n            let rest = value_raw[value_start.len()..].trim_end();\n            if !rest.is_empty() {\n                if let Some('#') = rest.find('#') {\n                    let comment = &rest[rest.find('#').unwrap() + 1..];\n                    if !comment.is_empty() {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            }\n\n            let value = String::from_iter(value_chars);\n            result.insert(key_trimmed.to_string(), value);\n            if !order.contains(&key_trimmed.to_string()) {\n                order.push(key_trimmed.to_string());\n            }\n        } else {\n            let mut value_chars = Vec::new();\n            let mut found_hash = false;\n            for c in value_raw.chars() {\n                if c == '#' {\n                    found_hash = true;\n                    break;\n                }\n                value_chars.push(c);\n                if c == '\"' {\n                    return None;\n                }\n            }\n\n            if !found_hash {\n                let value = String::from_iter(value_chars);\n                result.insert(key_trimmed.to_string(), value);\n                if !order.contains(&key_trimmed.to_string()) {\n                    order.push(key_trimmed.to_string());\n                }\n            }\n        }\n    }\n\n    let mut final_order = Vec::new();\n    let mut final_values = std::collections::BTreeMap::new();\n\n    for key in order {\n        if let Some(val) = result.get(&key) {\n            final_order.push(key.clone());\n            final_values.insert(key.clone(), val.clone());\n        }\n    }\n\n    let mut final_list: Vec<(String, String)> = Vec::new();\n    for key in final_order {\n        final_list.push((key, final_values.get(&key).unwrap().clone()));\n    }\n\n    Some(final_list)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3816,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 311
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 377
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 699
+ }
+}

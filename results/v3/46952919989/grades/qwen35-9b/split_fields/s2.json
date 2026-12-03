@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "f53dc9e961dde766da027971e2bcf093a1635708c6317f217d44f916e61822d4",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "E0382",
+ "diagnostics": "error[E0382]: borrow of moved value: `current_field`\n  --> src/lib.rs:56:13\n   |\n 3 |     let mut current_field = String::new();\n   |         ----------------- move occurs because `current_field` has type `String`, which does not implement the `Copy` trait\n...\n 8 |     while let Some(c) = chars.next() {\n   |     -------------------------------- inside of this loop\n...\n39 |                 fields.push(current_field);\n   |                             ------------- value moved here, in previous iteration of loop\n...\n53 |             current_field = String::new();\n   |             ------------- this reinitialization might get skipped\n...\n56 |             current_field.push(c);\n   |             ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider moving the expression out of the loop so it is only moved once\n   |\n 8 ~     let mut value = fields.push(current_field);\n 9 ~     while let Some(c) = chars.next() {\n10 |         if c == '\"' {\n...\n39 |                 field_count += 1;\n40 ~                 value;\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n39 |                 fields.push(current_field.clone());\n   |                                          ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382",
+  "E0596"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut current_field = String::new();\n    let chars = line.chars().peekable();\n\n    let mut field_count = 0;\n\n    while let Some(c) = chars.next() {\n        if c == '\"' {\n            if field_count == 0 {\n                // Quoted field start\n                let mut value = String::new();\n                while let Some(&next) = chars.peek() {\n                    match next {\n                        '\"' => {\n                            chars.next(); // consume the quote\n                            if let Some(&after) = chars.peek() {\n                                if after == '\"' {\n                                    // Escaped quote\n                                    chars.next(); // consume the second quote\n                                    value.push('\"');\n                                } else {\n                                    // End of quoted field\n                                    break;\n                                }\n                            } else {\n                                // End of line inside quotes\n                                return None;\n                            }\n                        }\n                        _ => {\n                            value.push(next);\n                            chars.next();\n                        }\n                    }\n                }\n                current_field = value;\n                field_count += 1;\n                fields.push(current_field);\n                // A quoted field must be followed by comma or end of line\n                if let Some(&next) = chars.peek() {\n                    if next != ',' {\n                        return None;\n                    }\n                    chars.next(); // consume comma\n                }\n            } else {\n                // Double quote inside a plain field\n                return None;\n            }\n        } else if c == ',' {\n            fields.push(current_field);\n            current_field = String::new();\n            field_count += 1;\n        } else {\n            current_field.push(c);\n        }\n    }\n\n    fields.push(current_field);\n\n    if field_count == 0 {\n        return Some(vec![]);\n    }\n\n    Some(fields)\n}\n",
+  "fixed": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut current_field = String::new();\n    let mut chars = line.chars().peekable();\n\n    let mut field_count = 0;\n\n    while let Some(c) = chars.next() {\n        if c == '\"' {\n            if field_count == 0 {\n                // Quoted field start\n                let mut value = String::new();\n                while let Some(&next) = chars.peek() {\n                    match next {\n                        '\"' => {\n                            chars.next(); // consume the quote\n                            if let Some(&after) = chars.peek() {\n                                if after == '\"' {\n                                    // Escaped quote\n                                    chars.next(); // consume the second quote\n                                    value.push('\"');\n                                } else {\n                                    // End of quoted field\n                                    break;\n                                }\n                            } else {\n                                // End of line inside quotes\n                                return None;\n                            }\n                        }\n                        _ => {\n                            value.push(next);\n                            chars.next();\n                        }\n                    }\n                }\n                current_field = value;\n                field_count += 1;\n                fields.push(current_field);\n                // A quoted field must be followed by comma or end of line\n                if let Some(&next) = chars.peek() {\n                    if next != ',' {\n                        return None;\n                    }\n                    chars.next(); // consume comma\n                }\n            } else {\n                // Double quote inside a plain field\n                return None;\n            }\n        } else if c == ',' {\n            fields.push(current_field);\n            current_field = String::new();\n            field_count += 1;\n        } else {\n            current_field.push(c);\n        }\n    }\n\n    fields.push(current_field);\n\n    if field_count == 0 {\n        return Some(vec![]);\n    }\n\n    Some(fields)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2280,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382",
+    "E0596"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 366
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 463
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0382"
+   ],
+   "diagnostics_after": "error[E0382]: borrow of moved value: `current_field`\n  --> src/lib.rs:56:13\n   |\n 3 |     let mut current_field = String::new();\n   |         ----------------- move occurs because `current_field` has type `String`, which does not implement the `Copy` trait\n...\n 8 |     while let Some(c) = chars.next() {\n   |     -------------------------------- inside of this loop\n...\n39 |                 fields.push(current_field);\n   |                             ------------- value moved here, in previous iteration of loop\n...\n53 |             current_field = String::new();\n   |             ------------- this reinitialization might get skipped\n...\n56 |             current_field.push(c);\n   |             ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider moving the expression out of the loop so it is only moved once\n   |\n 8 ~     let mut value = fields.push(current_field);\n 9 ~     while let Some(c) = chars.next() {\n10 |         if c == '\"' {\n...\n39 |                 field_count += 1;\n40 ~                 value;\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n39 |                 fields.push(current_field.clone());\n   |                                          ++++++++",
+   "diagnostics_before": "error[E0596]: cannot borrow `chars` as mutable, as it is not declared as mutable\n  --> src/lib.rs:4:9\n   |\n 4 |     let chars = line.chars().peekable();\n   |         ^^^^^ not mutable\n...\n 8 |     while let Some(c) = chars.next() {\n   |                         ----- cannot borrow as mutable\n...\n13 |                 while let Some(&next) = chars.peek() {\n   |                                         ----- cannot borrow as mutable\n...\n16 |                             chars.next(); // consume the quote\n   |                             ----- cannot borrow as mutable\n17 |                             if let Some(&after) = chars.peek() {\n   |                                                   ----- cannot borrow as mutable\n...\n20 |                                     chars.next(); // consume the second quote\n   |                                     ----- cannot borrow as mutable\n...\n33 |                             chars.next();\n   |                             ----- cannot borrow as mutable\n...\n41 |                 if let Some(&next) = chars.peek() {\n   |                                      ----- cannot borrow as mutable\n...\n45 |                     chars.next(); // consume comma\n   |                     ----- cannot borrow as mutable\n   |\nhelp: consider changing this to be mutable\n   |\n 4 |     let mut chars = line.chars().peekable();\n   |         +++\n\nerror[E0382]: borrow of moved value: `current_field`\n  --> src/lib.rs:56:13\n   |\n 3 |     let mut current_field = String::new();\n   |         ----------------- move occurs because `current_field` has type `String`, which does not implement the `Copy` trait\n...\n 8 |     while let Some(c) = chars.next() {\n   |     -------------------------------- inside of this loop\n...\n39 |                 fields.push(current_field);\n   |                             ------------- value moved here, in previous iteration of loop\n...\n53 |             current_field = String::new();\n   |             ------------- this reinitialization might get skipped\n...\n56 |             current_field.push(c);\n   |             ^^^^^^^^^^^^^ value borrowed here after move\n   |\nhelp: consider moving the expression out of the loop so it is only moved once\n   |\n 8 ~     let mut value = fields.push(current_field);\n 9 ~     while let Some(c) = chars.next() {\n10 |         if c == '\"' {\n...\n39 |                 field_count += 1;\n40 ~                 value;\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n39 |                 fields.push(current_field.clone());\n   |                                          ++++++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 432
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "bae6c527eaa792ee3571a119ad6264cb8729110fd688ddc24adc4279ddcb7d9a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1271
+ }
+}

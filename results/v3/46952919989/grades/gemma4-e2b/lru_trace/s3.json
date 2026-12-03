@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "93f00f164d0d03989135115dbed4f9d8914d6846e47646b05994be7efdf48ba6",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:19:24\n   |\n19 |                 if let Some(lru_key) = lru_order.remove(0) {\n   |                        ^^^^^^^^^^^^^   ------------------- this expression has type `u16`\n   |                        |\n   |                        expected `u16`, found `Option<_>`\n   |\n   = note: expected type `u16`\n              found enum `Option<_>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (vec![], 0);\n    }\n\n    let mut cache: std::collections::HashMap<u16, ()> = std::collections::HashMap::new();\n    let mut lru_order: Vec<u16> = Vec::new();\n    let mut eviction_count: u32 = 0;\n\n    for &key in accesses {\n        if cache.contains_key(&key) {\n            // Hit: Move the key to the most recently used position (end of lru_order)\n            lru_order.retain(|&k| k != key);\n            lru_order.push(key);\n        } else {\n            // Miss\n            if cache.len() == capacity {\n                // Cache is full, evict the least recently used key (front of lru_order)\n                if let Some(lru_key) = lru_order.remove(0) {\n                    cache.remove(&lru_key);\n                    eviction_count += 1;\n                }\n            }\n\n            // Add the new key\n            cache.insert(key, ());\n            lru_order.push(key);\n\n            // Ensure capacity constraints are respected after insertion/eviction logic\n            // If capacity was full, an eviction happened, and now we insert the new item.\n            // If capacity was not full, we just insert.\n            if cache.len() > capacity {\n                // This should ideally not happen if eviction logic is correct, but as a safeguard\n                // if capacity > 0, and we just evicted one, the size should be <= capacity.\n                // Since we only evict when len == capacity, the size after insertion must be capacity.\n            }\n        }\n    }\n\n    // The lru_order is already in the required order: most recently used to least recently used.\n    (lru_order, eviction_count)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1716,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 326
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 319
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "72f14855ba0f8099c607b94f60ed3bfa2b68573c753933fce36034eaa549e420",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 650
+ }
+}

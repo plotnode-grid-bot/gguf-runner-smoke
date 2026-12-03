@@ -1,0 +1,44 @@
+{
+ "cpu": "Intel(R) Xeon(R) 6975P-C",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 0,
+  "messages_sha256": "2e51e516d80c0e7564f2f51c8c7db0dc802c0ecd08beb564bf2ea26603a57dd7",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "word",
+  "stopping_word": "\n```",
+  "wall_s": 118.438
+ },
+ "gguf_sha256": "740185b21d22ceb83a11c3aa62ad5842ef32c70f6096d756bbee85a1e4ec34b8",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "gemma4-e2b",
+ "prompt_sha256": "2c8c2a82d77691cc56ad916d0b33f2aa6c274b0f2c40e192ddb0a7088b23e726",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    let mut booked_intervals: Vec<(u32, u32)> = Vec::new();\n    for &(start, end) in booked {\n        if start < end {\n            booked_intervals.push((start, end));\n        }\n    }\n\n    let mut accepted_indices: Vec<usize> = Vec::new();\n    let mut current_booked_intervals = booked_intervals.clone();\n\n    for (i, request) in requests.iter().enumerate() {\n        let req_start = request.0;\n        let req_end = request.1;\n        let mut is_overlapping = false;\n\n        for &(b_start, b_end) in &current_booked_intervals {\n            // Check for overlap: two intervals (a, b) and (c, d) overlap if max(a, c) < min(b, d).\n            // Since they are half-open [start, end), they overlap if start < end' and start' < end.\n            // Overlap condition: max(req_start, b_start) < min(req_end, b_end)\n            // Simpler check: they do NOT overlap if req_end <= b_start OR req_end <= b_end OR b_end <= req_start.\n            // They overlap if NOT (req_end <= b_start OR req_end <= b_end OR b_end <= req_start)\n            // Which simplifies to: req_start < b_end AND b_start < req_end.\n\n            if req_start < b_end && b_start < req_end {\n                is_overlapping = true;\n                break;\n            }\n        }\n\n        if is_overlapping {\n            continue;\n        }\n\n        // Check for overlap with already accepted requests.\n        // A request is accepted only if it doesn't overlap any existing booking AND\n        // it doesn't overlap any *previously accepted* request.\n        // Since we are processing requests in order, we need to check against the union of all accepted requests.\n        // The current logic checks against `current_booked_intervals`, which contains all initial bookings plus\n        // any bookings resulting from previously accepted requests.\n\n        // If it's not overlapping any existing booking, we check if it overlaps with any already accepted *requests*.\n        // Since we are modifying `current_booked_intervals` only upon acceptance, we need a separate structure for accepted requests\n        // or ensure `current_booked_intervals` correctly reflects the union of accepted requests so far.\n\n        // The prompt states: \"A valid request is rejected if it overlaps any valid interval in booked, or overlaps any request that was already accepted.\"\n        // If we accept the request, it becomes booked, and it blocks later ones.\n\n        // Let's refine the state management. We need a set of all intervals currently booked (initial + accepted requests).\n\n        let mut check_accepted_overlap = false;\n        for &accepted_idx in &accepted_indices {\n            let accepted_request = &requests[accepted_idx];\n            let accepted_start = accepted_request.0;\n            let accepted_end = accepted_request.1;\n\n            if req_start < accepted_end && accepted_start < req_end {\n                check_accepted_overlap = true;\n                break;\n            }\n        }\n\n        if check_accepted_overlap {\n            continue;\n        }\n\n        // If we reach here, the request is accepted.\n        accepted_indices.push(i);\n        // Update the set of booked intervals for subsequent checks.\n        current_booked_intervals.push((req_start, req_end));\n        current_booked_intervals.sort_by_key(|&(s, _)| s); // Keep sorted for potential optimization, though not strictly required by the logic flow if we iterate all.\n    }\n\n    accepted_indices\n}\n```",
+ "run_id": "46952919989",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "stop",
+ "task": "book_slots",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 474,
+  "predicted_ms": 118078.507,
+  "predicted_n": 903,
+  "predicted_per_second": 7.638985475993528,
+  "prompt_ms": 348.506,
+  "prompt_n": 5,
+  "prompt_per_second": 14.346955289148537,
+  "wall_s": 118.438
+ },
+ "tokens": {
+  "generated": 903,
+  "prompt": 479
+ },
+ "wrapped_completion": null
+}

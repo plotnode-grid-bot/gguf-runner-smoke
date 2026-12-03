@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5db7a5e1d06827c1461c717b5ffadff22d82bf10ea2d30fdf18857039926428c",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:11:18\n   |\n11 |         if ch == b' ' {\n   |            --    ^^^^ expected `char`, found `u8`\n   |            |\n   |            expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:16:18\n   |\n16 |         if ch >= b'\\x20' && ch <= b'\\x7e' {\n   |            --    ^^^^^^^ expected `char`, found `u8`\n   |            |\n   |            expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:16:35\n   |\n16 |         if ch >= b'\\x20' && ch <= b'\\x7e' {\n   |                             --    ^^^^^^^ expected `char`, found `u8`\n   |                             |\n   |                             expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:17:22\n   |\n17 |             if ch == b'\\t' || ch == b'\\n' || ch == b'\\r' {\n   |                --    ^^^^^ expected `char`, found `u8`\n   |                |\n   |                expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:17:37\n   |\n17 |             if ch == b'\\t' || ch == b'\\n' || ch == b'\\r' {\n   |                               --    ^^^^^ expected `char`, found `u8`\n   |                               |\n   |                               expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:17:52\n   |\n17 |             if ch == b'\\t' || ch == b'\\n' || ch == b'\\r' {\n   |                                              --    ^^^^^ expected `char`, found `u8`\n   |                                              |\n   |                                              expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:21:22\n   |\n21 |             if ch >= b'0' && ch <= b'9' {\n   |                --    ^^^^ expected `char`, found `u8`\n   |                |\n   |                expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:21:36\n   |\n21 |             if ch >= b'0' && ch <= b'9' {\n   |                              --    ^^^^ expected `char`, found `u8`\n   |                              |\n   |                              expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:52:22\n   |\n52 |             if ch >= b'a' && ch <= b'z' || ch >= b'A' && ch <= b'Z' || ch == b'_' {\n   |                --    ^^^^ expected `char`, found `u8`\n   |                |\n   |                expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:52:36\n   |\n52 |             if ch >= b'a' && ch <= b'z' || ch >= b'A' && ch <= b'Z' || ch == b'_' {\n   |                              --    ^^^^ expected `char`, found `u8`\n   |                              |\n   |                              expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:52:50\n   |\n52 |             if ch >= b'a' && ch <= b'z' || ch >= b'A' && ch <= b'Z' || ch == b'_' {\n   |                                            --    ^^^^ expected `char`, found `u8`\n   |                                            |\n   |                                            expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:52:64\n   |\n52 |             if ch >= b'a' && ch <= b'z' || ch >= b'A' && ch <= b'Z' || ch == b'_' {\n   |                                                          --    ^^^^ expected `char`, found `u8`\n   |                                                          |\n   |                                                          expected because this is `char`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:52:78\n   |\n52 |             if ch >= b'a' && ch <= b'z' || ch >= b'A' && ch <= b'Z' || ch == b'_' {\n   |                                                                        --    ^^^^ expected `char`, found `u8`\n   |                                                                        |\n   |                                                                        expected because this is `char`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let bytes = src.as_bytes();\n    let len = bytes.len();\n    let mut result = Vec::new();\n    let mut pos = 0;\n\n    while pos < len {\n        let c = bytes[pos];\n        let ch = c as char;\n\n        if ch == b' ' {\n            pos += 1;\n            continue;\n        }\n\n        if ch >= b'\\x20' && ch <= b'\\x7e' {\n            if ch == b'\\t' || ch == b'\\n' || ch == b'\\r' {\n                return Err(pos);\n            }\n\n            if ch >= b'0' && ch <= b'9' {\n                let start = pos;\n                let mut end = pos;\n                while end < len && bytes[end] >= b'0' && bytes[end] <= b'9' {\n                    end += 1;\n                }\n                let digits = &bytes[start..end];\n                let num_str = String::from_utf8_lossy(digits).to_string();\n                let num_val: u16 = match num_str.parse() {\n                    Ok(v) => v,\n                    Err(_) => return Err(start),\n                };\n\n                if num_str.len() > 1 && num_str.starts_with('0') {\n                    return Err(start);\n                }\n                if num_val > 65535 {\n                    return Err(start);\n                }\n                if end < len {\n                    let next = bytes[end];\n                    if (next >= b'a' && next <= b'z') || (next >= b'A' && next <= b'Z') || next == b'_' {\n                        return Err(start);\n                    }\n                }\n\n                result.push(format!(\"num:{}\", num_str));\n                pos = end;\n                continue;\n            }\n\n            if ch >= b'a' && ch <= b'z' || ch >= b'A' && ch <= b'Z' || ch == b'_' {\n                let start = pos;\n                let mut end = pos;\n                while end < len && (bytes[end] >= b'a' && bytes[end] <= b'z') ||\n                       (bytes[end] >= b'A' && bytes[end] <= b'Z') ||\n                       (bytes[end] >= b'0' && bytes[end] <= b'9') ||\n                       bytes[end] == b'_' {\n                    end += 1;\n                }\n                let word_str = String::from_utf8_lossy(&bytes[start..end]).to_string();\n                let word_lower = word_str.to_lowercase();\n                if word_lower == \"let\" || word_lower == \"fn\" || word_lower == \"return\" {\n                    result.push(format!(\"key:{}\", word_str));\n                } else {\n                    result.push(format!(\"name:{}\", word_str));\n                }\n                pos = end;\n                continue;\n            }\n\n            if pos + 1 < len {\n                let next = bytes[pos + 1];\n                let two_char = String::from_utf8_lossy(&bytes[pos..pos + 2]).to_string();\n                match two_char.as_str() {\n                    \"==\" | \"!=\" | \"<=\" | \">=\" | \"->\" => {\n                        result.push(format!(\"op:{}\", two_char));\n                        pos += 2;\n                        continue;\n                    }\n                    _ => {}\n                }\n            }\n\n            let single_chars = ['+', '-', '*', '/', '<', '>', '=', '(', ')', '{', '}', ';', ','];\n            if single_chars.contains(&ch) {\n                result.push(format!(\"op:{}\", ch));\n                pos += 1;\n                continue;\n            }\n\n            return Err(pos);\n        } else {\n            return Err(pos);\n        }\n    }\n\n    Ok(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3392,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 13,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 314
+   },
+   "wall_ms": 352
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 323
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 686
+ }
+}

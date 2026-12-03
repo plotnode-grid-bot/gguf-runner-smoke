@@ -1,0 +1,44 @@
+{
+ "cpu": "AMD EPYC 9V74 80-Core Processor",
+ "generation": {
+  "attempts": 1,
+  "bos_deduped": false,
+  "clipped": false,
+  "id_slot": 3,
+  "messages_sha256": "77d9783b58faf6e12ca0d6fb4971e86cbedd29ead4d7cd5e31bb77d7bcb842eb",
+  "prefill": "```rust\n",
+  "prefill_echo": false,
+  "prompt_method": "apply-template+tokens",
+  "prompt_truncated": false,
+  "stop_type": "limit",
+  "stopping_word": "",
+  "wall_s": 270.996
+ },
+ "gguf_sha256": "13c16f426047e2de38cd075bdade4a7bcbc8c774384876f677740cda65f8a983",
+ "llama_build": "b12904-b7a59f3f5",
+ "model": "qwen35-4b",
+ "prompt_sha256": "f92f89bbb30657049c51e689b55eb9f68396803543e7bc6d57275b9c3a948972",
+ "protocol": "v3-whole-fn-1",
+ "raw_completion": "```rust\npub fn decode_varint(bytes: &[u8]) -> Option<Vec<u64>> {\n    let mut result = Vec::new();\n    let mut index = 0;\n    let len = bytes.len();\n\n    while index < len {\n        let mut value: u64 = 0;\n        let mut shift = 0;\n        let mut i = index;\n\n        // Read up to 10 bytes\n        while i < index + 10 && i < len {\n            let byte = bytes[i];\n            \n            // Check for truncation if we hit the 10th byte and there are more bytes\n            if i == 9 && i + 1 < len {\n                return None;\n            }\n\n            // Check for truncation if high bit is set but no more bytes available (except for the 10th byte logic above)\n            // Actually, the rule is: if high bit is set, we expect another byte.\n            // If we are at the 10th byte (index 9), we can have high bit set (signaling continuation to 11th byte which doesn't exist -> truncated)\n            // OR we can have high bit clear (ending the 10-byte sequence).\n            // The spec says: \"A tenth byte of 0x80 or more would need an eleventh byte, which is never allowed.\" -> Truncated.\n            \n            if byte & 0x80 != 0 {\n                if i == 9 {\n                    return None; // Would need 11th byte\n                }\n            }\n\n            if i == 9 {\n                // 10th byte: must be 0x01 to be valid and non-overlong.\n                // 0x00 is overlong. 0x80..0x7f is truncated.\n                // So if it's not 0x01, it's invalid.\n                if byte != 0x01 {\n                    return None;\n                }\n                value |= ((byte & 0x7F) as u64) << shift;\n                break;\n            }\n\n            // Normal bytes (1 to 9)\n            // If byte is 0x00, it's overlong (unless it's the only byte, which is handled by the loop ending condition).\n            // Here we are in the loop, so we expect more bytes if high bit set.\n            // If byte is 0x00 and it's not the 10th byte, it's overlong.\n            if byte == 0 {\n                return None;\n            }\n\n            value |= ((byte & 0x7F) as u64) << shift;\n\n            if byte & 0x80 != 0 {\n                shift += 7;\n                i += 1;\n            } else {\n                // High bit clear, this is the last byte of this varint\n                index = i;\n                break;\n            }\n        }\n\n        if i >= len {\n            // Truncated: we ran out of bytes while expecting more (high bit set)\n            return None;\n        }\n\n        if shift >= 64 {\n            // Value too big for u64 (though with 10 bytes max shift is at most 63 + 7 = 70, \n            // but we break at 10 bytes. If we read 10 bytes, shift is 63. \n            // Wait, 10 bytes means 9 full 7-bit chunks + 1 partial?\n            // Let's trace: \n            // Byte 1: shift 0-6. High bit set -> shift 7.\n            // ...\n            // Byte 9: shift 56. High bit set -> shift 63.\n            // Byte 10: shift 63.\n            // So max shift is 63. Fits in u64.\n            // However, if we have 11 bytes, shift would be 70. But we cap at 10.\n            // Is it possible to exceed 64 bits? \n            // 10 bytes * 7 = 70 bits. Yes.\n            // The spec says: \"A tenth byte of 0x02 to 0x7f would set bits above bit 63.\"\n            // So we must check if the value exceeds u64::MAX.\n            // Since we enforce 10 byte limit, the only way to exceed 64 bits is if the 10th byte contributes bits beyond bit 63.\n            // But the 10th byte",
+ "run_id": "46952919989",
+ "sample_id": "s2",
+ "seed": 1002,
+ "stop_reason": "length",
+ "task": "decode_varint",
+ "temperature": 0.7,
+ "timings": {
+  "cache_n": 529,
+  "predicted_ms": 270248.952,
+  "predicted_n": 1024,
+  "predicted_per_second": 3.7853985831552825,
+  "prompt_ms": 502.061,
+  "prompt_n": 4,
+  "prompt_per_second": 7.96715936908065,
+  "wall_s": 270.996
+ },
+ "tokens": {
+  "generated": 1024,
+  "prompt": 533
+ },
+ "wrapped_completion": null
+}

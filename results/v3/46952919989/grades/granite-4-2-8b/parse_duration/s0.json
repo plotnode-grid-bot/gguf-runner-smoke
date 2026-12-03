@@ -1,0 +1,90 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "dfdac5a1f96fda1479eb3c3e532b884cc5b9aebbd3293a2bf8c76772f6ab61c1",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "parse_duration"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0599",
+ "diagnostics": "error[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:10:31\n   |\n10 |         if i >= s.len() || !s.is_ascii_digit(i) {\n   |                               ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0599]: no method named `is_ascii_digit` found for reference `&str` in the current scope\n  --> src/lib.rs:14:32\n   |\n14 |         while i < s.len() && s.is_ascii_digit(i) {\n   |                                ^^^^^^^^^^^^^^\n   |\nhelp: there is a method `is_ascii` with a similar name, but with different arguments\n  --> <toolchain>/library/core/src/str/mod.rs:2786:4\n\nerror[E0277]: the type `str` cannot be indexed by `{integer}`\n  --> src/lib.rs:19:41\n   |\n19 |         if num_str.len() > 1 && num_str[0] == '0' {\n   |                                         ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `{integer}`\n   = note: you can use `.chars().nth()` or `.bytes().nth()`\n           for more information, see chapter 8 in The Book: <https://doc.rust-lang.org/book/ch08-02-strings.html#indexing-into-strings>\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n   = note: required for `str` to implement `Index<{integer}>`\n\nerror[E0277]: the type `str` cannot be indexed by `usize`\n  --> src/lib.rs:31:27\n   |\n31 |         let unit_char = s[i];\n   |                           ^ string indices are ranges of `usize`\n   |\n   = help: the trait `SliceIndex<str>` is not implemented for `usize`\nhelp: `usize` implements trait `SliceIndex<T>`\n  --> <toolchain>/library/core/src/bstr/traits.rs:197:0\n   |\n   = note: `SliceIndex<ByteStr>`\n  --> <toolchain>/library/core/src/slice/index.rs:214:0\n   |\n   = note: `SliceIndex<[T]>`\n   = note: required for `str` to implement `Index<usize>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:24\n   |\n45 |                 if let Ok(secs) = num.checked_mul(3600) {\n   |                        ^^^^^^^^   --------------------- this expression has type `Option<u64>`\n   |                        |\n   |                        expected `Option<u64>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<u64>`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:46:28\n   |\n46 |                     if let Ok(new_total) = total.checked_add(secs) {\n   |                            ^^^^^^^^^^^^^   ----------------------- this expression has type `Option<u64>`\n   |                            |\n   |                            expected `Option<u64>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<u64>`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:58:24\n   |\n58 |                 if let Ok(secs) = num.checked_mul(60) {\n   |                        ^^^^^^^^   ------------------- this expression has type `Option<u64>`\n   |                        |\n   |                        expected `Option<u64>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<u64>`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:59:28\n   |\n59 |                     if let Ok(new_total) = total.checked_add(secs) {\n   |                            ^^^^^^^^^^^^^   ----------------------- this expression has type `Option<u64>`\n   |                            |\n   |                            expected `Option<u64>`, found `Result<_, _>`\n   |\n   = note: expected enum `Option<u64>`\n              found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:71:28\n   |\n71 |                     if let Ok(secs) = num.checked_mul(60) {\n   |                            ^^^^^^^^   ------------------- this expression\n[... diagnostics cut ...]",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn parse_duration(s: &str) -> Option<u64> {\n    let mut i = 0;\n    let mut total = 0u64;\n    let mut seen_h = false;\n    let mut seen_m = false;\n    let mut seen_s = false;\n\n    while i < s.len() {\n        // parse number\n        if i >= s.len() || !s.is_ascii_digit(i) {\n            return None;\n        }\n        let mut num_start = i;\n        while i < s.len() && s.is_ascii_digit(i) {\n            i += 1;\n        }\n        let num_str = &s[num_start..i];\n        // check leading zero rule\n        if num_str.len() > 1 && num_str[0] == '0' {\n            return None;\n        }\n        let num = match num_str.parse::<u64>() {\n            Ok(n) => n,\n            Err(_) => return None,\n        };\n\n        // parse unit\n        if i >= s.len() {\n            return None;\n        }\n        let unit_char = s[i];\n        if !(unit_char == 'h' || unit_char == 'm' || unit_char == 's') {\n            return None;\n        }\n        i += 1;\n\n        // check order\n        if seen_s {\n            return None; // s already seen, cannot have another part\n        }\n        match unit_char {\n            'h' if seen_h => return None,\n            'h' => {\n                seen_h = true;\n                if let Ok(secs) = num.checked_mul(3600) {\n                    if let Ok(new_total) = total.checked_add(secs) {\n                        total = new_total;\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            }\n            'm' if seen_m => return None,\n            'm' if seen_h => {\n                seen_m = true;\n                if let Ok(secs) = num.checked_mul(60) {\n                    if let Ok(new_total) = total.checked_add(secs) {\n                        total = new_total;\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            }\n            'm' => {\n                if seen_h {\n                    seen_m = true;\n                    if let Ok(secs) = num.checked_mul(60) {\n                        if let Ok(new_total) = total.checked_add(secs) {\n                            total = new_total;\n                        } else {\n                            return None;\n                        }\n                    } else {\n                        return None;\n                    }\n                } else {\n                    // m without h seen yet is invalid because order must be h then m then s\n                    return None;\n                }\n            }\n            's' if seen_s => return None,\n            's' if seen_m => {\n                seen_s = true;\n                if let Ok(secs) = num.checked_mul(1) {\n                    if let Ok(new_total) = total.checked_add(secs) {\n                        total = new_total;\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            }\n            's' => {\n                if seen_m {\n                    seen_s = true;\n                    if let Ok(secs) = num.checked_mul(1) {\n                        if let Ok(new_total) = total.checked_add(secs) {\n                            total = new_total;\n                        } else {\n                            return None;\n                        }\n                    } else {\n                        return None;\n                    }\n                } else {\n                    // s without m seen yet is invalid because order must be h then m then s\n                    return None;\n                }\n            }\n            _ => unreachable!(),\n        }\n    }\n\n    // must have at least one part\n    if !seen_h && !seen_m && !seen_s {\n        return None;\n    }\n\n    Some(total)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3871,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 14,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 365
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 308
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f2811c0095e70d448d5c85244ec0924330f68d863edd5c5d4b20ae4314624b93",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 687
+ }
+}

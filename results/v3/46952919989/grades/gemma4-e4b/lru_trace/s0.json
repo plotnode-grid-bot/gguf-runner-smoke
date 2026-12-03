@@ -1,0 +1,115 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "930c277cd825c3b39c6aad122b017ce5ca3aee7c46639852b6b0bfdddc2249a5",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0405, E0425, E0658",
+ "diagnostics": "error[E0405]: cannot find trait `Example` in this scope\n --> src/lib.rs:7:77\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |                                                                             ^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find type `LinkedList` in this scope\n --> src/lib.rs:7:58\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |                                                          ^^^^^^^^^^ not found in this scope\n  |\nhelp: consider importing this struct\n  |\n1 + use std::collections::LinkedList;\n  |\n\nerror[E0658]: use of unstable library feature `linked_list_cursors`\n  --> src/lib.rs:33:32\n   |\n33 |             let cursor = cache.cursor_front();\n   |                                ^^^^^^^^^^^^\n   |\n   = note: see issue #58533 <https://github.com/rust-lang/rust/issues/58533> for more information",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0223",
+  "E0405",
+  "E0425",
+  "E0658"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: std::collections::LinkedList<u16> = std::collections::LinkedList::new();\n    let mut key_to_node: std::collections::HashMap<u16, std::collections::LinkedList<u16>::Cursor> = std::collections::HashMap::new();\n    let mut evictions: u32 = 0;\n\n    for &key in accesses {\n        if let Some(cursor) = key_to_node.get(&key) {\n            // Hit: Move to front (most recently used)\n            let key_to_move = *cursor.current();\n            let mut cursor_to_move = cursor.clone();\n            cursor_to_move.move_to_front();\n            \n            // Update map to point to the new position (front)\n            key_to_node.insert(key, cursor_to_move);\n        } else {\n            // Miss\n            if cache.len() == capacity {\n                // Cache is full, evict LRU (tail)\n                if let Some(lru_key) = cache.pop_back() {\n                    key_to_node.remove(&lru_key);\n                    evictions += 1;\n                }\n            }\n            \n            // Add new key to front (MRU)\n            cache.push_front(key);\n            \n            // Insert cursor pointing to the new front element\n            let cursor = cache.cursor_front();\n            key_to_node.insert(key, cursor);\n        }\n    }\n\n    let mut result_keys = Vec::new();\n    for key in cache.iter() {\n        result_keys.push(*key);\n    }\n\n    (result_keys, evictions)\n}\n",
+  "fixed": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: std::collections::LinkedList<u16> = std::collections::LinkedList::new();\n    let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n    let mut evictions: u32 = 0;\n\n    for &key in accesses {\n        if let Some(cursor) = key_to_node.get(&key) {\n            // Hit: Move to front (most recently used)\n            let key_to_move = *cursor.current();\n            let mut cursor_to_move = cursor.clone();\n            cursor_to_move.move_to_front();\n            \n            // Update map to point to the new position (front)\n            key_to_node.insert(key, cursor_to_move);\n        } else {\n            // Miss\n            if cache.len() == capacity {\n                // Cache is full, evict LRU (tail)\n                if let Some(lru_key) = cache.pop_back() {\n                    key_to_node.remove(&lru_key);\n                    evictions += 1;\n                }\n            }\n            \n            // Add new key to front (MRU)\n            cache.push_front(key);\n            \n            // Insert cursor pointing to the new front element\n            let cursor = cache.cursor_front();\n            key_to_node.insert(key, cursor);\n        }\n    }\n\n    let mut result_keys = Vec::new();\n    for key in cache.iter() {\n        result_keys.push(*key);\n    }\n\n    (result_keys, evictions)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1524,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0223",
+    "E0658"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 309
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 319
+   },
+   "wall_ms": 388
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0405",
+    "E0425",
+    "E0658"
+   ],
+   "diagnostics_after": "error[E0405]: cannot find trait `Example` in this scope\n --> src/lib.rs:7:77\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |                                                                             ^^^^^^^ not found in this scope\n\nerror[E0425]: cannot find type `LinkedList` in this scope\n --> src/lib.rs:7:58\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |                                                          ^^^^^^^^^^ not found in this scope\n  |\nhelp: consider importing this struct\n  |\n1 + use std::collections::LinkedList;\n  |\n\nerror[E0658]: use of unstable library feature `linked_list_cursors`\n  --> src/lib.rs:33:32\n   |\n33 |             let cursor = cache.cursor_front();\n   |                                ^^^^^^^^^^^^\n   |\n   = note: see issue #58533 <https://github.com/rust-lang/rust/issues/58533> for more information",
+   "diagnostics_before": "error[E0223]: ambiguous associated type\n --> src/lib.rs:7:57\n  |\n7 |     let mut key_to_node: std::collections::HashMap<u16, std::collections::LinkedList<u16>::Cursor> = std::collections::HashMap::new();\n  |                                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n  |\nhelp: if there were a trait named `Example` with associated type `Cursor` implemented for `LinkedList<u16>`, you could use the fully-qualified path\n  |\n7 -     let mut key_to_node: std::collections::HashMap<u16, std::collections::LinkedList<u16>::Cursor> = std::collections::HashMap::new();\n7 +     let mut key_to_node: std::collections::HashMap<u16, <LinkedList<u16> as Example>::Cursor> = std::collections::HashMap::new();\n  |\n\nerror[E0658]: use of unstable library feature `linked_list_cursors`\n  --> src/lib.rs:33:32\n   |\n33 |             let cursor = cache.cursor_front();\n   |                                ^^^^^^^^^^^^\n   |\n   = note: see issue #58533 <https://github.com/rust-lang/rust/issues/58533> for more information",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 376
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "72f14855ba0f8099c607b94f60ed3bfa2b68573c753933fce36034eaa549e420",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1085
+ }
+}

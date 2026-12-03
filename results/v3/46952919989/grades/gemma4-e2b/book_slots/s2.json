@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "13465f42c9b4442153cd3e9791aa44aeb7397f55b8881d9c5cf37bff5d74162b",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "book_slots"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn book_slots(booked: &[(u32, u32)], requests: &[(u32, u32)]) -> Vec<usize> {\n    let mut booked_intervals: Vec<(u32, u32)> = Vec::new();\n    for &(start, end) in booked {\n        if start < end {\n            booked_intervals.push((start, end));\n        }\n    }\n\n    let mut accepted_indices: Vec<usize> = Vec::new();\n    let mut current_booked_intervals = booked_intervals.clone();\n\n    for (i, request) in requests.iter().enumerate() {\n        let req_start = request.0;\n        let req_end = request.1;\n        let mut is_overlapping = false;\n\n        for &(b_start, b_end) in &current_booked_intervals {\n            // Check for overlap: two intervals (a, b) and (c, d) overlap if max(a, c) < min(b, d).\n            // Since they are half-open [start, end), they overlap if start < end' and start' < end.\n            // Overlap condition: max(req_start, b_start) < min(req_end, b_end)\n            // Simpler check: they do NOT overlap if req_end <= b_start OR req_end <= b_end OR b_end <= req_start.\n            // They overlap if NOT (req_end <= b_start OR req_end <= b_end OR b_end <= req_start)\n            // Which simplifies to: req_start < b_end AND b_start < req_end.\n\n            if req_start < b_end && b_start < req_end {\n                is_overlapping = true;\n                break;\n            }\n        }\n\n        if is_overlapping {\n            continue;\n        }\n\n        // Check for overlap with already accepted requests.\n        // A request is accepted only if it doesn't overlap any existing booking AND\n        // it doesn't overlap any *previously accepted* request.\n        // Since we are processing requests in order, we need to check against the union of all accepted requests.\n        // The current logic checks against `current_booked_intervals`, which contains all initial bookings plus\n        // any bookings resulting from previously accepted requests.\n\n        // If it's not overlapping any existing booking, we check if it overlaps with any already accepted *requests*.\n        // Since we are modifying `current_booked_intervals` only upon acceptance, we need a separate structure for accepted requests\n        // or ensure `current_booked_intervals` correctly reflects the union of accepted requests so far.\n\n        // The prompt states: \"A valid request is rejected if it overlaps any valid interval in booked, or overlaps any request that was already accepted.\"\n        // If we accept the request, it becomes booked, and it blocks later ones.\n\n        // Let's refine the state management. We need a set of all intervals currently booked (initial + accepted requests).\n\n        let mut check_accepted_overlap = false;\n        for &accepted_idx in &accepted_indices {\n            let accepted_request = &requests[accepted_idx];\n            let accepted_start = accepted_request.0;\n            let accepted_end = accepted_request.1;\n\n            if req_start < accepted_end && accepted_start < req_end {\n                check_accepted_overlap = true;\n                break;\n            }\n        }\n\n        if check_accepted_overlap {\n            continue;\n        }\n\n        // If we reach here, the request is accepted.\n        accepted_indices.push(i);\n        // Update the set of booked intervals for subsequent checks.\n        current_booked_intervals.push((req_start, req_end));\n        current_booked_intervals.sort_by_key(|&(s, _)| s); // Keep sorted for potential optimization, though not strictly required by the logic flow if we iterate all.\n    }\n\n    accepted_indices\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3534,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 302
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1426
+   },
+   "wall_ms": 1483
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "[0, 1]",
+     "index": 1,
+     "input": "book_slots([], [(3, 3), (7, 2)])",
+     "want": "[]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 216
+   },
+   "status": "wrong_answer",
+   "wall_ms": 548
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 4
+    },
+    {
+     "index": 438
+    },
+    {
+     "index": 624
+    },
+    {
+     "index": 716
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2034,
+    "cases_run": 2034,
+    "mismatches": 631,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "status": "wrong_answer",
+   "wall_ms": 518
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3ada01dd606fff2d458f1a54e357f8951c540980b1f11670522470efb140e72a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3127
+ }
+}

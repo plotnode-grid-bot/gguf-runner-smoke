@@ -1,0 +1,114 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "338d2a9f6404f131c4dd71d43309a67ec40092866119f38b4867afea9a3cf0a8",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0308, E0599, E0658",
+ "diagnostics": "error[E0658]: use of unstable library feature `str_as_str`\n --> src/lib.rs:4:32\n  |\n4 |         match tokenize(chunk.1.as_str()) {\n  |                                ^^^^^^\n  |\n  = note: see issue #130366 <https://github.com/rust-lang/rust/issues/130366> for more information\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:35:40\n   |\n35 | ...                   stack.push(n);\n   |                             ---- ^ expected `i64`, found `&str`\n   |                             |\n   |                             arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\n\nerror[E0599]: no method named `then` found for type `{integer}` in the current scope\n  --> src/lib.rs:45:22\n   |\n45 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |                      ^^^^ method not found in `{integer}`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:5\n   |\n 1 | pub fn eval_rpn(expr: &str) -> Option<i64> {\n   |                                ----------- expected `Option<i64>` because of return type\n...\n45 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `bool`\n   |\n   = note: expected enum `Option<i64>`\n              found type `bool`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308",
+  "E0599",
+  "E0658"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    for chunk in expr.match_indices(|c| !matches!(c, ' ' | '\\t' | '\\n' | '\\r')) {\n        match tokenize(chunk.as_str()) {\n            Some(tokens) => {\n                for token in tokens {\n                    match token {\n                        \"+\" => {\n                            let b = stack.pop()?;\n                            let a = stack.pop()?;\n                            stack.push(a.checked_add(b)?);\n                        }\n                        \"-\" => {\n                            let b = stack.pop()?;\n                            let a = stack.pop()?;\n                            stack.push(a.checked_sub(b)?);\n                        }\n                        \"*\" => {\n                            let b = stack.pop()?;\n                            let a = stack.pop()?;\n                            stack.push(a.checked_mul(b)?);\n                        }\n                        \"/\" => {\n                            let b = stack.pop()?;\n                            let a = stack.pop()?;\n                            if b == 0 {\n                                return None;\n                            }\n                            if a == i64::MIN && b == -1 {\n                                return None;\n                            }\n                            stack.push(a / b);\n                        }\n                        n => {\n                            stack.push(n);\n                        }\n                    }\n                }\n            }\n            None => {\n                return None;\n            }\n        }\n    }\n    stack.len() == 1.then(|| stack.pop().unwrap())\n}\n\nfn tokenize(s: &str) -> Option<Vec<&str>> {\n    let mut tokens = Vec::new();\n    let mut i = 0;\n    let bytes = s.as_bytes();\n    let n = bytes.len();\n    while i < n {\n        if bytes[i] == b' ' || bytes[i] == b'\\t' || bytes[i] == b'\\n' || bytes[i] == b'\\r' {\n            i += 1;\n        } else {\n            let start = i;\n            while i < n && !(bytes[i] == b' ' || bytes[i] == b'\\t' || bytes[i] == b'\\n' || bytes[i] == b'\\r') {\n                i += 1;\n            }\n            let token = &s[start..i];\n            tokens.push(token);\n        }\n    }\n    if tokens.is_empty() {\n        return None;\n    }\n    tokens\n}\n",
+  "fixed": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    let mut stack: Vec<i64> = Vec::new();\n    for chunk in expr.match_indices(|c| !matches!(c, ' ' | '\\t' | '\\n' | '\\r')) {\n        match tokenize(chunk.1.as_str()) {\n            Some(tokens) => {\n                for token in tokens {\n                    match token {\n                        \"+\" => {\n                            let b = stack.pop()?;\n                            let a = stack.pop()?;\n                            stack.push(a.checked_add(b)?);\n                        }\n                        \"-\" => {\n                            let b = stack.pop()?;\n                            let a = stack.pop()?;\n                            stack.push(a.checked_sub(b)?);\n                        }\n                        \"*\" => {\n                            let b = stack.pop()?;\n                            let a = stack.pop()?;\n                            stack.push(a.checked_mul(b)?);\n                        }\n                        \"/\" => {\n                            let b = stack.pop()?;\n                            let a = stack.pop()?;\n                            if b == 0 {\n                                return None;\n                            }\n                            if a == i64::MIN && b == -1 {\n                                return None;\n                            }\n                            stack.push(a / b);\n                        }\n                        n => {\n                            stack.push(n);\n                        }\n                    }\n                }\n            }\n            None => {\n                return None;\n            }\n        }\n    }\n    stack.len() == 1.then(|| stack.pop().unwrap())\n}\n\nfn tokenize(s: &str) -> Option<Vec<&str>> {\n    let mut tokens = Vec::new();\n    let mut i = 0;\n    let bytes = s.as_bytes();\n    let n = bytes.len();\n    while i < n {\n        if bytes[i] == b' ' || bytes[i] == b'\\t' || bytes[i] == b'\\n' || bytes[i] == b'\\r' {\n            i += 1;\n        } else {\n            let start = i;\n            while i < n && !(bytes[i] == b' ' || bytes[i] == b'\\t' || bytes[i] == b'\\n' || bytes[i] == b'\\r') {\n                i += 1;\n            }\n            let token = &s[start..i];\n            tokens.push(token);\n        }\n    }\n    if tokens.is_empty() {\n        return None;\n    }\n    Some(tokens)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2338,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 359
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 365
+   },
+   "wall_ms": 407
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308",
+    "E0599",
+    "E0658"
+   ],
+   "diagnostics_after": "error[E0658]: use of unstable library feature `str_as_str`\n --> src/lib.rs:4:32\n  |\n4 |         match tokenize(chunk.1.as_str()) {\n  |                                ^^^^^^\n  |\n  = note: see issue #130366 <https://github.com/rust-lang/rust/issues/130366> for more information\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:35:40\n   |\n35 | ...                   stack.push(n);\n   |                             ---- ^ expected `i64`, found `&str`\n   |                             |\n   |                             arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\n\nerror[E0599]: no method named `then` found for type `{integer}` in the current scope\n  --> src/lib.rs:45:22\n   |\n45 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |                      ^^^^ method not found in `{integer}`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:5\n   |\n 1 | pub fn eval_rpn(expr: &str) -> Option<i64> {\n   |                                ----------- expected `Option<i64>` because of return type\n...\n45 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `bool`\n   |\n   = note: expected enum `Option<i64>`\n              found type `bool`",
+   "diagnostics_before": "error[E0599]: no method named `as_str` found for tuple `(usize, &str)` in the current scope\n --> src/lib.rs:4:30\n  |\n4 |         match tokenize(chunk.as_str()) {\n  |                              ^^^^^^ method not found in `(usize, &str)`\n  |\nhelp: one of the expressions' fields has a method of the same name\n  |\n4 |         match tokenize(chunk.1.as_str()) {\n  |                              ++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:35:40\n   |\n35 | ...                   stack.push(n);\n   |                             ---- ^ expected `i64`, found `&str`\n   |                             |\n   |                             arguments to this method are incorrect\n   |\nnote: method defined here\n  --> <toolchain>/library/alloc/src/vec/mod.rs:1003:11\n\nerror[E0599]: no method named `then` found for type `{integer}` in the current scope\n  --> src/lib.rs:45:22\n   |\n45 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |                      ^^^^ method not found in `{integer}`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:45:5\n   |\n 1 | pub fn eval_rpn(expr: &str) -> Option<i64> {\n   |                                ----------- expected `Option<i64>` because of return type\n...\n45 |     stack.len() == 1.then(|| stack.pop().unwrap())\n   |     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ expected `Option<i64>`, found `bool`\n   |\n   = note: expected enum `Option<i64>`\n              found type `bool`\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:68:5\n   |\n48 | fn tokenize(s: &str) -> Option<Vec<&str>> {\n   |                         ----------------- expected `Option<Vec<&str>>` because of return type\n...\n68 |     tokens\n   |     ^^^^^^ expected `Option<Vec<&str>>`, found `Vec<&str>`\n   |\n   = note: expected enum `Option<Vec<&_>>`\n            found struct `Vec<&_>`\nhelp: try wrapping the expression in `Some`\n   |\n68 |     Some(tokens)\n   |     +++++      +",
+   "errors": 4,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 380
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1159
+ }
+}

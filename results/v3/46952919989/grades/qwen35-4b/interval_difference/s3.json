@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c29afde4f5d57f45afb61d222c07126538ea3e68fad015fcb91223ec6b79736b",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "interval_difference"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 1 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn interval_difference(keep: &[(i32, i32)], remove: &[(i32, i32)]) -> Vec<(i32, i32)> {\n    fn merge_intervals(mut intervals: Vec<(i32, i32)>) -> Vec<(i32, i32)> {\n        if intervals.is_empty() {\n            return intervals;\n        }\n        intervals.sort_by_key(|(s, _)| *s);\n        let mut merged = Vec::new();\n        let mut current_start = intervals[0].0;\n        let mut current_end = intervals[0].1;\n\n        for &(start, end) in &intervals[1..] {\n            if start < current_end {\n                if end > current_end {\n                    current_end = end;\n                }\n            } else if start == current_end {\n                current_end = end;\n            } else {\n                merged.push((current_start, current_end));\n                current_start = start;\n                current_end = end;\n            }\n        }\n        merged.push((current_start, current_end));\n        merged\n    }\n\n    let mut keep_sorted: Vec<(i32, i32)> = keep\n        .iter()\n        .filter(|(s, e)| *s < *e)\n        .cloned()\n        .collect();\n    keep_sorted.sort_by_key(|(s, _)| *s);\n\n    let mut remove_sorted: Vec<(i32, i32)> = remove\n        .iter()\n        .filter(|(s, e)| *s < *e)\n        .cloned()\n        .collect();\n    remove_sorted.sort_by_key(|(s, _)| *s);\n\n    let mut result: Vec<(i32, i32)> = Vec::new();\n    let mut i = 0;\n    let mut j = 0;\n    let mut current_keep_start = keep_sorted[0].0;\n    let mut current_keep_end = keep_sorted[0].1;\n    let mut current_remove_start = remove_sorted[0].0;\n    let mut current_remove_end = remove_sorted[0].1;\n\n    while i < keep_sorted.len() || j < remove_sorted.len() {\n        if i < keep_sorted.len() && j < remove_sorted.len() {\n            if keep_sorted[i].0 < remove_sorted[j].0 {\n                if keep_sorted[i].1 > current_remove_end {\n                    let new_end = keep_sorted[i].1;\n                    if new_end > current_keep_end {\n                        current_keep_end = new_end;\n                    }\n                } else {\n                    current_keep_end = current_remove_end;\n                }\n                i += 1;\n            } else {\n                if remove_sorted[j].1 > current_keep_start {\n                    let new_end = remove_sorted[j].1;\n                    if new_end > current_remove_end {\n                        current_remove_end = new_end;\n                    }\n                } else {\n                    current_keep_start = remove_sorted[j].0;\n                }\n                j += 1;\n            }\n        } else if i < keep_sorted.len() {\n            let end = keep_sorted[i].1;\n            if end > current_remove_end {\n                let new_end = keep_sorted[i].1;\n                if new_end > current_keep_end {\n                    current_keep_end = new_end;\n                }\n            } else {\n                current_keep_end = current_remove_end;\n            }\n            i += 1;\n        } else {\n            let end = remove_sorted[j].1;\n            if end > current_keep_start {\n                let new_end = remove_sorted[j].1;\n                if new_end > current_remove_end {\n                    current_remove_end = new_end;\n                }\n            } else {\n                current_keep_start = remove_sorted[j].0;\n            }\n            j += 1;\n        }\n    }\n\n    if current_keep_start < current_keep_end {\n        if current_keep_start < current_remove_start {\n            result.push((current_keep_start, current_remove_start));\n        } else if current_keep_start == current_remove_start {\n            result.push((current_keep_start, current_remove_start));\n        }\n        if current_keep_end > current_remove_end {\n            result.push((current_remove_end, current_keep_end));\n        }\n    }\n\n    merge_intervals(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3809,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 6
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 3
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 420
+   },
+   "wall_ms": 489
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1219
+   },
+   "wall_ms": 1262
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 1,
+     "input": "interval_difference([(0, 2), (2, 4)], [])",
+     "want": "[(0, 4)]"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 213
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "status": "wrong_answer",
+   "wall_ms": 462
+  },
+  {
+   "failures": [
+    {
+     "index": 0
+    },
+    {
+     "index": 122
+    },
+    {
+     "index": 129
+    },
+    {
+     "index": 135
+    },
+    {
+     "index": 192
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 163
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2031,
+    "cases_run": 2031,
+    "mismatches": 1624,
+    "missing": 0,
+    "panics": 802,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 219
+   },
+   "status": "wrong_answer",
+   "wall_ms": 469
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "278eaed459e3ed8ef8cf7d6ad52de410d8b78c4743fdca4d1244d1fc508acfee",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 2954
+ }
+}

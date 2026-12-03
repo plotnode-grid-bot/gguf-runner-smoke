@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "granite-4-2-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "496ed79fdb0a35b3fce503b30998cf302ef8546c7369476a69de04ef27c7b2ce",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "pack_fields"
+ },
+ "cases": 2000,
+ "detail": "E0614",
+ "diagnostics": "error[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:19:12\n   |\n19 |         if *width == 0 || *width > 64 {\n   |            ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:19:27\n   |\n19 |         if *width == 0 || *width > 64 {\n   |                           ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:22:12\n   |\n22 |         if *width == 64 {\n   |            ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:25:33\n   |\n25 |         let max_val = (1u64 << (*width as u64)) - 1;\n   |                                 ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:26:12\n   |\n26 |         if *value > max_val {\n   |            ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:32:12\n   |\n32 |         if *width == 0 {\n   |            ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:35:12\n   |\n35 |         if *width == 64 {\n   |            ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:36:22\n   |\n36 |             packed = *value;\n   |                      ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:39:20\n   |\n39 |         packed |= (*value & ((1u64 << (*width as u64)) - 1)) << (packed.bit_width() as u64);\n   |                    ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:39:40\n   |\n39 |         packed |= (*value & ((1u64 << (*width as u64)) - 1)) << (packed.bit_width() as u64);\n   |                                        ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:47:12\n   |\n47 |         if *width == 0 {\n   |            ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:50:12\n   |\n50 |         if *width == 64 {\n   |            ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:51:22\n   |\n51 |             packed = *value;\n   |                      ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:54:30\n   |\n54 |         let mask = (1u64 << (*width as u64)) - 1;\n   |                              ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u64` cannot be dereferenced\n  --> src/lib.rs:55:20\n   |\n55 |         packed |= (*value & mask) << offset;\n   |                    ^^^^^^ can't be dereferenced\n\nerror[E0614]: type `u32` cannot be dereferenced\n  --> src/lib.rs:56:19\n   |\n56 |         offset += *width as u64;\n   |                   ^^^^^^ can't be dereferenced",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0614"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn pack_fields(widths: &[u32], values: &[u64]) -> Option<u64> {\n    if widths.len() != values.len() {\n        return None;\n    }\n    if widths.is_empty() && values.is_empty() {\n        return Some(0);\n    }\n    let mut total_width = 0u64;\n    for w in widths {\n        if *w == 0 || *w > 64 {\n            return None;\n        }\n        total_width += *w as u64;\n        if total_width > 64 {\n            return None;\n        }\n    }\n    for (&width, &value) in widths.iter().zip(values.iter()) {\n        if *width == 0 || *width > 64 {\n            return None;\n        }\n        if *width == 64 {\n            continue; // 64-bit field accepts any u64\n        }\n        let max_val = (1u64 << (*width as u64)) - 1;\n        if *value > max_val {\n            return None;\n        }\n    }\n    let mut packed = 0u64;\n    for (&width, &value) in widths.iter().zip(values.iter()) {\n        if *width == 0 {\n            continue; // width 0 is already rejected above, but safe\n        }\n        if *width == 64 {\n            packed = *value;\n            break;\n        }\n        packed |= (*value & ((1u64 << (*width as u64)) - 1)) << (packed.bit_width() as u64);\n        // simpler: shift by current offset\n        // we need to track offset; easier: accumulate offset\n    }\n    // redo packing with offset\n    let mut offset = 0u64;\n    let mut packed = 0u64;\n    for (&width, &value) in widths.iter().zip(values.iter()) {\n        if *width == 0 {\n            continue;\n        }\n        if *width == 64 {\n            packed = *value;\n            break;\n        }\n        let mask = (1u64 << (*width as u64)) - 1;\n        packed |= (*value & mask) << offset;\n        offset += *width as u64;\n    }\n    Some(packed)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1715,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0614"
+   ],
+   "errors": 16,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "wall_ms": 308
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 319
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "b5e78250d7baf7290373d6723be4a98ab785a1f1a877655a61b68a309464b092",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 634
+ }
+}

@@ -1,0 +1,164 @@
+{
+ "candidate": {
+  "model": "gemma4-e4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "ef3872bf5acdeac0273c02565645f49fa8c3a17d19ed7f39c2289c227e920e0b",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    fn parse_version_string(s: &str) -> Result<(Vec<u32>, Option<String>), ()> {\n        let mut parts_str = s.splitn(2, '-');\n        let num_part_str = parts_str.next().unwrap();\n        let tag_part_str = parts_str.next();\n\n        let mut numeric_parts = Vec::new();\n        let mut parts = num_part_str.split('.');\n\n        let mut current_part_str = String::new();\n        let mut is_numeric_parsing = true;\n\n        for part in parts {\n            if part.is_empty() {\n                return Err(());\n            }\n\n            if part.chars().any(|c| !c.is_ascii_digit()) {\n                return Err(());\n            }\n\n            if part.len() > 1 && part.starts_with('0') {\n                return Err(());\n            }\n\n            if let Ok(num) = part.parse::<u32>() {\n                if num > 65535 {\n                    return Err(());\n                }\n                numeric_parts.push(num);\n            } else {\n                return Err(());\n            }\n        }\n\n        if numeric_parts.len() < 1 || numeric_parts.len() > 4 {\n            return Err(());\n        }\n\n        let tag = if let Some(tag_str) = tag_part_str {\n            if tag_str.is_empty() {\n                return Err(());\n            }\n            let mut is_valid_tag = true;\n            for c in tag_str.chars() {\n                if !c.is_ascii_lowercase() {\n                    is_valid_tag = false;\n                    break;\n                }\n            }\n            if !is_valid_tag {\n                return Err(());\n            }\n            Some(tag_str.to_string())\n        } else {\n            None\n        };\n\n        Ok((numeric_parts, tag))\n    }\n\n    let (mut a_nums, a_tag) = match parse_version_string(a) {\n        Ok(res) => res,\n        Err(_) => return None,\n    };\n    let (mut b_nums, b_tag) = match parse_version_string(b) {\n        Ok(res) => res,\n        Err(_) => return None,\n    };\n\n    let max_len = std::cmp::max(a_nums.len(), b_nums.len());\n\n    for i in 0..max_len {\n        let a_val = a_nums.get(i).cloned().unwrap_or(0);\n        let b_val = b_nums.get(i).cloned().unwrap_or(0);\n\n        match a_val.cmp(&b_val) {\n            std::cmp::Ordering::Less => return Some(std::cmp::Ordering::Less),\n            std::cmp::Ordering::Greater => return Some(std::cmp::Ordering::Greater),\n            std::cmp::Ordering::Equal => continue,\n        }\n    }\n\n    // Numeric parts are equal, compare tags\n    match (a_tag, b_tag) {\n        (Some(ta), Some(tb)) => {\n            // Both have tags, compare as strings (shorter prefix comes first)\n            match ta.cmp(&tb) {\n                std::cmp::Ordering::Less => Some(std::cmp::Ordering::Less),\n                std::cmp::Ordering::Greater => Some(std::cmp::Ordering::Greater),\n                std::cmp::Ordering::Equal => Some(std::cmp::Ordering::Equal),\n            }\n        }\n        (Some(_), None) => Some(std::cmp::Ordering::Greater), // A has tag, B doesn't -> A is newer\n        (None, Some(_)) => Some(std::cmp::Ordering::Less), // A doesn't have tag, B does -> A is older\n        (None, None) => Some(std::cmp::Ordering::Equal), // Both have no tags\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3216,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 312
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1426
+   },
+   "wall_ms": 1469
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "Some(Greater)",
+     "index": 1,
+     "input": "compare_versions(\"2.0-rc\", \"2\")",
+     "want": "Some(Less)"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "status": "wrong_answer",
+   "wall_ms": 496
+  },
+  {
+   "failures": [
+    {
+     "index": 93
+    },
+    {
+     "index": 122
+    },
+    {
+     "index": 216
+    },
+    {
+     "index": 445
+    },
+    {
+     "index": 537
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 219
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2036,
+    "cases_run": 2036,
+    "mismatches": 237,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "status": "wrong_answer",
+   "wall_ms": 526
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3072
+ }
+}

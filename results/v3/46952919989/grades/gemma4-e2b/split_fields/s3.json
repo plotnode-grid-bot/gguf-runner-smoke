@@ -1,0 +1,170 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "260eae361d539579ce44fd12ddd3ee32ee2b5ed6ebe081b89485b9fd8dfe7ca5",
+  "run_id": "46952919989",
+  "sample_id": "s3",
+  "task": "split_fields"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 0 panics",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn split_fields(line: &str) -> Option<Vec<String>> {\n    let mut fields = Vec::new();\n    let mut current_field = String::new();\n    let mut chars = line.chars().peekable();\n    let mut in_quotes = false;\n\n    while let Some(c) = chars.next() {\n        if in_quotes {\n            if c == '\"' {\n                if let Some(&next_c) = chars.peek() {\n                    if next_c == '\"' {\n                        // Escaped quote: \"\" inside a quoted field becomes \"\n                        chars.next(); // Consume the second quote\n                        current_field.push('\"');\n                    } else {\n                        // Closing quote\n                        in_quotes = false;\n                        chars.next(); // Consume the closing quote\n                    }\n                } else {\n                    // End of line reached before closing quote\n                    return None;\n                }\n            } else {\n                // Any character inside quotes is part of the field\n                current_field.push(c);\n            }\n        } else {\n            // Not in quotes\n            if c == ',' {\n                // End of field\n                fields.push(current_field);\n                current_field = String::new();\n            } else if c == '\"' {\n                // Start of quoted field\n                if current_field.is_empty() {\n                    // Start of a quoted field\n                    in_quotes = true;\n                    // Consume the opening quote\n                    chars.next();\n                } else {\n                    // Double quote found outside of a quoted field -> invalid\n                    return None;\n                }\n            } else {\n                // Plain field character\n                // Check for invalid characters: comma or double quote\n                if c == ',' || c == '\"' {\n                    return None;\n                }\n                current_field.push(c);\n            }\n        }\n    }\n\n    // After loop finishes, handle the last field or the case where the line is empty\n    if in_quotes {\n        // Line ended while inside quotes -> invalid\n        return None;\n    }\n\n    // Push the last accumulated field\n    fields.push(current_field);\n\n    // Edge case check: If the line was empty \"\", chars.next() returns None immediately.\n    // current_field is empty, fields will contain [\"\"] if we push it.\n    // If line is \"\", loop doesn't run. fields.push(\"\") runs. Result: [\"\"]\n    // The requirement states: \"a line that is completely empty gives one empty field, not zero fields.\"\n    // If line is \"\", chars is empty. Loop doesn't run. fields.push(\"\") runs. Returns Some([\"\"])\n    if line.is_empty() {\n        // If the line was truly empty, and we ended up with [\"\"] due to the logic above,\n        // we must ensure it's handled correctly based on the rules.\n        // An empty line should yield one empty field.\n        // The logic above handles this: if line=\"\", fields starts empty, loop skips, fields.push(\"\") runs.\n    }\n\n\n    Some(fields)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3070,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "errors": 0,
+   "name": "check",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 368
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1126
+   },
+   "wall_ms": 1184
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 821
+  },
+  {
+   "failures": [
+    {
+     "got": "Some([\"a\", \",cd\"])",
+     "index": 0,
+     "input": "split_fields(\"a,\\\"b,c\\\",d\")",
+     "want": "Some([\"a\", \"b,c\", \"d\"])"
+    },
+    {
+     "got": "Some([\"ay \\\\\"hi\\\\\"x\"])",
+     "index": 1,
+     "input": "split_fields(\"\\\"say \\\"\\\"hi\\\"\\\"\\\",x\")",
+     "want": "Some([\"say \\\\\"hi\\\\\"\", \"x\"])"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 217
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 3,
+    "cases_run": 3,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 265
+   },
+   "status": "wrong_answer",
+   "wall_ms": 597
+  },
+  {
+   "failures": [
+    {
+     "index": 6
+    },
+    {
+     "index": 76
+    },
+    {
+     "index": 124
+    },
+    {
+     "index": 126
+    },
+    {
+     "index": 152
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 165
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2041,
+    "cases_run": 2041,
+    "mismatches": 1058,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 214
+   },
+   "status": "wrong_answer",
+   "wall_ms": 482
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "bae6c527eaa792ee3571a119ad6264cb8729110fd688ddc24adc4279ddcb7d9a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3705
+ }
+}

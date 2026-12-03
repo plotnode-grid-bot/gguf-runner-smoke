@@ -1,0 +1,110 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "316af90b0e7892656cc8fa5f0d69079a4b2c3c11a846c994b7f910a18fae6ccf",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "lru_trace"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:45:44\n   |\n45 | ...   usage_order.iter().rposition(|&k: &T| k == *a).unwrap_or(usize::MAX).cmp(&usage_order.iter().rposition(|&k| k == *b).unwrap_or...\n   |                                          ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn lru_trace<T>(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n   |                 +++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: Vec<u16> = Vec::with_capacity(capacity);\n    let mut usage_order = Vec::new();\n    let mut evictions = 0u32;\n\n    for &key in accesses {\n        let mut lru_index = None;\n        let mut is_present = false;\n\n        if !cache.is_empty() {\n            for (idx, &k) in cache.iter().enumerate() {\n                if k == key {\n                    is_present = true;\n                    lru_index = Some(idx);\n                    break;\n                }\n            }\n        }\n\n        if is_present {\n            if let Some(idx) = lru_index {\n                cache.swap_remove(idx);\n                cache.push(key);\n            }\n        } else {\n            if cache.len() >= capacity {\n                if let Some(idx) = cache.iter().position(|&k| k == *cache.first().unwrap()) {\n                    // Find the LRU key (first in the current cache order before the hit logic above, but here we just need the oldest)\n                    // Since we swap_remove the MRU, the first element is now the LRU\n                    let lru_key = cache.remove(0);\n                    evictions += 1;\n                }\n            }\n            cache.push(key);\n        }\n    }\n\n    // Re-sort cache from MRU to LRU\n    let mut sorted_cache: Vec<u16> = cache.clone();\n    sorted_cache.sort_by(|a, b| {\n        usage_order.iter().rposition(|&k| k == *a).unwrap_or(usize::MAX).cmp(&usage_order.iter().rposition(|&k| k == *b).unwrap_or(usize::MAX))\n    });\n\n    (sorted_cache, evictions)\n}\n",
+  "fixed": "pub fn lru_trace(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n    if capacity == 0 {\n        return (Vec::new(), 0);\n    }\n\n    let mut cache: Vec<u16> = Vec::with_capacity(capacity);\n    let mut usage_order = Vec::new();\n    let mut evictions = 0u32;\n\n    for &key in accesses {\n        let mut lru_index = None;\n        let mut is_present = false;\n\n        if !cache.is_empty() {\n            for (idx, &k) in cache.iter().enumerate() {\n                if k == key {\n                    is_present = true;\n                    lru_index = Some(idx);\n                    break;\n                }\n            }\n        }\n\n        if is_present {\n            if let Some(idx) = lru_index {\n                cache.swap_remove(idx);\n                cache.push(key);\n            }\n        } else {\n            if cache.len() >= capacity {\n                if let Some(idx) = cache.iter().position(|&k| k == *cache.first().unwrap()) {\n                    // Find the LRU key (first in the current cache order before the hit logic above, but here we just need the oldest)\n                    // Since we swap_remove the MRU, the first element is now the LRU\n                    let lru_key = cache.remove(0);\n                    evictions += 1;\n                }\n            }\n            cache.push(key);\n        }\n    }\n\n    // Re-sort cache from MRU to LRU\n    let mut sorted_cache: Vec<u16> = cache.clone();\n    sorted_cache.sort_by(|a, b| {\n        usage_order.iter().rposition(|&k: &T| k == *a).unwrap_or(usize::MAX).cmp(&usage_order.iter().rposition(|&k| k == *b).unwrap_or(usize::MAX))\n    });\n\n    (sorted_cache, evictions)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1632,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 318
+   },
+   "wall_ms": 383
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 368
+   },
+   "wall_ms": 429
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "diagnostics_after": "error[E0425]: cannot find type `T` in this scope\n  --> src/lib.rs:45:44\n   |\n45 | ...   usage_order.iter().rposition(|&k: &T| k == *a).unwrap_or(usize::MAX).cmp(&usage_order.iter().rposition(|&k| k == *b).unwrap_or...\n   |                                          ^ not found in this scope\n   |\nhelp: you might be missing a type parameter\n   |\n 1 | pub fn lru_trace<T>(capacity: usize, accesses: &[u16]) -> (Vec<u16>, u32) {\n   |                 +++",
+   "diagnostics_before": "error[E0282]: type annotations needed for `&_`\n  --> src/lib.rs:45:39\n   |\n 7 |     let mut usage_order = Vec::new();\n   |                           ---------- type must be known at this point\n...\n45 |         usage_order.iter().rposition(|&k| k == *a).unwrap_or(usize::MAX).cmp(&usage_order.iter().rposition(|&k| k == *b).unwrap_or(u...\n   |                                       ^^\n   |\nhelp: consider giving this closure parameter an explicit type, where the type for type parameter `T` is specified\n   |\n45 |         usage_order.iter().rposition(|&k: &T| k == *a).unwrap_or(usize::MAX).cmp(&usage_order.iter().rposition(|&k| k == *b).unwrap_or(usize::MAX))\n   |                                         ++++",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 307
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "72f14855ba0f8099c607b94f60ed3bfa2b68573c753933fce36034eaa549e420",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1128
+ }
+}

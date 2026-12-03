@@ -1,0 +1,90 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c9210362d10a2db2e9c84713e5f45edc64d809174bc57fa576745a5a22f2f48f",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "eval_rpn"
+ },
+ "cases": 2000,
+ "detail": "E0277, E0308, E0599",
+ "diagnostics": "error[E0599]: no method named `is_empty` found for type `bool` in the current scope\n  --> src/lib.rs:23:68\n   |\n23 |         let token = chars.clone().skip_while(|&c| !is_separator(c).is_empty() || is_separator(c)).collect::<String>();\n   |                                                                    ^^^^^^^^ method not found in `bool`\n\nerror[E0277]: a value of type `Vec<char>` cannot be built from an iterator over elements of type `&char`\n   --> src/lib.rs:110:80\n    |\n110 |     let digits: Vec<char> = chars[1..].iter().filter(|&&c| c.is_ascii_digit()).collect();\n    |                                                                                ^^^^^^^ value of type `Vec<char>` cannot be built from `std::iter::Iterator<Item=&char>`\n    |\nhelp: the trait `FromIterator<&_>` is not implemented for `Vec<char>`\n      but trait `FromIterator<_>` is implemented for it\n   --> <toolchain>/library/alloc/src/vec/mod.rs:3923:0\n    = help: for that trait implementation, expected `char`, found `&char`\nnote: the method call chain might not have had the expected associated types\n   --> src/lib.rs:110:40\n    |\n110 |     let digits: Vec<char> = chars[1..].iter().filter(|&&c| c.is_ascii_digit()).collect();\n    |                             ---------- ^^^^^^ -------------------------------- `Iterator::Item` remains `&char` here\n    |                             |          |\n    |                             |          `Iterator::Item` is `&char` here\n    |                             this expression has type `[char]`\nnote: required by a bound in `collect`\n   --> <toolchain>/library/core/src/iter/traits/iterator.rs:2077:4\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:124:13\n    |\n123 |         match -num {\n    |               ---- this expression has type `i64`\n124 |             Ok(v) => Ok(v),\n    |             ^^^^^ expected `i64`, found `Result<_, _>`\n    |\n    = note: expected type `i64`\n               found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n   --> src/lib.rs:125:13\n    |\n123 |         match -num {\n    |               ---- this expression has type `i64`\n124 |             Ok(v) => Ok(v),\n125 |             Err(_) => return Err(()),\n    |             ^^^^^^ expected `i64`, found `Result<_, _>`\n    |\n    = note: expected type `i64`\n               found enum `Result<_, _>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0308",
+  "E0599"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn eval_rpn(expr: &str) -> Option<i64> {\n    if expr.is_empty() {\n        return None;\n    }\n\n    let mut stack: Vec<i64> = Vec::new();\n\n    let mut chars = expr.chars().peekable();\n\n    while let Some(ch) = chars.next() {\n        if ch == '\\0' {\n            return None;\n        }\n\n        let is_separator = |c: char| -> bool {\n            c == ' ' || c == '\\t' || c == '\\n' || c == '\\r'\n        };\n\n        if is_separator(ch) {\n            continue;\n        }\n\n        let token = chars.clone().skip_while(|&c| !is_separator(c).is_empty() || is_separator(c)).collect::<String>();\n        let token_chars: Vec<char> = token.chars().collect();\n\n        match token_chars.first() {\n            None => return None,\n            Some(&' ') => return None,\n            Some(&'+') => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                match left.checked_add(right) {\n                    Some(v) => stack.push(v),\n                    None => return None,\n                }\n            }\n            Some(&'-') => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                match left.checked_sub(right) {\n                    Some(v) => stack.push(v),\n                    None => return None,\n                }\n            }\n            Some(&'*') => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                match left.checked_mul(right) {\n                    Some(v) => stack.push(v),\n                    None => return None,\n                }\n            }\n            Some(&'/') => {\n                if stack.len() < 2 {\n                    return None;\n                }\n                let right = stack.pop().unwrap();\n                let left = stack.pop().unwrap();\n                if right == 0 {\n                    return None;\n                }\n                let result = left / right;\n                stack.push(result);\n            }\n            Some(&c) => {\n                if c.is_ascii_digit() || c == '-' {\n                    if let Ok(num_str) = parse_int(&token) {\n                        stack.push(num_str);\n                    } else {\n                        return None;\n                    }\n                } else {\n                    return None;\n                }\n            }\n            _ => return None,\n        }\n    }\n\n    if stack.len() == 1 {\n        Some(stack[0])\n    } else {\n        None\n    }\n}\n\nfn parse_int(s: &str) -> Result<i64, ()> {\n    let chars: Vec<char> = s.chars().collect();\n    if chars.is_empty() {\n        return Err(());\n    }\n\n    let mut is_negative = false;\n    if chars[0] == '-' {\n        is_negative = true;\n        if chars.len() == 1 {\n            return Err(());\n        }\n    }\n\n    let digits: Vec<char> = chars[1..].iter().filter(|&&c| c.is_ascii_digit()).collect();\n    if digits.is_empty() {\n        return Err(());\n    }\n\n    let val_str: String = digits.iter().collect();\n    if val_str.starts_with('0') && val_str.len() > 1 {\n        return Err(());\n    }\n\n    let num: i64 = val_str.parse().map_err(|_| ())?;\n\n    if is_negative {\n        match -num {\n            Ok(v) => Ok(v),\n            Err(_) => return Err(()),\n        }\n    } else {\n        Ok(num)\n    }\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3592,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 4
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0308",
+    "E0599"
+   ],
+   "errors": 4,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 426
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 298
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "a536f693d390856cf5d8bfef6f4c0050add97ec9f3dcf4e3b5f7b42ee24b5181",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 737
+ }
+}

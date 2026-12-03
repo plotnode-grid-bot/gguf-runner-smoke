@@ -1,0 +1,211 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "qwen35-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "de0b8683e8b29c9faa19c7776bf6b06156e7c1d7bf28e4fdfb48bec77a5fc2c5",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "to_base"
+ },
+ "cases": 2000,
+ "detail": "public: 2 mismatches, 1 panics",
+ "diagnostics": "error[E0505]: cannot move out of `digits` because it is borrowed\n  --> src/lib.rs:25:23\n   |\n 6 |     let mut digits: Vec<char> = Vec::new();\n   |         ---------- binding `digits` declared here\n...\n25 |         digits.extend(digits);\n   |         ------ ------ ^^^^^^ move out of `digits` occurs here\n   |         |      |\n   |         |      borrow later used by call\n   |         borrow of `digits` occurs here\n\nerror[E0382]: borrow of moved value: `digits`\n  --> src/lib.rs:28:15\n   |\n 6 |     let mut digits: Vec<char> = Vec::new();\n   |         ---------- move occurs because `digits` has type `Vec<char>`, which does not implement the `Copy` trait\n...\n25 |         digits.extend(digits);\n   |                       ------ value moved here\n...\n28 |     let len = digits.len();\n   |               ^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n25 |         digits.extend(digits.clone());\n   |                             ++++++++",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0382",
+  "E0505"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 || group < 1 {\n        return None;\n    }\n\n    let mut digits: Vec<char> = Vec::new();\n    if value == 0 {\n        digits.push('0');\n    } else {\n        let mut n = value;\n        while n > 0 {\n            let rem = n % base as u64;\n            digits.push(match rem {\n                0..=9 => (b'0' + rem as u8) as char,\n                10..=35 => (b'a' + (rem - 10) as u8) as char,\n                _ => return None,\n            });\n            n /= base as u64;\n        }\n    }\n\n    if digits.len() < min_width {\n        let padding = min_width - digits.len();\n        digits.resize(padding, '0');\n        digits.extend(digits);\n    }\n\n    let len = digits.len();\n    if len <= group {\n        digits.reverse();\n        return Some(digits.into_iter().collect());\n    }\n\n    let mut result = String::new();\n    let mut start = len - group;\n    while start > 0 {\n        for i in 0..group {\n            result.push(digits[start + i]);\n        }\n        if start > group {\n            result.push('_');\n        }\n        start -= group;\n    }\n\n    result.push(digits[0]);\n    Some(result)\n}\n",
+  "fixed": "pub fn to_base(value: u64, base: u32, min_width: usize, group: usize) -> Option<String> {\n    if base < 2 || base > 36 || group < 1 {\n        return None;\n    }\n\n    let mut digits: Vec<char> = Vec::new();\n    if value == 0 {\n        digits.push('0');\n    } else {\n        let mut n = value;\n        while n > 0 {\n            let rem = n % base as u64;\n            digits.push(match rem {\n                0..=9 => (b'0' + rem as u8) as char,\n                10..=35 => (b'a' + (rem - 10) as u8) as char,\n                _ => return None,\n            });\n            n /= base as u64;\n        }\n    }\n\n    if digits.len() < min_width {\n        let padding = min_width - digits.len();\n        digits.resize(padding, '0');\n        digits.extend(digits.clone());\n    }\n\n    let len = digits.len();\n    if len <= group {\n        digits.reverse();\n        return Some(digits.into_iter().collect());\n    }\n\n    let mut result = String::new();\n    let mut start = len - group;\n    while start > 0 {\n        for i in 0..group {\n            result.push(digits[start + i]);\n        }\n        if start > group {\n            result.push('_');\n        }\n        start -= group;\n    }\n\n    result.push(digits[0]);\n    Some(result)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1210,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0382",
+    "E0505"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 365
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 357
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "",
+   "diagnostics_before": "error[E0505]: cannot move out of `digits` because it is borrowed\n  --> src/lib.rs:25:23\n   |\n 6 |     let mut digits: Vec<char> = Vec::new();\n   |         ---------- binding `digits` declared here\n...\n25 |         digits.extend(digits);\n   |         ------ ------ ^^^^^^ move out of `digits` occurs here\n   |         |      |\n   |         |      borrow later used by call\n   |         borrow of `digits` occurs here\n\nerror[E0382]: borrow of moved value: `digits`\n  --> src/lib.rs:28:15\n   |\n 6 |     let mut digits: Vec<char> = Vec::new();\n   |         ---------- move occurs because `digits` has type `Vec<char>`, which does not implement the `Copy` trait\n...\n25 |         digits.extend(digits);\n   |                       ------ value moved here\n...\n28 |     let len = digits.len();\n   |               ^^^^^^ value borrowed here after move\n   |\nhelp: consider cloning the value if the performance cost is acceptable\n   |\n25 |         digits.extend(digits.clone());\n   |                             ++++++++",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 268
+   },
+   "wall_ms": 350
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1130
+   },
+   "wall_ms": 1181
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "failures": [
+    {
+     "got": "PANIC",
+     "index": 1,
+     "input": "to_base(5, 2, 8, 4)",
+     "want": "Some(\"0000_0101\")"
+    },
+    {
+     "got": "Some(\"11111\")",
+     "index": 0,
+     "input": "to_base(255, 2, 0, 4)",
+     "want": "Some(\"1111_1111\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 4,
+    "cases_run": 4,
+    "mismatches": 2,
+    "missing": 0,
+    "panics": 1,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 164
+   },
+   "status": "wrong_answer",
+   "wall_ms": 475
+  },
+  {
+   "failures": [
+    {
+     "index": 3
+    },
+    {
+     "index": 4
+    },
+    {
+     "index": 39
+    },
+    {
+     "index": 164
+    },
+    {
+     "index": 274
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 270
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2064,
+    "cases_run": 2064,
+    "mismatches": 1245,
+    "missing": 0,
+    "panics": 694,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "status": "wrong_answer",
+   "wall_ms": 626
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "b090fc74660b85a01960379df4c9e831d3fe1b8314f359f3f6b1576af77868ac",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3711
+ }
+}

@@ -1,0 +1,203 @@
+{
+ "autofix_applied": true,
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "4fbb20f7df074fe3cfcb3b422be9c6c7f6b56a1c5ba2168ede007581d67fc860",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "rle_decode"
+ },
+ "cases": 2000,
+ "detail": "public: 1 mismatches, 0 panics",
+ "diagnostics": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:57:13\n   |\n52 |           let char_to_repeat = if is_count {\n   |  ______________________________-\n53 | |             // If we parsed a count, the next character must be the character to repeat\n54 | |             chars.next()\n   | |             ------------ expected because of this\n55 | |         } else {\n56 | |             // No count found, default count is 1, and the current character 'c' is the character\n57 | |             c\n   | |             ^ expected `Option<char>`, found `char`\n58 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\n   = note: expected enum `Option<char>`\n              found type `char`\nhelp: try wrapping the expression in `Some`\n   |\n57 |             Some(c)\n   |             +++++ +",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut decoded_text = String::new();\n    let mut chars = src.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        let mut count_str = String::new();\n        let mut count_start_index = 0;\n\n        // 1. Parse the count\n        let mut count_chars = 0;\n        let mut current_count_val: u64 = 0;\n        let mut is_count = false;\n\n        // Check if the current character starts a number sequence\n        if c.is_ascii_digit() {\n            is_count = true;\n            count_str.push(c);\n            count_chars = 1;\n            let mut next_char = chars.peek().cloned();\n\n            while let Some(next_c) = next_char {\n                if next_c.is_ascii_digit() {\n                    count_str.push(next_c);\n                    count_chars += 1;\n                    if count_chars > 19 { // Safety break for extremely long strings, though u64 handles large numbers\n                        break;\n                    }\n                    next_char = chars.peek().cloned();\n                } else {\n                    break;\n                }\n            }\n\n            if count_str.len() > 1 && count_str.starts_with('0') {\n                return None;\n            }\n\n            if count_str.is_empty() {\n                // Should not happen if c was a digit, but for robustness\n                continue;\n            }\n\n            current_count_val = count_str.parse::<u64>().ok()?;\n            \n            // Consume the digits from the iterator\n            for _ in 0..count_chars {\n                chars.next();\n            }\n        }\n\n        // 2. Determine the character to repeat\n        let char_to_repeat = if is_count {\n            // If we parsed a count, the next character must be the character to repeat\n            chars.next()\n        } else {\n            // No count found, default count is 1, and the current character 'c' is the character\n            c\n        };\n\n        // 3. Append the character\n        let repeat_count = if is_count {\n            current_count_val as usize\n        } else {\n            1\n        };\n\n        let repeat_char = match char_to_repeat {\n            Some(ch) => ch,\n            None => {\n                // Input ends with a count that has no character after it\n                return None;\n            }\n        };\n\n        let repeat_count_usize = if is_count {\n            current_count_val as usize\n        } else {\n            1\n        };\n\n        // 4. Check length constraint before appending\n        let needed_len = decoded_text.len() + repeat_count_usize;\n        if needed_len > max_chars {\n            return None;\n        }\n\n        // 5. Append the characters\n        let repeat_str = repeat_char.to_string().repeat(repeat_count_usize);\n        decoded_text.push_str(&repeat_str);\n    }\n\n    // Final check: exactly max_chars characters is allowed.\n    // The loop structure ensures we never exceed max_chars if we return None early.\n    // If we finish the loop, the length must be <= max_chars.\n    // The requirement states: \"Exactly max_chars characters is allowed.\"\n    // This implies if the decoded string is shorter, it's fine, but if it's longer, we return None.\n    // Since we checked `needed_len > max_chars` before appending, the final length is <= max_chars.\n    // The prompt implies we should return the decoded string if it fits.\n    \n    Some(decoded_text)\n}\n",
+  "fixed": "pub fn rle_decode(src: &str, max_chars: usize) -> Option<String> {\n    let mut decoded_text = String::new();\n    let mut chars = src.chars().peekable();\n\n    while let Some(c) = chars.next() {\n        let mut count_str = String::new();\n        let mut count_start_index = 0;\n\n        // 1. Parse the count\n        let mut count_chars = 0;\n        let mut current_count_val: u64 = 0;\n        let mut is_count = false;\n\n        // Check if the current character starts a number sequence\n        if c.is_ascii_digit() {\n            is_count = true;\n            count_str.push(c);\n            count_chars = 1;\n            let mut next_char = chars.peek().cloned();\n\n            while let Some(next_c) = next_char {\n                if next_c.is_ascii_digit() {\n                    count_str.push(next_c);\n                    count_chars += 1;\n                    if count_chars > 19 { // Safety break for extremely long strings, though u64 handles large numbers\n                        break;\n                    }\n                    next_char = chars.peek().cloned();\n                } else {\n                    break;\n                }\n            }\n\n            if count_str.len() > 1 && count_str.starts_with('0') {\n                return None;\n            }\n\n            if count_str.is_empty() {\n                // Should not happen if c was a digit, but for robustness\n                continue;\n            }\n\n            current_count_val = count_str.parse::<u64>().ok()?;\n            \n            // Consume the digits from the iterator\n            for _ in 0..count_chars {\n                chars.next();\n            }\n        }\n\n        // 2. Determine the character to repeat\n        let char_to_repeat = if is_count {\n            // If we parsed a count, the next character must be the character to repeat\n            chars.next()\n        } else {\n            // No count found, default count is 1, and the current character 'c' is the character\n            Some(c)\n        };\n\n        // 3. Append the character\n        let repeat_count = if is_count {\n            current_count_val as usize\n        } else {\n            1\n        };\n\n        let repeat_char = match char_to_repeat {\n            Some(ch) => ch,\n            None => {\n                // Input ends with a count that has no character after it\n                return None;\n            }\n        };\n\n        let repeat_count_usize = if is_count {\n            current_count_val as usize\n        } else {\n            1\n        };\n\n        // 4. Check length constraint before appending\n        let needed_len = decoded_text.len() + repeat_count_usize;\n        if needed_len > max_chars {\n            return None;\n        }\n\n        // 5. Append the characters\n        let repeat_str = repeat_char.to_string().repeat(repeat_count_usize);\n        decoded_text.push_str(&repeat_str);\n    }\n\n    // Final check: exactly max_chars characters is allowed.\n    // The loop structure ensures we never exceed max_chars if we return None early.\n    // If we finish the loop, the length must be <= max_chars.\n    // The requirement states: \"Exactly max_chars characters is allowed.\"\n    // This implies if the decoded string is shorter, it's fine, but if it's longer, we return None.\n    // Since we checked `needed_len > max_chars` before appending, the final length is <= max_chars.\n    // The prompt implies we should return the decoded string if it fits.\n    \n    Some(decoded_text)\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3442,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "autofix_applied": true,
+   "codes": [
+    "E0308"
+   ],
+   "errors": 1,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 354
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 415
+   },
+   "wall_ms": 469
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [],
+   "diagnostics_after": "warning: variable does not need to be mutable\n --> src/lib.rs:7:13\n  |\n7 |         let mut count_start_index = 0;\n  |             ----^^^^^^^^^^^^^^^^^\n  |             |\n  |             help: remove this `mut`\n  |\n  = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `count_start_index`\n --> src/lib.rs:7:13\n  |\n7 |         let mut count_start_index = 0;\n  |             ^^^^^^^^^^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_count_start_index`\n  |\n  = note: `#[warn(unused_variables)]` (part of `#[warn(unused)]`) on by default\n\nwarning: unused variable: `repeat_count`\n  --> src/lib.rs:61:13\n   |\n61 |         let repeat_count = if is_count {\n   |             ^^^^^^^^^^^^ help: if this is intentional, prefix it with an underscore: `_repeat_count`\n\nwarning: value assigned to `count_chars` is never read\n  --> src/lib.rs:10:31\n   |\n10 |         let mut count_chars = 0;\n   |                               ^ this value is reassigned later and never used\n...\n18 |             count_chars = 1;\n   |             --------------- `count_chars` is overwritten here before the previous value is read\n   |\n   = note: `#[warn(unused_assignments)]` (part of `#[warn(unused)]`) on by default",
+   "diagnostics_before": "error[E0308]: `if` and `else` have incompatible types\n  --> src/lib.rs:57:13\n   |\n52 |           let char_to_repeat = if is_count {\n   |  ______________________________-\n53 | |             // If we parsed a count, the next character must be the character to repeat\n54 | |             chars.next()\n   | |             ------------ expected because of this\n55 | |         } else {\n56 | |             // No count found, default count is 1, and the current character 'c' is the character\n57 | |             c\n   | |             ^ expected `Option<char>`, found `char`\n58 | |         };\n   | |_________- `if` and `else` have incompatible types\n   |\n   = note: expected enum `Option<char>`\n              found type `char`\nhelp: try wrapping the expression in `Some`\n   |\n57 |             Some(c)\n   |             +++++ +",
+   "errors": 0,
+   "name": "recheck",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 264
+   },
+   "wall_ms": 313
+  },
+  {
+   "codes": [],
+   "name": "build_runner",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 1021
+   },
+   "wall_ms": 1064
+  },
+  {
+   "name": "judge",
+   "ok": true,
+   "wall_ms": 1068
+  },
+  {
+   "failures": [
+    {
+     "got": "None",
+     "index": 0,
+     "input": "rle_decode(\"3ab2c\", 10)",
+     "want": "Some(\"aaabcc\")"
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 215
+   },
+   "name": "run_public",
+   "ok": false,
+   "result": {
+    "cases_planned": 2,
+    "cases_run": 2,
+    "mismatches": 1,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 218
+   },
+   "status": "wrong_answer",
+   "wall_ms": 548
+  },
+  {
+   "failures": [
+    {
+     "index": 19
+    },
+    {
+     "index": 42
+    },
+    {
+     "index": 178
+    },
+    {
+     "index": 197
+    },
+    {
+     "index": 357
+    }
+   ],
+   "judge_sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 219
+   },
+   "name": "run_hidden",
+   "ok": false,
+   "result": {
+    "cases_planned": 2033,
+    "cases_run": 2033,
+    "mismatches": 780,
+    "missing": 0,
+    "panics": 0,
+    "timed_out": false
+   },
+   "sandbox": {
+    "exit_code": 0,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 273
+   },
+   "status": "wrong_answer",
+   "wall_ms": 578
+  }
+ ],
+ "status": "wrong_answer",
+ "task_hash": "3467e3dd87fb73d9d42dcbeeb45823881c1e80b8b34c86b5496b5acc6b2a346a",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 4679
+ }
+}

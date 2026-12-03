@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "qwen3-8b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "5a63126fb9591b651f928e3e849c9dc8517cd1025d800f5afbcaad9845131c61",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "kv_line"
+ },
+ "cases": 2000,
+ "detail": "E0425",
+ "diagnostics": "error[E0425]: cannot find value `value` in this scope\n  --> src/lib.rs:74:17\n   |\n74 |                 value.push(c);\n   |                 ^^^^^ not found in this scope\n\nerror[E0425]: cannot find value `value` in this scope\n  --> src/lib.rs:77:18\n   |\n77 |             Some(value)\n   |                  ^^^^^ not found in this scope",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0425"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn kv_line(text: &str) -> Option<Vec<(String, String)>> {\n    let mut result = Vec::new();\n    for line in text.lines() {\n        let line = line.trim_start();\n        if line.is_empty() || line.starts_with('#') {\n            continue;\n        }\n        let parts: Vec<&str> = line.split('=').collect();\n        if parts.len() != 2 {\n            return None;\n        }\n        let key = parts[0].trim_end();\n        if key.is_empty() {\n            return None;\n        }\n        if !key.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '.' || c == '-') {\n            return None;\n        }\n        let value_part = parts[1];\n        let value = if value_part.starts_with('\"') {\n            let mut i = 1;\n            let mut quote = false;\n            let mut escaped = false;\n            let mut value = String::new();\n            while i < value_part.len() {\n                let c = value_part.chars().nth(i).unwrap();\n                if escaped {\n                    if c == '\"' {\n                        value.push('\"');\n                    } else if c == '\\\\' {\n                        value.push('\\\\');\n                    } else {\n                        return None;\n                    }\n                    escaped = false;\n                    i += 1;\n                } else if c == '\\\\' {\n                    escaped = true;\n                    i += 1;\n                } else if c == '\"' {\n                    quote = true;\n                    i += 1;\n                    break;\n                } else {\n                    value.push(c);\n                    i += 1;\n                }\n            }\n            if !quote || i == value_part.len() {\n                return None;\n            }\n            let mut j = i + 1;\n            while j < value_part.len() {\n                let c = value_part.chars().nth(j).unwrap();\n                if c.is_whitespace() {\n                    j += 1;\n                } else if c == '#' {\n                    break;\n                } else {\n                    return None;\n                }\n            }\n            Some(value)\n        } else {\n            let mut i = 0;\n            while i < value_part.len() {\n                let c = value_part.chars().nth(i).unwrap();\n                if c == '#' {\n                    break;\n                }\n                if c == '\"' {\n                    return None;\n                }\n                value.push(c);\n                i += 1;\n            }\n            Some(value)\n        };\n        if let Some(value) = value {\n            result.push((key.to_string(), value));\n        } else {\n            return None;\n        }\n    }\n    Some(result)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2666,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 3
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0425"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 369
+   },
+   "wall_ms": 412
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 393
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "7a68c3dd4a708065c62eecd36aa3f1921112244cb3cce8502464b3662c13c80a",
+ "task_version": 2,
+ "timing": {
+  "total_ms": 815
+ }
+}

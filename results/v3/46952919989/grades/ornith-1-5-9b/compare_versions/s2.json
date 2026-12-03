@@ -1,0 +1,113 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "544254d3f83e3897fe8f05480320acc6a2dd6c9d2fe984c9d45f52a8e89bdd8a",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "compare_versions"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error: expected type, found `|`\n  --> src/lib.rs:38:53\n   |\n38 |             let end = s[start..].find(|c: /* Type */| !c.is_ascii_digit()).unwrap_or(s.len());\n   |                                                     ^ expected type\n\nerror[E0308]: mismatched types\n --> src/lib.rs:3:9\n  |\n2 |     match parse(a) {\n  |           -------- this expression has type `Option<Version>`\n3 |         Ok(v1) => match parse(b) {\n  |         ^^^^^^ expected `Option<Version>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<Version>`\n             found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n --> src/lib.rs:4:13\n  |\n3 |         Ok(v1) => match parse(b) {\n  |                         -------- this expression has type `Option<Version>`\n4 |             Ok(v2) => Some(compare(v1, v2)),\n  |             ^^^^^^ expected `Option<Version>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<Version>`\n             found enum `Result<_, _>`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0282",
+  "E0308",
+  "E0605"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    match parse(a) {\n        Ok(v1) => match parse(b) {\n            Ok(v2) => Some(compare(v1, v2)),\n            None => None,\n        },\n        None => None,\n    }\n}\n\nstruct Version {\n    parts: Vec<u16>,\n    tag: Option<String>,\n}\n\nfn parse(s: &str) -> Option<Version> {\n    if !s.is_empty() && s.bytes().all(|b| b.is_ascii()) && !s.contains('\\t') {\n        let mut pos = 0;\n        let mut parts = Vec::new();\n        let mut tag: Option<String> = None;\n        while pos < s.len() {\n            if s.as_bytes()[pos] == b'.' {\n                pos += 1;\n                continue;\n            }\n            if s.as_bytes()[pos] == b'-' {\n                let rest = &s[pos + 1..];\n                if rest.is_empty() {\n                    return None;\n                }\n                if !rest.bytes().all(|c| c.is_ascii_lowercase()) {\n                    return None;\n                }\n                tag = Some(rest.to_string());\n                break;\n            }\n            let start = pos;\n            let end = s[start..].find(|c| !c.is_ascii_digit()).unwrap_or(s.len());\n            let num: String = s[start..end].parse().unwrap();\n            if num > 65535 {\n                return None;\n            }\n            parts.push(num as u16);\n            pos = end;\n        }\n        if parts.is_empty() {\n            return None;\n        }\n        Some(Version { parts, tag })\n    } else {\n        None\n    }\n}\n\nfn compare(a: Version, b: Version) -> std::cmp::Ordering {\n    let n = a.parts.len().max(b.parts.len());\n    for i in 0..n {\n        let pa = a.parts.get(i).copied().unwrap_or(0);\n        let pb = b.parts.get(i).copied().unwrap_or(0);\n        match pa.cmp(&pb) {\n            std::cmp::Ordering::Equal => continue,\n            ord => return ord,\n        }\n    }\n    match (a.tag, b.tag) {\n        (None, None) => std::cmp::Ordering::Equal,\n        (None, Some(_)) => std::cmp::Ordering::Greater,\n        (Some(_), None) => std::cmp::Ordering::Less,\n        (Some(ta), Some(tb)) => ta.cmp(&tb),\n    }\n}\n",
+  "fixed": "pub fn compare_versions(a: &str, b: &str) -> Option<std::cmp::Ordering> {\n    match parse(a) {\n        Ok(v1) => match parse(b) {\n            Ok(v2) => Some(compare(v1, v2)),\n            None => None,\n        },\n        None => None,\n    }\n}\n\nstruct Version {\n    parts: Vec<u16>,\n    tag: Option<String>,\n}\n\nfn parse(s: &str) -> Option<Version> {\n    if !s.is_empty() && s.bytes().all(|b| b.is_ascii()) && !s.contains('\\t') {\n        let mut pos = 0;\n        let mut parts = Vec::new();\n        let mut tag: Option<String> = None;\n        while pos < s.len() {\n            if s.as_bytes()[pos] == b'.' {\n                pos += 1;\n                continue;\n            }\n            if s.as_bytes()[pos] == b'-' {\n                let rest = &s[pos + 1..];\n                if rest.is_empty() {\n                    return None;\n                }\n                if !rest.bytes().all(|c| c.is_ascii_lowercase()) {\n                    return None;\n                }\n                tag = Some(rest.to_string());\n                break;\n            }\n            let start = pos;\n            let end = s[start..].find(|c: /* Type */| !c.is_ascii_digit()).unwrap_or(s.len());\n            let num: String = s[start..end].parse().unwrap();\n            if num > 65535.to_string() {\n                return None;\n            }\n            parts.push(num as u16);\n            pos = end;\n        }\n        if parts.is_empty() {\n            return None;\n        }\n        Some(Version { parts, tag })\n    } else {\n        None\n    }\n}\n\nfn compare(a: Version, b: Version) -> std::cmp::Ordering {\n    let n = a.parts.len().max(b.parts.len());\n    for i in 0..n {\n        let pa = a.parts.get(i).copied().unwrap_or(0);\n        let pb = b.parts.get(i).copied().unwrap_or(0);\n        match pa.cmp(&pb) {\n            std::cmp::Ordering::Equal => continue,\n            ord => return ord,\n        }\n    }\n    match (a.tag, b.tag) {\n        (None, None) => std::cmp::Ordering::Equal,\n        (None, Some(_)) => std::cmp::Ordering::Greater,\n        (Some(_), None) => std::cmp::Ordering::Less,\n        (Some(ta), Some(tb)) => ta.cmp(&tb),\n    }\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2098,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0282",
+    "E0308",
+    "E0605"
+   ],
+   "errors": 5,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 320
+   },
+   "wall_ms": 366
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 372
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 1
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "diagnostics_after": "error: expected type, found `|`\n  --> src/lib.rs:38:53\n   |\n38 |             let end = s[start..].find(|c: /* Type */| !c.is_ascii_digit()).unwrap_or(s.len());\n   |                                                     ^ expected type\n\nerror[E0308]: mismatched types\n --> src/lib.rs:3:9\n  |\n2 |     match parse(a) {\n  |           -------- this expression has type `Option<Version>`\n3 |         Ok(v1) => match parse(b) {\n  |         ^^^^^^ expected `Option<Version>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<Version>`\n             found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n --> src/lib.rs:4:13\n  |\n3 |         Ok(v1) => match parse(b) {\n  |                         -------- this expression has type `Option<Version>`\n4 |             Ok(v2) => Some(compare(v1, v2)),\n  |             ^^^^^^ expected `Option<Version>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<Version>`\n             found enum `Result<_, _>`",
+   "diagnostics_before": "error[E0308]: mismatched types\n --> src/lib.rs:3:9\n  |\n2 |     match parse(a) {\n  |           -------- this expression has type `Option<Version>`\n3 |         Ok(v1) => match parse(b) {\n  |         ^^^^^^ expected `Option<Version>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<Version>`\n             found enum `Result<_, _>`\n\nerror[E0308]: mismatched types\n --> src/lib.rs:4:13\n  |\n3 |         Ok(v1) => match parse(b) {\n  |                         -------- this expression has type `Option<Version>`\n4 |             Ok(v2) => Some(compare(v1, v2)),\n  |             ^^^^^^ expected `Option<Version>`, found `Result<_, _>`\n  |\n  = note: expected enum `Option<Version>`\n             found enum `Result<_, _>`\n\nerror[E0282]: type annotations needed\n  --> src/lib.rs:38:40\n   |\n38 |             let end = s[start..].find(|c| !c.is_ascii_digit()).unwrap_or(s.len());\n   |                                        ^   - type must be known at this point\n   |\nhelp: consider giving this closure parameter an explicit type\n   |\n38 |             let end = s[start..].find(|c: /* Type */| !c.is_ascii_digit()).unwrap_or(s.len());\n   |                                         ++++++++++++\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:40:22\n   |\n40 |             if num > 65535 {\n   |                ---   ^^^^^ expected `String`, found integer\n   |                |\n   |                expected because this is `String`\n   |\nhelp: try using a conversion method\n   |\n40 |             if num > 65535.to_string() {\n   |                           ++++++++++++\n\nerror[E0605]: non-primitive cast: `String` as `u16`\n  --> src/lib.rs:43:24\n   |\n43 |             parts.push(num as u16);\n   |                        ^^^^^^^^^^ an `as` expression can only be used to convert between primitive types or to coerce to a specific trait object",
+   "errors": 3,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 315
+   },
+   "wall_ms": 373
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "6f3cbdb3a890098c08dfc624b9a4b71bc986f1ce642fcc5c942de0ea75713243",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1124
+ }
+}

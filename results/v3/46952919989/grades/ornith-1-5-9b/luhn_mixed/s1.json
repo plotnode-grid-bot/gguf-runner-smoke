@@ -1,0 +1,86 @@
+{
+ "candidate": {
+  "model": "ornith-1-5-9b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "92a355f596b4d584d630797a0aaa9887c9813f111c618894304e07e685b00a34",
+  "run_id": "46952919989",
+  "sample_id": "s1",
+  "task": "luhn_mixed"
+ },
+ "cases": 2000,
+ "detail": "E0308",
+ "diagnostics": "error[E0308]: mismatched types\n  --> src/lib.rs:24:32\n   |\n24 |                     sep = Some(c);\n   |                           ---- ^ expected `u8`, found `char`\n   |                           |\n   |                           arguments to this enum variant are incorrect\n   |\nhelp: the type constructed contains `char` due to the type of the argument passed\n  --> src/lib.rs:24:27\n   |\n24 |                     sep = Some(c);\n   |                           ^^^^^-^\n   |                                |\n   |                                this argument influences the type of `Some`\nnote: tuple variant defined here\n  --> <toolchain>/library/core/src/option.rs:605:4\n\nerror[E0308]: mismatched types\n  --> src/lib.rs:25:43\n   |\n25 |                 } else if sep.unwrap() != c {\n   |                           ------------    ^ expected `u8`, found `char`\n   |                           |\n   |                           expected because this is `u8`",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0308"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn luhn_mixed(s: &str) -> bool {\n    if s.is_empty() {\n        return false;\n    }\n    let mut groups: Vec<Vec<u8>> = Vec::new();\n    let mut sep: Option<u8> = None;\n    let mut cur: Vec<u8> = Vec::new();\n    for c in s.chars() {\n        match c {\n            '0'..='9' => {\n                if !matches!(c, '0'..='9') || c as u8 > 127 {\n                    return false;\n                }\n                cur.push(c as u8);\n            }\n            ' ' | '-' => {\n                if !matches!(c, ' ' | '-') {\n                    return false;\n                }\n                if cur.is_empty() {\n                    return false;\n                }\n                if sep.is_none() {\n                    sep = Some(c);\n                } else if sep.unwrap() != c {\n                    return false;\n                }\n                groups.push(cur);\n                cur.clear();\n            }\n            _ => return false,\n        }\n    }\n    if cur.is_empty() && groups.is_empty() {\n        return false;\n    }\n    let total = groups.iter().map(|g| g.len()).sum::<usize>() + cur.len();\n    if !(13..=19).contains(&total) || total == 0 {\n        return false;\n    }\n    let mut all_zero = true;\n    for g in &groups {\n        if g.iter().any(|&d| d != b'0') {\n            all_zero = false;\n            break;\n        }\n    }\n    if all_zero {\n        return false;\n    }\n    for c in cur.iter() {\n        if *c == b'0' {\n            all_zero = false;\n        } else {\n            all_zero = true;\n            break;\n        }\n    }\n    if all_zero {\n        return false;\n    }\n    if groups.len() > 0 && groups.iter().any(|g| g.len() != 4) {\n        return false;\n    }\n    let last = groups.len();\n    for i in 0..last {\n        if groups[i].len() == 4 && i == last - 1 {\n            return false;\n        }\n    }\n    let mut sum = 0;\n    let mut pos = 0;\n    for g in groups.iter().rev() {\n        for &d in g.iter().rev() {\n            let v = (d - b'0') as u32;\n            if pos % 2 == 1 {\n                let dv = v * 2;\n                if dv > 9 {\n                    sum += dv - 9;\n                } else {\n                    sum += dv;\n                }\n            } else {\n                sum += v;\n            }\n            pos += 1;\n        }\n    }\n    for &d in cur.iter().rev() {\n        let v = (d - b'0') as u32;\n        if pos % 2 == 1 {\n            let dv = v * 2;\n            if dv > 9 {\n                sum += dv - 9;\n            } else {\n                sum += dv;\n            }\n        } else {\n            sum += v;\n        }\n        pos += 1;\n    }\n    sum % 10 == 0\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 2604,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 1
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0308"
+   ],
+   "errors": 2,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 471
+   },
+   "wall_ms": 536
+  },
+  {
+   "changed": false,
+   "name": "autofix",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 267
+   },
+   "wall_ms": 311
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "80b4f0505e00220a183f28dc7ac5903b10f463541c7f47bdb4d10821c714eda1",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 854
+ }
+}

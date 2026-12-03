@@ -1,0 +1,56 @@
+{
+ "candidate": {
+  "model": "gemma4-e2b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "2d23e4c020f28e5734d4fdb1eb68967557f95a53a1b4a0b24723692e7ab981df",
+  "run_id": "46952919989",
+  "sample_id": "s0",
+  "task": "tokenize"
+ },
+ "cases": 2000,
+ "detail": "line 70: unsafe is not allowed",
+ "diagnostics": null,
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn tokenize(src: &str) -> Result<Vec<String>, usize> {\n    let mut current_index = 0;\n    let src_bytes = src.as_bytes();\n    let len = src_bytes.len();\n    let mut tokens = Vec::new();\n\n    if len == 0 {\n        return Ok(tokens);\n    }\n\n    while current_index < len {\n        let current_char = src_bytes[current_index] as char;\n\n        if current_char.is_whitespace() {\n            current_index += 1;\n            continue;\n        }\n\n        // 1. Number\n        if current_char.is_ascii_digit() {\n            let start = current_index;\n            let mut end = start;\n            while end < len && src_bytes[end].is_ascii_digit() {\n                end += 1;\n            }\n            let num_str = std::str::from_utf8(&src_bytes[start..end]).unwrap();\n            let num_len = end - start;\n\n            if num_len > 1 && src_bytes[start] == b'0' {\n                return Err(start);\n            }\n\n            let num_val = num_str.parse::<u32>().unwrap();\n            if num_val > 65535 {\n                return Err(start);\n            }\n\n            let next_char_is_letter_or_underscore = end < len && (src_bytes[end] as char).is_ascii_alphabetic() || src_bytes[end] == b'_';\n            if next_char_is_letter_or_underscore {\n                return Err(start);\n            }\n\n            tokens.push(format!(\"num:{}\", num_str));\n            current_index = end;\n            continue;\n        }\n\n        // 2. Word (Letter or Underscore)\n        if current_char.is_ascii_alphabetic() || current_char == '_' {\n            let start = current_index;\n            let mut end = start;\n            while end < len && (src_bytes[end] as char).is_ascii_alphanumeric() || src_bytes[end] == b'_' {\n                end += 1;\n            }\n            let word = std::str::from_utf8(&src_bytes[start..end]).unwrap();\n\n            if word == \"let\" || word == \"fn\" || word == \"return\" {\n                tokens.push(format!(\"key:{}\", word));\n            } else {\n                tokens.push(format!(\"name:{}\", word));\n            }\n            current_index = end;\n            continue;\n        }\n\n        // 3. Operators\n        // Two-character operators\n        if current_index + 1 < len {\n            let next_char = src_bytes[current_index + 1];\n            let two_char_str = unsafe { std::str::from_utf8_unchecked(&[src_bytes[current_index], next_char]) };\n\n            match two_char_str {\n                \"==\" | \"!=\" | \"<=\" | \">=\" => {\n                    tokens.push(format!(\"op:{}\", &two_char_str[..2]));\n                    current_index += 2;\n                    continue;\n                }\n                _ => {}\n            }\n        }\n\n        // Single-character operators\n        let single_char = current_char;\n        let op_chars = ['=', '!', '<', '>', '+', '-', '*', '/', '(', ')', '{', '}', ';', ',', '_'];\n        let is_operator = op_chars.contains(&single_char);\n\n        if is_operator {\n            tokens.push(format!(\"op:{}\", single_char as char));\n            current_index += 1;\n            continue;\n        }\n\n        // 4. Error\n        // Any other character is an error.\n        return Err(current_index);\n    }\n\n    Ok(tokens)\n}\n",
+  "fixed": null
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 3172,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": {
+    "detail": "unsafe is not allowed",
+    "line": 70,
+    "rule": "keyword"
+   },
+   "name": "scan",
+   "ok": false,
+   "wall_ms": 0
+  }
+ ],
+ "status": "banned_construct",
+ "task_hash": "a049bd5582346aff480be1251810d7118034571d8c943dadf893e1dc7da70d0c",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 3
+ }
+}

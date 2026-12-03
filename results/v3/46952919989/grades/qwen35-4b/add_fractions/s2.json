@@ -1,0 +1,111 @@
+{
+ "candidate": {
+  "model": "qwen35-4b",
+  "protocol": "v3-whole-fn-1",
+  "raw_sha256": "c7544933171d673c2293f25b69b47354471058f9285306626186c45bd8499f22",
+  "run_id": "46952919989",
+  "sample_id": "s2",
+  "task": "add_fractions"
+ },
+ "cases": 2000,
+ "detail": "E0277",
+ "diagnostics": "error[E0277]: cannot divide `i64` by `Option<i64>`\n  --> src/lib.rs:61:17\n   |\n61 |     Some((abs_a / gcd) * abs_b)\n   |                 ^ no implementation for `i64 / Option<i64>`\n   |\n   = help: the trait `Div<Option<i64>>` is not implemented for `i64`\nhelp: the following other types implement trait `Div<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:488:8\n   |\n   = note: `i64` implements `Div`\n  ::: <toolchain>/library/core/src/ops/arith.rs:505:1\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&i64` implements `Div<i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `i64` implements `Div<&i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&i64` implements `Div`\n   = note: this error originates in the macro `div_impl_integer` (in Nightly builds, run with -Z macro-backtrace for more info)",
+ "evaluator_hash": "180c1e801cf474e1f951bf5dc7028f29375e2e5d5bb469a09fcd5f872171dfe4",
+ "extracted_from": "raw_completion",
+ "rustc_codes": [
+  "E0277",
+  "E0384"
+ ],
+ "schema": "v3-grade-1",
+ "seed": 5620805888682154442,
+ "sources": {
+  "extracted": "pub fn add_fractions(a: (i64, i64), b: (i64, i64)) -> Option<(i64, i64)> {\n    let (num_a, den_a) = a;\n    let (num_b, den_b) = b;\n\n    if den_a == 0 || den_b == 0 {\n        return None;\n    }\n\n    // Calculate common denominator\n    let common_den = common_denominator(den_a, den_b);\n    if common_den.is_none() {\n        return None;\n    }\n\n    let common_den = common_den.unwrap();\n\n    // Calculate new numerators\n    let num_a_scaled = num_a * (common_den / den_a);\n    let num_b_scaled = num_b * (common_den / den_b);\n\n    let sum_num = num_a_scaled + num_b_scaled;\n\n    // Check if the result fits in i64 after reduction\n    // We need to check if sum_num / gcd fits in i64 and if the denominator fits\n    if let Some(gcd) = gcd_of(sum_num, common_den) {\n        let reduced_num = sum_num / gcd;\n        let reduced_den = common_den / gcd.abs();\n\n        // Check if reduced_num fits in i64\n        if reduced_num < i64::MIN || reduced_num > i64::MAX {\n            return None;\n        }\n\n        // Ensure denominator is positive and fix sign\n        if reduced_den < 0 {\n            reduced_num = -reduced_num;\n            reduced_den = -reduced_den;\n        }\n\n        // Check if reduced_den fits in i64\n        if reduced_den > i64::MAX {\n            return None;\n        }\n\n        Some((reduced_num, reduced_den))\n    } else {\n        None\n    }\n}\n\nfn common_denominator(a: i64, b: i64) -> Option<i64> {\n    if a == 0 {\n        return Some(b);\n    }\n    if b == 0 {\n        return Some(a);\n    }\n    let abs_a = a.abs();\n    let abs_b = b.abs();\n    let gcd = gcd_of(abs_a, abs_b);\n    Some((abs_a / gcd) * abs_b)\n}\n\nfn gcd_of(a: i64, b: i64) -> Option<i64> {\n    let mut x = a.abs();\n    let mut y = b.abs();\n    if x == 0 {\n        return Some(y);\n    }\n    if y == 0 {\n        return Some(x);\n    }\n    let mut result = Some(x);\n    while y != 0 {\n        let temp = x % y;\n        x = y;\n        y = temp;\n    }\n    result\n}\n",
+  "fixed": "pub fn add_fractions(a: (i64, i64), b: (i64, i64)) -> Option<(i64, i64)> {\n    let (num_a, den_a) = a;\n    let (num_b, den_b) = b;\n\n    if den_a == 0 || den_b == 0 {\n        return None;\n    }\n\n    // Calculate common denominator\n    let common_den = common_denominator(den_a, den_b);\n    if common_den.is_none() {\n        return None;\n    }\n\n    let common_den = common_den.unwrap();\n\n    // Calculate new numerators\n    let num_a_scaled = num_a * (common_den / den_a);\n    let num_b_scaled = num_b * (common_den / den_b);\n\n    let sum_num = num_a_scaled + num_b_scaled;\n\n    // Check if the result fits in i64 after reduction\n    // We need to check if sum_num / gcd fits in i64 and if the denominator fits\n    if let Some(gcd) = gcd_of(sum_num, common_den) {\n        let mut reduced_num = sum_num / gcd;\n        let mut reduced_den = common_den / gcd.abs();\n\n        // Check if reduced_num fits in i64\n        if reduced_num < i64::MIN || reduced_num > i64::MAX {\n            return None;\n        }\n\n        // Ensure denominator is positive and fix sign\n        if reduced_den < 0 {\n            reduced_num = -reduced_num;\n            reduced_den = -reduced_den;\n        }\n\n        // Check if reduced_den fits in i64\n        if reduced_den > i64::MAX {\n            return None;\n        }\n\n        Some((reduced_num, reduced_den))\n    } else {\n        None\n    }\n}\n\nfn common_denominator(a: i64, b: i64) -> Option<i64> {\n    if a == 0 {\n        return Some(b);\n    }\n    if b == 0 {\n        return Some(a);\n    }\n    let abs_a = a.abs();\n    let abs_b = b.abs();\n    let gcd = gcd_of(abs_a, abs_b);\n    Some((abs_a / gcd) * abs_b)\n}\n\nfn gcd_of(a: i64, b: i64) -> Option<i64> {\n    let mut x = a.abs();\n    let mut y = b.abs();\n    if x == 0 {\n        return Some(y);\n    }\n    if y == 0 {\n        return Some(x);\n    }\n    let result = Some(x);\n    while y != 0 {\n        let temp = x % y;\n        x = y;\n        y = temp;\n    }\n    result\n}\n"
+ },
+ "stages": [
+  {
+   "name": "validate",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "chars": 1943,
+   "field": "raw_completion",
+   "method": "fenced",
+   "name": "extract",
+   "notes": [],
+   "ok": true,
+   "pub_added": false,
+   "status": "ok",
+   "wall_ms": 2
+  },
+  {
+   "hit": null,
+   "name": "scan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "name": "materialize",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277",
+    "E0384"
+   ],
+   "errors": 3,
+   "name": "check",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 266
+   },
+   "wall_ms": 310
+  },
+  {
+   "changed": true,
+   "name": "autofix",
+   "ok": true,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 321
+   },
+   "wall_ms": 370
+  },
+  {
+   "hit": null,
+   "name": "rescan",
+   "ok": true,
+   "wall_ms": 0
+  },
+  {
+   "codes": [
+    "E0277"
+   ],
+   "diagnostics_after": "error[E0277]: cannot divide `i64` by `Option<i64>`\n  --> src/lib.rs:61:17\n   |\n61 |     Some((abs_a / gcd) * abs_b)\n   |                 ^ no implementation for `i64 / Option<i64>`\n   |\n   = help: the trait `Div<Option<i64>>` is not implemented for `i64`\nhelp: the following other types implement trait `Div<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:488:8\n   |\n   = note: `i64` implements `Div`\n  ::: <toolchain>/library/core/src/ops/arith.rs:505:1\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&i64` implements `Div<i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `i64` implements `Div<&i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&i64` implements `Div`\n   = note: this error originates in the macro `div_impl_integer` (in Nightly builds, run with -Z macro-backtrace for more info)",
+   "diagnostics_before": "error[E0277]: cannot divide `i64` by `Option<i64>`\n  --> src/lib.rs:61:17\n   |\n61 |     Some((abs_a / gcd) * abs_b)\n   |                 ^ no implementation for `i64 / Option<i64>`\n   |\n   = help: the trait `Div<Option<i64>>` is not implemented for `i64`\nhelp: the following other types implement trait `Div<Rhs>`\n  --> <toolchain>/library/core/src/ops/arith.rs:488:8\n   |\n   = note: `i64` implements `Div`\n  ::: <toolchain>/library/core/src/ops/arith.rs:505:1\n   |\n   = note: in this macro invocation\n  --> <toolchain>/library/core/src/internal_macros.rs:22:8\n   |\n   = note: `&i64` implements `Div<i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:33:8\n   |\n   = note: `i64` implements `Div<&i64>`\n  ::: <toolchain>/library/core/src/internal_macros.rs:44:8\n   |\n   = note: `&i64` implements `Div`\n   = note: this error originates in the macro `div_impl_integer` (in Nightly builds, run with -Z macro-backtrace for more info)\n\nerror[E0384]: cannot assign twice to immutable variable `reduced_num`\n  --> src/lib.rs:36:13\n   |\n26 |         let reduced_num = sum_num / gcd;\n   |             ----------- first assignment to `reduced_num`\n...\n36 |             reduced_num = -reduced_num;\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n26 |         let mut reduced_num = sum_num / gcd;\n   |             +++\n\nerror[E0384]: cannot assign twice to immutable variable `reduced_den`\n  --> src/lib.rs:37:13\n   |\n27 |         let reduced_den = common_den / gcd.abs();\n   |             ----------- first assignment to `reduced_den`\n...\n37 |             reduced_den = -reduced_den;\n   |             ^^^^^^^^^^^^^^^^^^^^^^^^^^ cannot assign twice to immutable variable\n   |\nhelp: consider making this binding mutable\n   |\n27 |         let mut reduced_den = common_den / gcd.abs();\n   |             +++\n\nwarning: variable does not need to be mutable\n  --> src/lib.rs:73:9\n   |\n73 |     let mut result = Some(x);\n   |         ----^^^^^^\n   |         |\n   |         help: remove this `mut`\n   |\n   = note: `#[warn(unused_mut)]` (part of `#[warn(unused)]`) on by default",
+   "errors": 1,
+   "name": "recheck",
+   "ok": false,
+   "sandbox": {
+    "exit_code": 101,
+    "oom_killed": false,
+    "timed_out": false,
+    "wall_ms": 316
+   },
+   "wall_ms": 367
+  }
+ ],
+ "status": "compile_error",
+ "task_hash": "f5d5212266241e4b2b25dfa8b36af78feb1b8f6e6557e15b3115de40b663a047",
+ "task_version": 1,
+ "timing": {
+  "total_ms": 1059
+ }
+}
