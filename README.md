@@ -1,6 +1,6 @@
 # GGUF runner: propose, then prove
 
-Status as of 2026-12-02.
+Status as of 2026-12-03.
 
 This repo runs small open-weight coding models on free GitHub-hosted runners and checks what they write.
 
@@ -27,7 +27,7 @@ The repo is **public on purpose**. A public repo gets the 16 GB standard runner.
 
 ## What works today
 
-Status as of 2026-12-02.
+Status as of 2026-12-03.
 
 | Part | State | Where to read more |
 | --- | --- | --- |
@@ -38,8 +38,9 @@ Status as of 2026-12-02.
 | Model registry | 16 models with pinned revision and sha256 | [docs/MODELS.md](docs/MODELS.md) |
 | Board | Wilson intervals, exact McNemar test, incomplete models never ranked | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) |
 | Lab | Seven engine experiments, 18 run directories (one is empty) | `results/lab/`, [docs/FINDINGS.md](docs/FINDINGS.md) |
-| Real-work check | Survey and acceptance check for tests that kill mutants in a public Rust workspace. No model has been run on it yet | [v3/realwork/README.md](v3/realwork/README.md) |
-| Rounds, attempt log, sets | Planned, not on `main` | [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Real-work check | Mutant-killer job for a public Rust workspace. Two runs done; the sensitivity step of the pre-filter needs `cargo-mutants` on the runner and so has not run yet | [v3/realwork/README.md](v3/realwork/README.md) |
+| Rounds, attempt log, sets | On `main` and run. A board run commits its own attempt log; sets are built per task family | `v3/rounds/`, `v3/sets/`, [docs/ROADMAP.md](docs/ROADMAP.md) |
+| Concurrency | Measured, not assumed: 7 to 9 jobs at once on this account against a documented 20 | [docs/notes/concurrency-2026-12-03.md](docs/notes/concurrency-2026-12-03.md) |
 
 ## Quick start
 
@@ -88,7 +89,7 @@ python3 v3/taskkit/admit.py grid_walk # admit one task (needs cargo)
 | `results/lab/` | Lab results, one directory per run id |
 | `results/v3/` | Published v3 boards. It appears after the first run with `publish=true` |
 | `pins.json` | The pinned llama.cpp builds, by architecture |
-| `.github/workflows/` | `v3-run`, `v3-admit`, `v3-selftest`, `gguf-lab`, `ci`, and the frozen baseline workflows |
+| `.github/workflows/` | `v3-run`, `v3-admit`, `v3-selftest`, `v3-round`, `v3-set-run`, `gguf-lab`, `ci`, `concurrency-probe`, and the frozen baseline workflows |
 | `docs/` | The documents listed below |
 
 ## The old baseline is frozen

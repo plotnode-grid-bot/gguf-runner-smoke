@@ -2,6 +2,17 @@
 
 Newest first. Dates are UTC days.
 
+## Concurrency measured; the attempt log says how an attempt failed
+
+- **Concurrent jobs on this account are 7 to 9, not the documented 20.** The first account hits exactly 20, so the figure is reachable; this one, a day old, does not. Not per-architecture, not a queueing artefact, not per-repository, and the first account's earlier ceiling of 10 was a cap agreed with another team rather than GitHub's. `docs/notes/concurrency-2026-12-03.md` has the record, FINDINGS 11f the summary. New: `.github/workflows/concurrency-probe.yml` and `scripts/peak_concurrency.py` to re-measure instead of assuming. The first suite-2 round here (47210061585) was dispatched, held at 6 of 39 jobs, and was cancelled at the owner's request to clear the queue; nothing from it was published.
+- **The attempt log is written by a board run**, not only by a set-run. `v3-run.yml`'s publish job commits `results/v3/log/attempts-<run id>.jsonl`; the hand backfill it relied on appeared in no runbook.
+- **Rows say how an attempt failed, not only where it stopped**: `rustc_codes`, `first_fail_index` and `fail_cases`, read out of the grade records the judge already wrote. Codes accumulate from the first check onwards, so an accepted attempt can carry codes its one autofix round repaired, which separates "compiled first time" from "was repaired into something that runs". No hidden test material moves: only a case number is taken, never an input or an expected answer.
+- **`task_subfamily` is recorded beside `task_family`.** The catalog has always carried both (3 families, 31 subfamilies) and `load_catalog` dropped the finer one, so no row could record it. Nothing selects by it yet.
+- **Run 47183100659 imported from the first account.** Meant as the stability check for the top four; all 1,328 replies are byte-identical to run 47036852701's, so arm64 generation reproduces exactly and repeating a configuration measures the hidden seed rather than the model. Between 0 and 18 percent of each model's accepted answers pass one seed and fail another. FINDINGS 11e.
+- **`v3-selftest` is green again.** It was red on both accounts on one test, and the cause was not the pipeline: the differential's sensitivity step calls `cargo mutants --list`, nothing installs cargo-mutants, and the failure was swallowed into an empty sibling list, so the method reported "insensitive" for a measurement never made. The listing failure now raises and the result kind is `sensitivity_unchecked`, kept and never dropped. The check still needs cargo-mutants on the runner to run for real.
+- **Training on our own filter's labels** teaches the model the filter's blind spots, which no board can detect because every board uses the same filter. Recorded as a constraint; the roadmap row now requires a hand audit of the training corpus before a tuned model is reported as better.
+- New notes: `docs/notes/always-on-loop-design.md` (a 24/7 scheduling loop, proposal only) and `docs/notes/phase5-training-research-brief.md` (the feasibility question for training our own models, for outside researchers).
+
 ## Moved to the second account
 
 - The repo now runs on the owner's second account (`plotnode-grid-bot`), which is dedicated to these runs and has the full 20 concurrent runners. `v3-run.yml`'s generate matrix goes from `max-parallel: 10` to `20`. The first account keeps its history and any run still in flight there.

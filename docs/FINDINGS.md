@@ -290,6 +290,75 @@ Low confidence: one run per model, six models, small held-out splits. The point 
 
 **Mutant killers at target commit 68fa22f** (run 47047548090, the refreshed 16 mutants). Not a usable result: all 14 privacy-gate mutants were graded "infra" because that package's CLI integration tests fail inside the run sandbox on the unmodified code, so the baseline check refused the package. The 2 flynn mutants were graded: one test from Qwen3.5-9B accepted. A fix (exclude targets that fail on the unmodified code, record them, never count them) is being built; the run is repeated after it.
 
+## 11e. The second run of the top four measures the hidden seed, not the model (2026-12-03)
+
+Run 47183100659 was dispatched on the first account as the stability check for the
+top four models on suite 2, and finished after the move; its board was imported
+here unchanged.
+
+**Every one of its 1,328 replies is byte-identical to run 47036852701's**, all four
+models, all four samples per task. Generation on arm64 reproduces exactly, which is
+what section 5 says it should do: one chip type, one thread count, fixed seeds. So
+repeating a configuration on one architecture is not a second sample of anything in
+the model, and the backlog item "a second run per model for stability" cannot
+measure sampler variance that way. To measure that, a run has to vary the sampler
+seeds.
+
+What did change between the two runs is the hidden seed (4764000334515816628, then
+3369872201081485443) and the evaluator hash. So the pair measures something else,
+and something more useful: how much an accepted answer depends on which hidden cases
+it was asked.
+
+| Model | run 47036852701 | run 47183100659 | lost | gained | exact McNemar |
+| --- | --- | --- | --- | --- | --- |
+| gemma4-26b-a4b-iq3 | 63/83 (66-84) | 63/83 (66-84) | 0 | 0 | 1.0 |
+| gpt-oss-20b | 54/83 (54-74) | 54/83 (54-74) | 6 | 6 | 1.0 |
+| qwen36-35b-a3b | 43/83 (41-62) | 44/83 (42-63) | 6 | 7 | 1.0 |
+| gemma4-e4b | 40/83 (38-59) | 34/83 (31-52) | 7 | 1 | 0.0703 |
+
+The counts barely move; which tasks pass does. Between 0 and 18 percent of each
+model's accepted answers pass one seed and fail another, and the best model is the
+only one at zero. Newly failing for gemma4-e4b: apply_inventory, apply_ledger,
+clip_spans, dependency_order, lru_trace, split_fields, strip_comments. For
+gpt-oss-20b: decode_base32, eval_rpn, rle_decode, spiral_order, strip_comments,
+to_base. Fourteen tasks went unsolved by all four.
+
+Two things follow. A single run's per-task verdict is noisier than its headline
+count looks, which matters because the set builder works from per-task estimates.
+And this is a measurement of the checker's discriminating power at this case count,
+not of the models: an answer that passes one seed and fails the next was only
+accidentally correct.
+
+## 11f. Concurrent jobs: 20 on the first account, 7 to 9 on the second (2026-12-03)
+
+Full record in [notes/concurrency-2026-12-03.md](notes/concurrency-2026-12-03.md).
+Method: `scripts/peak_concurrency.py` over published job timings, and
+`.github/workflows/concurrency-probe.yml` for a live measurement.
+
+GitHub documents 20 concurrent standard-runner jobs for a Free account. That had
+been assumed here, never measured, and it is wrong for the new account.
+
+| Probe | Asked for | Peak concurrent | Run |
+| --- | --- | --- | --- |
+| x64, one repository, empty queue | 24 | 7 | 47222084761 |
+| arm64, one repository, empty queue | 24 | 8 | 47223594734 |
+| arm64, one repository, empty queue | 24 | 9 | 47224813007 |
+| arm64, two repositories at once | 48 | **9 combined** | 47224813007 with a second repository |
+| the first suite-2 round here | 39 | 6 | 47210061585 (cancelled) |
+| first account, account-wide survey, 14 days | — | **20** | peak at 2026-11-29T05:40:32Z |
+
+So the documented figure is reachable: the first account hits exactly 20. This
+account, one day old, does not. It is not per-architecture (arm64 beat x64), not a
+queueing artefact (empty queue, one architecture), not per-repository (two
+repositories share one pool, which is what GitHub documents), and the first
+account's earlier ceiling of 10 was a cap the owner had agreed with another team,
+not GitHub's. Undocumented new-account throttling is what is left.
+
+Also measured, from the same survey: of the 57 non-archived repositories the first
+account owns, three use Actions, and `gguf-runner-smoke` is 60 percent of its
+Actions time (181 of about 300 job-hours in 14 days) from a tenth of its jobs.
+`v3 run` alone is 45 percent of the account's time across 106 jobs.
+
 ## 11. Not verifiable from the repo alone
 
 | Fact | Source |

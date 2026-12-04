@@ -245,10 +245,46 @@ During an outage:
 | What | Where | Who writes it |
 | --- | --- | --- |
 | v3 board and grades | `results/v3/<run id>/` | The `publish` job of `v3-run.yml`, only when `publish=true`. Only the `contents: write` job can commit |
+| The attempt log | `results/v3/log/attempts-<run id>.jsonl` | The same `publish` job, from 2026-12-03. `v3-set-run.yml` writes its own rows from the rounds |
 | Lab results | `results/lab/<run id>/<model id>/` | The publish job of `gguf-lab.yml`, when `publish` is on (the default) |
 | Baseline boards | `results/latest`, `results/rust/latest`, `results/rung2/latest`, `results/harness/`, `results/runs/` | The old workflows. Frozen |
 
 Publishing copies a fixed list of files and skips links, odd names and files over 2.5 MB. `results/v3/<run id>/` holds `candidates/`, `gen/`, `grades/`, `evaluation.json`, `completeness.json`, `expected.json`, `board.json`, `board.md` and `manifest.json`. Hidden failing inputs are not in the grades. Do not delete published result directories: they are the dataset.
+
+## Bring in a run published on another account
+
+A run dispatched on one account commits its board to that account's repository.
+To bring it here (both repositories are public, so no token is needed):
+
+```bash
+git remote add old https://github.com/<owner>/gguf-runner-smoke.git
+git fetch old main --depth=3
+git checkout old/main -- results/v3/<run id>
+python3 -m v3.rounds.log backfill --run-dir results/v3/<run id>
+```
+
+The backfill writes `results/v3/log/attempts-<run id>.jsonl` from the published
+folder. Nothing is regraded. Say in the commit message which repository and commit
+it came from, because the run id alone no longer says where it ran.
+
+## Measure how many jobs this account runs at once
+
+Do this before sizing a wide run, and whenever a round seems to be queueing more
+than it should. Documented limits have not matched measurement here; see
+[notes/concurrency-2026-12-03.md](notes/concurrency-2026-12-03.md).
+
+```bash
+# Start it against an empty queue, or it measures the queue, not the limit.
+gh workflow run concurrency-probe.yml --ref main -f runner=x64 -f jobs=24 -f seconds=120
+python3 scripts/peak_concurrency.py <run id> --prefix probe
+
+# What a past run actually achieved, here or in any public repository:
+python3 scripts/peak_concurrency.py <run id> [--repo OWNER/NAME] --prefix generate
+```
+
+A round that saturates the account makes every other job queue behind it, `ci` and
+`v3-admit` included. Check for an empty queue before starting one, and expect no CI
+feedback until it drains.
 
 ## Rules for changing this repo
 

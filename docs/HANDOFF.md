@@ -28,25 +28,21 @@ on 2026-12-03 moved to the owner's second account,
 still in flight there, but new runs start here. From here the methods go on to test
 all of the owner's repos.
 
-**Concurrency is measured, not assumed, and it has never reached 20.** GitHub
-documents 20 concurrent standard-runner jobs for a Free account, personal or
-organisation alike, with arm64 drawing on the same pool. Measured peaks of
-`ubuntu-24.04-arm` generate jobs:
+**Concurrency is measured, not assumed, and this account gets 7 to 9, not 20.**
+Full record and method in
+[docs/notes/concurrency-2026-12-03.md](notes/concurrency-2026-12-03.md), summary in
+FINDINGS 11f. GitHub documents 20 concurrent standard-runner jobs for a Free
+account, and the first account hits exactly 20; this one, one day old, peaks at 7
+to 9. It is not per-architecture, not a queueing artefact, and not per-repository
+(two repositories share one pool, which is what GitHub documents, so a free
+organisation would not help either). Undocumented new-account throttling is what
+is left; a support ticket and time are the two things worth trying.
 
-| Account | Run | Jobs asked for | `max-parallel` | Peak concurrent |
-| --- | --- | --- | --- | --- |
-| rafe-walker | 47036852701 | 14 | 17 | **10** |
-| rafe-walker | 47154739110 | 12 | 10 | 10 (capped) |
-| rafe-walker | 47183100659 | 9 | 10 | 9 (all) |
-| plotnode-grid-bot | 47210061585 | 39 | 20 | **6** |
-
-So 20 was an assumption taken from the documentation and never observed on either
-account. `v3-run.yml`'s matrix cap is 20, which is a ceiling, not a promise. The
-leading explanation is arm64 runner capacity rather than the account's job limit,
-because every measurement above is an arm64 run; it is not settled. Two things
-would settle it: an x64 run measured against an empty queue, and a support ticket
-(GitHub Support can raise a concurrency limit on request). Until then, size work
-from the measured peak, not from the table in the docs.
+So `v3-run.yml`'s `max-parallel: 20` is a ceiling, not a promise. **Size work from
+the measured peak**, and expect a saturated round to make every other job on the
+account queue behind it: during run 47210061585, `ci` runs from ordinary pushes
+waited more than 25 minutes. `scripts/peak_concurrency.py` and
+`.github/workflows/concurrency-probe.yml` re-measure it on demand.
 
 ## 2. Overall status: phase 4 of 6
 
@@ -108,6 +104,10 @@ Supporting machinery, all on `main`:
 - `saw-boundary.yml`, `saw-probe.yml` — the S.A.W. agent-login confinement test and
   the runner-capability probe.
 - `ci.yml` — unit tests on every push.
+- `concurrency-probe.yml` — hand-started. Fans out N trivial jobs on one runner
+  label to measure how many this account really runs at once; read the answer
+  with `scripts/peak_concurrency.py`. See
+  [notes/concurrency-2026-12-03.md](notes/concurrency-2026-12-03.md).
 - `gguf-*.yml` — the older smoke/bench/arena/harness/lab workflows from phase 0,
   kept and hardened. `gguf-split.yml` is the split-across-runners track, **left
   alone by decision** (do not modify it or `split.json`, `scripts/split_*`,
@@ -151,9 +151,16 @@ qwen3-8b 11, granite-4-2-8b 10, ornith-1-5-9b 9, deepseek-coder-6.7b 5. Runs
 47154739110 (four more). pass@4: gemma4-26b-a4b-iq3 63, gemma4-26b-a4b Q3_K_M 56,
 gpt-oss-20b 54, qwen36-35b-a3b 43, gemma4-e4b 40, qwen3-coder-30b-a3b 37,
 qwen3-coder-reap-25b-a3b 32, qwen35-9b 27, gemma4-e2b 20, qwen3-8b 17. A second run
-of the top four (47183100659) is the stability check and tests the **quant
-surprise**: the smaller IQ3 quant of Gemma 26B (63) outscored the higher-quality
-Q3_K_M (56), intervals overlapping, so it may be noise.
+of the top four (47183100659) was meant to be the stability check. It landed, and
+it answered a different question: **every one of its 1,328 replies is
+byte-identical to the first run's**, so arm64 generation reproduces exactly and
+repeating a configuration measures nothing about the model. What differed was the
+hidden seed, so the pair measures how much an accepted answer depends on which
+hidden cases it was asked: counts barely moved (63/63, 54/54, 43/44, 40 to 34)
+while 0 to 18 percent of each model's passing tasks changed identity. FINDINGS 11e.
+The **quant surprise** is still open: the smaller IQ3 quant of Gemma 26B (63)
+outscored the higher-quality Q3_K_M (56), intervals overlapping, so it may be
+noise.
 
 **Model sets** (`results/v3/sets/sets-2026-12-03c.md`): all families → gpt-oss-20b +
 gemma4-26b-a4b, selection 81%, held-out 10/16. Per family: text, state and numeric
@@ -198,8 +205,11 @@ Confirmed on real runners:
 - The mutant-killer job end to end; baseline-exclusion fix verified on a fixture.
 
 Where testing **stopped / is still open**:
-- **Second run per model** (stability) — one run (47183100659) in flight; the rest not
-  yet done. Every ranking so far is one run per model.
+- **Second run per model** (stability) — the first attempt (47183100659) landed and
+  showed the method was wrong: on one architecture a repeated configuration
+  reproduces byte for byte, so it measures the hidden seed, not the model
+  (FINDINGS 11e). To measure sampler variance a run has to vary the sampler seeds.
+  Every ranking so far is still one run per model.
 - **Reply-length experiment** — queued. Two tasks (gnu_time_block, metrics_record)
   can't be solved within the 1024-token cap; the test raises it to 2048.
 - **Mutant rerun on current FlynnOS** — queued; will confirm privacy-gate mutants now
@@ -209,6 +219,14 @@ Where testing **stopped / is still open**:
   needed. `docs/notes/unsolved-13.md`.
 - **Full cargo-mutants survey of FlynnOS** at the pinned commit — the refreshed pool
   leans on FlynnOS's own missed-mutant lock; a full survey would find more. Not run.
+- **The mutant track's sensitivity check has never run.** `v3-selftest` was red on
+  both accounts on one test. The cause was not the pipeline: the differential's
+  sensitivity step calls `cargo mutants --list`, no workflow installs
+  cargo-mutants, and the failure was swallowed into an empty sibling list, so the
+  method reported "insensitive" — a measurement never made. Fixed: the listing
+  failure now raises, and the result kind is `sensitivity_unchecked`, kept and
+  never dropped. The check itself still needs cargo-mutants on the runner before it
+  can run for real.
 - **S.A.W. boundary test** — harness built and merged; cannot run for real until
   sawbones-labs ships `ci/agent-boundary.json` and `install_to_working.sh
   --kit-only`, and the owner supplies an `age` key. See section 8.
@@ -279,29 +297,55 @@ existing clone.
 
 ## 10. Open items / next steps, in order
 
-**Runs are GO on this account (owner's go-ahead, 2026-12-03).** That is what the
-second account exists for. The pause recorded earlier applied to the shared first
-account, where other teams compete for the 20-job limit; it does not apply here.
-Runs are still **hand-started one at a time** and reported back: no self-chaining,
-no schedules. The items below are the backlog, in order.
+**Runs are paused again by the owner (2026-12-03, late).** The owner gave the
+go-ahead for this account earlier the same day, one round was dispatched
+(47210061585), and it was **cancelled at the owner's request** to clear the queue
+for the concurrency measurements. Nothing from it was published. The owner is
+deciding what to do next, so **no run starts without a fresh go-ahead.** When one
+comes, runs stay hand-started one at a time and reported back: no self-chaining, no
+schedules.
 
-1. Finish the second run per model (stability); then the reply-length (n_predict 2048)
-   experiment; then rebuild the sets. (phase 4)
+Two things changed what the first item should be:
+
+- Concurrency here is 7 to 9, not 20 (FINDINGS 11f), so the 12-model round is about
+  10 to 11 hours of wall clock and blocks every other job on the account for all of
+  it. The shape to propose is **two runs of six models** (about 17 to 20 generate
+  jobs each, roughly 5 hours apiece), so `ci` gets windows in between and a failure
+  costs half as much.
+- "A second run per model" does not measure what it was meant to (FINDINGS 11e). It
+  needs redefining as a sampler-seed variation before more runners go into it.
+
+The items below are the backlog, in order.
+
+1. Re-plan and re-dispatch the suite-2 round as two six-model runs, sized to the
+   measured lane count. Then the reply-length (n_predict 2048) experiment; then
+   rebuild the sets. Redefine the stability item as a sampler-seed arm. (phase 4)
 2. The 16-mutant rerun on current FlynnOS, confirming the baseline fix. (FlynnOS)
 3. QUORRA on corpus E7 when FlynnOS sends it; confirm gemma4-26b-a4b on a second
    corpus before recommending adoption. (FlynnOS)
 4. S.A.W. boundary: wire the runner body when SAW's files land; owner's `age` key.
-5. Later: full cargo-mutants survey of FlynnOS; controlled quant / thinking / sampling
-   arms; the IsoKron follow-ups; phase 5, and the rest of phase 6 (plugging the
-   methods into the owner's other repos from here).
+5. Install cargo-mutants on the runner, so the mutant track's sensitivity check
+   actually runs instead of reporting `sensitivity_unchecked` (section 6).
+6. Later: full cargo-mutants survey of FlynnOS; controlled quant / thinking /
+   sampling arms; the IsoKron follow-ups; phase 5, and the rest of phase 6
+   (plugging the methods into the owner's other repos from here).
+
+Asked for and not yet started: a **24/7 scheduling loop**, designed in
+[docs/notes/always-on-loop-design.md](notes/always-on-loop-design.md), and
+**per-task tuned configurations plus training our own models**, whose feasibility
+question went out as [docs/notes/phase5-training-research-brief.md](notes/phase5-training-research-brief.md).
+Both are proposals; neither is built, and the loop would change the
+"hand-started, no schedules" constraint in section 11, so it needs the owner's
+decision first.
 Parked by the owner: D-085 (training a small attacker model on caught cheats).
 
 ## 11. Constraints that stay in force
 
 - Concurrency is whatever the last measurement says, not what the plan documents:
-  6 arm64 jobs on this account so far, 10 on the first one. A saturated round makes
-  every other job on the account queue behind it, `ci` and `v3-admit` included
-  (measured: 18 minutes and counting during run 47210061585).
+  7 to 9 on this account, 20 on the first one. Re-measure with
+  `concurrency-probe.yml` rather than trusting a number in a doc. A saturated round
+  makes every other job on the account queue behind it, `ci` and `v3-admit`
+  included (measured at over 25 minutes during run 47210061585).
 - No model is ever a judge or a voter; nothing a model writes is trusted or run
   outside a sandbox; hidden test material is never shown to a model.
 - If a model is ever trained on this system's own accepted answers, the labels
